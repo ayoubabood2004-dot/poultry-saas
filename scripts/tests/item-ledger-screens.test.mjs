@@ -253,12 +253,11 @@ export default async function (t) {
         BATCH.map(([, words]) => words),
         'P الطنّ بصيغة العدد كـprivate.batch_text: «طنّ واحد» و«طنّين» بلا رقم، و«3 أطنان» و«103 أطنان»، و«11 طنّاً» و«1,250 طنّاً»، و«100 طنّ» و«101 طنّ» و«102 طنّ»، والكسر «2.5 طنّ» و«1,234.567 طنّ»؛ وتحت الطنّ وكسر الكيلو بالكيلو («0 كغم» و«1,000.5 كغم»)، وبلا كمية «—»',
       );
-      // جدول القاعدة نفسه (عيّنات 0041 بعد batch_text): كلّ زوج فيه كما يكتبه المنسّق.
-      if (Array.isArray(REAL.batch_text)) {
-        t.same(texts(REAL.batch_text), REAL.batch_text.map(([, words]) => words), `P batch_text في عيّنات القاعدة الحقيقية (${REAL.batch_text.length} زوجاً): المنسّق يكتب كلّ كمية كما تكتبها القاعدة`);
-      } else {
-        t.ok(true, 'P ضابط: عيّنات القاعدة الحقيقية بلا جدول batch_text بعد (يُقارن حين تصل)');
-      }
+      // جدول القاعدة نفسه (عيّنات 0041 بعد batch_text): كلّ زوج فيه كما يكتبه المنسّق. والجدول إلزاميّ بعد التكامل كالعيّنات نفسها: عيّنات بلا جدول
+      // تُفشل الفحص (لا ضابطاً يعبر).
+      const realPairs = Array.isArray(REAL.batch_text) ? REAL.batch_text : [];
+      t.ok(realPairs.length >= 20, `P عيّنات القاعدة الحقيقية فيها جدول batch_text (${realPairs.length} زوجاً)`);
+      t.same(texts(realPairs), realPairs.map(([, words]) => words), `P batch_text في عيّنات القاعدة الحقيقية (${realPairs.length} زوجاً): المنسّق يكتب كلّ كمية كما تكتبها القاعدة`);
       t.same([m.shiftLedgerMonth('2026-01', -1), m.shiftLedgerMonth('2026-12', 1), m.shiftLedgerMonth('2026-11', -13), m.ledgerMonthLabel('2026-11-01'), m.ledgerMonthLabel('2027-01')], ['2025-12', '2027-01', '2025-10', 'تشرين الثاني 2026', 'كانون الثاني 2027'], 'P الشهر السابق والتالي عبر السنة، واسمه كما يُكتب في العراق');
       t.same([m.firstMovesStore([{ warehouseId: 'a', qty: 0n }, { warehouseId: 'b', qty: 5n }]), m.firstMovesStore([{ warehouseId: 'a', qty: 0n }]), m.firstMovesStore([])], ['b', 'a', null], 'P المخزن الأوّل: أوّل مخزن فيه شيء، وإلّا الأوّل');
       const calls = [];
@@ -624,6 +623,27 @@ export default async function (t) {
       });
     }
     t.ok(voidedRows > 0 && dimLinks > 0, `R11 ضابط: في العيّنات سطور ملغاة بروابط أخفت (${voidedRows} سطراً و${dimLinks} رابطاً)`);
+    // F1 على الشاشة (مراجعة 0041 للقاعدة): نوفمبر بلا «أظهر كلّ الملغى» من القاعدة الحقيقية — ما أُلغي بعد يومه سطران كما يكتبهما الخادم: أصله «ملغى» في
+    // يومه وعكسه «إلغاء» في يوم إلغائه (شراء 250 يوم 24 وعكسه 26، وإنتاج 500 يوم 28 وعكسه 29)، وشراء 300 يوم 30 أُلغي في ديسمبر «ملغى» بلا عكس في
+    // نوفمبر؛ وما أُلغي في يومه (شراء 400 يوم 18) غائب، فرصيد آخر كلّ يوم كرصيده في «الرصيد اليوميّ».
+    await step('F1', async () => {
+      const sample = REAL.item_ledger;
+      const file = { ...fileOf(), item: { ...fileOf().item, id: sample.item.id, name: sample.item.name, base_unit: sample.item.base_unit }, stores: [store(sample.warehouse.id, sample.warehouse.name, sample.closing)] };
+      fresh({ item_file: async () => clone(file), item_ledger: async () => clone(sample) });
+      await mount(`/inventory/items/${sample.item.id}?month=2026-11`);
+      const docOf = (tr) => byAction('ledger-doc', tr)[0]?.textContent ?? null;
+      t.same(
+        [
+          sample.voided,
+          bodyRows().filter((tr) => byAction('ledger-voided-tag', tr).length > 0).map(docOf),
+          bodyRows().filter((tr) => byAction('ledger-reversal', tr).length > 0).map(docOf),
+          bodyRows().some((tr) => docOf(tr) === 'PU-2026-0004'),
+          byAction('ledger-voided')[0]?.checked ?? null,
+        ],
+        [false, ['PU-2026-0005', 'PD-2026-0003', 'PU-2026-0006'], ['PU-2026-0005', 'PD-2026-0003'], false, false],
+        'F1 نوفمبر بلا «أظهر كلّ الملغى» (القاعدة الحقيقية): ما أُلغي بعد يومه «ملغى» في يومه و«إلغاء» في يوم إلغائه، وما أُلغي في يومه غائب',
+      );
+    });
   } finally {
     if (root && m) m.flushSync(() => root.unmount());
     restore();
