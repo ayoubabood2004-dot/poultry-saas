@@ -4,12 +4,13 @@
 // STORE_COLORS_SAMPLES_OUT=1). الحالات: P المحلّلات بكلّ عيّنة وتسامحها مع خادم قبل 0040 وصرامتها، واللون الظاهر، ومساعدات السحب والحدّ؛
 // D الرصيد اليوميّ: تظليل الصفّ بلونه وكلمة الحالة، وزرّ اللون (اللون والإزالة وmark_changed والنتيجة المجهولة)، وحدّ القلّة، و«رتّب» بالسهمين
 // والسحب وorder_changed، و«ألوان الرصيد» وcolors_changed، والمشاركة بعلامة اللون، ومن لا يملك الأفعال؛ B البطاقات بلونها وحالتها و«رتّب»؛
-// F ملفّ المادّة بلونها وحدّها وزرّها.
+// F ملفّ المادّة بلونها وحدّها وزرّها. وR مراجعة 0041 لنافذة «رتّب» (تفشل على b3cf440): R1 السحب يتبع الإصبع بعد سقوط الإمساك وينتهي بالإفلات
+// أينما كان؛ R9 السهمان يُبقيان التركيز في صفّهما.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { descendants, fire, installDom, settle } from './dom.mjs';
+import { descendants, fire, installDom, Node as DomNode, settle } from './dom.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const F = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'store-colors-0040.json'), 'utf8'));
@@ -369,11 +370,91 @@ export default async function (t) {
       t.same(names(), ['ملح', 'ذرة', 'حنطة', 'حجر', 'برمكس انتاجي'], 'D6: سحب الملح إلى الأعلى بحركتين متتاليتين قبل الرسم: أوّلاً وما بينهما يتزحزح، ولا تنتقل غيرها');
       await click(byAction('arrange-save')[0]);
       t.same(named(log, 'set_store_order')[0], { p_section: 'feed_materials', p_items: [salt, I.corn, I.wheat, I.stone, I.premix], p_expected: ORDER }, 'D6: الترتيب كاملاً بشرط القائمة التي عُرضت');
-      t.same([dialog() !== undefined, text().includes(F.order_changed.hint), named(log, 'store_section_items').length], [true, true, 2], 'D6: order_changed بتلميحه، والقسم يُقرأ من جديد');
+      t.same(
+        [dialog() !== undefined, text().includes('تغيّرت موادّ القسم من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.'), text().includes(F.order_changed.hint), named(log, 'store_section_items').length],
+        [true, true, false, 2],
+        'D6: order_changed بجملة النافذة (قُرئ القسم وبقي ترتيبك؛ لا «حدّث الشاشة ورتّب من جديد» من تلميح الخادم، مراجعة 0041)، والقسم يُقرأ من جديد',
+      );
       t.same(names(), ['ملح', 'ذرة', 'حنطة', 'حجر', 'كلس'], 'D6: ترتيبك باقٍ لما بقي، وما حُذف خرج، وما أُضيف في آخره');
       await click(byAction('arrange-save')[0]);
       t.same(named(log, 'set_store_order')[1], { p_section: 'feed_materials', p_items: [salt, I.corn, I.wheat, I.stone, added.id], p_expected: [I.wheat, I.corn, I.stone, salt, added.id] }, 'D6: الحفظ الثاني بشرط القائمة التي قُرئت');
       t.same([dialog(), toasts(), named(log, 'day_balance_sections').length], [undefined, ['حُفظ ترتيب «رصيد مواد العلف»: بهذا الترتيب تظهر في البطاقات والرصيد اليوميّ.'], 2], 'D6: تُغلق وتقول ما حُفظ ويُقرأ الرصيد');
+    });
+
+    // ── R: مراجعة 0041 لنافذة «رتّب» (المساعد المشترك lib/arrangeDrag مع نافذة القاعات) ─────────────────────────────────
+    const arrangeNames = () => byAction('arrange-name').map((n) => n.textContent);
+    const openSection = async () => {
+      fresh(KEEPER, { day_balance_sections: dayAnswer(), store_section_items: async () => clone(F.store_section_items) });
+      await mount('/inventory?view=day');
+      await click(withKey('arrange-section', 'feed_materials'));
+      await settle();
+    };
+    /** صفوف النافذة بارتفاع 56 وفراغ 4، ومكان كلّ صفّ من موضعه في القائمة الآن. */
+    const storeRows = () => {
+      for (const row of byAction('arrange-row')) {
+        row.getBoundingClientRect = () => {
+          const index = row.parentNode.children.indexOf(row);
+          return { top: index * 60, bottom: index * 60 + 56, left: 0, right: 320, width: 320, height: 56 };
+        };
+      }
+    };
+    const storeHandle = (id) => withId('arrange-row', id)?.children.find((n) => n.getAttribute('data-action') === 'arrange-handle') ?? null;
+    const storeHeld = () => byAction('arrange-row').filter((row) => (row.getAttribute('class') ?? '').includes('shadow-soft')).length;
+    await step('R1', async () => {
+      await openSection();
+      storeRows();
+      const handle = storeHandle(I.wheat);
+      fire(handle, 'pointerdown', { pointerId: 1, clientY: 28, buttons: 1 });
+      await settle();
+      fire(handle, 'pointermove', { pointerId: 1, clientY: 70, buttons: 1 });
+      await settle();
+      // السحب إلى أسفل أعاد إدراج الصفّ فأسقط المتصفّح إمساك المقبض: الحركة التالية تقع على صفّ آخر.
+      fire(handle, 'lostpointercapture', { pointerId: 1 });
+      fire(withId('arrange-row', I.stone), 'pointermove', { pointerId: 1, clientY: 130, buttons: 1 });
+      await settle();
+      const placed = ['ذرة', 'حجر', 'حنطة', 'برمكس انتاجي', 'ملح'];
+      t.same(arrangeNames(), placed, 'R1 (المخزن) السحب يتبع الإصبع خارج المقبض بعد سقوط الإمساك: الحنطة تصل مكانها الثالث');
+      fire(withId('arrange-row', I.wheat), 'pointerup', { pointerId: 1, clientY: 130, buttons: 0 });
+      await settle();
+      t.eq(storeHeld(), 0, 'R1 (المخزن) الإفلات على الصفّ لا على المقبض يُنهي السحب');
+      fire(storeHandle(salt), 'pointermove', { pointerId: 1, clientY: 270, buttons: 0 });
+      await settle();
+      t.same(arrangeNames(), placed, 'R1 (المخزن) والفأرة بعده على مقبض آخر بلا زرّ مضغوط لا تحرّك شيئاً');
+      // سحب ثانٍ: إصبع آخر لا يحرّك الممسوكة، والإفلات خارج النافذة (لا pointerup) يُنهيه بأوّل حركة بلا زرّ مضغوط.
+      const again = storeHandle(salt);
+      fire(again, 'pointerdown', { pointerId: 3, clientY: 270, buttons: 1 });
+      await settle();
+      fire(again, 'pointermove', { pointerId: 4, clientY: 10, buttons: 1 });
+      await settle();
+      t.same(arrangeNames(), placed, 'R1 (المخزن) حركة إصبع آخر (pointerId غيره) لا تحرّك المادّة الممسوكة');
+      fire(again, 'pointermove', { pointerId: 3, clientY: 10, buttons: 0 });
+      await settle();
+      t.same([arrangeNames(), storeHeld()], [placed, 0], 'R1 (المخزن) أوّل حركة بلا زرّ مضغوط (أُفلت خارج النافذة) تُنهي السحب بلا تحريك');
+    });
+    await step('R9', async () => {
+      // كالمتصفّح: التركيز يسقط إلى الصفحة حين يُزال العنصر المركَّز أو أحد آبائه (إعادة إدراج React للصفّ المنقول)، والزرّ المنقور يأخذ التركيز.
+      const remove = DomNode.prototype.removeChild;
+      DomNode.prototype.removeChild = function removeChild(child) {
+        const doc = globalThis.document;
+        if (doc?.activeElement && child.contains(doc.activeElement)) doc.activeElement = doc.body;
+        return remove.call(this, child);
+      };
+      const press = async (node) => {
+        node?.focus();
+        await click(node);
+      };
+      const focused = () => globalThis.document.activeElement;
+      try {
+        await openSection();
+        await press(withId('arrange-up', I.corn));
+        t.same([arrangeNames()[0], focused() === withId('arrange-down', I.corn)], ['ذرة', true], 'R9 (المخزن) «قدّم» إلى أوّل القسم يعطّل سهمها: التركيز إلى «أخّر» في صفّها');
+        await press(withId('arrange-down', I.stone));
+        t.same([arrangeNames().indexOf('حجر'), focused() === withId('arrange-down', I.stone)], [3, true], 'R9 (المخزن) ضابط: «أخّر» من وسط القسم (React يعيد التركيز إلى السهم بعد إعادة الإدراج): التركيز باقٍ على «أخّر» صفّها');
+        await press(withId('arrange-down', I.stone));
+        t.same([arrangeNames().at(-1), focused() === withId('arrange-up', I.stone)], ['حجر', true], 'R9 (المخزن) «أخّر» إلى آخر القسم: التركيز إلى «قدّم» في صفّها');
+      } finally {
+        DomNode.prototype.removeChild = remove;
+      }
     });
 
     // ── D7: «ألوان الرصيد» وcolors_changed ────────────────────────────────────────────────────────────────────────

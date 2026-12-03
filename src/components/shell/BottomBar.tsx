@@ -50,9 +50,11 @@ export default function BottomBar({ onMenu }: { onMenu: () => void }) {
   const items = bottomItems(session);
   if (away) return null;
   return (
+    // data-bottom-bar: القوائم المنبثقة (⋯ في جدول الحقل، pages/farm/RowMenu) تُعدّ ما تحتها حتى أعلاه فلا تنفتح تحته.
     <nav
       aria-label={t('shell.bottom', 'التنقّل السريع')}
       className="fixed inset-x-0 bottom-0 z-bar flex items-stretch border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
+      data-bottom-bar=""
     >
       {items.map(({ to, label, icon: Icon }) => (
         <NavLink

@@ -7,7 +7,7 @@ import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import type { Milli } from '../../domain/money';
 import { RejectedError } from '../../lib/errors';
-import { columnDecimals, fmtDay, fmtInt, fmtMilli, fmtQtyCell } from '../../lib/format';
+import { columnDecimals, fmtCounted, fmtDay, fmtInt, fmtMilli, fmtQtyCell } from '../../lib/format';
 import { t, Trans } from '../../lib/i18n';
 import { ledgerMonth, loadItemLedger, type ItemFile, type ItemLedger as Ledger, type LedgerKind, type LedgerRow } from '../../lib/repo/purchases';
 import { baseUnitLabel } from '../../lib/storeLabels';
@@ -19,8 +19,9 @@ import { itemFilePath } from './simple-shared';
 // يا مورد، وإذا خرجت وسويت عليقة مباشرة يصعد للملاحظات… استعن بسهولة ترتيب ملفات الاكسل»؛ عقد docs/plans/0041/contract-0041.md «الشاشات» 3): شهراً بشهر
 // كورقة الزبون — ت | التاريخ | الوارد | الصادر | الرصيد | الملاحظات، أوّله «رصيد أوّل الشهر» وآخره المجموع ورصيد آخر الشهر، وسطر لكلّ مستند في اليوم.
 // والملاحظة جملة يكتبها النظام من المستند نفسه وكلّ جزء فيها رابط (المورّد إلى كشفه، والخلطة إلى دفعتها، والقاعة إلى صفحتها، والمخزن والمادّة الأخرى
-// إلى صفحتيهما)، وبعدها رقم المستند صغيراً إلى صفحته وملاحظته المكتوبة. والشهر والمخزن و«أظهر الملغى» في الرابط فيعود إليها زرّ الرجوع؛ والملغى «كأنه لم
-// يكن» ويظهر بطلبه أخفت وبجانبه «ملغى»، وسطر عكسه «إلغاء {المستند}» بسببه. وكلّ قراءة جديدة للملفّ (بعد شراء أو بيع أو نقل) تقرأ الدفتر من جديد، وما في
+// إلى صفحتيهما)، وبعدها رقم المستند صغيراً إلى صفحته وملاحظته المكتوبة. والشهر والمخزن و«أظهر كلّ الملغى» في الرابط فيعود إليها زرّ الرجوع؛ والمستند
+// الملغى في يوم لاحق سطران كما تكتبهما القاعدة (أصله أخفت وبجانبه «ملغى» في يومه، وسطر عكسه «إلغاء {المستند}» بسببه في يوم الإلغاء)، والملغى في يومه
+// «كأنه لم يكن» ويظهر بـ«أظهر كلّ الملغى» وحده. وكلّ قراءة جديدة للملفّ (بعد شراء أو بيع أو نقل) تقرأ الدفتر من جديد، وما في
 // الشاشة يبقى مرسوماً حتى يصل (درس مراجعة 0022 R8).
 
 /** المخزن الذي يُعرض دفتره أوّلاً: أوّل مخزن فيه شيء من المادّة، وإلّا الأوّل. */
@@ -54,9 +55,22 @@ export function shiftLedgerMonth(month: string, by: number): string {
   return `${Math.floor(index / 12)}-${number < 10 ? '0' : ''}${number}`;
 }
 
-/** كمية الدفعة: من ألف كيلو فأكثر بالطنّ بلا أصفار زائدة («5 طن»، «12.25 طن»)، وأقلّ بالكيلو («750 كغم»)؛ وكسر الكيلو فوق الطنّ بالكيلو فلا يختفي. */
-export function batchText(kg: Milli): string {
-  return kg >= 1_000_000n && kg % 1_000n === 0n ? t('iledger.tons', '{qty} طن', { qty: fmtMilli(kg / 1_000n) }) : t('iledger.kg', '{qty} كغم', { qty: fmtMilli(kg) });
+/**
+ * كمية الدفعة بعد «لإنتاج»، مرآة private.batch_text في 0041 حرفاً بحرف (مراجعة 0041): من ألف كيلو فأكثر بالطنّ بلا أصفار زائدة وبصيغة العدد كـcountForm:
+ * «طنّ واحد» و«طنّين» بلا رقم، و«5 أطنان» و«103 أطنان» (آخر رقمين 3–10)، و«20 طنّاً» و«1,250 طنّاً» (11–99)، و«100 طنّ» و«101 طنّ»، والكسر مفرد
+ * «2.5 طنّ» و«1,234.567 طنّ»؛ وأقلّ من الطنّ بالكيلو («750 كغم»، «0 كغم»)، وكسر الكيلو فوق الطنّ بالكيلو فلا يختفي («1,000.5 كغم»)؛ وبلا كمية «—».
+ */
+export function batchText(kg: Milli | null): string {
+  if (kg === null) return '—';
+  if (kg >= 1_000_000n && kg % 1_000n === 0n) {
+    return fmtCounted(kg / 1_000n, t('iledger.ton', 'طنّ'), {
+      one: t('iledger.ton.one', 'طنّ واحد'),
+      two: t('iledger.ton.two', 'طنّين'),
+      few: t('iledger.ton.few', 'أطنان'),
+      many: t('iledger.ton.many', 'طنّاً'),
+    });
+  }
+  return t('iledger.kg', '{qty} كغم', { qty: fmtMilli(kg) });
 }
 
 /** صفحة المستند لرقمه، أو null لمستند بلا صفحة (صرف القاعة وإرجاعها والتحويل بين المادّتين). */
@@ -77,10 +91,12 @@ export const docPage = (row: Pick<LedgerRow, 'kind' | 'docId'>): string | null =
 };
 
 const PART = 'font-semibold text-brand-700 underline-offset-4 hover:underline dark:text-brand-200';
+/** رابط في سطر ملغى: بلون السطر الأخفت لا بلون العلامة (مراجعة 0041: لون الرابط كان يغلب إخفات السطر)، ويبقى رابطاً. */
+const PART_VOIDED = 'font-semibold text-ink-subtle underline-offset-4 hover:underline';
 
-/** جزء من الملاحظة رابطاً. */
-const part = (to: string, text: string, action: string) => (
-  <Link to={to} className={PART} data-action={action}>
+/** جزء من الملاحظة رابطاً، أخفت في السطر الملغى. */
+const part = (to: string, text: string, action: string, voided: boolean) => (
+  <Link to={to} className={voided ? PART_VOIDED : PART} data-action={action}>
     {text}
   </Link>
 );
@@ -88,18 +104,19 @@ const part = (to: string, text: string, action: string) => (
 /** جملة السطر بنوع مستنده، وكلّ جزء فيها رابط. */
 export function notePhrase(row: LedgerRow): ReactNode {
   const out = row.out !== null;
+  const voided = row.voided;
   switch (row.kind) {
     case 'receipt':
     case 'sale':
     case 'supplier_return': {
-      const party = row.party ? part(`/accounts/parties/${row.party.id}`, row.party.name, 'ledger-party') : null;
+      const party = row.party ? part(`/accounts/parties/${row.party.id}`, row.party.name, 'ledger-party', voided) : null;
       if (row.kind === 'receipt') return party ? <Trans k="iledger.note.receipt" text="شراء من «{party}»" vars={{ party }} /> : t('iledger.note.receipt_plain', 'شراء');
       if (row.kind === 'sale') return party ? <Trans k="iledger.note.sale" text="بيع إلى «{party}»" vars={{ party }} /> : t('iledger.note.sale_plain', 'بيع');
       return party ? <Trans k="iledger.note.return" text="مرتجع إلى «{party}»" vars={{ party }} /> : t('iledger.note.return_plain', 'مرتجع إلى المورّد');
     }
     case 'production': {
       if (!row.recipe) return t('iledger.note.production_plain', 'إنتاج المعمل');
-      const recipe = part(`/mill/batch/${row.docId}`, row.recipe.name, 'ledger-recipe');
+      const recipe = part(`/mill/batch/${row.docId}`, row.recipe.name, 'ledger-recipe', voided);
       if (row.recipe.output) return <Trans k="iledger.note.produced" text="إنتاج «{recipe}»" vars={{ recipe }} />;
       return row.recipe.batchKg !== null ? (
         <Trans k="iledger.note.consumed" text="استهلاك في خلطة «{recipe}» لإنتاج {qty}" vars={{ recipe, qty: batchText(row.recipe.batchKg) }} />
@@ -110,17 +127,17 @@ export function notePhrase(row: LedgerRow): ReactNode {
     case 'flock_issue':
     case 'flock_return': {
       if (!row.hall) return row.kind === 'flock_issue' ? t('iledger.note.issue_plain', 'صرف لقاعة') : t('iledger.note.back_plain', 'إرجاع من قاعة');
-      const vars = { hall: part(hallPath(row.hall.kind, row.hall.id), row.hall.name, 'ledger-hall'), site: row.hall.site };
+      const vars = { hall: part(hallPath(row.hall.kind, row.hall.id), row.hall.name, 'ledger-hall', voided), site: row.hall.site };
       return row.kind === 'flock_issue' ? <Trans k="iledger.note.issue" text="صرف إلى «{hall}» ({site})" vars={vars} /> : <Trans k="iledger.note.back" text="إرجاع من «{hall}» ({site})" vars={vars} />;
     }
     case 'transfer': {
       if (!row.store) return t('iledger.note.transfer_plain', 'نقل');
-      const store = part(`/inventory/store/${row.store.id}`, row.store.name, 'ledger-store');
+      const store = part(`/inventory/store/${row.store.id}`, row.store.name, 'ledger-store', voided);
       return out ? <Trans k="iledger.note.transfer_to" text="نقل إلى «{store}»" vars={{ store }} /> : <Trans k="iledger.note.transfer_from" text="نقل من «{store}»" vars={{ store }} />;
     }
     case 'conversion': {
       if (!row.otherItem) return t('iledger.note.convert_plain', 'تحويل');
-      const item = part(itemFilePath(row.otherItem.id), row.otherItem.name, 'ledger-item');
+      const item = part(itemFilePath(row.otherItem.id), row.otherItem.name, 'ledger-item', voided);
       return out ? <Trans k="iledger.note.convert_to" text="تحويل إلى «{item}»" vars={{ item }} /> : <Trans k="iledger.note.convert_from" text="تحويل من «{item}»" vars={{ item }} />;
     }
     case 'stock_use':
@@ -132,12 +149,16 @@ export function notePhrase(row: LedgerRow): ReactNode {
   }
 }
 
-/** رقم المستند صغيراً، رابطاً إلى صفحته إن كانت له صفحة. */
+/** رقم المستند صغيراً، رابطاً إلى صفحته إن كانت له صفحة (أخفت في السطر الملغى كجمله). */
 function DocNo({ row }: { row: LedgerRow }) {
   const to = docPage(row);
   const label = <bdi dir="ltr">{row.doc}</bdi>;
   return to ? (
-    <Link to={to} className="text-xs font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-200" data-action="ledger-doc">
+    <Link
+      to={to}
+      className={row.voided ? 'text-xs font-medium text-ink-subtle underline-offset-4 hover:underline' : 'text-xs font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-200'}
+      data-action="ledger-doc"
+    >
       {label}
     </Link>
   ) : (
@@ -308,8 +329,9 @@ export function ItemLedger({ file }: { file: ItemFile }) {
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* بالهاتف السهمان وحدهما حول الشهر (الاسم للقارئ الصوتي)، ومن sm الاسم ظاهر بجانب سهمه، كالرصيد اليوميّ. */}
-        <div className="flex items-center gap-2" data-action="ledger-months">
+        {/* بالهاتف السهمان وحدهما حول الشهر (الاسم للقارئ الصوتي)، ومن sm الاسم ظاهر بجانب سهمه، كالرصيد اليوميّ. والشريط يلتفّ (مراجعة 0041): «هذا الشهر»
+            في شهر مضى كان يعرّض الصفحة أفقيّاً على الهاتف (402 من 390، و395 من 360). */}
+        <div className="flex flex-wrap items-center gap-2" data-action="ledger-months">
           <Button variant="secondary" onClick={() => goMonth(-1)} disabled={busy || !ledger?.prev} data-action="ledger-prev">
             <ChevronRight aria-hidden="true" className="size-5" />
             <span className="sr-only sm:not-sr-only">{t('iledger.prev', 'الشهر السابق')}</span>
@@ -329,7 +351,7 @@ export function ItemLedger({ file }: { file: ItemFile }) {
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-5 accent-brand-600" checked={voided} onChange={(event) => set({ voided: event.target.checked ? '1' : null })} data-action="ledger-voided" />
-          {t('iledger.show_voided', 'أظهر الملغى')}
+          {t('iledger.show_all_voided', 'أظهر كلّ الملغى')}
         </label>
       </div>
       {badMonth ? (

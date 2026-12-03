@@ -40,12 +40,12 @@ export default defineConfig({
         // و«أرسل صورة» (عقد 0031 للقاعات ثمّ عقد 0033 لفاتورة البيع): html-to-image ومساعدها (pages/halls/reportImage) تستوردهما حزمتا القاعات والمخزون معاً،
         // فالحزمة المشتركة بينهما باسم stores-admin بالاسم الصريح (لا بمصادفة أنّ Rollup يضمّهما إلى حزمة مشتركة فيها domain/stores): المكتبة الثقيلة لا
         // تدخل التثبيت المسبق.
-        // و«رتّب القاعات» (0041): منطق الترتيب بالسحب (domain/arrange) تستورده نافذتا «رتّب» في حزمتي المخزن والقاعات المستثناتين، فالحزمة المشتركة
-        // بينهما باسم stores-admin صراحةً كذلك.
+        // و«رتّب القاعات» (0041): منطق الترتيب بالسحب (domain/arrange) وخطّافه (lib/arrangeDrag: السحب على النافذة كلّها والتركيز بعد السهم) تستوردهما
+        // نافذتا «رتّب» في حزمتي المخزن والقاعات المستثناتين، فالحزمة المشتركة بينهما باسم stores-admin صراحةً كذلك.
         chunkFileNames: (chunk) => {
           const ids = chunk.moduleIds.map((id) => id.replace(/\\/g, '/'));
           if (chunk.isDynamicEntry) return 'assets/[name]-[hash].js';
-          if (ids.some((id) => /\/src\/(lib\/repo\/(inventory|purchases|flockIssues|weighTickets)|domain\/(stores|weighTicket|allocation|arrange)|lib\/storeLabels)\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
+          if (ids.some((id) => /\/src\/(lib\/repo\/(inventory|purchases|flockIssues|weighTickets)|domain\/(stores|weighTicket|allocation|arrange)|lib\/(storeLabels|arrangeDrag))\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/node_modules\/html-to-image\/|\/src\/pages\/halls\/reportImage\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/src\/(lib\/repo\/(parties|cash)\.ts|domain\/amountWords\.ts|pages\/accounts\/[^/]+\.tsx|components\/ui\/(LedgerTable|MoneyInput|SideToggle|DayField)\.tsx)$/.test(id))) return 'assets/accounts-office-[hash].js';
           return 'assets/[name]-[hash].js';

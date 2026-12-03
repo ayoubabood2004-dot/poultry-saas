@@ -102,6 +102,11 @@ const SIZES: Record<TableSize, { table: string; head: string; cell: string; foot
   md: { table: 'text-sm', head: 'px-3 py-2', cell: 'px-3 py-1.5', foot: 'px-3 py-2' },
   lg: { table: 'text-base', head: 'px-4 py-2.5 text-sm', cell: 'px-4 py-3', foot: 'px-4 py-3' },
 };
+/**
+ * الحجم الكبير بحشوة أفقية أضيق (tight): جدول حقول البيض (مراجعة 0041) فيه «بيض اليوم» و«نسبة الإنتاج» مكان «معامل التحويل»، فبحشوة lg يتمرّر أفقيّاً
+ * على الحاسوب المحمول (1366 و1349 والشريط الجانبيّ مفتوح)؛ والخطّ وارتفاع الصفوف كما هما، بأصناف موجودة (px-3 من md).
+ */
+const LG_TIGHT = { table: 'text-base', head: 'px-3 py-2.5 text-sm', cell: 'px-3 py-3', foot: 'px-3 py-3' };
 
 /**
  * الجدول الرسميّ (عقد 0036 S1، كلمة المالك 2026-11-24: «مرتّبة بشكل رسمي… لدون ما تنحذف او تختفي منها كلمات… واسماء الجداول يكون بيها لون بالخلفية
@@ -141,6 +146,7 @@ export function DataTable<Row>({
   footers = [],
   subRow,
   size = 'md',
+  tight = false,
   onRowClick,
   rowTone,
   variant,
@@ -165,6 +171,8 @@ export function DataTable<Row>({
    */
   subRow?: (row: Row, index: number) => ReactNode;
   size?: TableSize;
+  /** بالحجم lg: حشوة أفقية أضيق (px-3) والخطّ والصفوف كما هي، لجدول أعمدته أكثر من عرض الحاسوب المحمول بحشوة lg (حقول البيض). */
+  tight?: boolean;
   /**
    * الصفّ كلّه يُضغط (يد الإصبع لا تصيب رابطاً صغيراً): النقر على عنصر تفاعلي داخله يبقى له. ولوحة المفاتيح تصل بالرابط الذي في الصفّ
    * نفسه (اسم القاعة)، فالصفّ لا يأخذ تركيزاً ثانياً.
@@ -188,7 +196,7 @@ export function DataTable<Row>({
   grid?: DataGrid<Row>;
 }) {
   const official = variant === 'official';
-  const sized = SIZES[size];
+  const sized = tight && size === 'lg' ? LG_TIGHT : SIZES[size];
   const firstTotal = columns.findIndex(hasTotal);
   // «المجموع» ياخذ مكان الأعمدة النصّية قبل أوّل مجموع؛ مجموع بأوّل عمود كان يختفي بصمت.
   if (totalLabel !== undefined && firstTotal === 0) throw new Error('datatable_total_label_needs_leading_text_column');

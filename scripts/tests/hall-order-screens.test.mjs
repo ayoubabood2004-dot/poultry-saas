@@ -8,12 +8,15 @@
 // يقرأ الحقل من جديد ويُبقي ترتيبك (المحذوفة تخرج والمضافة في آخره)؛ U النتيجة المجهولة تُعاد بالطلب نفسه والقائمة ثابتة؛ N لم يصل الطلب؛ V بلا «رتّب»
 // في جواب الخادم؛ O بلا حزمة القاعات؛ H السابقة والتالية في صفحة القاعة بترتيب الخادم؛ I العيّنات كلّها تمرّ بالمحلّلين.
 // كلّ فحص هنا يفشل على 9cf1a4e (قبل 0041: الجدول يرتّب القاعات بأسمائها، ولا «رتّب القاعات» ولا ⋯ ولا خلاصة ولا مجموع) إلّا ما وُسم «ضابط».
+// وR مراجعة 0041 (كلّ فحص فيها يفشل على b3cf440 إلّا «ضابط»): R1 السحب يتبع الإصبع بعد سقوط الإمساك وينتهي بالإفلات أينما كان؛ R2 التركيز بعد نافذة من ⋯
+// وبعد «احفظ الترتيب»؛ R3 مكان القائمة بقياسها فوق الشريط السفليّ؛ R4 هلاكات الجهاز في الخلاصة والمجموع؛ R6 حشوة القائمة لا تفتح القاعة؛ R7 جملة النافذة
+// لـorder_changed بعيّنة القاعدة؛ R8 جدول البيّاض أضيق حشوةً؛ R9 السهمان يُبقيان التركيز في صفّهما.
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { descendants, fire, installDom, settle } from './dom.mjs';
+import { descendants, Element, fire, installDom, Node as DomNode, settle } from './dom.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = path.join(ROOT, 'scripts', 'tests', 'fixtures');
@@ -252,6 +255,7 @@ export default async function (t) {
         "export { onlineStore } from './src/lib/online.ts';",
         "export { parseOverview } from './src/lib/repo/flocks.ts';",
         "export { RejectedError, NetworkError, UnknownOutcomeError } from './src/lib/errors.ts';",
+        "export { openOutbox, saveRound } from './src/lib/outbox/index.ts';",
       ].join('\n'),
     );
     m.onlineStore.set(true);
@@ -555,8 +559,8 @@ export default async function (t) {
       await click(byAction('hall-arrange-save')[0]);
       t.same(
         [arrangeDialog() !== null, byAction('hall-arrange-problem')[0]?.textContent ?? null, named(calls, 'rpc:site_hall_order').length],
-        [true, HAND.order_changed.hint, 2],
-        'C order_changed بتلميحه، والحقل يُقرأ من جديد والنافذة باقية',
+        [true, 'تغيّرت قاعات الحقل من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.', 2],
+        'C order_changed بجملة النافذة (قُرئ الحقل وبقي ترتيبك؛ لا «حدّث الشاشة» من تلميح الخادم، مراجعة 0041)، والحقل يُقرأ من جديد والنافذة باقية',
       );
       t.same(names(), ['قاعه 1', 'قاعه 4', 'قاعه سيد صفاء', 'قاعه 6', 'قاعة 7', 'قاعه 9'], 'C ترتيبك باقٍ لما بقي، والمحذوفة («قاعه 5») خرجت، والمضافة («قاعه 9») في آخره');
       t.ok(!disabled(byAction('hall-arrange-save')[0]), 'C «احفظ الترتيب» متاح على القراءة الجديدة');
@@ -596,7 +600,7 @@ export default async function (t) {
       await openArrange();
       await click(withId('hall-arrange-up', I.hs));
       await click(byAction('hall-arrange-save')[0]);
-      t.same([byAction('hall-arrange-problem')[0]?.textContent ?? null, named(calls, 'rpc:site_hall_order').length], [HAND.duplicate_hall.hint, 2], 'C duplicate_hall يُقرأ الحقل من جديد كذلك، بتلميحه');
+      t.same([byAction('hall-arrange-problem')[0]?.textContent ?? null, named(calls, 'rpc:site_hall_order').length], ['تغيّرت قاعات الحقل من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.', 2], 'C duplicate_hall يُقرأ الحقل من جديد كذلك، بجملة النافذة');
     });
 
     // ── U: النتيجة المجهولة ─────────────────────────────────────────────────────────────────────────────────────────
@@ -711,6 +715,266 @@ export default async function (t) {
         ['قاعه 6', 'قاعة 7'],
         'H «سيد صفاء» ثانيةً بترتيب الخادم: السابقة «قاعه 6» والتالية «قاعة 7» (لا ترتيب بالأسماء)',
       );
+    });
+    // ── R: مراجعة 0041 ─────────────────────────────────────────────────────────────────────────────────────────────
+    // DOM الفحص كالمتصفّح حيث يلزم، ويعود كما كان بعد الفحص: isConnected (focus.ts يعيد التركيز إلى ما فتح النافذة إن بقي في الصفحة)، والتركيز يسقط إلى
+    // الصفحة حين يُزال العنصر المركَّز أو أحد آبائه (إعادة إدراج React للصفّ المنقول، وجدول يختفي أثناء قراءة)؛ والزرّ المنقور يأخذ التركيز (press).
+    const browserFocus = () => {
+      const remove = DomNode.prototype.removeChild;
+      DomNode.prototype.removeChild = function removeChild(child) {
+        const doc = globalThis.document;
+        if (doc?.activeElement && child.contains(doc.activeElement)) doc.activeElement = doc.body;
+        return remove.call(this, child);
+      };
+      Object.defineProperty(Element.prototype, 'isConnected', {
+        get() {
+          for (let n = this; n; n = n.parentNode) if (n === globalThis.document) return true;
+          return false;
+        },
+        configurable: true,
+      });
+      return () => {
+        DomNode.prototype.removeChild = remove;
+        delete Element.prototype.isConnected;
+      };
+    };
+    const press = async (node, rounds = 40) => {
+      node?.focus();
+      await click(node, rounds);
+    };
+    const focused = () => globalThis.document.activeElement;
+    /** صفوف النافذة بارتفاع 56 وفراغ 4، ومكان كلّ صفّ من موضعه في القائمة الآن (كما يحسبه المتصفّح). */
+    const rowsAt = () => {
+      for (const row of byAction('hall-arrange-row')) {
+        row.getBoundingClientRect = () => {
+          const index = row.parentNode.children.indexOf(row);
+          return { top: index * 60, bottom: index * 60 + 56, left: 0, right: 320, width: 320, height: 56 };
+        };
+      }
+    };
+    const heldRows = () => byAction('hall-arrange-row').filter((row) => (row.getAttribute('class') ?? '').includes('shadow-soft')).length;
+    const handleOf = (id) => withId('hall-arrange-row', id)?.children.find((n) => n.getAttribute('data-action') === 'hall-arrange-handle') ?? null;
+    const arrangeOnly = () => fresh({ loadOverviewJson: () => overview() }, { site_hall_order: () => clone(HAND.site_hall_order) });
+
+    // R1: السحب إلى أسفل يعيد إدراج الصفّ فيُسقط المتصفّح إمساك المقبض؛ فالحركة والإفلات خارج المقبض كانا يُتركان (المراجعة: انحراف 30 بكسل يوقف القاعة
+    // قبل مكانها، والصفّ يبقى ممسوكاً بعد الإفلات، والفأرة بلا زرّ تحرّكه كلّما مرّت على مقبض).
+    await step('R1', async () => {
+      arrangeOnly();
+      await mount();
+      await openArrange();
+      rowsAt();
+      const handle = handleOf(I.h1);
+      fire(handle, 'pointerdown', { pointerId: 1, clientY: 28, buttons: 1 });
+      await settle();
+      fire(handle, 'pointermove', { pointerId: 1, clientY: 70, buttons: 1 });
+      await settle();
+      fire(handle, 'lostpointercapture', { pointerId: 1 });
+      fire(withId('hall-arrange-row', I.h5), 'pointermove', { pointerId: 1, clientY: 130, buttons: 1 });
+      await settle();
+      const placed = ['قاعه 4', 'قاعه 5', 'قاعه 1', 'قاعه 6', 'قاعة 7', 'قاعه سيد صفاء'];
+      t.same(names(), placed, 'R1 السحب يتبع الإصبع خارج المقبض بعد سقوط الإمساك: «قاعه 1» تصل مكانها الثالث');
+      fire(withId('hall-arrange-row', I.h1), 'pointerup', { pointerId: 1, clientY: 130, buttons: 0 });
+      await settle();
+      t.eq(heldRows(), 0, 'R1 الإفلات على الصفّ لا على المقبض يُنهي السحب: لا قاعة ممسوكة');
+      fire(handleOf(I.h6), 'pointermove', { pointerId: 1, clientY: 330, buttons: 0 });
+      await settle();
+      t.same(names(), placed, 'R1 والفأرة بعده تمرّ على مقبض آخر بلا زرّ مضغوط: لا تتحرّك قاعة');
+    });
+    await step('R1 خارج النافذة', async () => {
+      arrangeOnly();
+      await mount();
+      await openArrange();
+      rowsAt();
+      const handle = handleOf(I.h1);
+      fire(handle, 'pointerdown', { pointerId: 1, clientY: 28, buttons: 1 });
+      await settle();
+      fire(handle, 'pointermove', { pointerId: 1, clientY: 70, buttons: 1 });
+      await settle();
+      const placed = ['قاعه 4', 'قاعه 1', 'قاعه 5', 'قاعه 6', 'قاعة 7', 'قاعه سيد صفاء'];
+      fire(handleOf(I.h6), 'pointermove', { pointerId: 2, clientY: 330, buttons: 1 });
+      await settle();
+      t.same(names(), placed, 'R1 حركة إصبع آخر (pointerId غيره) لا تحرّك القاعة الممسوكة');
+      // أُفلت الزرّ خارج النافذة فلم يصل pointerup: أوّل حركة بلا زرّ مضغوط تُنهي السحب ولا تحرّك.
+      fire(handleOf(I.h6), 'pointermove', { pointerId: 1, clientY: 330, buttons: 0 });
+      await settle();
+      t.same([names(), heldRows()], [placed, 0], 'R1 أوّل حركة بلا زرّ مضغوط (أُفلت خارج النافذة) تُنهي السحب بلا تحريك');
+    });
+
+    // R2: البند يعيد التركيز إلى ⋯ قبل أن يفتح نافذته (كان البند يختفي والنافذة تعيده إلى الصفحة)، والجدول يبقى أثناء القراءة بعد الحفظ.
+    await step('R2', async () => {
+      const undo = browserFocus();
+      try {
+        fresh({ loadOverviewJson: () => overview() });
+        await mount();
+        const more = inRow('قاعه 4', 'row-more')[0];
+        await press(more);
+        await press(byAction('hall-edit', menu() ?? body())[0]);
+        t.ok(dialogs().some((n) => n.textContent.includes('قاعه 4')), 'R2 ضابط: «عدّل القاعة» فُتحت من ⋯');
+        await press(byAction('dialog-close', dialogs()[0] ?? body())[0]);
+        t.same([dialogs().length, focused() === more], [0, true], 'R2 النافذة المفتوحة من ⋯ تعيد التركيز حين تُغلق (X) إلى ⋯ صفّها لا إلى الصفحة');
+      } finally {
+        undo();
+      }
+    });
+    await step('R2 الحفظ', async () => {
+      const undo = browserFocus();
+      try {
+        let release = null;
+        const calls = fresh(
+          {
+            loadOverviewJson: () =>
+              reads(calls) === 1
+                ? overview()
+                : new Promise((resolve) => {
+                    release = () => resolve(overview());
+                  }),
+          },
+          { site_hall_order: () => clone(HAND.site_hall_order), set_hall_order: () => clone(HAND.set_hall_order) },
+        );
+        await mount();
+        const arrange = byAction('hall-arrange')[0];
+        await press(arrange);
+        await press(withId('hall-arrange-down', I.h1));
+        await press(byAction('hall-arrange-save')[0], 60);
+        t.same([arrangeDialog(), reads(calls), hallOrder().length], [null, 2, 6], 'R2 بعد «احفظ الترتيب» تُغلق النافذة وجدول الحقل باقٍ أثناء قراءته من جديد');
+        t.same([focused() === arrange, byAction('hall-arrange')[0] === arrange], [true, true], 'R2 والتركيز يعود إلى «رتّب القاعات» نفسها التي فتحت النافذة');
+        release?.();
+        await settle(60);
+        t.same([hallOrder().length, focused() === byAction('hall-arrange')[0]], [6, true], 'R2 وبعد وصول القراءة يبقى عليها');
+      } finally {
+        undo();
+      }
+    });
+
+    // R3: مكان القائمة بقياسها بعد الرسم، وما تحت الزرّ حتى الشريط السفليّ في الهاتف (كان تقديراً ثابتاً لـ3 بنود حتى أسفل الشاشة).
+    await step('R3', async () => {
+      const win = globalThis.window;
+      const doc = globalThis.document;
+      const savedRect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+      const savedQuery = doc.querySelector;
+      const bar = doc.createElement('nav');
+      bar.setAttribute('data-bottom-bar', '');
+      let button = null;
+      let menuHeight = 150;
+      let barRect = { top: 780, bottom: 844, left: 0, right: 390, width: 390, height: 64 };
+      let buttonRect = { top: 626, bottom: 670, left: 20, right: 64, width: 44, height: 44 };
+      Element.prototype.getBoundingClientRect = function rect() {
+        if (this === bar) return barRect;
+        if (this === button) return buttonRect;
+        if (this.getAttribute('data-action') === 'row-menu') return { top: 0, bottom: menuHeight, left: 0, right: 192, width: 192, height: menuHeight };
+        return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+      };
+      doc.querySelector = (selector) => (selector === '[data-bottom-bar]' ? bar : null);
+      win.innerWidth = 390;
+      win.innerHeight = 844;
+      try {
+        fresh({ loadOverviewJson: () => overview() });
+        await mount();
+        body().appendChild(bar);
+        button = inRow('قاعه 4', 'row-more')[0];
+        await openMenu('قاعه 4');
+        t.same(
+          [menu()?.style.top ?? null, menu()?.style.left ?? null],
+          ['472px', '20px'],
+          'R3 الهاتف 390×844: ما تحت ⋯ لا يتّسع للقائمة قبل الشريط السفليّ (أعلاه 780) فتُفتح فوق الزرّ (626 − 4 − 150)، لا تحت الشريط',
+        );
+        await openMenu('قاعه 4');
+        // الحاسوب المحمول بحجم العرض 125%: القائمة أطول من التقدير القديم (187 لا 168)، والشريط السفليّ مخفيّ.
+        win.innerWidth = 1366;
+        win.innerHeight = 768;
+        barRect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+        buttonRect = { top: 535, bottom: 590, left: 300, right: 355, width: 55, height: 55 };
+        menuHeight = 187;
+        await openMenu('قاعه 4');
+        t.same(
+          [menu()?.style.top ?? null, menu()?.style.left ?? null],
+          ['344px', '300px'],
+          'R3 الحاسوب 1366×768 بحجم 125%: القائمة بطولها المقيس (187) لا تتّسع تحت ⋯ فتُفتح فوقه (535 − 4 − 187) داخل الشاشة',
+        );
+      } finally {
+        if (savedRect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', savedRect);
+        else delete Element.prototype.getBoundingClientRect;
+        doc.querySelector = savedQuery;
+        delete win.innerWidth;
+        delete win.innerHeight;
+      }
+    });
+
+    // R4: هلاكات اليوم على هذا الجهاز ولم تُرفع تُعدّ في الخلاصة والخليّة والمجموع كما تعدّها الجولة وعلامة «سُجّلت» (soFar).
+    await step('R4', async () => {
+      // مستخدم ومنشأة لهذا الفحص وحده: طابور IndexedDB واحد لكلّ فحوص العملية.
+      const owner = { userId: 'u-ho-r4', orgId: 'org-ho-r4', displayName: 'علي' };
+      fresh({ loadOverviewJson: () => overview() });
+      globalThis.__ho.session = { status: 'ready', workspace: { ...ws('manager'), userId: owner.userId, orgId: owner.orgId }, offline: false };
+      const db = await m.openOutbox();
+      await m.saveRound(db, owner, { fn: 'set_flock_dead', flockId: I.f1, day: OVERVIEW.today, payload: { dead: 7 }, baseVersion: null });
+      await m.saveRound(db, owner, { fn: 'set_flock_dead', flockId: I.f4, day: OVERVIEW.today, payload: { dead: 5 }, baseVersion: null });
+      await mount();
+      await settle(60);
+      const table = descendants(byAction('farm-site')[0]).find((n) => n.localName === 'table');
+      const deadCell = (name) => rowOf(name)?.children[4]?.textContent ?? null;
+      t.same(
+        [byAction('farm-site-summary')[0]?.children.map((n) => n.textContent) ?? null, deadCell('قاعه 1'), deadCell('قاعه 4'), tfootCells(table)?.[2] ?? null],
+        [['القاعات بفوج: 5 من 6', 'الحيّ: 98,185', 'نافق اليوم: 42', 'الجولة: سُجّلت 3 من 4'], '7', '20', '42'],
+        'R4 هلاكات الجهاز التي لم تُرفع: «قاعه 1» 7 في خليّتها والمجموع والخلاصة 42؛ و5 «قاعه 4» لا تُضاف إلى يوم سُجّلت هلاكاته (20)، كالجولة',
+      );
+    });
+
+    // R6: النقر على حشوة القائمة (بين بنودها) كان يصل صفّ الجدول فيفتح صفحة القاعة.
+    await step('R6', async () => {
+      fresh({ loadOverviewJson: () => overview() });
+      await mount();
+      await openMenu('قاعه 4');
+      await click(menu());
+      t.same([where, menu() !== null], ['/broiler', true], 'R6 النقر على حشوة القائمة لا يفتح صفحة القاعة، والقائمة باقية');
+    });
+
+    // R7: order_changed بتلميح القاعدة الحقيقيّ («حدّث الشاشة ورتّب من جديد») والنافذة قرأت الحقل وأبقت الترتيب: تقول جملتها هي.
+    await step('R7', async () => {
+      const sample = REAL.refusals.order_changed;
+      fresh({ loadOverviewJson: () => overview() }, { site_hall_order: () => clone(HAND.site_hall_order), set_hall_order: () => reject(sample) });
+      await mount();
+      await openArrange();
+      await click(withId('hall-arrange-up', I.hs));
+      await click(byAction('hall-arrange-save')[0]);
+      t.same(
+        [sample.code, byAction('hall-arrange-problem')[0]?.textContent ?? null, (arrangeDialog()?.textContent ?? '').includes(sample.hint)],
+        ['order_changed', 'تغيّرت قاعات الحقل من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.', false],
+        'R7 order_changed بعيّنة القاعدة الحقيقية: جملة النافذة لا تلميح الخادم',
+      );
+    });
+
+    // R8: جدول البيّاض (11 عموداً) يتمرّر أفقيّاً على 1366 و1349 بحشوة اللحم: حشوته أضيق، واللحم كما كان.
+    const tdClasses = () => descendants(byAction('farm-site')[0] ?? body()).filter((n) => n.localName === 'td').map((n) => n.getAttribute('class') ?? '');
+    await step('R8', async () => {
+      fresh({ loadOverviewJson: () => overview() });
+      await mount('/layers');
+      const cells = tdClasses();
+      t.same([cells.length > 0, cells.every((c) => c.includes('px-3 py-3')), cells.some((c) => c.includes('px-4'))], [true, true, false], 'R8 خلايا جدول البيّاض بحشوة px-3 لا px-4');
+    });
+    await step('R8 اللحم', async () => {
+      fresh({ loadOverviewJson: () => overview() });
+      await mount();
+      const cells = tdClasses();
+      t.same([cells.length > 0, cells.every((c) => c.includes('px-4 py-3'))], [true, true], 'R8 ضابط: جدول اللحم بحشوته كما كان (px-4)');
+    });
+
+    // R9: «قدّم» إلى الأوّل يعطّل سهمه، و«أخّر» يعيد React إدراج الصفّ: كان التركيز يسقط إلى الصفحة في الحالين.
+    await step('R9', async () => {
+      const undo = browserFocus();
+      try {
+        arrangeOnly();
+        await mount();
+        await openArrange();
+        await press(withId('hall-arrange-up', I.h4));
+        t.same([names()[0], focused() === withId('hall-arrange-down', I.h4)], ['قاعه 4', true], 'R9 «قدّم» إلى أوّل القائمة يعطّل سهمها: التركيز إلى «أخّر» في صفّها');
+        await press(withId('hall-arrange-down', I.h5));
+        t.same([names().indexOf('قاعه 5'), focused() === withId('hall-arrange-down', I.h5)], [3, true], 'R9 ضابط: «أخّر» من وسط القائمة (React يعيد إدراج الصفّ ثمّ يعيد التركيز إلى السهم بعد الرسم): التركيز باقٍ على «أخّر» صفّها');
+        await press(withId('hall-arrange-down', I.h7));
+        t.same([names().at(-1), focused() === withId('hall-arrange-up', I.h7)], ['قاعة 7', true], 'R9 «أخّر» إلى آخر القائمة: التركيز إلى «قدّم» في صفّها');
+      } finally {
+        undo();
+      }
     });
   } finally {
     if (root) root.unmount();

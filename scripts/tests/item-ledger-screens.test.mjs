@@ -3,10 +3,11 @@
 // (dom.mjs) يشغّل StockRoutes الحقيقية (ملفّ المادّة)، وrepo/purchases الحقيقي (parseItemLedger وloadItemLedger) على core بديل يسجّل كلّ نداء ويجيب بعيّنات
 // العقد (fixtures/item-ledger-0041.hand.json، وعيّنات القاعدة الحقيقية item-ledger-0041.json حين تصل من الجزء D).
 // P المحلّل بصرامة والنداء بمعاملاته، وكمية الدفعة بالطنّ؛ T الجدول: الأعمدة، وصفّ رصيد أوّل الشهر، والتسلسل، والمجموع ورصيد آخر الشهر (أو حتى اليوم)؛
-// N ملاحظة كلّ نوع مستند بجملتها وروابطها ورقمه إلى صفحته وملاحظته المكتوبة؛ M الشهر في الرابط بالسهمين و«هذا الشهر» وزرّ الرجوع؛ V «أظهر الملغى»؛
+// N ملاحظة كلّ نوع مستند بجملتها وروابطها ورقمه إلى صفحته وملاحظته المكتوبة؛ M الشهر في الرابط بالسهمين و«هذا الشهر» وزرّ الرجوع؛ V «أظهر كلّ الملغى»؛
 // S المخازن (والأوّل بموجود، ومخزن واحد يُسمّى، وبلا مخازن لا قسم، والمادّة النافدة بمخزن حركاتها)؛ K إعادة قراءة الملفّ تُبقي الدفتر مرسوماً؛
 // E الرفض والفشل والشهر الفارغ وحدّ السطور؛ O الدفتر قبل «المشتريات بأسعارها»؛ I العيّنات كلّها تمرّ بالمحلّل والجدول ومعادلات الرصيد.
 // وهي «حركات المادّة» القديمة (S16 وR-R8 في day-balance) على الدفتر الجديد. كلّ فحص هنا يفشل على 9cf1a4e (لا item_ledger ولا دفتر) إلّا ما وُسم «ضابط».
+// وR مراجعة 0041 (تفشل على b3cf440): R5 شريط الأشهر يلتفّ، وR10 لا سنة صفر، وR11 روابط السطر الملغى أخفت كجمله في كلّ عيّنة.
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -205,11 +206,59 @@ export default async function (t) {
         ['2026-11', null, null, null, null],
         'P الشهر في الرابط «YYYY-MM» وحده، وغيره شهر اليوم',
       );
+      t.same([m.ledgerMonth('0000-01'), m.ledgerMonth('0001-01')], [null, '0001-01'], 'R10 لا سنة صفر في PostgreSQL: «0000-01» شهر اليوم لا رفضٌ من الخادم، و«0001-01» شهر صالح');
       t.same(
         [m.batchText(5_000_000n), m.batchText(12_250_000n), m.batchText(1_000_000n), m.batchText(750_000n), m.batchText(1_000_500n), m.batchText(999_999_000n)],
-        ['5 طن', '12.25 طن', '1 طن', '750 كغم', '1,000.5 كغم', '999.999 طن'],
+        ['5 أطنان', '12.25 طنّ', 'طنّ واحد', '750 كغم', '1,000.5 كغم', '999.999 طنّ'],
         'P كمية الدفعة: من ألف كيلو فأكثر بالطنّ بلا أصفار زائدة، وأقلّ بالكيلو، وكسر الكيلو فوق الطنّ بالكيلو فلا يختفي',
       );
+      // بعد «لإنتاج» مرآة private.batch_text في 0041 حرفاً بحرف (مراجعة 0041): الجدول بحروف مرمّزة فلا يخفي النسخ شدّةً أو تنويناً (طنّ بالشدّة U+0651،
+      // وطنّاً بالألف وتنوين الفتح U+064B، وأطنان بالهمزة U+0623)، ثمّ جدول batch_text في عيّنات القاعدة الحقيقية حين يكون فيها.
+      const TON = '\u{637}\u{646}\u{651}'; // i18n-ok: حروف الطنّ لجدول الفحص
+      const KG = '\u{643}\u{63A}\u{645}'; // i18n-ok: حروف الكيلو لجدول الفحص
+      const FEW = '\u{623}\u{637}\u{646}\u{627}\u{646}'; // i18n-ok: «أطنان» لجدول الفحص
+      const MANY = `${TON}\u{627}\u{64B}`;
+      const BATCH = [
+        ['1000.000', `${TON} \u{648}\u{627}\u{62D}\u{62F}`],
+        ['2000.000', `${TON}\u{64A}\u{646}`],
+        ['3000.000', `3 ${FEW}`],
+        ['10000.000', `10 ${FEW}`],
+        ['11000.000', `11 ${MANY}`],
+        ['20000.000', `20 ${MANY}`],
+        ['99000.000', `99 ${MANY}`],
+        ['100000.000', `100 ${TON}`],
+        ['101000.000', `101 ${TON}`],
+        ['102000.000', `102 ${TON}`],
+        ['103000.000', `103 ${FEW}`],
+        ['111000.000', `111 ${MANY}`],
+        ['1250000.000', `1,250 ${MANY}`],
+        ['2500.000', `2.5 ${TON}`],
+        ['12250.000', `12.25 ${TON}`],
+        ['1234567.000', `1,234.567 ${TON}`],
+        ['1000.500', `1,000.5 ${KG}`],
+        ['750.000', `750 ${KG}`],
+        ['999.000', `999 ${KG}`],
+        ['0.250', `0.25 ${KG}`],
+        ['0.000', `0 ${KG}`],
+        [null, '\u{2014}'],
+      ];
+      /** «1000.500» (كمية الخادم بثلاث مراتب) بالآلاف. */
+      const milliOf = (text) => {
+        const [whole, fraction = ''] = text.split('.');
+        return BigInt(whole) * 1000n + BigInt(`${fraction}000`.slice(0, 3));
+      };
+      const texts = (pairs) => pairs.map(([kg]) => safe(() => m.batchText(kg === null ? null : milliOf(kg))));
+      t.same(
+        texts(BATCH),
+        BATCH.map(([, words]) => words),
+        'P الطنّ بصيغة العدد كـprivate.batch_text: «طنّ واحد» و«طنّين» بلا رقم، و«3 أطنان» و«103 أطنان»، و«11 طنّاً» و«1,250 طنّاً»، و«100 طنّ» و«101 طنّ» و«102 طنّ»، والكسر «2.5 طنّ» و«1,234.567 طنّ»؛ وتحت الطنّ وكسر الكيلو بالكيلو («0 كغم» و«1,000.5 كغم»)، وبلا كمية «—»',
+      );
+      // جدول القاعدة نفسه (عيّنات 0041 بعد batch_text): كلّ زوج فيه كما يكتبه المنسّق.
+      if (Array.isArray(REAL.batch_text)) {
+        t.same(texts(REAL.batch_text), REAL.batch_text.map(([, words]) => words), `P batch_text في عيّنات القاعدة الحقيقية (${REAL.batch_text.length} زوجاً): المنسّق يكتب كلّ كمية كما تكتبها القاعدة`);
+      } else {
+        t.ok(true, 'P ضابط: عيّنات القاعدة الحقيقية بلا جدول batch_text بعد (يُقارن حين تصل)');
+      }
       t.same([m.shiftLedgerMonth('2026-01', -1), m.shiftLedgerMonth('2026-12', 1), m.shiftLedgerMonth('2026-11', -13), m.ledgerMonthLabel('2026-11-01'), m.ledgerMonthLabel('2027-01')], ['2025-12', '2027-01', '2025-10', 'تشرين الثاني 2026', 'كانون الثاني 2027'], 'P الشهر السابق والتالي عبر السنة، واسمه كما يُكتب في العراق');
       t.same([m.firstMovesStore([{ warehouseId: 'a', qty: 0n }, { warehouseId: 'b', qty: 5n }]), m.firstMovesStore([{ warehouseId: 'a', qty: 0n }]), m.firstMovesStore([])], ['b', 'a', null], 'P المخزن الأوّل: أوّل مخزن فيه شيء، وإلّا الأوّل');
       const calls = [];
@@ -327,7 +376,7 @@ export default async function (t) {
       const doc = (index) => corn.rows[index].doc_id;
       const expect = [
         ['PU-2026-0016', 'شراء من «مكتب الحاج علي»', [['ledger-party', 'مكتب الحاج علي', `/accounts/parties/${I.supplier}`], ['ledger-doc', 'PU-2026-0016', `/inventory/receipts/${doc(0)}`]]],
-        ['PD-2026-0020', 'استهلاك في خلطة «جرش بياض احمر» لإنتاج 5 طن', [['ledger-recipe', 'جرش بياض احمر', `/mill/batch/${doc(1)}`], ['ledger-doc', 'PD-2026-0020', `/mill/batch/${doc(1)}`]]],
+        ['PD-2026-0020', 'استهلاك في خلطة «جرش بياض احمر» لإنتاج 5 أطنان', [['ledger-recipe', 'جرش بياض احمر', `/mill/batch/${doc(1)}`], ['ledger-doc', 'PD-2026-0020', `/mill/batch/${doc(1)}`]]],
         ['PD-2026-0021', 'استهلاك في خلطة «م/1» لإنتاج 750 كغم', [['ledger-recipe', 'م/1', `/mill/batch/${doc(2)}`], ['ledger-doc', 'PD-2026-0021', `/mill/batch/${doc(2)}`]]],
         ['TR-2026-0004', 'نقل إلى «مخزن الحقل»', [['ledger-store', 'مخزن الحقل', `/inventory/store/${I.field_store}`], ['ledger-doc', 'TR-2026-0004', `/inventory/transfers/${doc(3)}`]]],
         ['TR-2026-0005', 'نقل من «مخزن الحقل»', [['ledger-store', 'مخزن الحقل', `/inventory/store/${I.field_store}`], ['ledger-doc', 'TR-2026-0005', `/inventory/transfers/${doc(4)}`]]],
@@ -337,7 +386,7 @@ export default async function (t) {
         ['SU-2026-0007', 'صرف: تجارب', [['ledger-doc', 'SU-2026-0007', `/inventory/uses/${doc(8)}`]]],
         ['CT-2026-0002', 'جرد', [['ledger-doc', 'CT-2026-0002', `/inventory/counts/${doc(9)}`]]],
         ['RT-2026-0001', 'مرتجع إلى «مكتب الحاج علي»', [['ledger-party', 'مكتب الحاج علي', `/accounts/parties/${I.supplier}`], ['ledger-doc', 'RT-2026-0001', `/inventory/supplier-returns/${doc(10)}`]]],
-        ['PD-2026-0030', 'استهلاك في خلطة «جرش بياض احمر» لإنتاج 10 طن', [['ledger-recipe', 'جرش بياض احمر', `/mill/batch/${doc(11)}`], ['ledger-doc', 'PD-2026-0030', `/mill/batch/${doc(11)}`]]],
+        ['PD-2026-0030', 'استهلاك في خلطة «جرش بياض احمر» لإنتاج 10 أطنان', [['ledger-recipe', 'جرش بياض احمر', `/mill/batch/${doc(11)}`], ['ledger-doc', 'PD-2026-0030', `/mill/batch/${doc(11)}`]]],
       ];
       t.same(expect.map(([no]) => [phrase(rowWith(no)), links(rowWith(no))]), expect.map(([, words, hrefs]) => [words, hrefs]), 'N جملة كلّ نوع وكلّ جزء فيها رابط: المورّد والزبون إلى كشفه، والخلطة إلى دفعتها، والمخزن الآخر إلى صفحته، والمادّة الأخرى إلى ملفّها؛ ورقم المستند إلى صفحته');
       t.same(
@@ -378,6 +427,7 @@ export default async function (t) {
       t.same([where, named(log, 'item_ledger').at(-1)?.p_month, byAction('ledger-month')[0]?.textContent], [`${FILE_URL}?month=2026-11`, '2026-11-01', 'تشرين الثاني 2026'], 'M «الشهر السابق»: الشهر في الرابط (?month=2026-11) ويُقرأ دفتره');
       await click(byAction('ledger-prev')[0]);
       t.same([where, named(log, 'item_ledger').at(-1)?.p_month, byAction('ledger-this-month').length], [`${FILE_URL}?month=2026-10`, '2026-10-01', 1], 'M ثمّ تشرين الأوّل، و«هذا الشهر» يظهر');
+      t.ok((byAction('ledger-months')[0]?.getAttribute('class') ?? '').split(' ').includes('flex-wrap'), 'R5 شريط الأشهر يلتفّ (flex-wrap): «هذا الشهر» في شهر مضى كان يعرّض الصفحة أفقيّاً على الهاتف');
       // زرّ الرجوع: من مستند في الدفتر ثمّ رجوع، فالشهر من الرابط نفسه.
       await click(byAction('ledger-doc', rowWith('PU-2026-0009') ?? body())[0]);
       t.eq(where, `/inventory/receipts/${HAND.corn_plain.rows[0].doc_id}`, 'M رقم المستند يفتح صفحته');
@@ -401,12 +451,14 @@ export default async function (t) {
       t.eq(new URLSearchParams(where.split('?')[1]).get('back'), '/inventory?view=day', 'M تغيير الشهر يُبقي طريق الرجوع (?back=) في الرابط');
     });
 
-    // ── V: «أظهر الملغى» ───────────────────────────────────────────────────────────────────────────────────────────
+    // ── V: «أظهر كلّ الملغى» ───────────────────────────────────────────────────────────────────────────────────────
     await step('V', async () => {
       const log = fresh(RPCS());
       await mount(`${FILE_URL}?month=2026-10`);
       const box = byAction('ledger-voided')[0];
-      t.same([box?.getAttribute('type'), box?.checked ?? false, bodyRows().length, byAction('ledger-voided-tag').length], ['checkbox', false, 3, 0], 'V «أظهر الملغى» مربّع اختيار، والملغى غائب «كأنه لم يكن» (رصيد أوّل الشهر وسطران)');
+      t.same([box?.getAttribute('type'), box?.checked ?? false, bodyRows().length, byAction('ledger-voided-tag').length], ['checkbox', false, 3, 0], 'V «أظهر كلّ الملغى» مربّع اختيار، والملغى في يومه غائب «كأنه لم يكن» (رصيد أوّل الشهر وسطران)');
+      // اسمه «أظهر كلّ الملغى» (رسالة المنسّق 2026-12-03): الملغى في يوم لاحق يظهر بلا طلب، والمربّع يزيد الملغى في يومه.
+      t.same([box?.parentNode?.textContent ?? null, text().includes('أظهر الملغى')], ['أظهر كلّ الملغى', false], 'V اسم المربّع «أظهر كلّ الملغى» لا «أظهر الملغى»');
       box.checked = true;
       fire(box, 'click');
       await settle();
@@ -550,6 +602,9 @@ export default async function (t) {
       [],
       'I المعادلات: الرصيد بعد كلّ سطر = ما قبله + الوارد − الصادر، وأوّل الشهر + الوارد − الصادر = آخره',
     );
+    // R11: روابط السطر الملغى (المستند والجهة والخلطة والقاعة والمخزن والمادّة) أخفت كجمله، لا بلون العلامة؛ في كلّ عيّنة فيها ملغى.
+    let voidedRows = 0;
+    let dimLinks = 0;
     for (const [index, sample] of samples.entries()) {
       await step(`I ${index}`, async () => {
         const file = { ...fileOf(), item: { ...fileOf().item, id: sample.item.id, name: sample.item.name, base_unit: sample.item.base_unit }, stores: [store(sample.warehouse.id, sample.warehouse.name, sample.closing)] };
@@ -557,8 +612,18 @@ export default async function (t) {
         await mount(`/inventory/items/${sample.item.id}?month=${sample.month.slice(0, 7)}${sample.voided ? '&voided=1' : ''}`);
         const notes = bodyRows().slice(1).map((tr) => byAction('ledger-note', tr)[0]?.textContent ?? '');
         t.same([bodyRows().length, notes.filter((note) => note.trim() === '').length, footCells()?.[0] ?? null], [sample.rows.length + 1, 0, 'المجموع'], `I عيّنة «${sample.item.name}» ${sample.month}: صفّ لكلّ سطر بعد رصيد أوّل الشهر، وملاحظة لكلّ سطر، والمجموع`);
+        const voided = bodyRows().filter((tr) => byAction('ledger-voided-tag', tr).length > 0);
+        const anchors = voided.flatMap((tr) => descendants(tr).filter((n) => n.localName === 'a'));
+        voidedRows += voided.length;
+        dimLinks += anchors.filter((n) => (n.getAttribute('class') ?? '').includes('text-ink-subtle')).length;
+        t.same(
+          anchors.filter((n) => (n.getAttribute('class') ?? '').includes('text-brand-700')).map((n) => n.textContent),
+          [],
+          `R11 عيّنة «${sample.item.name}» ${sample.month}: لا رابط بلون العلامة في سطر ملغى (${voided.length} سطراً ملغى)`,
+        );
       });
     }
+    t.ok(voidedRows > 0 && dimLinks > 0, `R11 ضابط: في العيّنات سطور ملغاة بروابط أخفت (${voidedRows} سطراً و${dimLinks} رابطاً)`);
   } finally {
     if (root && m) m.flushSync(() => root.unmount());
     restore();
