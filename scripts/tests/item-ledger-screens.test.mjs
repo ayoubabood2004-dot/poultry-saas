@@ -16,8 +16,10 @@ import { descendants, fire, installDom, settle } from './dom.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = path.join(ROOT, 'scripts', 'tests', 'fixtures');
 const HAND = JSON.parse(readFileSync(path.join(FIXTURES, 'item-ledger-0041.hand.json'), 'utf8'));
+// عيّنات القاعدة الحقيقية (supabase/tests/hall-order-ledger.test.mjs بـHALL_ORDER_SAMPLES_OUT=1) إلزامية بعد التكامل: ملفّ غائب يُفشل الفحص.
 const REAL_PATH = path.join(FIXTURES, 'item-ledger-0041.json');
-const REAL = existsSync(REAL_PATH) ? JSON.parse(readFileSync(REAL_PATH, 'utf8')) : null;
+if (!existsSync(REAL_PATH)) throw new Error(`عيّنات القاعدة الحقيقية غائبة: ${REAL_PATH}`); // i18n-ok: رسالة فحص للمطوّر
+const REAL = JSON.parse(readFileSync(REAL_PATH, 'utf8'));
 const real = (name) => JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', `${name}.ts`));
 const routed = (file, names) => `export * from ${real(file)}; ${names.map((n) => `export const ${n} = (...a) => globalThis.__il.call('${n}', a);`).join(' ')}`;
 const STUBS = {

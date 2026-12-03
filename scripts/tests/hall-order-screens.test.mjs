@@ -18,9 +18,11 @@ import { descendants, fire, installDom, settle } from './dom.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = path.join(ROOT, 'scripts', 'tests', 'fixtures');
 const HAND = JSON.parse(readFileSync(path.join(FIXTURES, 'hall-order-0041.hand.json'), 'utf8'));
-// عيّنات القاعدة الحقيقية (الجزء D: supabase/tests/hall-order-ledger.test.mjs) حين تصل؛ والفحص يقرأ أشكالها أينما كانت في الملف.
+// عيّنات القاعدة الحقيقية (supabase/tests/hall-order-ledger.test.mjs بـHALL_ORDER_SAMPLES_OUT=1)، والفحص يقرأ أشكالها أينما كانت في الملف. وهي إلزامية
+// بعد التكامل: ملفّ غائب يُفشل الفحص لا يتخطّاه بصمت (كعيّنات 0039).
 const REAL_PATH = path.join(FIXTURES, 'hall-order-0041.json');
-const REAL = existsSync(REAL_PATH) ? JSON.parse(readFileSync(REAL_PATH, 'utf8')) : null;
+if (!existsSync(REAL_PATH)) throw new Error(`عيّنات القاعدة الحقيقية غائبة: ${REAL_PATH}`); // i18n-ok: رسالة فحص للمطوّر
+const REAL = JSON.parse(readFileSync(REAL_PATH, 'utf8'));
 const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
 const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks.ts'));
 const REAL_HALLS = JSON.stringify(path.join(ROOT, 'src', 'pages', 'halls', 'HallsRoutes.tsx'));
