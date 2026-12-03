@@ -735,6 +735,41 @@ export default async function (t) {
       t.same([everything, selected(), cursorAt()], [46 * 7, ['18:2'], '18:2'], 'G10 Ctrl+A الكلّ، وEsc يطويه إلى الخانة النشطة');
     });
 
+    // ── G10p: الجدول جزءٌ من الصفحة (data-page من DataTable، 2026-12-03: يسع مكانه 900 من 1000): صفحة PageUp/PageDown نافذة المتصفّح (600 ÷ 40 − 4 = 11
+    // صفّاً) لا الإطار ─────────────────────────────────────────────────────────────────────────────────────────────
+    await step('G10p', async () => {
+      const rect = Element.prototype.getBoundingClientRect;
+      const saved = {
+        observer: Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver'),
+        style: globalThis.window.getComputedStyle,
+        inner: Object.getOwnPropertyDescriptor(globalThis.window, 'innerHeight'),
+      };
+      try {
+        Object.defineProperty(globalThis, 'ResizeObserver', { value: class { observe() {} disconnect() {} }, configurable: true, writable: true });
+        globalThis.window.getComputedStyle = () => ({ borderLeftWidth: '1px', borderRightWidth: '1px', overflowX: 'visible', overflowY: 'visible' });
+        Element.prototype.getBoundingClientRect = function pageRect() {
+          return { ...rect.call(this), width: this.localName === 'table' ? 900 : 1000 };
+        };
+        Object.defineProperty(globalThis.window, 'innerHeight', { value: 600, configurable: true, writable: true });
+        await open();
+        await pencil();
+        const frame = all().find((n) => n.localName === 'table' && (n.parentNode?.getAttribute?.('class') ?? '').includes('overflow-auto'))?.parentNode ?? null;
+        const paged = [];
+        for (const k of ['End', 'PageDown', 'PageUp', 'PageUp']) {
+          await press(k);
+          paged.push(cursorAt());
+        }
+        t.same([frame?.getAttribute('data-page') ?? null, paged], ['', ['20:6', '31:6', '20:6', '9:6']], 'G10p الجدول جزءٌ من الصفحة: PageUp/PageDown بشاشة المتصفّح (11 صفّاً من 600) لا بالإطار');
+      } finally {
+        Element.prototype.getBoundingClientRect = rect;
+        if (saved.observer) Object.defineProperty(globalThis, 'ResizeObserver', saved.observer);
+        else delete globalThis.ResizeObserver;
+        globalThis.window.getComputedStyle = saved.style;
+        if (saved.inner) Object.defineProperty(globalThis.window, 'innerHeight', saved.inner);
+        else delete globalThis.window.innerHeight;
+      }
+    });
+
     // ── G11: النسخ ─────────────────────────────────────────────────────────────────────────────────────────────────
     await step('G11', async () => {
       await open();

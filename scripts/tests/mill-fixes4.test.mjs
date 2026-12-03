@@ -38,6 +38,7 @@ const stubs = {
 };
 
 const OPTIONS = {
+  loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
   bundle: true,
   write: false,
   format: 'esm',

@@ -5,9 +5,10 @@
 // O الجدول الرسميّ: شريط العنوان (caption أو title) خارج إطار التمرير عنواناً لقارئ الشاشة بمستواه (titleLevel، مراجعة 0036 R3)، والإطار overflow-auto
 //   بحدّه، والجدول ofc-grid بحجمه، والرأس يلتفّ بلا أصناف العاديّ،
 //   والنصّ ofc-text يلتفّ والبيان ofc-wrap والرقم سطر واحد، والمجاميع بلا أصناف العاديّ، ولا truncate، والثابت والنبرة كما هما.
-// C official.css: الرموز بالسمتين وكلّ نصّ على خلفية ملوّنة ≥ 4.5:1، والطباعة بالألوان، والجدول كلّه على الورق برأس يتكرّر، والصفحة العريضة، وكلّ اسم ofc-
-//   مستعمل له قاعدة ولا يولّد له Tailwind شيئاً، ولا @tailwind ولا @apply (CSS الإقلاع لا يكبر).
-// W الصفحة العريضة: useWidePage يزيد عدّاد lib/wide ما دامت مركّبة، والقشرة الحقيقية تضع data-wide على <main> ثمّ تشيله.
+// C official.css: الرموز بالسمتين وكلّ نصّ على خلفية ملوّنة ≥ 4.5:1، والطباعة بالألوان، والجدول كلّه على الورق برأس يتكرّر، وكلّ اسم ofc-
+//   مستعمل له قاعدة ولا يولّد له Tailwind شيئاً، ولا @tailwind ولا @apply (CSS الإقلاع لا يكبر)؛ وdatatable.css: الجدول جزءٌ من الصفحة (data-page).
+// W كلّ صفحة بعرض الشاشة (كلمة المالك 2026-12-03: «خلي عرض الشاشات يكون على كل حجم الشاشة بحيث ما يخلي فراغات او مساطرة نضطر نحركها»): <main>
+//   والشريط العلويّ في القشرة الحقيقية بلا حدّ عرض، والجدول الذي تسعه الصفحة جزءٌ منها (data-page) بلا مسطرة، والذي لا تسعه في إطاره كما كان.
 // G من يستعمل variant="official" يحمل official.css: OfficialReport في حزمة القاعات، أو dayReport.css (@import) في حزمة المخزون، والقطع المشتركة بلا أنماط.
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
@@ -15,7 +16,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generatedClasses } from '../guards/ui-guard.mjs';
-import { descendants, installDom, settle } from './dom.mjs';
+import { descendants, Element, installDom, settle } from './dom.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PLAIN_FIXTURE = path.join(ROOT, 'scripts', 'tests', 'fixtures', 'datatable-plain.json');
@@ -286,10 +287,61 @@ export default async function (t) {
       [[true, true, true, true, true, true], true, true, true, true, true, true, true],
       'C2 تُطبع بألوانها، والجدول كلّه على الورق (بلا حدّ ارتفاع ولا تمرير) برأسٍ يتكرّر في كلّ صفحة ومجاميع مرّة، والصفّ والشريط لا ينفصلان، والصورة كذلك؛ و@page في أسلوب الصفحة لا هنا',
     );
+    // C3 الصفحة بعرض الشاشة (2026-12-03): لا «صفحة عريضة» بعد (كلّ صفحة كذلك)، والجدول الذي تسعه الصفحة جزءٌ منها بقواعد datatable.css الكسولة مع
+    // حزمة الجدول: على الشاشة وحدها يُشال حدّ إطاره ولا يُمرَّر هو (clip لا يصنع إطار تمرير)، ورأسه ثابتٌ تحت الشريط العلويّ (h-14 = 3.5rem وحدّه 1px
+    // وحاشية أعلى الشاشة)، والخانة المنتقلة إليها لا تختبئ تحتهما، وفي الصورة (data-capture) بلا شريط علويّ؛ والورق بقواعده كما كان.
+    const pageCss = readFileSync(path.join(ROOT, 'src', 'components', 'ui', 'datatable.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+    const screenBlock = pageCss.split('@media screen {')[1] ?? '';
     t.same(
-      [/main\[data-wide\]\s*\{\s*max-width: 100rem;/u.test(css), /header:has\(\+ main\[data-wide\]\) > div\s*\{\s*max-width: 100rem;/u.test(css), /main\[data-wide\],[^{]*\{\s*max-width: none;/u.test(printBlock)],
-      [true, true, true],
-      'C3 الصفحة العريضة: <main data-wide> حتى 100rem (أعرض من max-w-6xl = 72rem) والشريط العلويّ معها، وعلى الورق بلا حدّ',
+      [
+        /data-wide|100rem/u.test(css),
+        sourceFiles(path.join(ROOT, 'src')).filter((file) => /wideStore|useWidePage|data-wide/u.test(readFileSync(file, 'utf8'))).map((file) => path.relative(ROOT, file)),
+        /:root\s*\{\s*--dt-top: calc\(3\.5rem \+ 1px \+ env\(safe-area-inset-top, 0px\)\);\s*\}/u.test(pageCss),
+        /^\s*div\[data-page\]\s*\{\s*max-height: none;\s*overflow: clip;\s*\}/mu.test(screenBlock),
+        /\[data-page\] > table > thead > tr > th\s*\{\s*top: var\(--dt-top\);\s*\}/u.test(screenBlock),
+        /\[data-page\] > table > tbody > tr > td\s*\{\s*scroll-margin-top: calc\(var\(--dt-top\) \+ 3\.5rem\);\s*\}/u.test(screenBlock),
+        /\[data-capture\] \[data-page\] > table > thead > tr > th\s*\{\s*top: 0;\s*\}/u.test(screenBlock),
+        // والنسخة بعرض الصورة لا تُقصّ (أخصّ من div[data-page]): ورقة الفاتورة 560 قد تضيق عن جدولٍ وسعته الشاشة.
+        /\[data-capture\] div\[data-page\]\s*\{\s*overflow: visible;\s*\}/u.test(screenBlock),
+        // كلّ قاعدة data-page داخل @media screen (لا شيء منها على الورق).
+        pageCss.split('@media screen {')[0].includes('data-page'),
+        /@media print|@tailwind|@apply/u.test(pageCss),
+      ],
+      [false, [], true, true, true, true, true, true, false, false],
+      'C3 لا «صفحة عريضة» (لا data-wide ولا 100rem ولا wideStore في الشفرة)، والجدول جزءٌ من الصفحة على الشاشة وحدها: data-page بلا حدّ ولا تمرير، ورأسه تحت الشريط العلويّ، والخانة لا تختبئ، وفي الصورة أعلاها ولا تُقصّ',
+    );
+    // C3s شريطٌ ثابت أعلى الصفحة غير الشريط العلويّ يغطّي رأس جدولٍ هو جزءٌ من الصفحة (مقيس في Chromium 2026-12-03: رأس جدول الفواتير اختبأ تحت
+    // «المبيعات» و«بيع جديد»). كلّ شريط كذلك معدودٌ هنا بحكمه: صفحة قائمة المبيعات تزيد ارتفاعه الثابت على --dt-top، وأدوات شاشة البيع لا جدول تحتها
+    // إلّا في ورقة تُمرَّر هي (sellKit Sheet: overflow-y: auto، فالجدول في إطاره). شريطٌ جديد يُعدّ هنا بعد أن يُقاس.
+    const stickyTops = [
+      ...new Set(
+        sourceFiles(path.join(ROOT, 'src'))
+          .filter((file) => file.endsWith('.css'))
+          .flatMap((file) =>
+            [...readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+              .filter(([, , body]) => /position: sticky/u.test(body) && /(^|[\s;])top:/u.test(body))
+              .map(([, selector]) => `${path.relative(ROOT, file)} ${selector.trim()}`),
+          ),
+      ),
+    ].sort();
+    // وبأصناف Tailwind في الشفرة (sticky مع top-): الشريط العلويّ وحده.
+    const stickyClasses = sourceFiles(path.join(ROOT, 'src'))
+      .filter((file) => file.endsWith('.tsx'))
+      .filter((file) => [...readFileSync(file, 'utf8').matchAll(/className="([^"]*)"/gu)].some(([, value]) => value.split(/\s+/u).includes('sticky') && value.split(/\s+/u).some((cls) => /(^|:)top-/u.test(cls))))
+      .map((file) => path.relative(ROOT, file));
+    const salesCss = readFileSync(path.join(ROOT, 'src', 'pages', 'sales', 'doc.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+    const salesHead = /\.sale-list-head\s*\{([^}]*)\}/u.exec(salesCss)?.[1] ?? '';
+    t.same(
+      [
+        stickyTops,
+        stickyClasses,
+        /\.sale-list-page\s*\{\s*--sale-head: 4rem;\s*--dt-top: calc\(3\.5rem \+ 1px \+ env\(safe-area-inset-top, 0px\) \+ var\(--sale-head\)\);\s*\}/u.test(salesCss),
+        /top: calc\(3\.5rem \+ 1px \+ env\(safe-area-inset-top\)\);/u.test(salesHead) && /height: var\(--sale-head\);/u.test(salesHead),
+        /\.sale-list-title\s*\{[^}]*white-space: nowrap;/u.test(salesCss),
+        /className="sale-ui sale-list-page /u.test(readFileSync(path.join(ROOT, 'src', 'pages', 'sales', 'SalesPage.tsx'), 'utf8')),
+      ],
+      [[path.join('src', 'pages', 'sales', 'doc.css') + ' .sale-list-head', path.join('src', 'pages', 'sales', 'sell.css') + ' .sl-tools'], [path.join('src', 'components', 'shell', 'TopBar.tsx')], true, true, true, true],
+      'C3s كلّ شريط ثابت أعلى الصفحة معدود، ورأس جدول قائمة المبيعات يثبت تحت عنوانها الثابت (ارتفاعه ثابت والعنوان سطرٌ واحد) لا وراءه',
     );
     t.ok(!/@tailwind|@apply|theme\(/u.test(css), 'C4 لا @tailwind ولا @apply ولا theme(): الملفّ لا يولّد أصناف Tailwind');
     // ما أمسكته صور Chromium (عرض 1280 و390): التاريخ انكسر «13/11/202» ثمّ «6» بـoverflow-wrap: anywhere؛ وورقة القاعة بعرض 360 خرجت 22 نقطة عن
@@ -327,7 +379,8 @@ export default async function (t) {
     // الشفرة بلا تعليقاتها: التعليق يذكر variant="official" ولا يستعمله.
     const code = (text) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
     const users = files.filter(([file, text]) => /\.tsx$/u.test(file) && /variant="official"/u.test(code(text))).map(([file]) => file);
-    const carriers = files.filter(([, text]) => /from '(?:\.\.\/)+components\/ui\/OfficialReport'|from '\.\/OfficialReport'/u.test(text)).map(([file]) => file);
+    // والاستيراد للأثر وحده (import '…/OfficialReport';) حاملٌ أيضاً: ورقة القاعة لا تستعمل قطعة منه، وأنماطه تلزمها (كانت تأتي مع useWidePage حتى 2026-12-03).
+    const carriers = files.filter(([, text]) => /from '(?:\.\.\/)+components\/ui\/OfficialReport'|from '\.\/OfficialReport'|^import '(?:\.\.\/)+components\/ui\/OfficialReport';$/mu.test(text)).map(([file]) => file);
     // حامل حزمة المخزون («الرصيد اليوميّ»، رسالة الزبون 2026-11-26): القطع بلا أنماط (officialParts) وملفّ CSS يدمج official.css (@import) فيخرج في
     // StockRoutes-*.css؛ لو استوردت حزمتا القاعات والمخزون official.css نفسه لخرج في حزمة مشتركة باسمٍ يحفظه التثبيت المسبق (قيس: weighTickets-*.css).
     const cssCarriers = files.filter(([file, text]) => /\.css$/u.test(file) && /@import '(?:\.\.\/)+components\/ui\/official\.css';/u.test(text)).map(([file]) => file);
@@ -359,7 +412,7 @@ export default async function (t) {
     );
   }
 
-  // ── W: الصفحة العريضة بالقشرة الحقيقية ─────────────────────────────────────────────────────────────────────────────
+  // ── W: كلّ صفحة بعرض الشاشة، والجدول جزءٌ من الصفحة ────────────────────────────────────────────────────────────────
   const restore = installDom();
   try {
     const STUBS = {
@@ -372,8 +425,9 @@ export default async function (t) {
         "export { flushSync } from 'react-dom';",
         "export { MemoryRouter } from 'react-router-dom';",
         "export { Shell } from './src/components/shell/Shell.tsx';",
-        "export { useWidePage, infoColumns } from './src/components/ui/OfficialReport.tsx';",
-        "export { wideStore } from './src/lib/wide.ts';",
+        "export { PageHeader } from './src/components/PageHeader.tsx';",
+        "export { infoColumns } from './src/components/ui/OfficialReport.tsx';",
+        "export { DataTable } from './src/components/ui/DataTable.tsx';",
       ].join('\n'),
       [
         {
@@ -393,38 +447,164 @@ export default async function (t) {
         workspace: { userId: 'u-of', orgId: 'org-of', orgName: 'مزرعة', memberId: 'm-of', displayName: 'علي', phone: null, role: 'owner', scopes: [], divisions: ['broiler', 'layer'], canSeeCost: true, canSeeAccounts: true, canSeeSales: true, invites: [], subscription: 'active', confirmedAt: 1 },
       },
     };
-    function Wide() {
-      w.useWidePage();
-      return w.h('p', null, 'تقرير عريض');
+    const words = (node) => (node?.getAttribute('class') ?? '').split(' ').filter(Boolean);
+    const narrows = (node) => words(node).filter((cls) => /^max-w-|^mx-auto$/u.test(cls));
+    {
+      const container = globalThis.document.createElement('div');
+      globalThis.document.body.appendChild(container);
+      const root = w.createRoot(container);
+      w.flushSync(() => root.render(w.h(w.MemoryRouter, null, w.h(w.Shell, null, w.h('p', null, 'صفحة')))));
+      await settle(20);
+      const nodes = descendants(globalThis.document.body);
+      const main = nodes.find((node) => node.localName === 'main') ?? null;
+      const bar = nodes.find((node) => node.localName === 'header')?.children[0] ?? null;
+      t.same(
+        [main !== null, narrows(main), words(main).includes('w-full'), bar !== null, narrows(bar), nodes.filter((node) => node.getAttribute?.('data-wide') !== null && node.getAttribute?.('data-wide') !== undefined).length],
+        [true, [], true, true, [], 0],
+        'W1 القشرة الحقيقية: <main> بعرض الشاشة كلّه (w-full بلا max-w ولا mx-auto؛ كان max-w-6xl = 1152 فبقيت 512 نقطة فارغة بعرض 1920) والشريط العلويّ معه، ولا data-wide',
+      );
+      w.flushSync(() => root.unmount());
+      container.parentNode?.removeChild(container);
     }
-    const container = globalThis.document.createElement('div');
-    globalThis.document.body.appendChild(container);
-    const root = w.createRoot(container);
-    const show = (wide, twice = false) =>
-      w.flushSync(() => root.render(w.h(w.MemoryRouter, null, w.h(w.Shell, null, wide ? w.h(Wide) : w.h('p', null, 'صفحة عادية'), twice ? w.h(Wide) : null))));
-    const main = () => descendants(globalThis.document.body).find((node) => node.localName === 'main');
-    const state = () => [w.wideStore.get(), main()?.getAttribute('data-wide') ?? null, (main()?.getAttribute('class') ?? '').includes('max-w-6xl')];
-    show(false);
-    await settle(20);
-    const plain = state();
-    show(true);
-    await settle(20);
-    const wide = state();
-    show(true, true);
-    await settle(20);
-    const both = state();
-    show(true);
-    await settle(20);
-    const one = state();
-    show(false);
-    await settle(20);
-    const back = state();
-    w.flushSync(() => root.unmount());
-    t.same(
-      [plain, wide, both, one, back],
-      [[0, null, true], [1, '', true], [2, '', true], [1, '', true], [0, null, true]],
-      'W1 الصفحة العريضة تزيد العدّاد ما دامت مركّبة، والقشرة تضع data-wide على <main> وتشيله بعد إزالتها (وصفحتان معاً عدّاد اثنان)؛ وmax-w-6xl باقٍ للباقي',
-    );
+    // W3 رأس الصفحة المشترك (PageHeader): أزرار كشف الجهة لم تنكمش (shrink-0) فخرجت بعرض 768 عن الشاشة 32 نقطة وصارت للصفحة كلّها مسطرة (مقيس في
+    // Chromium 2026-12-03، والعنوان كلمةٌ في كلّ سطر). الآن: السطر يلتفّ، والعنوان أساسه صفر ويملأ ما بقي وأقلّه 12rem، والأزرار تنكمش وتلتفّ. والقياس في
+    // المتصفّح: 66 صورة من 68 كما كانت نقطةً بنقطة (والاثنتان كشف الجهة والحقل بعرض 768: الأزرار تحت العنوان)، ولا مسطرة للصفحة من 640 إلى 1024.
+    {
+      const container = globalThis.document.createElement('div');
+      globalThis.document.body.appendChild(container);
+      const root = w.createRoot(container);
+      w.flushSync(() => root.render(w.h(w.PageHeader, { title: 'مورّد الذرة', subtitle: 'كشف', actions: w.h('button', null, 'قبضنا') })));
+      await settle(5);
+      const header = descendants(container).find((node) => node.localName === 'header') ?? null;
+      const [title, actions] = header ? header.children : [];
+      t.same(
+        [
+          ['flex', 'flex-col', 'flex-wrap', 'sm:flex-row'].filter((cls) => !words(header).includes(cls)),
+          ['flex-1', 'min-w-48'].filter((cls) => !words(title).includes(cls)),
+          words(title).filter((cls) => /^(min-w-0|shrink-0|basis-)/u.test(cls)),
+          ['flex', 'flex-wrap', 'min-w-0'].filter((cls) => !words(actions).includes(cls)),
+          words(actions).filter((cls) => /^shrink-0$/u.test(cls)),
+        ],
+        [[], [], [], [], []],
+        'W3 رأس الصفحة يلتفّ ولا يخرج عن الشاشة: العنوان أساسه صفر ويملأ ما بقي وأقلّه 12rem، والأزرار تنكمش وتلتفّ (لا shrink-0)',
+      );
+      w.flushSync(() => root.unmount());
+      container.parentNode?.removeChild(container);
+    }
+
+    // W2 الجدول جزءٌ من الصفحة (DataTable: pageFrame). المتصفّح يقيس، فهنا مقاساتٌ مزيّفة: الإطار بعرض sizes.box وحدّاه 1 و1 (فالمتاح box − 2)،
+    // والجدول بعرض sizes.table، وسلفٌ data-scroller «يُمرَّر» (overflow: auto كالنافذة)؛ وResizeObserver مزيّف يُستدعى باليد كما يستدعيه المتصفّح.
+    const sizes = { box: 1000, table: 900 };
+    const observers = [];
+    class FakeObserver {
+      constructor(callback) {
+        this.callback = callback;
+        this.targets = [];
+        this.live = true;
+        observers.push(this);
+      }
+      observe(target) {
+        this.targets.push(target);
+      }
+      disconnect() {
+        this.live = false;
+      }
+    }
+    const saved = {
+      observer: Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver'),
+      style: globalThis.window.getComputedStyle,
+      rect: Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect'),
+    };
+    const known = (node) => ({
+      borderLeftWidth: '1px',
+      borderRightWidth: '1px',
+      overflowX: node.getAttribute?.('data-scroller') === null ? 'visible' : 'auto',
+      overflowY: node.getAttribute?.('data-scroller') === null ? 'visible' : 'auto',
+    });
+    try {
+      Element.prototype.getBoundingClientRect = function rect() {
+        return { width: this.localName === 'table' ? sizes.table : sizes.box, height: 0, top: 0, bottom: 0 };
+      };
+      globalThis.window.getComputedStyle = known;
+      const table = (variant) =>
+        w.h(w.DataTable, { caption: 'جدول', variant, columns: [{ key: 'a', header: 'أ', cell: (row) => row.a }], rows: [{ a: 'س' }], rowKey: (row) => row.a, empty: 'لا شيء' });
+      const mountTable = (element) => {
+        const container = globalThis.document.createElement('div');
+        globalThis.document.body.appendChild(container);
+        const root = w.createRoot(container);
+        w.flushSync(() => root.render(element));
+        const box = descendants(container).find((node) => node.localName === 'table')?.parentNode ?? null;
+        return {
+          box,
+          page: () => box?.getAttribute('data-page') ?? null,
+          unmount: () => {
+            w.flushSync(() => root.unmount());
+            container.parentNode?.removeChild(container);
+          },
+        };
+      };
+      Object.defineProperty(globalThis, 'ResizeObserver', { value: FakeObserver, configurable: true, writable: true });
+
+      const plain = mountTable(table());
+      const watcher = observers.at(-1);
+      const seen = [plain.page(), watcher?.targets.map((node) => node.localName), words(plain.box)];
+      const resize = () => watcher.callback([], watcher);
+      sizes.table = 1200;
+      resize();
+      seen.push(plain.page());
+      sizes.table = 999;
+      resize();
+      seen.push(plain.page());
+      sizes.table = 1000;
+      resize();
+      seen.push(plain.page());
+      // الجدول بأقلّ عرضه (999) والنافذة تضيق: حجمه لا يتغيّر، فالإطار المرصود هو الذي يخبر.
+      sizes.table = 999;
+      resize();
+      sizes.box = 800;
+      resize();
+      seen.push(plain.page());
+      plain.unmount();
+      seen.push(watcher.live);
+      t.same(
+        seen,
+        ['', ['table', 'div'], ['max-h-[70dvh]', 'overflow-auto', 'rounded-lg', 'border', 'border-line', 'bg-surface-1'], null, '', null, null, false],
+        'W2 الجدول الذي يسعه مكانه جزءٌ من الصفحة (data-page)، والأعرض منه في إطاره كما كان (حتى المتاح + 1 بالضبط)، والجدول والإطار كلاهما مرصودان (الجدول بأقلّ عرضه والنافذة تضيق: يعود لإطاره فلا يُقصّ)، وأصناف الإطار كما هي، والرصد يُفصل بإزالته',
+      );
+
+      sizes.box = 1000;
+      sizes.table = 900;
+      const official = mountTable(table('official'));
+      const inDialog = mountTable(w.h('div', { 'data-scroller': '' }, table()));
+      t.same(
+        [official.page(), words(official.box), inDialog.page()],
+        ['', ['ofc-frame', 'max-h-[70dvh]', 'overflow-auto'], null],
+        'W2 الجدول الرسميّ مثله، والجدول داخل ما يُمرَّر (نافذة بإطارها) يبقى في إطاره: رأسه يثبت فيه لا تحت شريط الصفحة',
+      );
+      official.unmount();
+      inDialog.unmount();
+
+      globalThis.window.getComputedStyle = () => ({});
+      const unknown = mountTable(table());
+      const unknownPage = unknown.page();
+      unknown.unmount();
+      globalThis.window.getComputedStyle = known;
+      delete globalThis.ResizeObserver;
+      const before = observers.length;
+      const bare = mountTable(table());
+      t.same(
+        [unknownPage, bare.page(), observers.length - before],
+        [null, null, 0],
+        'W2 بلا مقاسٍ معروف للحدّين أو بلا ResizeObserver يبقى الإطار كما كان (لا قصّ بلا مسطرة)',
+      );
+      bare.unmount();
+    } finally {
+      if (saved.observer) Object.defineProperty(globalThis, 'ResizeObserver', saved.observer);
+      else delete globalThis.ResizeObserver;
+      globalThis.window.getComputedStyle = saved.style;
+      if (saved.rect) Object.defineProperty(Element.prototype, 'getBoundingClientRect', saved.rect);
+      else delete Element.prototype.getBoundingClientRect;
+    }
   } finally {
     delete globalThis.__of;
     restore();

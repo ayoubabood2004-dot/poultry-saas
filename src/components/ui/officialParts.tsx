@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom';
 import { localDay } from '../../domain/dates';
 import { fmtDay, fmtInt } from '../../lib/format';
 import { t, Trans } from '../../lib/i18n';
-import { wideStore } from '../../lib/wide';
 import { Num } from './DataTable';
 
 // التقرير الرسميّ «مثل تقارير المستشفيات» (عقد 0036 S1، كلمة المالك 2026-11-24): رأسٌ باسم المنشأة وعنوان التقرير وشبكة بيانات بمربّعات، وأشرطة أقسام
@@ -11,14 +10,6 @@ import { Num } from './DataTable';
 // حاملٌ في كلّ حزمة تستعملها: OfficialReport.tsx في حزمة القاعات (تقرير الوجبة والتقرير اليوميّ و«منذ أن بدأنا» وورقة القاعة)، وdayReport.css في حزمة
 // المخزون («الرصيد اليوميّ»، رسالة الزبون 2026-11-26: «ترتيب رسمي مثل باقي السستم»). فهذه الوحدة المشتركة بين الحزمتين (حزمة stores-admin) بلا CSS: لو
 // استوردت official.css لخرج ملفّ CSS باسمٍ لا يستثنيه التثبيت المسبق (قيس بالبناء: weighTickets-*.css في sw.js). فحص official-tables G.
-
-/** الصفحة عريضة ما دامت مركّبة (lib/wide.ts): القشرة تضع data-wide على <main>. */
-export function useWidePage(): void {
-  useEffect(() => {
-    wideStore.set((count) => count + 1);
-    return () => wideStore.set((count) => count - 1);
-  }, []);
-}
 
 const pad = (n: number): string => `${n < 10 ? '0' : ''}${fmtInt(n)}`;
 /** «09:05» بساعة الجهاز. */

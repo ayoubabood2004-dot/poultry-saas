@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { DataTable, Num, type Column } from '../../components/ui/DataTable';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
-import { PrintedAt, ReportFooter, ReportHeader, usePrintedAt, useWidePage, type InfoItem } from '../../components/ui/OfficialReport';
+import { PrintedAt, ReportFooter, ReportHeader, usePrintedAt, type InfoItem } from '../../components/ui/OfficialReport';
 import { toast } from '../../components/ui/Toast';
 import type { Milli } from '../../domain/money';
 import { RejectedError } from '../../lib/errors';
@@ -231,7 +231,6 @@ export function batchInfo(sheet: HallSheet, printedAt: Date): InfoItem[] {
 }
 
 function BatchView({ flockId }: { flockId: string }) {
-  useWidePage();
   const [search] = useSearchParams();
   const session = useSession();
   const orgName = session.status === 'ready' ? session.workspace.orgName : '';

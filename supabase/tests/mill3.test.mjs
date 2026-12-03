@@ -29,6 +29,7 @@ async function screens() {
     logLevel: 'silent',
     jsx: 'automatic',
     define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"', 'process.env.NODE_ENV': '"production"' },
+    loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
     stdin: {
       contents: [
         "export { parseRecipes, parseRecipe, parseRecipeOrder, parseLineOrder, parseRecordedProduction } from './src/lib/repo/mill.ts';",

@@ -21,6 +21,7 @@ const inlinePortal = {
 async function bundle(contents) {
   const result = await build({
     stdin: { contents: `${contents} ${REACT}`, resolveDir: ROOT, loader: 'tsx' },
+    loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
     bundle: true,
     write: false,
     format: 'esm',

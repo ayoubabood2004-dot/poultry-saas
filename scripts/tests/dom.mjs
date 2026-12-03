@@ -161,6 +161,16 @@ export class Element extends Node {
   hasAttribute(name) {
     return this._attrs.has(name);
   }
+  // كالمواصفة: بلا force يقلب، وبه يضع '' أو يشيل؛ ويرجع هل الصفة موجودة بعده (DataTable: data-page).
+  toggleAttribute(name, force) {
+    const on = force === undefined ? !this._attrs.has(name) : Boolean(force);
+    if (on && !this._attrs.has(name)) this._attrs.set(name, '');
+    if (!on) this._attrs.delete(name);
+    return on;
+  }
+  get firstElementChild() {
+    return this.children[0] ?? null;
+  }
   get type() {
     return (this.getAttribute('type') ?? (this.localName === 'button' ? 'submit' : 'text')).toLowerCase();
   }

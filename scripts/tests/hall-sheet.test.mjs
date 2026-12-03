@@ -67,7 +67,6 @@ async function screens() {
     "export { parseHallSections } from './src/lib/repo/hallAdmin.ts';",
     "export { UnknownOutcomeError } from './src/lib/errors.ts';",
     "export { fmtDay, fmtInt } from './src/lib/format.ts';",
-    "export { wideStore } from './src/lib/wide.ts';",
   ].join('\n');
   const result = await build({
     stdin: { contents: entry, resolveDir: ROOT, loader: 'tsx' },
@@ -474,6 +473,53 @@ export default async function (t) {
         'S1 صفّ الأفعال الكبيرة: «أرسل علفاً» و«بيع» (تذكرة الوزن بحقلها وقاعتها) و«التقرير» و«عدّل الوجبة» و«أغلق الوجبة»، بلا قوائم داخل قوائم',
       );
       t.same([hrefOf('hall-prev'), hrefOf('hall-next')], ['/broiler/hall/h-6', '/broiler/hall/h-8'], 'S1 القاعة السابقة والتالية في الحقل');
+    });
+
+    // S1p الورقة جزءٌ من الصفحة (data-page من DataTable، كلمة المالك 2026-12-03: «بحيث ما يخلي فراغات او مساطرة نضطر نحركها»): الجدول يسع مكانه
+    // (900 من 1000 بحدّين 1 و1)، فتُمرَّر الصفحة أقلّ ما يكفي ليظهر صفّ اليوم (عمر 20: أسفله 880) فوق حافة الشاشة بـ16، لا الإطار؛ ولا تتحرّك إن كان ظاهراً.
+    await step('S1p', async () => {
+      const rect = Element.prototype.getBoundingClientRect;
+      const saved = {
+        observer: Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver'),
+        style: globalThis.window.getComputedStyle,
+        inner: Object.getOwnPropertyDescriptor(globalThis.window, 'innerHeight'),
+        scrollBy: Object.getOwnPropertyDescriptor(globalThis.window, 'scrollBy'),
+      };
+      const scrolls = [];
+      try {
+        Object.defineProperty(globalThis, 'ResizeObserver', { value: class { observe() {} disconnect() {} }, configurable: true, writable: true });
+        globalThis.window.getComputedStyle = () => ({ borderLeftWidth: '1px', borderRightWidth: '1px', overflowX: 'visible', overflowY: 'visible' });
+        Element.prototype.getBoundingClientRect = function pageRect() {
+          const at = rect.call(this);
+          return { ...at, bottom: at.top + at.height, width: this.localName === 'table' ? 900 : 1000 };
+        };
+        Object.defineProperty(globalThis.window, 'scrollBy', { value: (x, y) => scrolls.push([x, y]), configurable: true, writable: true });
+        const shown = [];
+        for (const inner of [600, 1000]) {
+          // mount لا يزيل ما قبله (step يزيله في آخره)، فالأولى تُزال هنا وإلّا بقيت تقرأ في الخطوات بعدها.
+          await unmount();
+          Object.defineProperty(globalThis.window, 'innerHeight', { value: inner, configurable: true, writable: true });
+          scrolls.length = 0;
+          fresh('manager', sheetSetup());
+          await mount(`/broiler/hall/${H7}`);
+          const box = ancestor(sheetTable(), (n) => (n.getAttribute?.('class') ?? '').includes('overflow-auto'));
+          shown.push([box?.getAttribute('data-page') ?? null, box?.scrollTop ?? null, [...scrolls]]);
+        }
+        t.same(
+          shown,
+          [['', 0, [[0, 296]]], ['', 0, []]],
+          'S1p الورقة التي تسعها الصفحة جزءٌ منها بلا مسطرة: تُمرَّر الصفحة 296 ليظهر صفّ اليوم (880 − (600 − 16)) والإطار لا يُمرَّر، وبشاشة أطول (1000) لا تتحرّك',
+        );
+      } finally {
+        Element.prototype.getBoundingClientRect = rect;
+        if (saved.observer) Object.defineProperty(globalThis, 'ResizeObserver', saved.observer);
+        else delete globalThis.ResizeObserver;
+        globalThis.window.getComputedStyle = saved.style;
+        if (saved.inner) Object.defineProperty(globalThis.window, 'innerHeight', saved.inner);
+        else delete globalThis.window.innerHeight;
+        if (saved.scrollBy) Object.defineProperty(globalThis.window, 'scrollBy', saved.scrollBy);
+        else delete globalThis.window.scrollBy;
+      }
     });
 
     await step('S2 المركون', async () => {
@@ -1304,7 +1350,6 @@ export default async function (t) {
             descendants(byAction('report-sign')[0] ?? body()).filter((n2) => n2.localName === 'p').map((n2) => n2.textContent),
             paper ? ['report-head', 'batch-summary', 'batch-days', 'report-foot'].map((name) => byAction(name).filter((n2) => paper.contains(n2)).length) : null,
             paper ? ['batch-image', 'batch-print', 'batch-detailed', 'back'].map((name) => byAction(name).filter((n2) => paper.contains(n2)).length) : null,
-            m.wideStore.get(),
             all().filter((n2) => n2.localName === 'style').some((n2) => n2.textContent.includes('@page { size: A4 portrait; margin: 10mm; }')),
           ],
           [
@@ -1314,10 +1359,9 @@ export default async function (t) {
             ['المسؤول: ………………………', 'التوقيع: ………………………'],
             [1, 1, 1, 1],
             [0, 0, 0, 0],
-            1,
             true,
           ],
-          'O1 الجدولان رسميّان بشريط اسميهما (بلا عنوان مكرّر فوقهما)، والتذييل «أعدّه» و«طُبع في» وسطرا التوقيع، والورقة تحمل التقرير والأزرار خارجها، والصفحة عريضة، وA4 بالطول',
+          'O1 الجدولان رسميّان بشريط اسميهما (بلا عنوان مكرّر فوقهما)، والتذييل «أعدّه» و«طُبع في» وسطرا التوقيع، والورقة تحمل التقرير والأزرار خارجها، وA4 بالطول',
         );
         t.eq(byAction('report-info')[0]?.style['--ofc-cols'], '4', 'O1 ثمانية مربّعات صفّان من أربعة من 640 (--ofc-cols)');
         clock = new RealDate(2026, 11, 3, 14, 47).getTime();
@@ -1328,22 +1372,19 @@ export default async function (t) {
         globalThis.Date = RealDate;
       }
     });
-    await step('O2 الورقة جدولٌ رسميّ بعرض أكبر', async () => {
-      const left = m.wideStore.get();
+    await step('O2 الورقة جدولٌ رسميّ بشريط عنوانه', async () => {
       fresh('manager', sheetSetup());
       await mount(`/broiler/hall/${H7}`);
       const frame = ancestor(sheetTable(), (n2) => classOf(n2).split(' ').includes('ofc-frame'));
       const outer = frame?.parentNode ?? null;
       t.same(
         [
-          left,
           outer ? classOf(outer) : null,
           outer?.children[0] ? [classOf(outer.children[0]), outer.children[0].getAttribute('role'), outer.children[0].getAttribute('aria-level'), outer.children[0].getAttribute('aria-hidden'), outer.children[0].textContent] : null,
           classOf(frame).includes('overflow-auto'),
-          m.wideStore.get(),
         ],
-        [0, 'ofc', ['ofc-band', 'heading', '2', null, 'هلاكات قاعة (7)'], true, 2],
-        'O2 عنوان الورقة «هلاكات قاعة (7)» شريطُ الجدول الملوّن فوق إطاره عنواناً من المستوى الثاني (مراجعة 0036 R3؛ والإطار يُمرَّر إلى اليوم كما كان)، والصفحة عريضة ما دامت مركّبة: صفحة القاعة والورقة كلتاهما (R6؛ والورقة وحدها في /flock/:id)، وتقرير الوجبة تركها حين أُزيل',
+        ['ofc', ['ofc-band', 'heading', '2', null, 'هلاكات قاعة (7)'], true],
+        'O2 عنوان الورقة «هلاكات قاعة (7)» شريطُ الجدول الملوّن فوق إطاره عنواناً من المستوى الثاني (مراجعة 0036 R3؛ والإطار يُمرَّر إلى اليوم حين لا تسعه الصفحة كما كان)',
       );
     });
   } finally {

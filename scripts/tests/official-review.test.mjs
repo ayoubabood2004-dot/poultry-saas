@@ -11,7 +11,7 @@
 // R3 شريط الجدول الرسميّ عنوانٌ لقارئ الشاشة (role="heading" بمستواه: 2 لتقرير الوجبة وورقة القاعة وجدول اليوم، و3 في «منذ أن بدأنا»)، وcaption باقٍ.
 // R4 صفحة القاعة: العنوان «قاعة 7»، و«هلاكات قاعة (7)» شريط الجدول وحده مرّةً واحدة.
 // R5 أزرار التقرير 44 نقطة: «أرسلها» و«نزّلها» بعد رفض المشاركة، وتنقّل التقرير اليوميّ بين الأيّام.
-// R6 صفحة القاعة عريضةٌ بكلّ حالها (فارغة، وأثناء القراءة، والانتقال من ورقة إلى قاعة فارغة بلا لحظة ضيّقة).
+// R6 صفحة القاعة بعرض الشاشة بكلّ حالها (فارغة، وأثناء القراءة، والانتقال من ورقة إلى قاعة فارغة): لا شيء فيها يضيّقها (كلّ صفحة كذلك منذ 2026-12-03).
 // R7 «أرسل صورة» من السمة الداكنة صورةٌ فاتحة كالطباعة: خلفية فاتحة ورموز فاتحة على الحاوية، ولا صنف dark: في النسخة، ورموز --ofc- فاتحة على كلّ نسخة.
 // R8 اسم القاعة في جدول التقرير اليوميّ سطرٌ واحد كما كان قبل 0036.
 import 'fake-indexeddb/auto';
@@ -61,7 +61,6 @@ async function screens() {
     "export { default as FarmRoutes } from './src/pages/farm/FarmRoutes.tsx';",
     "export { default as ReportPage } from './src/pages/halls/ReportPage.tsx';",
     "export { default as DailyPage } from './src/pages/halls/DailyPage.tsx';",
-    "export { wideStore } from './src/lib/wide.ts';",
   ].join('\n');
   const result = await build({
     stdin: { contents: entry, resolveDir: ROOT, loader: 'tsx' },
@@ -543,38 +542,31 @@ export default async function (t) {
       );
     });
 
+    // R6 عرض صفحة القاعة لا يقفز بين القاعات بالسابقة والتالية: كان عدّاد «الصفحة العريضة» (1600 ← 1152 بعرض 1920)، وصار كلّ صفحة بعرض الشاشة
+    // (كلمة المالك 2026-12-03)، فالفحص أنّ لا شيء في الصفحة يضيّقها في كلّ حال: القاعة الفارغة، وأثناء القراءة، والانتقال إلى الفارغة.
+    const narrowing = () =>
+      all().filter((n) => n.getAttribute?.('data-wide') !== null && n.getAttribute?.('data-wide') !== undefined).length +
+      all().filter((n) => words(n).some((cls) => /^max-w-(?!full$)|^mx-auto$/u.test(cls))).length;
+
     await step('R6a', async () => {
       fresh();
       await mount('/broiler/hall/h-rv-8', farmRoutes());
-      t.same(
-        [byAction('hall-empty').length, m.wideStore.get()],
-        [1, 1],
-        'R6 صفحة القاعة بلا فوج عريضةٌ كصفحة القاعة بفوج: وإلّا قفز العرض بين القاعات بالسابقة والتالية (1600 ← 1152 بعرض 1920؛ على cfe9710: العدّاد صفر)',
-      );
+      t.same([byAction('hall-empty').length, narrowing()], [1, 0], 'R6 صفحة القاعة بلا فوج بعرض الصفحة كلّه كصفحة القاعة بفوج (لا data-wide ولا max-w ولا mx-auto)');
     });
 
     await step('R6b', async () => {
       fresh({ answers: { flocks_overview: 'pending' } });
       await mount(`/broiler/hall/${SHEET.flock.hall_id}`, farmRoutes());
-      t.same([byAction('hall-sheet').length, m.wideStore.get()], [0, 1], 'R6 صفحة القاعة عريضةٌ أثناء قراءة الحقول أيضاً، قبل أن تُعرف القاعة (على cfe9710: العدّاد صفر)');
+      t.same([byAction('hall-sheet').length, narrowing()], [0, 0], 'R6 وأثناء قراءة الحقول، قبل أن تُعرف القاعة');
     });
 
     await step('R6c', async () => {
       fresh();
       await mount(`/broiler/hall/${SHEET.flock.hall_id}`, farmRoutes());
-      const seen = [m.wideStore.get()];
-      const stop = m.wideStore.subscribe(() => seen.push(m.wideStore.get()));
-      try {
-        fire(byAction('hall-next')[0], 'click', { button: 0 });
-        await settle(60);
-      } finally {
-        stop();
-      }
-      t.same(
-        [byAction('hall-empty').length, Math.min(...seen) > 0, m.wideStore.get()],
-        [1, true, 1],
-        `R6 من ورقة «قاعة 7» إلى «قاعة 8» الفارغة بـ«التالية»: الصفحة عريضةٌ في كلّ لحظة (العدّاد ${seen.join(' ← ')}؛ على cfe9710 يهبط صفراً فتضيق)`,
-      );
+      const before = narrowing();
+      fire(byAction('hall-next')[0], 'click', { button: 0 });
+      await settle(60);
+      t.same([before, byAction('hall-empty').length, narrowing()], [0, 1, 0], 'R6 ومن ورقة «قاعة 7» إلى «قاعة 8» الفارغة بـ«التالية»');
     });
 
     await step('R7a', async () => {

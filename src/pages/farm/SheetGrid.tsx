@@ -261,13 +261,18 @@ function rtlAt(element: HTMLElement | null): boolean {
   return document.documentElement.getAttribute('dir') !== 'ltr';
 }
 
-/** صفوف شاشة واحدة من إطار الجدول القابل للتمرير وارتفاع الصفّ؛ عشرة إن لم تُقس. */
+/**
+ * صفوف شاشة واحدة من إطار الجدول القابل للتمرير وارتفاع الصفّ؛ عشرة إن لم تُقس. والجدول جزءٌ من الصفحة (data-page من DataTable، 2026-12-03) شاشته
+ * نافذة المتصفّح بلا الشريط العلويّ ورأس الجدول (نحو صفّين).
+ */
 function pageRows(cell: HTMLElement | null): number {
   if (!cell) return 10;
   let box = cell.parentElement;
   while (box && !(box.getAttribute('class') ?? '').includes('overflow-auto')) box = box.parentElement;
   const height = typeof cell.getBoundingClientRect === 'function' ? cell.getBoundingClientRect().height : 0;
-  if (!box || !(height > 0) || !(box.clientHeight > 0)) return 10;
+  if (!box || !(height > 0)) return 10;
+  if (box.getAttribute('data-page') !== null) return Math.max(1, Math.floor(window.innerHeight / height) - 4);
+  if (!(box.clientHeight > 0)) return 10;
   return Math.max(1, Math.floor(box.clientHeight / height) - 2);
 }
 
