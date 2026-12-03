@@ -25,7 +25,7 @@ import {
   HallDialogLazy as HallDialog,
   OpenFlockDialogLazy as OpenFlockDialog,
 } from './flockEditLazy';
-import { deathsIn } from './roundText';
+import { deathsIn, soFar } from './roundText';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { farmPath, farmTitle, fmtPct, hallLabel, hallPath, TodayChip, useOverview, useStamp } from './shared';
 
@@ -40,7 +40,8 @@ import { farmPath, farmTitle, fmtPct, hallLabel, hallPath, TodayChip, useOvervie
 // وكلمة المالك 2026-12-03 («خليلي قابلية الترتيب بالقاعات سهل وحسنلي شكل الواجهة حتى يصير احلى وارتب»، عقد 0041): القاعات بترتيب الخادم كما تصل (ترتيب
 // المستخدم، وما لم يُرتَّب بأرقام الأسماء و«ة» و«ه» حرف واحد)، و«رتّب القاعات» بجانب «أضف قاعة» لمن يدير الحقل وفيه قاعتان فأكثر؛ ورأس كلّ حقل بسطر
 // خلاصة بالأرقام، و«اصرف» وحده زرّاً في الصفّ والأفعال النادرة في «المزيد» (⋯) فلا يتمرّر الجدول أفقيّاً على الحاسوب المحمول، وصفّ مجموع لحقل فيه
-// قاعتان بفوج فأكثر.
+// قاعتان بفوج فأكثر. وجدول حقول البيض بحشوة أضيق (DataTable tight، مراجعة 0041): عمودا البيض مكان «معامل التحويل» جعلاه يحتاج 1,083 بكسلاً فيتمرّر
+// أفقيّاً 23 بكسلاً على 1366 و40 على 1349 والشريط الجانبيّ مفتوح؛ المقيس في Chromium بعدها: يحتاج 995 فلا يتمرّر (يفضل 65 و48)، واللحم كما كان (969).
 
 type Editing =
   | { kind: 'add'; site: SiteView }
@@ -66,6 +67,16 @@ interface SiteSums {
 
 const bold = { b: (chunk: ReactNode) => <span className="font-semibold text-ink">{chunk}</span> };
 
+/**
+ * آخر قراءة للحقول تبقى على الشاشة أثناء القراءة من جديد (مراجعة 0041): بعد حفظ نافذة تُقرأ الصفحة، وكانت الحقول تختفي حتى تصل القراءة فيسقط التركيز
+ * إلى الصفحة (النافذة تعيده إلى زرّها حين تُغلق، والزرّ اختفى). بمفتاح المستخدم والمنشأة، فلا تظهر قراءة غيرهما (على نمط useKept في ملفّ المادّة).
+ */
+function useKept<T>(data: T | null, key: string): T | null {
+  const [kept, setKept] = useState<{ key: string; data: T } | null>(null);
+  if (data !== null && (kept === null || kept.key !== key || kept.data !== data)) setKept({ key, data });
+  return data ?? (kept !== null && kept.key === key ? kept.data : null);
+}
+
 /** صفّ المجموع لحقل فيه قاعتان بفوج فأكثر (الحيّ ونافق اليوم والهلاكات والعلف). */
 const withTotals = (sums: SiteSums): boolean => sums.flocks >= 2;
 
@@ -77,6 +88,7 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
   // «اصرف» لكلّ قاعة فيها فوج قائم لمن يصرف من المخزن (0019): يفتح صفحة الإضافة لفوجها (0026، لها ولقاعات أخرى معها).
   const canIssue = session.status === 'ready' && can(session.workspace.role, 'issue.post');
   const state = useOverview(stamp);
+  const data = useKept(state.data, stamp ? `${stamp.userId} ${stamp.orgId}` : '');
   // جولة اليوم بهلاكاته (مراجعة 0036 R6): المسجّلة في الخادم، أو على هذا الجهاز ولم تُرفع؛ لا صفّ اليوم وحده (بيض البيّاض وحده كان «سُجّلت»).
   const uploads = useStore(roundQueueStore).seq;
   const queue = useQueue(stamp, uploads);
@@ -84,9 +96,17 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const base = farmPath(kind);
   // القاعات بترتيب الخادم كما تصل (0041): ترتيب المستخدم، وما لم يُرتَّب بأرقام الأسماء. لا ترتيب في الشاشة: الجولة والتقرير وصفحة القاعة بالترتيب نفسه.
-  const sites = (state.data?.overview.sites ?? []).filter((site) => site.kind === kind);
-  const today = state.data?.overview.today ?? localDay();
+  const sites = (data?.overview.sites ?? []).filter((site) => site.kind === kind);
+  const today = data?.overview.today ?? localDay();
   const roundDone = (flock: FlockSummary) => deathsIn(flock, today, queue.pending);
+  /**
+   * نافق اليوم للفوج: المسجّل في الخادم وما على هذا الجهاز ولم يُرفع (soFar، كالجولة وكعلامة «سُجّلت»)، أو null حين لم يُسجَّل شيء (مراجعة 0041: الخليّة
+   * والخلاصة والمجموع كانت من الخادم وحده، والجولة نفسها «سُجّلت» بما على الجهاز).
+   */
+  const deadToday = (flock: FlockSummary): number | null => {
+    const day = soFar(flock.today, queue.pending.filter((op) => op.flockId === flock.id && op.day === today));
+    return flock.today?.dead != null || day.deadEntered ? day.dead : null;
+  };
   const done = () => {
     setEditing(null);
     state.retry();
@@ -100,7 +120,8 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
       sums.live += flock.live;
       sums.losses += flock.deadTotal + flock.culledTotal;
       sums.feed += flock.feedKgTotal;
-      if (flock.today?.dead != null) sums.deadToday = (sums.deadToday ?? 0) + flock.today.dead;
+      const dead = deadToday(flock);
+      if (dead !== null) sums.deadToday = (sums.deadToday ?? 0) + dead;
       if (flock.status === 'active') {
         sums.active += 1;
         if (roundDone(flock)) sums.done += 1;
@@ -147,7 +168,10 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
         header: t('farm.col.dead_today', 'نافق اليوم'),
         kind: 'number',
         headWrap: true,
-        cell: (hall) => (hall.flock?.today?.dead != null ? <Num>{fmtInt(hall.flock.today.dead)}</Num> : '—'),
+        cell: (hall) => {
+          const dead = hall.flock ? deadToday(hall.flock) : null;
+          return dead !== null ? <Num>{fmtInt(dead)}</Num> : '—';
+        },
         ...total(sums.deadToday === null ? '—' : <Num>{fmtInt(sums.deadToday)}</Num>),
       },
       { key: 'losses', header: t('farm.col.losses', 'الهلاكات'), kind: 'number', cell: (hall) => (hall.flock ? <Num>{fmtInt(hall.flock.deadTotal + hall.flock.culledTotal)}</Num> : '—'), ...total(<Num>{fmtInt(sums.losses)}</Num>) },
@@ -211,8 +235,8 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
       ) : state.error ? (
         <LoadFailed what={t('farm.what', 'الحقول')} error={state.error} onRetry={state.retry} />
       ) : null}
-      {state.data?.savedAt ? <Notice tone="warning" title={t('farm.offline', 'بلا اتصال: هذه آخر نسخة محفوظة على الجهاز.')} /> : null}
-      {state.data && sites.length === 0 ? (
+      {data?.savedAt ? <Notice tone="warning" title={t('farm.offline', 'بلا اتصال: هذه آخر نسخة محفوظة على الجهاز.')} /> : null}
+      {data && sites.length === 0 ? (
         <Notice tone="info" title={t('farm.no_sites', 'لا حقول بعد.')}>
           {t('farm.no_sites.hint', 'أضف الحقل (موقعاً) من «المخزن» ثم «إعداد المخزن»، ثم القاعات من هنا.')}
         </Notice>
@@ -268,6 +292,7 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
             <DataTable
               caption={site.name}
               size="lg"
+              tight={kind === 'layer'}
               columns={columns(site, sums)}
               rows={site.halls}
               rowKey={(hall) => hall.id}

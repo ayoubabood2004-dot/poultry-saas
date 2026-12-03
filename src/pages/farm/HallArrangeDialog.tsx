@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
-import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { toast } from '../../components/ui/Toast';
-import { indexAt, moveItem, reconcile, sameOrder } from '../../domain/arrange';
+import { moveItem, reconcile, sameOrder } from '../../domain/arrange';
+import { useArrangeDrag } from '../../lib/arrangeDrag';
 import { describeError, RejectedError } from '../../lib/errors';
 import { fmtInt } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -21,7 +22,10 @@ import { hallLabel } from './shared';
 // الترتيب نفسه مرّة ثانية بلا كتابة)، والقائمة ثابتة حتى تُعرف. على نمط «رتّب» المخزن (inventory/ArrangeDialog) بلا استيراد منه: حزمة القاعات وحدها؛ والسهمان
 // بأيقونتَي ChevronUp وChevronDown لا ArrowUp وArrowDown: تلك تشترك فيها حزم المعمل والمخزن والقاعات فتنفصل حزمةً باسمها تدخل التثبيت المسبق (درس 2026-11-10).
 
-/** رفوض تعني أنّ قاعات الحقل تغيّرت بعد العرض: يُقرأ الحقل من جديد ويبقى ترتيبك. */
+/**
+ * رفوض تعني أنّ قاعات الحقل تغيّرت بعد العرض: يُقرأ الحقل من جديد ويبقى ترتيبك، والجملة جملة النافذة لا تلميح الخادم («حدّث الشاشة ورتّب من جديد»، والنافذة
+ * قرأت من جديد وأبقت الترتيب؛ مراجعة 0041).
+ */
 const CHANGED: ReadonlySet<string> = new Set(['order_changed', 'hall_not_found', 'halls_required', 'duplicate_hall']);
 
 export interface HallArrangeDialogProps {
@@ -49,7 +53,6 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [unknown, setUnknown] = useState<Sent | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
 
   // كلّ قراءة جديدة: الأولى تبدأ الترتيب بها، وما بعدها (بعد رفض) تُبقي ترتيبك لما بقي. ضبط حالة من حالة أثناء الرسم بشرط يتوقّف.
@@ -75,19 +78,8 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
     });
   };
 
-  // السحب: المقبض يمسك الإصبع (setPointerCapture)، وكلّ حركة تضع القاعة حيث يقع الإصبع بين صفوف القائمة كما هي على الشاشة.
-  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
-    if (locked) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    setDragging(id);
-  };
-  const dragMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const list = listRef.current;
-    if (dragging === null || !list) return;
-    moveTo(dragging, indexAt(Array.from(list.children, (row) => row.getBoundingClientRect()), event.clientY));
-  };
-  const endDrag = () => setDragging(null);
+  // السحب بالمقبض يتبع الإصبع على النافذة كلّها حتى يُفلت، والسهم يُبقي التركيز في صفّه (lib/arrangeDrag، مراجعة 0041).
+  const { dragging, startDrag, step } = useArrangeDrag(listRef, moveTo, { up: 'hall-arrange-up', down: 'hall-arrange-down' });
 
   const save = async () => {
     const request: Sent | null = unknown ?? (arranged && dirty ? { ids: arranged.ids, basis: arranged.basis } : null);
@@ -102,7 +94,7 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
     } catch (problem) {
       if (problem instanceof RejectedError && CHANGED.has(problem.code)) {
         setUnknown(null);
-        setFailure(problem.hint ?? t('hall.arrange.changed', 'تغيّرت قاعات الحقل من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.'));
+        setFailure(t('hall.arrange.changed', 'تغيّرت قاعات الحقل من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.'));
         state.retry();
       } else if (problem instanceof RejectedError) {
         setUnknown(null);
@@ -190,10 +182,9 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
                     style={{ touchAction: 'none', cursor: held ? 'grabbing' : 'grab' }}
                     aria-label={t('hall.arrange.drag', 'اسحب «{name}»', { name })}
                     disabled={locked}
-                    onPointerDown={(event) => startDrag(event, id)}
-                    onPointerMove={dragMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
+                    onPointerDown={(event) => {
+                      if (!locked) startDrag(event, id);
+                    }}
                     data-action="hall-arrange-handle"
                   >
                     <GripVertical aria-hidden="true" className="size-5" />
@@ -210,7 +201,7 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
                     icon={<ChevronUp aria-hidden="true" className="size-5" />}
                     aria-label={t('hall.arrange.up', 'قدّم «{name}»', { name })}
                     disabled={locked || index === 0}
-                    onClick={() => moveTo(id, index - 1)}
+                    onClick={() => step(id, index - 1, 'up')}
                     data-action="hall-arrange-up"
                     data-id={id}
                   />
@@ -220,7 +211,7 @@ export function HallArrangeDialog({ site, onClose, onSaved, onStale }: HallArran
                     icon={<ChevronDown aria-hidden="true" className="size-5" />}
                     aria-label={t('hall.arrange.down', 'أخّر «{name}»', { name })}
                     disabled={locked || index === ids.length - 1}
-                    onClick={() => moveTo(id, index + 1)}
+                    onClick={() => step(id, index + 1, 'down')}
                     data-action="hall-arrange-down"
                     data-id={id}
                   />

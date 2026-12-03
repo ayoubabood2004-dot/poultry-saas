@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
-import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { indexAt, moveItem, reconcile, sameOrder } from '../../domain/arrange';
+import { useArrangeDrag } from '../../lib/arrangeDrag';
 import { describeError, RejectedError } from '../../lib/errors';
 import { fmtInt } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -20,6 +21,7 @@ import { useLoad } from '../../lib/useLoad';
 // المساعدات الصافية في domain/arrange (0041: نافذة «رتّب القاعات» في حزمة القاعات تستعملها أيضاً)، وتُصدَّر من هنا كما كانت.
 export { indexAt, moveItem, reconcile };
 
+/** رفوض تعني أنّ موادّ القسم تغيّرت بعد العرض: يُقرأ القسم من جديد ويبقى ترتيبك، والجملة جملة النافذة لا تلميح الخادم (مراجعة 0041). */
 const CHANGED = new Set(['order_changed', 'item_not_found', 'items_required']);
 
 export function ArrangeDialog({ section, title, onClose, onSaved }: { section: StoreSectionKey; title: string; onClose: () => void; onSaved: () => void }) {
@@ -31,7 +33,6 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [unknown, setUnknown] = useState(false);
-  const [dragging, setDragging] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
 
   // كلّ قراءة جديدة: الأولى تبدأ الترتيب بها، وما بعدها (بعد رفض) تُبقي ترتيبك لما بقي. ضبط حالة من حالة أثناء الرسم بشرط يتوقّف.
@@ -55,19 +56,8 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
     });
   };
 
-  // السحب: المقبض يمسك الإصبع (setPointerCapture)، وكلّ حركة تضع المادّة حيث يقع الإصبع بين صفوف القائمة كما هي على الشاشة.
-  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
-    if (locked) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    setDragging(id);
-  };
-  const dragMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const list = listRef.current;
-    if (dragging === null || !list) return;
-    moveTo(dragging, indexAt(Array.from(list.children, (row) => row.getBoundingClientRect()), event.clientY));
-  };
-  const endDrag = () => setDragging(null);
+  // السحب بالمقبض يتبع الإصبع على النافذة كلّها حتى يُفلت، والسهم يُبقي التركيز في صفّه (lib/arrangeDrag، مراجعة 0041).
+  const { dragging, startDrag, step } = useArrangeDrag(listRef, moveTo, { up: 'arrange-up', down: 'arrange-down' });
 
   const save = async () => {
     if (!arranged || locked || (!dirty && !unknown)) return;
@@ -80,7 +70,7 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
     } catch (problem) {
       if (problem instanceof RejectedError && CHANGED.has(problem.code)) {
         setUnknown(false);
-        setFailure(problem.hint ?? t('arrange.changed', 'تغيّرت موادّ القسم من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.'));
+        setFailure(t('arrange.changed', 'تغيّرت موادّ القسم من جهاز آخر: قُرئت من جديد وبقي ترتيبك، فراجعه ثمّ احفظ.'));
         state.retry();
       } else if (problem instanceof RejectedError) {
         setUnknown(false);
@@ -149,10 +139,9 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
                     style={{ touchAction: 'none', cursor: dragging === id ? 'grabbing' : 'grab' }}
                     aria-label={t('arrange.drag', 'اسحب «{name}»', { name })}
                     disabled={locked}
-                    onPointerDown={(event) => startDrag(event, id)}
-                    onPointerMove={dragMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
+                    onPointerDown={(event) => {
+                      if (!locked) startDrag(event, id);
+                    }}
                     data-action="arrange-handle"
                   >
                     <GripVertical aria-hidden="true" className="size-5" />
@@ -169,7 +158,7 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
                     icon={<ArrowUp aria-hidden="true" className="size-4" />}
                     aria-label={t('arrange.up', 'قدّم «{name}»', { name })}
                     disabled={locked || index === 0}
-                    onClick={() => moveTo(id, index - 1)}
+                    onClick={() => step(id, index - 1, 'up')}
                     data-action="arrange-up"
                     data-id={id}
                   />
@@ -179,7 +168,7 @@ export function ArrangeDialog({ section, title, onClose, onSaved }: { section: S
                     icon={<ArrowDown aria-hidden="true" className="size-4" />}
                     aria-label={t('arrange.down', 'أخّر «{name}»', { name })}
                     disabled={locked || index === ids.length - 1}
-                    onClick={() => moveTo(id, index + 1)}
+                    onClick={() => step(id, index + 1, 'down')}
                     data-action="arrange-down"
                     data-id={id}
                   />

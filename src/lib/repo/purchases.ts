@@ -892,7 +892,7 @@ export interface LedgerRow {
   balance: Milli;
   /** سطر العكس (إلغاء المستند). */
   reversal: boolean;
-  /** سطر أصلٍ حركاته معكوسة (يظهر مع «أظهر الملغى» وحده). */
+  /** سطر أصلٍ حركاته معكوسة: الملغى في يوم لاحق يظهر دائماً، والملغى في يومه مع «أظهر كلّ الملغى» وحده. */
   voided: boolean;
   party: LedgerRef | null;
   recipe: LedgerRecipe | null;
@@ -1018,9 +1018,9 @@ export function parseItemLedger(value: unknown, itemId?: string, warehouseId?: s
   };
 }
 
-/** الشهر في الرابط «YYYY-MM» (من 01 إلى 12)، وإلّا null (شهر اليوم عند الخادم). */
+/** الشهر في الرابط «YYYY-MM» (من 01 إلى 12، والسنة من 0001: لا سنة صفر في PostgreSQL، مراجعة 0041)، وإلّا null (شهر اليوم عند الخادم). */
 export function ledgerMonth(value: string | null): string | null {
-  return value !== null && /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(value) ? value : null;
+  return value !== null && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value) ? value : null;
 }
 
 /** دفتر المادّة في مخزن لشهر («YYYY-MM»، وnull: شهر اليوم عند الخادم)، والملغى معه أو بلاه. */
