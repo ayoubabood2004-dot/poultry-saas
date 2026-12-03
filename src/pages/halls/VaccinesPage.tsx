@@ -13,7 +13,6 @@ import { Segmented } from '../../components/ui/Segmented';
 import { toast } from '../../components/ui/Toast';
 import { addDays, diffDays, type Day } from '../../domain/dates';
 import type { FlockKind } from '../../domain/flocks';
-import { naturalCompare } from '../../domain/naturalOrder';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { noSubmit } from '../../lib/formKeys';
 import { countForm, fmtDay, fmtInt } from '../../lib/format';
@@ -48,8 +47,8 @@ import { BackLink, backLabel, backTarget, bandStyle, daysText, farmPath, Swatch,
 // واللقاح بمعرّفه واسمه الفريد)، فالطلب المعلَّق في المكوّن، والنافذة «فيها ما لم يُحفظ» ما دام تعديل أو طلب. ومن لا يعدّل (can_edit) يرى الجدول وحده.
 //
 // وجدول القاعة الخاصّ (0028، كلمة الزبون 2026-11-15: «مو المفروض جدول لكلّ قاعة؟ … كلّ قاعة لازم يكون إلها جدول»): تحت تبويب النوع «لمن هذا
-// الجدول؟» (?hall=، وبلاه الجدول العامّ): العامّ أوّلاً ثمّ قاعات النوع الحيّة بترتيب أسمائها بأرقامها (naturalCompare، وبحقلها حين تتوزّع على أكثر
-// من حقل)، وما لها جدول خاصّ مُعلَّمة. القاعة بلا جدول خاصّ تُعرض بالجدول العامّ للعرض («تتبع الجدول العامّ»)، و«اعمل لها جدولاً خاصّاً» يبدأ تعديلاً
+// الجدول؟» (?hall=، وبلاه الجدول العامّ): العامّ أوّلاً ثمّ قاعات النوع الحيّة بترتيب الخادم (vaccine_board منذ 0041: الحقول بمفتاح أسمائها، وقاعات
+// كلّ حقل بترتيب «رتّب القاعات» ثمّ بأرقام أسمائها؛ وبحقلها حين تتوزّع على أكثر من حقل)، وما لها جدول خاصّ مُعلَّمة. القاعة بلا جدول خاصّ تُعرض بالجدول العامّ للعرض («تتبع الجدول العامّ»)، و«اعمل لها جدولاً خاصّاً» يبدأ تعديلاً
 // منسوخاً منه يحفظه save_hall_vaccine_program بالنسخة 0؛ وما لها جدول يُعدَّل كالعامّ حرفاً (شرط النسخة، وجدول الفروق بعد stale_program، والإعادة
 // المجمَّدة بالنداء نفسه)، و«احذف جدولها الخاصّ» يعيدها إلى العامّ بشرط نسخته (drop_hall_vaccine_program). التعديلات والصفحات لكلّ نطاق (النوع، أو
 // «hall:» ومعرّف القاعة)، وتعديل قاعة بلا جدول خاصّ «لم يُحفظ» ولو طابق العامّ (الحفظ ينشئه). ونسخة جدول القاعة ترجع 0 بحذفه، فالتعارض نسخة
@@ -165,9 +164,6 @@ const endWord = (end: number | null): string => (end === null ? t('halls.vac.end
 /** إطار «اليوم» بلون العلامة كما في التقويم الشهريّ، وما خارج أيّام الجدول باهت. */
 const NOW_RING = { boxShadow: 'inset 0 0 0 2px rgb(var(--ring))' } as const;
 const DIM = { opacity: 0.45 } as const;
-
-/** قاعات النوع بحقلها ثمّ اسمها، بأرقامهما («قاعة 5» قبل «قاعة 44»). */
-const hallOrder = (a: VaccineHall, b: VaccineHall): number => naturalCompare(a.siteName, b.siteName) || naturalCompare(a.name, b.name);
 
 /** اسم كلّ قاعة كما يُعرض: ومعه حقلها حين تتوزّع قاعات نوعها على أكثر من حقل. */
 function hallNames(halls: readonly VaccineHall[]): ReadonlyMap<string, string> {
@@ -364,7 +360,7 @@ function VaccinesView() {
   const back = backTarget(search.get('back'), farmPath(kind));
   const scope: ScopeKey = hall ? hallKey(hall.id) : kind;
   const hallName = hall ? labelOf(hall) : '';
-  const kindHalls = [...halls].sort(hallOrder).filter((entry) => entry.kind === kind);
+  const kindHalls = halls.filter((entry) => entry.kind === kind);
 
   const vaccines = board?.vaccines ?? [];
   const known = new Set(vaccines.map((vaccine) => vaccine.id));
@@ -1295,7 +1291,7 @@ function VaccinesView() {
                   </p>
                 ) : null;
               })}
-              {[...halls].sort(hallOrder).map((entry) => {
+              {halls.map((entry) => {
                 const its = (entry.program?.days ?? []).filter((day) => day.vaccineId === deleting.vaccine.id).map((day) => fmtInt(day.ageDay));
                 return its.length ? (
                   <p key={entry.id} className="text-sm" data-action="delete-days">

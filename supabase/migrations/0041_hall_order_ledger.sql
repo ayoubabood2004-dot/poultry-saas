@@ -8,16 +8,22 @@
 --     رآها الكاتب (order_changed إن تغيّرت، والإعادة بالترتيب المطلوب نفسه بلا رفض)، والترتيب كاملاً بقاعات الحقل الفعّالة كلّها. مصفوفة بلا مفتاح أجنبيّ
 --     (كـstore_orders): قاعة حُذفت بعد الترتيب تبقى معرّفاً لا يُرسم، وpublic.verify_hall_order يعدّ كلّ معرّف ليس قاعةً في حقل قائمته.
 --   • private.natural_key: مفتاح ترتيب «طبيعيّ» للاسم (نصّ البحث private.searchable: الأرقام غربية، وبلا تطويل ولا تشكيل، وأشكال الألف والتاء المربوطة
---     والألف المقصورة حرف واحد، واللاتيني صغير بقائمة صريحة لا بـlower()؛ ثمّ كلّ سلسلة أرقام مبطَّنة بأصفار إلى 12 خانة)، يُرتَّب به مع collate "C":
---     «قاعة 7» مع «قاعه 1… 6» برقمها، و«قاعه 5» قبل «قاعه 44». وprivate.site_hall_ids: قاعات الحقل الفعّالة بالترتيب المحفوظ ثمّ بهذا المفتاح ثمّ المعرّف.
+--     والألف المقصورة حرف واحد، واللاتيني صغير بقائمة صريحة لا بـlower()؛ والشرطة والشرطة السفلية فراغ، وفراغ قبل كلّ رقم ملتصق بحرف («قاعه8»
+--     كـ«قاعه 8»)؛ ثمّ كلّ سلسلة أرقام مبطَّنة بأصفار إلى 12 خانة)، يُرتَّب به مع collate "C": «قاعة 7» مع «قاعه 1… 6» برقمها، و«قاعه 5» قبل
+--     «قاعه 44». مرآته naturalKey في src/domain/naturalOrder.ts. وprivate.site_hall_ids: قاعات الحقل الفعّالة بالترتيب المحفوظ ثمّ بهذا المفتاح ثمّ المعرّف.
 --   • public.site_hall_order (read): الحقل وقاعاته بترتيبه لنافذة «رتّب القاعات»، وcan_arrange.
---   • public.flocks_overview (0038) وpublic.halls_day (0039) على جسميهما: قاعات كلّ حقل بالترتيب نفسه بدل الاسم، ولا شيء آخر.
+--   • public.flocks_overview (0038) وpublic.halls_day (0039) وpublic.weigh_ticket_options (0029) وpublic.vaccine_board (0030) على أجسامها الأخيرة:
+--     قاعات كلّ حقل بالترتيب نفسه بدل الاسم (وحقول لوحة اللقاحات بمفتاح أسمائها)، ولا شيء آخر.
 --   • public.item_ledger (read): دفتر (مادّة، مخزن) لشهر: رصيد أوّل الشهر، وسطر لكلّ (يوم، نوع المستند، المستند، أصل أم عكس) بالوارد والصادر والرصيد
 --     بعده، والمجموع ورصيد آخر الشهر، وما يملأ كلّ نوع من مستنده نفسه (المورّد أو الزبون، والخلطة وكمية دفعتها، والقاعة وحقلها، والمخزن الآخر، والمادّة
---     الأخرى، وفئة الصرف، وسبب الإلغاء، وملاحظة المستند المكتوبة)؛ والمستند الملغى يغيب مع عكسه («كأنه لم يكن») ويظهر بـp_voided. كمّيات بلا مال.
---   • private.stock_doc_memo (0029) في فرع production وحده: «استهلاك في خلطة X لإنتاج 5 طن» (كمية الدفعة بالطنّ من ألف كيلو فأكثر، وبالكيلو دونها).
--- تراجع: rollback_0041.sql — يرجّع flocks_overview كما في 0038 وhalls_day كما في 0039 وstock_doc_memo كما في 0029 حرفاً بحرف، ويُسقط الدوالّ والجدول
---   الجديدة. **طريق رفض**: ترتيب قاعات محفوظ لحقل يوقف التراجع بصوت بلا أن يغيّر شيئاً (إسقاط الجدول يضيعه).
+--     الأخرى، وفئة الصرف، وسبب الإلغاء، وملاحظة المستند المكتوبة). والملغى: ما أُلغي في يومه يغيب مع عكسه («كأنه لم يكن»، ولا يتغيّر به رصيد أيّ يوم)
+--     ويظهر بـp_voided؛ وما أُلغي في يوم بعده سطران بلاها («ملغى» في يومه و«إلغاء» في يوم إلغائه)، فرصيد كلّ يوم = الرصيد اليوميّ (day_balance) كما
+--     أجاب المالك عن الرصيد اليوميّ: «يبقى حتى يوم الإلغاء… والتقرير المطبوع يبقى كما هو». كمّيات بلا مال.
+--   • private.stock_doc_memo (0029) في فرع production وحده، وprivate.batch_text: «استهلاك في خلطة X لإنتاج 5 أطنان» (كمية الدفعة بالطنّ بصيغة العدد
+--     والمعدود: «طنّ واحد»، «طنّين»، «5 أطنان»، «20 طنّاً»، «100 طنّ»، «2.5 طنّ»؛ من ألف كيلو فأكثر بكيلوات صحيحة، وبالكيلو غيرها). مرآته batchText.
+-- تراجع: rollback_0041.sql — يرجّع flocks_overview كما في 0038 وhalls_day كما في 0039 وweigh_ticket_options وstock_doc_memo كما في 0029
+--   وvaccine_board كما في 0030 حرفاً بحرف، ويُسقط الدوالّ والجدول الجديدة. **طريق رفض**: ترتيب قاعات محفوظ لحقل يوقف التراجع بصوت بلا أن يغيّر شيئاً
+--   (إسقاط الجدول يضيعه).
 -- تنعاد بأمان: create table if not exists، وكتلة do تفحص الكتالوج قبل السياسة، وcreate or replace، وrevoke وgrant.
 
 set lock_timeout = '5s';
@@ -55,12 +61,15 @@ grant select on table public.hall_orders to authenticated;
 revoke truncate on table public.hall_orders from service_role;
 
 -- مفتاح الترتيب «الطبيعيّ» للاسم: نصّ البحث (private.searchable، مرآة normalize.ts: الأرقام الهندية والفارسية غربية، وبلا تطويل ولا تشكيل، وأ إ آ ٱ ← ا،
--- وة ← ه، وى ← ي، وؤ ← و، وئ ← ي، واللاتيني الكبير A–Z صغير بقائمة صريحة لا بـlower() الذي يتبع لغة القاعدة)، ثمّ كلّ سلسلة أرقام مبطَّنة بأصفار
--- إلى 12 خانة («قاعه 5» قبل «قاعه 44»)، والأطول منها كما هي. يُرتَّب به مع collate "C".
+-- وة ← ه، وى ← ي، وؤ ← و، وئ ← ي، واللاتيني الكبير A–Z صغير بقائمة صريحة لا بـlower() الذي يتبع لغة القاعدة؛ والشرطة والشرطة السفلية فراغ قبله
+-- فتُطوى الفراغات معها)، ثمّ فراغ بين كلّ حرف غير الفراغ ورقم بعده («قاعه8» و«قاعه-8» كـ«قاعه 8»: الفراغ 0x20 قبل الصفر 0x30 بـcollate "C"، فبلاه
+-- يأتي الملتصق بعد كلّ اسم بفراغ)، ثمّ كلّ سلسلة أرقام مبطَّنة بأصفار إلى 12 خانة («قاعه 5» قبل «قاعه 44»)، والأطول منها كما هي. يُرتَّب به مع
+-- collate "C". مرآته naturalKey في src/domain/naturalOrder.ts (فحص تطابق في hall-order-ledger.test).
 create or replace function private.natural_key(p_name text) returns text
 language sql immutable strict set search_path = pg_catalog, pg_temp as $$
   select coalesce(string_agg(case when x.part[1] ~ '^[0-9]' then lpad(x.part[1], greatest(12, length(x.part[1])), '0') else x.part[1] end, '' order by x.n), '')
-  from regexp_matches(private.searchable(p_name), '[0-9]+|[^0-9]+', 'g') with ordinality as x(part, n)
+  from regexp_matches(regexp_replace(private.searchable(translate(p_name, '-_', '  ')), '([^ 0-9])([0-9])', '\1 \2', 'g'), '[0-9]+|[^0-9]+', 'g')
+    with ordinality as x(part, n)
 $$;
 
 -- قاعات الحقل الفعّالة بالترتيب الذي اختاره المستخدم، وما ليس فيه (قاعة أُضيفت بعده، أو حقل بلا ترتيب) بعده بأرقام أسمائها، ثمّ المعرّف.
@@ -244,12 +253,109 @@ begin
 end
 $$;
 
+-- خيارات تذكرة الوزن (الجسم الأخير من 0029): قاعات الحقل بترتيبه (المحفوظ ثمّ أرقام الأسماء) بدل الاسم، ولا شيء آخر.
+create or replace function public.weigh_ticket_options(p_site uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_lock date;
+  s public.sites;
+  v_kind text;
+begin
+  perform private.require('read');
+  if p_site is null then
+    return jsonb_build_object('today', v_today, 'can_create', public.can('weigh_ticket.draft'),
+      'sites', coalesce((select jsonb_agg(jsonb_build_object('site_id', x.id, 'name', x.name,
+          'halls_with_flock', (select count(*)::int from public.halls h join public.flocks f on f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active'
+            where h.org_id = x.org_id and h.site_id = x.id and h.archived_at is null)) order by x.name collate "C", x.id)
+        from public.sites x join public.divisions d on d.org_id = x.org_id and d.id = x.division_id
+        where x.org_id = v_org and x.kind = 'farm' and d.kind = 'broiler' and x.archived_at is null and public.in_scope_site(x.id)), '[]'::jsonb));
+  end if;
+  select * into s from public.sites x where x.org_id = v_org and x.id = p_site;
+  if s.id is null then
+    raise exception 'site_not_found' using hint = 'هذا الحقل غير موجود في منشأتك. حدّث الشاشة.';
+  end if;
+  if not public.in_scope_site(s.id) then
+    raise exception 'out_of_scope' using hint = 'هذا الحقل خارج نطاقك.';
+  end if;
+  select d.kind into v_kind from public.divisions d where d.org_id = s.org_id and d.id = s.division_id;
+  if s.kind <> 'farm' or v_kind is distinct from 'broiler' then
+    raise exception 'site_not_broiler' using hint = 'تذكرة الوزن لحقول اللحم في هذه النسخة؛ بيع الدجاج المستبعد يأتي لاحقاً.';
+  end if;
+  select l.locked_through into v_lock from public.period_locks l where l.org_id = v_org;
+  return jsonb_build_object(
+    'site', jsonb_build_object('site_id', s.id, 'name', s.name, 'division_id', s.division_id, 'archived', s.archived_at is not null),
+    'today', v_today,
+    'earliest_on', greatest(v_today - 7, v_lock + 1),
+    'last_crate_kg', (select t.crate_kg::text from public.weigh_tickets t where t.org_id = v_org and t.status = 'done' and t.crate_kg is not null
+      order by t.finished_at desc, t.id limit 1),
+    'halls', coalesce((select jsonb_agg(jsonb_build_object('hall_id', h.id, 'name', h.name,
+        'flock', case when f.id is not null then jsonb_build_object('id', f.id, 'placed_on', f.placed_on,
+          'age', v_today - f.placed_on + f.age_days_at_placement, 'live', private.flock_live(f), 'ticketed', private.flock_ticketed(f.id, null)) end)
+        order by array_position(o.hall_ids, h.id) nulls last, private.natural_key(h.name) collate "C", h.id)
+      from public.halls h
+      left join public.hall_orders o on o.org_id = h.org_id and o.site_id = h.site_id
+      left join public.flocks f on f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active' and f.kind = 'broiler'
+      where h.org_id = v_org and h.site_id = s.id and h.archived_at is null), '[]'::jsonb),
+    'can_create', public.can('weigh_ticket.draft') and s.archived_at is null);
+end
+$$;
+
+-- لوحة اللقاحات (الجسم الأخير من 0030): القاعات بحقولها بمفتاح أسمائها، وقاعات كلّ حقل بترتيبه (المحفوظ ثمّ أرقام الأسماء) بدل الاسم، ولا شيء آخر.
+create or replace function public.vaccine_board() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+begin
+  perform private.require('read');
+  return jsonb_build_object(
+    'today', public.app_today(),
+    'can_edit', public.can('flock.manage'),
+    'has_halls', jsonb_build_object(
+      'broiler', exists (select 1 from public.halls h join public.divisions d on d.org_id = h.org_id and d.id = h.division_id
+        where h.org_id = v_org and h.archived_at is null and d.kind = 'broiler'),
+      'layer', exists (select 1 from public.halls h join public.divisions d on d.org_id = h.org_id and d.id = h.division_id
+        where h.org_id = v_org and h.archived_at is null and d.kind = 'layer')),
+    'vaccines', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'color', x.color, 'version', x.version,
+        'in_use', exists (select 1 from public.flock_vaccinations m where m.org_id = x.org_id and m.vaccine_id = x.id),
+        'item', (select jsonb_build_object('id', i.id, 'name', i.name, 'base_unit', i.base_unit) from public.items i where i.org_id = x.org_id and i.id = x.item_id))
+        order by x.name_key collate "C", x.id)
+      from public.vaccines x where x.org_id = v_org and x.archived_at is null), '[]'::jsonb),
+    'programs', (select jsonb_object_agg(k.kind, jsonb_build_object('version', coalesce(p.version, 0), 'end_age', p.end_age,
+        'days', coalesce((select jsonb_agg(jsonb_build_object('vaccine_id', d.vaccine_id, 'age_day', d.age_day) order by d.age_day, x.name_key collate "C", x.id)
+          from public.vaccine_program_days d join public.vaccines x on x.org_id = d.org_id and x.id = d.vaccine_id
+          where d.org_id = v_org and d.kind = k.kind), '[]'::jsonb)))
+      from (values ('broiler'), ('layer')) as k(kind)
+      left join public.vaccine_programs p on p.org_id = v_org and p.kind = k.kind),
+    'halls', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'site_name', s.name, 'kind', dv.kind,
+        'flock', (select jsonb_build_object('id', f.id, 'placed_on', f.placed_on, 'age0', f.age_days_at_placement) from public.flocks f
+          where f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active' and f.placed_on is not null),
+        'program', case when hp.id is null then null else jsonb_build_object('version', hp.version, 'end_age', hp.end_age,
+          'days', coalesce((select jsonb_agg(jsonb_build_object('vaccine_id', d.vaccine_id, 'age_day', d.age_day) order by d.age_day, x.name_key collate "C", x.id)
+            from public.hall_vaccine_program_days d join public.vaccines x on x.org_id = d.org_id and x.id = d.vaccine_id
+            where d.org_id = v_org and d.hall_id = h.id), '[]'::jsonb)) end)
+        order by private.natural_key(s.name) collate "C", s.id, array_position(o.hall_ids, h.id) nulls last, private.natural_key(h.name) collate "C", h.id)
+      from public.halls h
+      join public.sites s on s.org_id = h.org_id and s.id = h.site_id
+      join public.divisions dv on dv.org_id = h.org_id and dv.id = h.division_id
+      left join public.hall_vaccine_programs hp on hp.org_id = h.org_id and hp.hall_id = h.id and hp.dropped_at is null
+      left join public.hall_orders o on o.org_id = h.org_id and o.site_id = h.site_id
+      where h.org_id = v_org and h.archived_at is null and dv.kind in ('broiler', 'layer') and public.in_scope_site(h.site_id)), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'kind', i.kind, 'base_unit', i.base_unit) order by i.name_norm collate "C", i.id)
+      from public.items i where i.org_id = v_org and i.archived_at is null and i.kind in ('vaccine', 'medicine')), '[]'::jsonb));
+end
+$$;
+
 -- ─── ب. دفتر المادّة شهراً بشهر ─────────────────────────────────────────────────────────────────────────────────────
 -- دفتر (مادّة، مخزن) لشهر كورقة الزبون (read): رصيد أوّل الشهر، ثمّ سطر لكلّ (يوم، نوع المستند، المستند، عكس أم أصل) بترتيب (اليوم، أصغر seq)
 -- بالوارد (مجموع الموجب) والصادر (مجموع السالب موجباً) والرصيد بعده، ثمّ المجموع ورصيد آخر الشهر. الحركات المحسوبة: حركات المادّة في المخزن بكمية
--- غير صفرية (فتصحيح السعر خارجه، وهو بلا كمية)؛ وبلا p_voided تغيب كلّ حركة لها عكس وكلّ حركة عكس (المستند الملغى «كأنه لم يكن»، ومجموعهما صفر
--- فلا يتغيّر رصيد بعدهما)، ومعه تُعرض كلّها: الأصل المعكوس voided والعكس reversal، وكلاهما بسبب الإلغاء. وما يملأ كلّ نوع من مستنده نفسه، والباقي
--- null؛ وملاحظة المستند المكتوبة بيد المستخدم حيث له عمود ملاحظة. حدّ 2000 سطر (more)، والمجموع والرصيد على الشهر كلّه. كمّيات بلا مال.
+-- غير صفرية (فتصحيح السعر خارجه، وهو بلا كمية). والملغى (الأصل المعكوس voided والعكس reversal، وكلاهما بسبب الإلغاء): بلا p_voided تغيب الحركة
+-- وعكسها حين يقعان في اليوم نفسه («كأنه لم يكن»، ومجموعهما صفر فلا يتغيّر رصيد أيّ يوم)، وما أُلغي في يوم بعده يبقى في يومه وعكسه في يوم الإلغاء
+-- (جواب المالك عن الرصيد اليوميّ: «يبقى حتى يوم الإلغاء… والتقرير المطبوع يبقى كما هو»)؛ فرصيد آخر كلّ يوم = day_balance لذلك اليوم، وشهر طُبع
+-- لا يتغيّر رصيده بإلغاء بعده. ومع p_voided تُعرض كلّها. وما يملأ كلّ نوع من مستنده نفسه، والباقي null؛ وملاحظة المستند المكتوبة بيد المستخدم حيث له
+-- عمود ملاحظة. حدّ 2000 سطر (more)، والمجموع والرصيد على الشهر كلّه. كمّيات بلا مال. ورؤوس المستندات (heads) تُحسب مرّة (materialized): بلاها
+-- يعيد المخطِّط اتحاد الأنواع الأحد عشر لكلّ سطر حين تقدَّم إحصاءات الجدول (7.7 ثانية لشهر بألفي مستند، والحدّ 8 ثوانٍ).
 create or replace function public.item_ledger(p_item uuid, p_warehouse uuid, p_month date, p_voided boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -287,11 +393,13 @@ begin
   v_end := (v_month + interval '1 month')::date - 1;
   with mv as materialized (
     select m.seq, m.doc_kind, m.doc_id, m.qty, m.moved_on, m.reverses_move_id is not null as reversal,
-      exists (select 1 from public.stock_moves r where r.org_id = m.org_id and r.reverses_move_id = m.id) as reversed
+      exists (select 1 from public.stock_moves r where r.org_id = m.org_id and r.reverses_move_id = m.id) as reversed,
+      exists (select 1 from public.stock_moves r where r.org_id = m.org_id and r.reverses_move_id = m.id and r.moved_on = m.moved_on)
+        or exists (select 1 from public.stock_moves o where o.org_id = m.org_id and o.id = m.reverses_move_id and o.moved_on = m.moved_on) as same_day
     from public.stock_moves m
     where m.org_id = v_org and m.item_id = i.id and m.warehouse_id = w.id and m.qty <> 0 and m.moved_on <= v_end
   ), counted as materialized (
-    select mv.* from mv where v_voided or not (mv.reversal or mv.reversed)
+    select mv.* from mv where v_voided or not mv.same_day
   ), grp as materialized (
     select c.moved_on as on_date, c.doc_kind, c.doc_id, c.reversal, min(c.seq) as first_seq, bool_and(c.reversed) as voided,
       sum(c.qty) filter (where c.qty > 0) as q_in, -sum(c.qty) filter (where c.qty < 0) as q_out, sum(c.qty) as net
@@ -306,7 +414,7 @@ begin
       from grp g cross join bs
     ) as q
     where q.n <= 2000
-  ), heads as (
+  ), heads as materialized (
     -- رأس كلّ مستند في الصفحة بما يملأ نوعه: الجهة، والقاعة، والمخزن الآخر (طرف النقل غير هذا المخزن)، والمادّة الأخرى (طرف التحويل غير هذه المادّة)،
     -- وفئة الصرف، والدفعة، وملاحظته المكتوبة (لا عمود ملاحظة للصرف لفوج ولا للإرجاع منه ولا للتحويل)، وسبب إلغائه.
     select 'receipt'::text as kind, x.id, x.party_id, null::uuid as hall_id, null::uuid as store_id, null::uuid as other_item_id, null::uuid as category_id,
@@ -382,8 +490,39 @@ begin
 end
 $$;
 
--- بيان الحركة (الجسم الأخير من 0029)، وفرع الإنتاج وحده: الاستهلاك بكمية الدفعة («استهلاك في خلطة X لإنتاج 5 طن»: من ألف كيلو فأكثر بالطنّ بلا أصفار
--- زائدة، وبالكيلو دونها)، والإنتاج كما هو. يقرؤه دفتر «تفاصيل المادّة» القديم (item_moves_qty).
+-- كمية الدفعة بعد «لإنتاج» (مرآة batchText في src/pages/inventory/ItemLedger.tsx): من ألف كيلو فأكثر بكيلوات صحيحة بالطنّ بفواصل الآلاف وبلا أصفار
+-- زائدة، والمعدود بصيغة العدد مجروراً كـcountForm في format.ts (الواحد والاثنان كلمة بلا رقم: «طنّ واحد» و«طنّين»؛ وآخر رقمين 3–10 «أطنان»، و11–99
+-- «طنّاً»، والمئات وما بعدها وكسر الطنّ «طنّ»)؛ وغيرها بالكيلو كـqty_text («750 كغم»، «1,000.5 كغم»).
+create or replace function private.batch_text(p_kg numeric) returns text
+language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+declare
+  v_tons numeric := p_kg * 0.001;
+  v_num text;
+  v_tail int;
+begin
+  if p_kg is null or p_kg < 1000 or p_kg <> trunc(p_kg) then
+    return private.qty_text(p_kg, 'kg');
+  end if;
+  v_num := rtrim(to_char(v_tons, 'FM999,999,999,999,990.999'), '.');
+  if v_tons <> trunc(v_tons) then
+    return v_num || ' طنّ';
+  elsif v_tons = 1 then
+    return 'طنّ واحد';
+  elsif v_tons = 2 then
+    return 'طنّين';
+  end if;
+  v_tail := mod(trunc(v_tons), 100)::int;
+  if v_tail between 3 and 10 then
+    return v_num || ' أطنان';
+  elsif v_tail between 11 and 99 then
+    return v_num || ' طنّاً';
+  end if;
+  return v_num || ' طنّ';
+end
+$$;
+
+-- بيان الحركة (الجسم الأخير من 0029)، وفرع الإنتاج وحده: الاستهلاك بكمية الدفعة («استهلاك في خلطة X لإنتاج 5 أطنان»، private.batch_text)، والإنتاج
+-- كما هو. يقرؤه دفتر «تفاصيل المادّة» القديم (item_moves_qty).
 create or replace function private.stock_doc_memo(p_kind text, p_doc uuid, p_warehouse uuid) returns text
 language sql stable security definer set search_path = public, pg_temp as $$
   select case p_kind
@@ -406,9 +545,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
       from public.stock_uses u left join public.expense_categories c on c.org_id = u.org_id and c.id = u.category_id
       where u.org_id = public.auth_org() and u.id = p_doc), 'صرف')
     when 'production' then coalesce((select case when b.output_warehouse_id = p_warehouse then format('إنتاج خلطة %s', r.name)
-        else format('استهلاك في خلطة %s لإنتاج %s', r.name, case when coalesce(b.output_qty_kg, b.planned_kg) >= 1000
-          then rtrim(to_char(coalesce(b.output_qty_kg, b.planned_kg) * 0.001, 'FM999,999,999,990.999999'), '.') || ' طن'
-          else private.qty_text(coalesce(b.output_qty_kg, b.planned_kg), 'kg') end) end
+        else format('استهلاك في خلطة %s لإنتاج %s', r.name, private.batch_text(coalesce(b.output_qty_kg, b.planned_kg))) end
       from public.production_batches b
       join public.recipe_versions v on v.org_id = b.org_id and v.id = b.recipe_version_id
       join public.recipes r on r.org_id = v.org_id and r.id = v.recipe_id

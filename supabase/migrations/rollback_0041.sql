@@ -1,5 +1,6 @@
 -- rollback_0041 — تراجع «ترتيب القاعات ودفتر المادّة» (0041_hall_order_ledger): يرجّع public.flocks_overview كما في 0038 وpublic.halls_day كما في 0039
---   وprivate.stock_doc_memo كما في 0029 حرفاً بحرف (المنح باقٍ: create or replace لا يغيّره)، ويُسقط الدوالّ الجديدة وجدول الترتيب.
+--   وpublic.weigh_ticket_options وprivate.stock_doc_memo كما في 0029 وpublic.vaccine_board كما في 0030 حرفاً بحرف (المنح باقٍ: create or replace لا
+--   يغيّره)، ويُسقط الدوالّ الجديدة وجدول الترتيب.
 -- **طريق رفض**: ترتيب قاعات محفوظ لحقل (بقاعات) يوقف التراجع بصوت بلا أن يغيّر شيئاً (إسقاط الجدول يضيعه). وصفّ حقل بلا ترتيب (أنشأته إعادةٌ بالترتيب
 --   نفسه، فقائمته فارغة) لا يوقفه: لا شيء فيه يضيع. وما بعد الكتلة يكمل على كلّ بيانات (يُسقطها)، فضابط المشغّل يرى التراجع يكمل بلاها.
 -- تنعاد بأمان: drop if exists، وcreate or replace.
@@ -26,7 +27,7 @@ drop function if exists public.set_hall_order(uuid, uuid[], uuid[]);
 drop function if exists public.item_ledger(uuid, uuid, date, boolean);
 drop function if exists public.verify_hall_order();
 
--- ٢) القارئان كما في 0038 و0039، وبيان الحركة كما في 0029.
+-- ٢) القرّاء كما في 0038 و0039 و0029 و0030، وبيان الحركة كما في 0029.
 create or replace function public.flocks_overview() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -162,7 +163,98 @@ language sql stable security definer set search_path = public, pg_temp as $$
   end
 $$;
 
+create or replace function public.weigh_ticket_options(p_site uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_lock date;
+  s public.sites;
+  v_kind text;
+begin
+  perform private.require('read');
+  if p_site is null then
+    return jsonb_build_object('today', v_today, 'can_create', public.can('weigh_ticket.draft'),
+      'sites', coalesce((select jsonb_agg(jsonb_build_object('site_id', x.id, 'name', x.name,
+          'halls_with_flock', (select count(*)::int from public.halls h join public.flocks f on f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active'
+            where h.org_id = x.org_id and h.site_id = x.id and h.archived_at is null)) order by x.name collate "C", x.id)
+        from public.sites x join public.divisions d on d.org_id = x.org_id and d.id = x.division_id
+        where x.org_id = v_org and x.kind = 'farm' and d.kind = 'broiler' and x.archived_at is null and public.in_scope_site(x.id)), '[]'::jsonb));
+  end if;
+  select * into s from public.sites x where x.org_id = v_org and x.id = p_site;
+  if s.id is null then
+    raise exception 'site_not_found' using hint = 'هذا الحقل غير موجود في منشأتك. حدّث الشاشة.';
+  end if;
+  if not public.in_scope_site(s.id) then
+    raise exception 'out_of_scope' using hint = 'هذا الحقل خارج نطاقك.';
+  end if;
+  select d.kind into v_kind from public.divisions d where d.org_id = s.org_id and d.id = s.division_id;
+  if s.kind <> 'farm' or v_kind is distinct from 'broiler' then
+    raise exception 'site_not_broiler' using hint = 'تذكرة الوزن لحقول اللحم في هذه النسخة؛ بيع الدجاج المستبعد يأتي لاحقاً.';
+  end if;
+  select l.locked_through into v_lock from public.period_locks l where l.org_id = v_org;
+  return jsonb_build_object(
+    'site', jsonb_build_object('site_id', s.id, 'name', s.name, 'division_id', s.division_id, 'archived', s.archived_at is not null),
+    'today', v_today,
+    'earliest_on', greatest(v_today - 7, v_lock + 1),
+    'last_crate_kg', (select t.crate_kg::text from public.weigh_tickets t where t.org_id = v_org and t.status = 'done' and t.crate_kg is not null
+      order by t.finished_at desc, t.id limit 1),
+    'halls', coalesce((select jsonb_agg(jsonb_build_object('hall_id', h.id, 'name', h.name,
+        'flock', case when f.id is not null then jsonb_build_object('id', f.id, 'placed_on', f.placed_on,
+          'age', v_today - f.placed_on + f.age_days_at_placement, 'live', private.flock_live(f), 'ticketed', private.flock_ticketed(f.id, null)) end)
+        order by h.name collate "C", h.id)
+      from public.halls h
+      left join public.flocks f on f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active' and f.kind = 'broiler'
+      where h.org_id = v_org and h.site_id = s.id and h.archived_at is null), '[]'::jsonb),
+    'can_create', public.can('weigh_ticket.draft') and s.archived_at is null);
+end
+$$;
+
+create or replace function public.vaccine_board() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+begin
+  perform private.require('read');
+  return jsonb_build_object(
+    'today', public.app_today(),
+    'can_edit', public.can('flock.manage'),
+    'has_halls', jsonb_build_object(
+      'broiler', exists (select 1 from public.halls h join public.divisions d on d.org_id = h.org_id and d.id = h.division_id
+        where h.org_id = v_org and h.archived_at is null and d.kind = 'broiler'),
+      'layer', exists (select 1 from public.halls h join public.divisions d on d.org_id = h.org_id and d.id = h.division_id
+        where h.org_id = v_org and h.archived_at is null and d.kind = 'layer')),
+    'vaccines', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'color', x.color, 'version', x.version,
+        'in_use', exists (select 1 from public.flock_vaccinations m where m.org_id = x.org_id and m.vaccine_id = x.id),
+        'item', (select jsonb_build_object('id', i.id, 'name', i.name, 'base_unit', i.base_unit) from public.items i where i.org_id = x.org_id and i.id = x.item_id))
+        order by x.name_key collate "C", x.id)
+      from public.vaccines x where x.org_id = v_org and x.archived_at is null), '[]'::jsonb),
+    'programs', (select jsonb_object_agg(k.kind, jsonb_build_object('version', coalesce(p.version, 0), 'end_age', p.end_age,
+        'days', coalesce((select jsonb_agg(jsonb_build_object('vaccine_id', d.vaccine_id, 'age_day', d.age_day) order by d.age_day, x.name_key collate "C", x.id)
+          from public.vaccine_program_days d join public.vaccines x on x.org_id = d.org_id and x.id = d.vaccine_id
+          where d.org_id = v_org and d.kind = k.kind), '[]'::jsonb)))
+      from (values ('broiler'), ('layer')) as k(kind)
+      left join public.vaccine_programs p on p.org_id = v_org and p.kind = k.kind),
+    'halls', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'site_name', s.name, 'kind', dv.kind,
+        'flock', (select jsonb_build_object('id', f.id, 'placed_on', f.placed_on, 'age0', f.age_days_at_placement) from public.flocks f
+          where f.org_id = h.org_id and f.hall_id = h.id and f.status = 'active' and f.placed_on is not null),
+        'program', case when hp.id is null then null else jsonb_build_object('version', hp.version, 'end_age', hp.end_age,
+          'days', coalesce((select jsonb_agg(jsonb_build_object('vaccine_id', d.vaccine_id, 'age_day', d.age_day) order by d.age_day, x.name_key collate "C", x.id)
+            from public.hall_vaccine_program_days d join public.vaccines x on x.org_id = d.org_id and x.id = d.vaccine_id
+            where d.org_id = v_org and d.hall_id = h.id), '[]'::jsonb)) end)
+        order by s.name collate "C", h.name collate "C", h.id)
+      from public.halls h
+      join public.sites s on s.org_id = h.org_id and s.id = h.site_id
+      join public.divisions dv on dv.org_id = h.org_id and dv.id = h.division_id
+      left join public.hall_vaccine_programs hp on hp.org_id = h.org_id and hp.hall_id = h.id and hp.dropped_at is null
+      where h.org_id = v_org and h.archived_at is null and dv.kind in ('broiler', 'layer') and public.in_scope_site(h.site_id)), '[]'::jsonb),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'kind', i.kind, 'base_unit', i.base_unit) order by i.name_norm collate "C", i.id)
+      from public.items i where i.org_id = v_org and i.archived_at is null and i.kind in ('vaccine', 'medicine')), '[]'::jsonb));
+end
+$$;
+
 -- ٣) المساعدات والجدول.
 drop function if exists private.site_hall_ids(uuid);
 drop function if exists private.natural_key(text);
+drop function if exists private.batch_text(numeric);
 drop table if exists public.hall_orders;

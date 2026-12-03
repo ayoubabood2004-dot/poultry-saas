@@ -1,38 +1,29 @@
-// ترتيب الأسماء بأرقامها (شاشة الزبون 2026-11-15: «قاعة 44» ظهرت قبل «قاعة 5»، لأنّ القاعدة ترتّب الاسم حرفاً حرفاً بـcollate "C"):
-// الاسم قطع من أرقام وغيرها، والقطعة الرقمية تُقارن بقيمتها (بطولها بلا أصفار البداية ثمّ حرفاً حرفاً، فلا حدّ لعدد الخانات)، وغيرها حرفاً حرفاً
-// كما ترتّب القاعدة (نقطة الشفرة، لا لغة الجهاز). منطق صافٍ بلا Intl.
+// ترتيب الأسماء بأرقامها، مرآة private.natural_key (0041) حرفاً بحرف (فحص تطابق في supabase/tests/hall-order-ledger.test): شاشة الزبون 2026-11-15
+// («قاعة 44» قبل «قاعة 5» بترتيب القاعدة حرفاً حرفاً) وصوره 2026-11-30 («قاعة 7» بالتاء المربوطة قبل «قاعه 1… 6» بالهاء). المفتاح نصّ البحث
+// (searchable: الأرقام غربية، وبلا تطويل ولا تشكيل، وأشكال الألف والتاء المربوطة والألف المقصورة حرف واحد، واللاتيني صغير، والفراغات فراغ واحد) بعد
+// جعل الشرطة والشرطة السفلية فراغاً، ثمّ فراغ بين كلّ حرف غير الفراغ ورقم بعده («قاعه8» كـ«قاعه 8»)، ثمّ كلّ سلسلة أرقام مبطَّنة بأصفار إلى 12 خانة
+// («قاعه 5» قبل «قاعه 44») والأطول كما هي؛ ويُقارن بنقطة الشفرة كـcollate "C". منطق صافٍ بلا Intl.
+import { searchable } from './normalize';
 
-const DIGITS = /[0-9]+/gu;
-
-/** قطع الاسم: نصّ ورقم بالتناوب، أوّلها نصّ (قد يكون فارغاً). */
-function chunks(name: string): string[] {
-  const parts: string[] = [];
-  let at = 0;
-  for (const match of name.matchAll(DIGITS)) {
-    parts.push(name.slice(at, match.index), match[0]);
-    at = match.index + match[0].length;
-  }
-  parts.push(name.slice(at));
-  return parts;
+/** مفتاح ترتيب الاسم كما تحسبه القاعدة (private.natural_key). */
+export function naturalKey(name: string): string {
+  return searchable(name.replace(/[-_]/gu, ' '))
+    .replace(/([^ 0-9])([0-9])/gu, '$1 $2')
+    .replace(/[0-9]+/gu, (run) => run.padStart(12, '0'));
 }
 
-const codeOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/** مقارنة رقمين مكتوبين بلا حدّ لطولهما: الأقصر بلا أصفار البداية أصغر، وبالطول نفسه حرفاً حرفاً، ثمّ الأقلّ أصفاراً أوّلاً («5» قبل «05»). */
-function numberOrder(a: string, b: string): number {
-  const plainA = a.replace(/^0+/u, '');
-  const plainB = b.replace(/^0+/u, '');
-  if (plainA.length !== plainB.length) return plainA.length - plainB.length;
-  return codeOrder(plainA, plainB) || a.length - b.length;
-}
-
-/** «قاعة 5» قبل «قاعة 44»، و«قاعة 2» قبل «قاعة 10»، والأسماء بلا أرقام كترتيب القاعدة. */
-export function naturalCompare(a: string, b: string): number {
-  const left = chunks(a);
-  const right = chunks(b);
+/** مقارنة بنقطة الشفرة كـcollate "C" (بايتات UTF-8 بترتيب نقاط الشفرة؛ ومقارنة JS بوحدات UTF-16 تخالفه فوق U+FFFF). */
+function codePointOrder(a: string, b: string): number {
+  const left = Array.from(a);
+  const right = Array.from(b);
   for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
-    const order = i % 2 === 1 ? numberOrder(left[i] ?? '', right[i] ?? '') : codeOrder(left[i] ?? '', right[i] ?? '');
+    const order = (left[i]?.codePointAt(0) ?? 0) - (right[i]?.codePointAt(0) ?? 0);
     if (order !== 0) return order;
   }
   return left.length - right.length;
+}
+
+/** «قاعه 5» قبل «قاعه 44»، و«قاعة 7» بين «قاعه 6» و«قاعه 44»، و«قاعه8» كـ«قاعه 8»؛ والمتساويان بالمفتاح بالاسم نفسه. */
+export function naturalCompare(a: string, b: string): number {
+  return codePointOrder(naturalKey(a), naturalKey(b)) || codePointOrder(a, b);
 }

@@ -1,28 +1,30 @@
 {
-  "_note": "عيّنات القاعدة الحقيقية (supabase/tests/hall-order-ledger.test.mjs بـHALL_ORDER_SAMPLES_OUT=1، اليوم المثبَّت 2026-12-03)؛ محلّلات الشاشات تقرؤها. دفتر «ذره» في «مخزن المواد الأوّلية»: نوفمبر بلا الملغى (item_ledger) وبه (item_ledger_voided): شراءان من «ادخال البيانات» (الثاني بملاحظة)، وإنتاجان («جرش بياض احمر» 5 طنّ سحب من دفعتين في سطر واحد، و«م/1» 1.55 طنّ)، وبيع بملاحظة، وصرف لـ«قاعه 4»، ونقل إلى «مخزن المواد الثاني»، وإنتاج 800 كغم أُلغي وشراء 300 أُلغي في ديسمبر؛ وديسمبر بالملغى (item_ledger_dec): عكس الشراء ومرتجع وتحويل إلى جريش وصرف تلفاً بملاحظة وإرجاع من القاعة وجرد؛ وناتج الخلطة في «رصيد العلف» (item_ledger_output)، والنقل في المخزن الثاني (item_ledger_transfer_in)، والتحويل في الجريش (item_ledger_conversion_in)، ومادّة بلا حركة (item_ledger_empty).",
+  "_note": "عيّنات القاعدة الحقيقية (supabase/tests/hall-order-ledger.test.mjs بـHALL_ORDER_SAMPLES_OUT=1، اليوم المثبَّت 2026-12-03)؛ محلّلات الشاشات تقرؤها. دفتر «ذره» في «مخزن المواد الأوّلية»: نوفمبر بلا الملغى (item_ledger): شراءان من «ادخال البيانات» (الثاني بملاحظة)، وإنتاجان («جرش بياض احمر» 5 أطنان سحب من دفعتين في سطر واحد، و«م/1» 1.55 طنّ)، وشراء 250 أُلغي بعد يومين («ملغى» يوم 24 و«إلغاء» يوم 26)، وبيع بملاحظة، وصرف لـ«قاعه 4»، ونقل إلى «مخزن المواد الثاني»، وإنتاج 800 كغم أُلغي في اليوم التالي (سطران)، وشراء 300 أُلغي في ديسمبر؛ وبالملغى (item_ledger_voided) يزيد شراء 400 أُلغي في يومه 18/11 وعكسه؛ وديسمبر بالملغى (item_ledger_dec): إلغاء شراء نوفمبر أوّلاً ثمّ مرتجع وتحويل إلى جريش وصرف تلفاً بملاحظة وإرجاع من القاعة وجرد؛ وناتج الخلطة في «رصيد العلف» (item_ledger_output)، والنقل في المخزن الثاني (item_ledger_transfer_in)، والتحويل في الجريش (item_ledger_conversion_in)، ومادّة بلا حركة (item_ledger_empty)؛ وbatch_text أزواج [كمية الدفعة بالكيلو نصّاً بثلاث مراتب كـbatch_kg، نصّ private.batch_text] لمرآة batchText.",
   "ids": {
-    "item": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
-    "warehouse": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
-    "warehouse2": "a7dcf9c9-b4ef-4fbc-971c-016e80a72eb1",
-    "output": "8ce8add9-0782-4c1f-94c1-db028b727402",
-    "feed": "3741660a-c6c1-4038-afd7-052574a590f7",
-    "grits": "ba6c93a0-3913-4102-bfb9-f4493c4ceda4",
-    "supplier": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
-    "customer": "87d22b84-a7fc-4874-82ed-5e8777cd004e",
-    "hall": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+    "item": "1d8781ab-9586-468b-a987-5c93b72e4f45",
+    "warehouse": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
+    "warehouse2": "86f22378-5586-4a51-bbcc-ec5660a09c70",
+    "output": "aa34b750-541a-4c54-ab77-5cb6a7c0dfc9",
+    "feed": "f4a51113-ec2a-4279-ba1b-7e529a9589a7",
+    "grits": "37fe0294-521e-4f7d-85fe-59c7592d357f",
+    "supplier": "b8169a76-f499-4c32-9fef-c93670324179",
+    "customer": "db0004fe-2856-43ae-af90-9fdd6a44aa99",
+    "hall": "3ddd4ec3-d4dc-431f-8714-79fcd85fc960",
     "docs": {
-      "opening": "e9cd6bd8-04f6-44a6-a0d6-d18b5cecd5d7",
+      "opening": "556bb6f9-7123-43a9-98be-e8f00fdf435d",
       "a": "d4141000-0000-4000-8000-000000000110",
       "b": "d4141000-0000-4000-8000-000000000111",
       "bLine": "d4141000-0000-4000-8000-000000000112",
+      "d": "d4141000-0000-4000-8000-000000000131",
       "p1": "d4141000-0000-4000-8000-000000000120",
       "p2": "d4141000-0000-4000-8000-000000000121",
+      "e": "d4141000-0000-4000-8000-000000000132",
       "sale": "d4141000-0000-4000-8000-000000000122",
       "issue": "d4141000-0000-4000-8000-000000000123",
       "transfer": "d4141000-0000-4000-8000-000000000124",
       "p3": "d4141000-0000-4000-8000-000000000125",
       "c": "d4141000-0000-4000-8000-000000000126",
-      "ret": "2cccbaa4-c0ca-439b-af8b-276ee7a95dc3",
+      "ret": "10ad477a-dd98-4a0c-993e-109bdd4d5ba7",
       "conversion": "d4141000-0000-4000-8000-000000000127",
       "use": "d4141000-0000-4000-8000-000000000128",
       "back": "55590f75-52d5-7a2d-6b0b-0428fd12fc4e",
@@ -31,7 +33,7 @@
   },
   "item_ledger": {
     "item": {
-      "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
+      "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
       "name": "ذره",
       "base_unit": "kg"
     },
@@ -48,7 +50,7 @@
         "kind": "receipt",
         "note": null,
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
@@ -70,7 +72,7 @@
         "kind": "receipt",
         "note": "دفعة الحصاد الثانية",
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
@@ -130,182 +132,23 @@
         "other_item": null
       },
       {
-        "in": null,
-        "on": "2026-11-25",
-        "doc": "MS-2026-0001",
-        "out": "2000.000",
-        "hall": null,
-        "kind": "sale",
-        "note": "بيع للمزرعة المجاورة",
-        "party": {
-          "id": "87d22b84-a7fc-4874-82ed-5e8777cd004e",
-          "name": "زبون الذرة"
-        },
-        "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000122",
-        "reason": null,
-        "recipe": null,
-        "voided": false,
-        "balance": "68163.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      },
-      {
-        "in": null,
-        "on": "2026-11-26",
-        "doc": "FI-2026-0001",
-        "out": "500.000",
-        "hall": {
-          "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
-          "kind": "broiler",
-          "name": "قاعه 4",
-          "site": "حقل لحم"
-        },
-        "kind": "flock_issue",
-        "note": null,
-        "party": null,
-        "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000123",
-        "reason": null,
-        "recipe": null,
-        "voided": false,
-        "balance": "67663.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      },
-      {
-        "in": null,
-        "on": "2026-11-27",
-        "doc": "TR-2026-0001",
-        "out": "1000.000",
-        "hall": null,
-        "kind": "transfer",
-        "note": null,
-        "party": null,
-        "store": {
-          "id": "a7dcf9c9-b4ef-4fbc-971c-016e80a72eb1",
-          "name": "مخزن المواد الثاني"
-        },
-        "doc_id": "d4141000-0000-4000-8000-000000000124",
-        "reason": null,
-        "recipe": null,
-        "voided": false,
-        "balance": "66663.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      }
-    ],
-    "month": "2026-11-01",
-    "today": "2026-12-03",
-    "voided": false,
-    "closing": "66663.000",
-    "opening": "1000.000",
-    "in_total": "73263.000",
-    "out_total": "7600.000",
-    "warehouse": {
-      "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
-      "name": "مخزن المواد الأوّلية"
-    }
-  },
-  "item_ledger_voided": {
-    "item": {
-      "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
-      "name": "ذره",
-      "base_unit": "kg"
-    },
-    "more": false,
-    "next": true,
-    "prev": true,
-    "rows": [
-      {
-        "in": "61298.000",
-        "on": "2026-11-15",
-        "doc": "PU-2026-0001",
+        "in": "250.000",
+        "on": "2026-11-24",
+        "doc": "PU-2026-0005",
         "out": null,
         "hall": null,
         "kind": "receipt",
         "note": null,
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000110",
-        "reason": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000132",
+        "reason": "سعر خاطئ",
         "recipe": null,
-        "voided": false,
-        "balance": "62298.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      },
-      {
-        "in": "11965.000",
-        "on": "2026-11-16",
-        "doc": "PU-2026-0003",
-        "out": null,
-        "hall": null,
-        "kind": "receipt",
-        "note": "دفعة الحصاد الثانية",
-        "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
-          "name": "ادخال البيانات"
-        },
-        "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000111",
-        "reason": null,
-        "recipe": null,
-        "voided": false,
-        "balance": "74263.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      },
-      {
-        "in": null,
-        "on": "2026-11-21",
-        "doc": "PD-2026-0001",
-        "out": "3000.000",
-        "hall": null,
-        "kind": "production",
-        "note": "وجبة الصباح",
-        "party": null,
-        "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000120",
-        "reason": null,
-        "recipe": {
-          "name": "جرش بياض احمر",
-          "output": false,
-          "batch_kg": "5000.000"
-        },
-        "voided": false,
-        "balance": "71263.000",
-        "category": null,
-        "reversal": false,
-        "other_item": null
-      },
-      {
-        "in": null,
-        "on": "2026-11-22",
-        "doc": "PD-2026-0002",
-        "out": "1100.000",
-        "hall": null,
-        "kind": "production",
-        "note": null,
-        "party": null,
-        "store": null,
-        "doc_id": "d4141000-0000-4000-8000-000000000121",
-        "reason": null,
-        "recipe": {
-          "name": "م/1",
-          "output": false,
-          "batch_kg": "1550.000"
-        },
-        "voided": false,
-        "balance": "70163.000",
+        "voided": true,
+        "balance": "70413.000",
         "category": null,
         "reversal": false,
         "other_item": null
@@ -319,7 +162,7 @@
         "kind": "sale",
         "note": "بيع للمزرعة المجاورة",
         "party": {
-          "id": "87d22b84-a7fc-4874-82ed-5e8777cd004e",
+          "id": "db0004fe-2856-43ae-af90-9fdd6a44aa99",
           "name": "زبون الذرة"
         },
         "store": null,
@@ -327,7 +170,7 @@
         "reason": null,
         "recipe": null,
         "voided": false,
-        "balance": "68163.000",
+        "balance": "68413.000",
         "category": null,
         "reversal": false,
         "other_item": null
@@ -338,7 +181,7 @@
         "doc": "FI-2026-0001",
         "out": "500.000",
         "hall": {
-          "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+          "id": "3ddd4ec3-d4dc-431f-8714-79fcd85fc960",
           "kind": "broiler",
           "name": "قاعه 4",
           "site": "حقل لحم"
@@ -351,9 +194,31 @@
         "reason": null,
         "recipe": null,
         "voided": false,
-        "balance": "67663.000",
+        "balance": "67913.000",
         "category": null,
         "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-26",
+        "doc": "PU-2026-0005",
+        "out": "250.000",
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000132",
+        "reason": "سعر خاطئ",
+        "recipe": null,
+        "voided": false,
+        "balance": "67663.000",
+        "category": null,
+        "reversal": true,
         "other_item": null
       },
       {
@@ -366,7 +231,7 @@
         "note": null,
         "party": null,
         "store": {
-          "id": "a7dcf9c9-b4ef-4fbc-971c-016e80a72eb1",
+          "id": "86f22378-5586-4a51-bbcc-ec5660a09c70",
           "name": "مخزن المواد الثاني"
         },
         "doc_id": "d4141000-0000-4000-8000-000000000124",
@@ -427,13 +292,350 @@
       {
         "in": "300.000",
         "on": "2026-11-30",
+        "doc": "PU-2026-0006",
+        "out": null,
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000126",
+        "reason": "شراء مكرّر",
+        "recipe": null,
+        "voided": true,
+        "balance": "66963.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      }
+    ],
+    "month": "2026-11-01",
+    "today": "2026-12-03",
+    "voided": false,
+    "closing": "66963.000",
+    "opening": "1000.000",
+    "in_total": "74313.000",
+    "out_total": "8350.000",
+    "warehouse": {
+      "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
+      "name": "مخزن المواد الأوّلية"
+    }
+  },
+  "item_ledger_voided": {
+    "item": {
+      "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
+      "name": "ذره",
+      "base_unit": "kg"
+    },
+    "more": false,
+    "next": true,
+    "prev": true,
+    "rows": [
+      {
+        "in": "61298.000",
+        "on": "2026-11-15",
+        "doc": "PU-2026-0001",
+        "out": null,
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000110",
+        "reason": null,
+        "recipe": null,
+        "voided": false,
+        "balance": "62298.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": "11965.000",
+        "on": "2026-11-16",
+        "doc": "PU-2026-0003",
+        "out": null,
+        "hall": null,
+        "kind": "receipt",
+        "note": "دفعة الحصاد الثانية",
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000111",
+        "reason": null,
+        "recipe": null,
+        "voided": false,
+        "balance": "74263.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": "400.000",
+        "on": "2026-11-18",
         "doc": "PU-2026-0004",
         "out": null,
         "hall": null,
         "kind": "receipt",
         "note": null,
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000131",
+        "reason": "أُدخل بالخطأ",
+        "recipe": null,
+        "voided": true,
+        "balance": "74663.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-18",
+        "doc": "PU-2026-0004",
+        "out": "400.000",
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000131",
+        "reason": "أُدخل بالخطأ",
+        "recipe": null,
+        "voided": false,
+        "balance": "74263.000",
+        "category": null,
+        "reversal": true,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-21",
+        "doc": "PD-2026-0001",
+        "out": "3000.000",
+        "hall": null,
+        "kind": "production",
+        "note": "وجبة الصباح",
+        "party": null,
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000120",
+        "reason": null,
+        "recipe": {
+          "name": "جرش بياض احمر",
+          "output": false,
+          "batch_kg": "5000.000"
+        },
+        "voided": false,
+        "balance": "71263.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-22",
+        "doc": "PD-2026-0002",
+        "out": "1100.000",
+        "hall": null,
+        "kind": "production",
+        "note": null,
+        "party": null,
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000121",
+        "reason": null,
+        "recipe": {
+          "name": "م/1",
+          "output": false,
+          "batch_kg": "1550.000"
+        },
+        "voided": false,
+        "balance": "70163.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": "250.000",
+        "on": "2026-11-24",
+        "doc": "PU-2026-0005",
+        "out": null,
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000132",
+        "reason": "سعر خاطئ",
+        "recipe": null,
+        "voided": true,
+        "balance": "70413.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-25",
+        "doc": "MS-2026-0001",
+        "out": "2000.000",
+        "hall": null,
+        "kind": "sale",
+        "note": "بيع للمزرعة المجاورة",
+        "party": {
+          "id": "db0004fe-2856-43ae-af90-9fdd6a44aa99",
+          "name": "زبون الذرة"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000122",
+        "reason": null,
+        "recipe": null,
+        "voided": false,
+        "balance": "68413.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-26",
+        "doc": "FI-2026-0001",
+        "out": "500.000",
+        "hall": {
+          "id": "3ddd4ec3-d4dc-431f-8714-79fcd85fc960",
+          "kind": "broiler",
+          "name": "قاعه 4",
+          "site": "حقل لحم"
+        },
+        "kind": "flock_issue",
+        "note": null,
+        "party": null,
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000123",
+        "reason": null,
+        "recipe": null,
+        "voided": false,
+        "balance": "67913.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-26",
+        "doc": "PU-2026-0005",
+        "out": "250.000",
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
+          "name": "ادخال البيانات"
+        },
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000132",
+        "reason": "سعر خاطئ",
+        "recipe": null,
+        "voided": false,
+        "balance": "67663.000",
+        "category": null,
+        "reversal": true,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-27",
+        "doc": "TR-2026-0001",
+        "out": "1000.000",
+        "hall": null,
+        "kind": "transfer",
+        "note": null,
+        "party": null,
+        "store": {
+          "id": "86f22378-5586-4a51-bbcc-ec5660a09c70",
+          "name": "مخزن المواد الثاني"
+        },
+        "doc_id": "d4141000-0000-4000-8000-000000000124",
+        "reason": null,
+        "recipe": null,
+        "voided": false,
+        "balance": "66663.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": null,
+        "on": "2026-11-28",
+        "doc": "PD-2026-0003",
+        "out": "500.000",
+        "hall": null,
+        "kind": "production",
+        "note": "وجبة تجريبية",
+        "party": null,
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000125",
+        "reason": "خطأ في الوزن",
+        "recipe": {
+          "name": "جرش بياض احمر",
+          "output": false,
+          "batch_kg": "800.000"
+        },
+        "voided": true,
+        "balance": "66163.000",
+        "category": null,
+        "reversal": false,
+        "other_item": null
+      },
+      {
+        "in": "500.000",
+        "on": "2026-11-29",
+        "doc": "PD-2026-0003",
+        "out": null,
+        "hall": null,
+        "kind": "production",
+        "note": "وجبة تجريبية",
+        "party": null,
+        "store": null,
+        "doc_id": "d4141000-0000-4000-8000-000000000125",
+        "reason": "خطأ في الوزن",
+        "recipe": {
+          "name": "جرش بياض احمر",
+          "output": false,
+          "batch_kg": "800.000"
+        },
+        "voided": false,
+        "balance": "66663.000",
+        "category": null,
+        "reversal": true,
+        "other_item": null
+      },
+      {
+        "in": "300.000",
+        "on": "2026-11-30",
+        "doc": "PU-2026-0006",
+        "out": null,
+        "hall": null,
+        "kind": "receipt",
+        "note": null,
+        "party": {
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
@@ -452,16 +654,16 @@
     "voided": true,
     "closing": "66963.000",
     "opening": "1000.000",
-    "in_total": "74063.000",
-    "out_total": "8100.000",
+    "in_total": "74713.000",
+    "out_total": "8750.000",
     "warehouse": {
-      "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
+      "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
       "name": "مخزن المواد الأوّلية"
     }
   },
   "item_ledger_dec": {
     "item": {
-      "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
+      "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
       "name": "ذره",
       "base_unit": "kg"
     },
@@ -472,13 +674,13 @@
       {
         "in": null,
         "on": "2026-12-01",
-        "doc": "PU-2026-0004",
+        "doc": "PU-2026-0006",
         "out": "300.000",
         "hall": null,
         "kind": "receipt",
         "note": null,
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
@@ -500,11 +702,11 @@
         "kind": "supplier_return",
         "note": null,
         "party": {
-          "id": "f2a6f98a-fc94-43d4-ac80-2f6dd48e0d0a",
+          "id": "b8169a76-f499-4c32-9fef-c93670324179",
           "name": "ادخال البيانات"
         },
         "store": null,
-        "doc_id": "2cccbaa4-c0ca-439b-af8b-276ee7a95dc3",
+        "doc_id": "10ad477a-dd98-4a0c-993e-109bdd4d5ba7",
         "reason": null,
         "recipe": null,
         "voided": false,
@@ -531,7 +733,7 @@
         "category": null,
         "reversal": false,
         "other_item": {
-          "id": "ba6c93a0-3913-4102-bfb9-f4493c4ceda4",
+          "id": "37fe0294-521e-4f7d-85fe-59c7592d357f",
           "name": "جريش ذرة"
         }
       },
@@ -560,7 +762,7 @@
         "doc": "FR-2026-0001",
         "out": null,
         "hall": {
-          "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+          "id": "3ddd4ec3-d4dc-431f-8714-79fcd85fc960",
           "kind": "broiler",
           "name": "قاعه 4",
           "site": "حقل لحم"
@@ -606,13 +808,13 @@
     "in_total": "100.000",
     "out_total": "660.000",
     "warehouse": {
-      "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
+      "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
       "name": "مخزن المواد الأوّلية"
     }
   },
   "item_ledger_oct": {
     "item": {
-      "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
+      "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
       "name": "ذره",
       "base_unit": "kg"
     },
@@ -630,7 +832,7 @@
         "note": null,
         "party": null,
         "store": null,
-        "doc_id": "e9cd6bd8-04f6-44a6-a0d6-d18b5cecd5d7",
+        "doc_id": "556bb6f9-7123-43a9-98be-e8f00fdf435d",
         "reason": null,
         "recipe": null,
         "voided": false,
@@ -648,13 +850,13 @@
     "in_total": "1000.000",
     "out_total": "0.000",
     "warehouse": {
-      "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
+      "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
       "name": "مخزن المواد الأوّلية"
     }
   },
   "item_ledger_output": {
     "item": {
-      "id": "8ce8add9-0782-4c1f-94c1-db028b727402",
+      "id": "aa34b750-541a-4c54-ab77-5cb6a7c0dfc9",
       "name": "علف جرش بياض احمر",
       "base_unit": "kg"
     },
@@ -740,13 +942,13 @@
     "in_total": "5800.000",
     "out_total": "800.000",
     "warehouse": {
-      "id": "3741660a-c6c1-4038-afd7-052574a590f7",
+      "id": "f4a51113-ec2a-4279-ba1b-7e529a9589a7",
       "name": "رصيد العلف"
     }
   },
   "item_ledger_transfer_in": {
     "item": {
-      "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
+      "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
       "name": "ذره",
       "base_unit": "kg"
     },
@@ -764,7 +966,7 @@
         "note": null,
         "party": null,
         "store": {
-          "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
+          "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
           "name": "مخزن المواد الأوّلية"
         },
         "doc_id": "d4141000-0000-4000-8000-000000000124",
@@ -785,13 +987,13 @@
     "in_total": "1000.000",
     "out_total": "0.000",
     "warehouse": {
-      "id": "a7dcf9c9-b4ef-4fbc-971c-016e80a72eb1",
+      "id": "86f22378-5586-4a51-bbcc-ec5660a09c70",
       "name": "مخزن المواد الثاني"
     }
   },
   "item_ledger_conversion_in": {
     "item": {
-      "id": "ba6c93a0-3913-4102-bfb9-f4493c4ceda4",
+      "id": "37fe0294-521e-4f7d-85fe-59c7592d357f",
       "name": "جريش ذرة",
       "base_unit": "kg"
     },
@@ -817,7 +1019,7 @@
         "category": null,
         "reversal": false,
         "other_item": {
-          "id": "572fe804-bbc3-4fe7-9016-28ebaa800b6b",
+          "id": "1d8781ab-9586-468b-a987-5c93b72e4f45",
           "name": "ذره"
         }
       }
@@ -830,13 +1032,13 @@
     "in_total": "200.000",
     "out_total": "0.000",
     "warehouse": {
-      "id": "9cb4df56-8cfa-4807-9a8b-0b9e5543a6a7",
+      "id": "bae4573b-12b7-44e7-ad55-a2a1748b0f25",
       "name": "مخزن المواد الأوّلية"
     }
   },
   "item_ledger_empty": {
     "item": {
-      "id": "803c901b-939f-4be6-a802-6ed9bd9fed44",
+      "id": "86b00250-d26e-4a0c-ac11-c9aaf23c9a53",
       "name": "صويا",
       "base_unit": "kg"
     },
@@ -852,10 +1054,100 @@
     "in_total": "0.000",
     "out_total": "0.000",
     "warehouse": {
-      "id": "a7dcf9c9-b4ef-4fbc-971c-016e80a72eb1",
+      "id": "86f22378-5586-4a51-bbcc-ec5660a09c70",
       "name": "مخزن المواد الثاني"
     }
   },
+  "batch_text": [
+    [
+      "1000.000",
+      "طنّ واحد"
+    ],
+    [
+      "2000.000",
+      "طنّين"
+    ],
+    [
+      "3000.000",
+      "3 أطنان"
+    ],
+    [
+      "10000.000",
+      "10 أطنان"
+    ],
+    [
+      "11000.000",
+      "11 طنّاً"
+    ],
+    [
+      "20000.000",
+      "20 طنّاً"
+    ],
+    [
+      "99000.000",
+      "99 طنّاً"
+    ],
+    [
+      "100000.000",
+      "100 طنّ"
+    ],
+    [
+      "101000.000",
+      "101 طنّ"
+    ],
+    [
+      "102000.000",
+      "102 طنّ"
+    ],
+    [
+      "103000.000",
+      "103 أطنان"
+    ],
+    [
+      "111000.000",
+      "111 طنّاً"
+    ],
+    [
+      "1250000.000",
+      "1,250 طنّاً"
+    ],
+    [
+      "2500.000",
+      "2.5 طنّ"
+    ],
+    [
+      "12250.000",
+      "12.25 طنّ"
+    ],
+    [
+      "1234567.000",
+      "1,234.567 طنّ"
+    ],
+    [
+      "1000.500",
+      "1,000.5 كغم"
+    ],
+    [
+      "750.000",
+      "750 كغم"
+    ],
+    [
+      "999.000",
+      "999 كغم"
+    ],
+    [
+      "0.250",
+      "0.25 كغم"
+    ],
+    [
+      "0.000",
+      "0 كغم"
+    ],
+    [
+      null,
+      "—"
+    ]
+  ],
   "refusals": {
     "item_not_found": {
       "code": "item_not_found",

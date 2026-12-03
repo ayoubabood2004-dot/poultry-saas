@@ -1,7 +1,7 @@
 // جدول لقاحات لكلّ قاعة (0028، كلمة الزبون 2026-11-15 على /halls/vaccines?kind=broiler: «مو المفروض جدول لكلّ قاعة؟ هذا نفس الجدول للكلّ… كلّ
 // قاعة لازم يكون إلها جدول»؛ العقد contract-0028 §C). react-dom/client الحقيقي على DOM صغير (dom.mjs) يشغّل صفحة جدول اللقاحات الحقيقية وrepo
 // القاعات الحقيقي (المحلّلات وبناء النداءات) على core بديل يسجّل كلّ نداء ويجيب بأشكال العقد؛ والجلسة والتنبيه بديلان. الحالات:
-// S «لمن هذا الجدول؟»: العامّ أوّلاً ثمّ قاعات النوع بترتيب أرقامها (naturalCompare) والخاصّ مُعلَّم، وبحقلها حين تتوزّع على حقلين، و?hall= في الرابط.
+// S «لمن هذا الجدول؟»: العامّ أوّلاً ثمّ قاعات النوع بترتيب الخادم كما هو (0041: «رتّب القاعات») والخاصّ مُعلَّم، وبحقلها حين تتوزّع على حقلين، و?hall= في الرابط.
 // F القاعة بلا جدول خاصّ: العامّ للعرض بلا تعديل، و«اعمل لها جدولاً خاصّاً» نسخةٌ منه تُحفظ بالنسخة 0.
 // E جدول القاعة الخاصّ يُعدَّل كالعامّ: p_days حرفاً بنسختها، وstale_program بجدول الفروق، والإعادة المجمَّدة بالنداء نفسه والتحقّق بعدها، وحذفه
 //   من جهاز آخر أثناء التعديل، ولا تعارض كاذب أثناء القراءة بعد الحفظ، وقاعة أُرشفت.
@@ -159,11 +159,11 @@ const H5_DAYS = [[IB, 5], [ND, 10], [IB, 18]];
 /** الجدول العامّ للّاحم في عيّنة العقد (النسخة 3، النهاية 42). */
 const GENERAL = [[IB, 7], [ND, 7], [GUM, 12], [ND, 14], [IB, 21]];
 
-/** اللوحة بقاعاتها بترتيب الخادم (الحقل ثمّ الاسم بالبايت: «قاعة 1» ثمّ «قاعة 10» ثمّ «قاعة 44» ثمّ «قاعة 5»)، وقاعة بيّاض في حقل آخر. */
+/** اللوحة بقاعاتها بترتيب الخادم (0041: الحقل ثمّ ترتيب «رتّب القاعات»، هنا كما رتّبها المستخدم: «قاعة 44» ثمّ «قاعة 1» ثمّ «قاعة 10» ثمّ «قاعة 5»)، وقاعة بيّاض في حقل آخر. */
 function boardWith({ h1 = null, h5 = prog(2, 35, H5_DAYS), drop = [], over = {} } = {}) {
   const board = clone(F.vaccine_board);
   board.has_halls = { broiler: true, layer: true };
-  board.halls = [hallRow(H1, 'قاعة 1', h1), hallRow(H10, 'قاعة 10'), hallRow(H44, 'قاعة 44'), hallRow(H5, 'قاعة 5', h5), hallRow(HL, 'قاعة البيّاض', null, { site: 'حقل البيض', kind: 'layer' })].filter(
+  board.halls = [hallRow(H44, 'قاعة 44'), hallRow(H1, 'قاعة 1', h1), hallRow(H10, 'قاعة 10'), hallRow(H5, 'قاعة 5', h5), hallRow(HL, 'قاعة البيّاض', null, { site: 'حقل البيض', kind: 'layer' })].filter(
     (row) => !drop.includes(row.id),
   );
   return { ...board, ...over };
@@ -235,15 +235,15 @@ export default async function (t) {
         [
           [
             ['', 'كلّ القاعات (الجدول العامّ)'],
-            [H1, 'قاعة 1'],
-            [H5, 'قاعة 5 (جدول خاصّ)'],
-            [H10, 'قاعة 10'],
             [H44, 'قاعة 44'],
+            [H1, 'قاعة 1'],
+            [H10, 'قاعة 10'],
+            [H5, 'قاعة 5 (جدول خاصّ)'],
           ],
           '',
           true,
         ],
-        'S1 «لمن هذا الجدول؟»: العامّ أوّلاً ثمّ قاعات اللاحم بأرقامها (5 قبل 10 و44، لا بترتيب الخادم)، و«قاعة 5» معلَّمة «جدول خاصّ»، وقاعة البيّاض ليست هنا، والمختار العامّ',
+        'S1 «لمن هذا الجدول؟»: العامّ أوّلاً ثمّ قاعات اللاحم بترتيب الخادم كما رتّبها المستخدم (44 ثمّ 1 ثمّ 10 ثمّ 5، لا تُرتَّب بأسمائها من جديد)، و«قاعة 5» معلَّمة «جدول خاصّ»، وقاعة البيّاض ليست هنا، والمختار العامّ',
       );
       t.same(
         [textOf('program-title'), textOf('own-halls'), bandsOf(7), bandsOf(5), byAction('cycle-end')[0]?.value],
@@ -258,8 +258,8 @@ export default async function (t) {
     await step('S2 قاعات النوع في حقلين: الحقل مع الاسم', async () => {
       const board = boardWith();
       board.halls = [
-        hallRow(H10, 'قاعة 10', prog(4, 40, [[ND, 9]])),
         hallRow(H5, 'قاعة 2'),
+        hallRow(H10, 'قاعة 10', prog(4, 40, [[ND, 9]])),
         hallRow(H1, 'قاعة 1', null, { site: 'حقل النهر' }),
         hallRow(HL, 'قاعة البيّاض', null, { site: 'حقل البيض', kind: 'layer' }),
       ];
@@ -276,7 +276,7 @@ export default async function (t) {
           ],
           'لا يسري هذا الجدول على القاعات ذات الجدول الخاصّ: قاعة 10 — حقل الأمير.',
         ],
-        'S2 قاعات اللاحم في حقلين: بالحقل ثمّ بأرقام الأسماء، وكلّ قاعة باسم حقلها (والبيّاض في حقل واحد فلا يُعدّ حقلاً ثانياً)',
+        'S2 قاعات اللاحم في حقلين: بترتيب الخادم (الحقل ثمّ ترتيب قاعاته)، وكلّ قاعة باسم حقلها (والبيّاض في حقل واحد فلا يُعدّ حقلاً ثانياً)',
       );
     });
 
@@ -387,7 +387,7 @@ export default async function (t) {
       );
       await settle();
       t.same(
-        [lastToast(), named(rpcLog, 'vaccine_board').length, m.isWindowDirty(), scopeOptions()?.[1], textOf('hall-program-own'), byAction('hall-program-drop').length, byAction('program-conflict').length],
+        [lastToast(), named(rpcLog, 'vaccine_board').length, m.isWindowDirty(), scopeOptions()?.find((option) => option[0] === H1), textOf('hall-program-own'), byAction('hall-program-drop').length, byAction('program-conflict').length],
         ['حُفظ جدول لقاحات «قاعة 1»: 6 مواعيد، ونهاية الدورة 40 يوماً.', 2, false, [H1, 'قاعة 1 (جدول خاصّ)'], 'لـ«قاعة 1» جدول خاصّ يحلّ محلّ الجدول العامّ.', 1, 0],
         'F2 ثمّ تُقرأ اللوحة: «قاعة 1» بجدول خاصّ، والنافذة نظيفة بلا تعارض',
       );
@@ -797,8 +797,8 @@ export default async function (t) {
       await mount('/halls/vaccines?kind=broiler');
       t.same(
         [scopeCards().map((n) => n.getAttribute('data-id')), scopeValue(), cardText(H1, 'scope-card-flock'), cardText(H5, 'scope-card-program'), cardText(H10, 'scope-card-flock'), cardText(H10, 'scope-card-program')],
-        [['', H1, H5, H10, H44], '', 'فوج عمره 14 يوماً', 'جدول خاصّ', 'بلا فوج الآن', 'تتبع الجدول العامّ'],
-        'O1 البطاقات: العامّ أوّلاً ثمّ القاعات بأرقامها، وفي كلّ بطاقة جدولها وعمر فوجها اليوم (كلمة الزبون: «خلي اختيار القاعات يصير اسهل واحلى»)',
+        [['', H44, H1, H10, H5], '', 'فوج عمره 14 يوماً', 'جدول خاصّ', 'بلا فوج الآن', 'تتبع الجدول العامّ'],
+        'O1 البطاقات: العامّ أوّلاً ثمّ القاعات بترتيب الخادم (كما رتّبها المستخدم)، وفي كلّ بطاقة جدولها وعمر فوجها اليوم (كلمة الزبون: «خلي اختيار القاعات يصير اسهل واحلى»)',
       );
       await pickScope(H1);
       t.same([globalThis.__hv.location, scopeValue(), cardOf(H1)?.getAttribute('aria-pressed')], [hallUrl(H1), H1, 'true'], 'O1 ضغط بطاقة يختار القاعة');
@@ -873,13 +873,13 @@ export default async function (t) {
       t.same(
         parsed.halls?.map((hall) => [hall.id, hall.name, hall.siteName, hall.kind, hall.program && [hall.program.version, hall.program.endAge, hall.program.days.map((day) => [day.vaccineId, day.ageDay])]]),
         [
+          [H44, 'قاعة 44', 'حقل الأمير', 'broiler', null],
           [H1, 'قاعة 1', 'حقل الأمير', 'broiler', null],
           [H10, 'قاعة 10', 'حقل الأمير', 'broiler', null],
-          [H44, 'قاعة 44', 'حقل الأمير', 'broiler', null],
           [H5, 'قاعة 5', 'حقل الأمير', 'broiler', [2, 35, [[IB, 5], [ND, 10], [IB, 18]]]],
           [HL, 'قاعة البيّاض', 'حقل البيض', 'layer', null],
         ],
-        'P القاعات بحقلها ونوعها وجدولها الخاصّ (أو null)',
+        'P القاعات بحقلها ونوعها وجدولها الخاصّ (أو null)، بترتيب الخادم',
       );
       const old = clone(F.vaccine_board);
       delete old.halls;
