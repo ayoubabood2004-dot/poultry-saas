@@ -26,6 +26,7 @@
     "flock_visits",
     "flock_weights",
     "flocks",
+    "hall_orders",
     "hall_vaccine_program_days",
     "hall_vaccine_programs",
     "halls_day_notes",

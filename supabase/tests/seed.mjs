@@ -49,6 +49,9 @@
 // والطريق الثاني بثلاثة فروع، كلّ واحد ببذرته: قاعة مقسومة، ووجبة مغلقة بأعداد أقسام في قاعة أُعيدت إلى قسم واحد، وزيارة ملغاة بهلاكات أقسام.
 // 0039: البذرة نفسها وفوقها صرفان لفوج البذرة يُلغى أوّلهما بـvoid_flock_issue على النواة المشتركة (ROLLBACK_EXTRAS)، فالتراجع يكمل؛ وبين التراجع والإعادة
 // يُلغى الثاني بجسم 0019، وبعد الإعادة صرف ثالث ثمّ حذف القاعة يرجعه كلّه. والطريق الثاني: قاعة حُذفت بفوجها (فوج ملغى) توقف التراجع بصوت.
+// 0041: البذرة نفسها وفوقها قاعتان في «حقل الأمل» ونداء set_hall_order بترتيبهما الطبيعيّ نفسه (صفّ حقل بقائمة فارغة لا يضيع منه شيء، ROLLBACK_EXTRAS)،
+// فالتراجع يكمل؛ وبعد الإعادة الترتيب الطبيعيّ («قاعة 9» قبل «قاعة 10») ثمّ ترتيب مقلوب يُحفظ ويتبعه جدول الحقل. والطريق الثاني: ترتيب قاعات محفوظ يوقف
+// التراجع بصوت.
 
 const U = {
   owner: '60000000-0000-4000-8000-000000000001',
@@ -611,6 +614,48 @@ const store40Seed = (variant) => async (db) => {
 };
 
 /**
+ * 0041: قاعتان في «حقل الأمل» (المدير)، ثمّ set_hall_order بترتيبهما الآن (order: مقلوباً فيُحفظ، وإلّا بترتيبهما نفسه فلا يُكتب إلّا صفّ الحقل بقائمة فارغة).
+ */
+const hall41Seed = (order) => async (db) => {
+  await seedThroughRpcs(db);
+  await db.asUser(U.manager, async (q) => {
+    const site = await value(q, "select id from public.sites where name = 'حقل الأمل'");
+    await q("insert into public.halls (site_id, name) values ($1, 'قاعة 10'), ($1, 'قاعة 9')", [site]);
+    await q(`select public.set_hall_order($1, ${order ? '(select array_agg(x.id order by x.n desc) from unnest(y.ids) with ordinality as x(id, n))' : 'y.ids'}, y.ids)
+      from (select array_agg((j.e ->> 'id')::uuid order by j.n) as ids from jsonb_array_elements(public.site_hall_order($1) -> 'halls') with ordinality as j(e, n)) as y`, [site]);
+  }, { commit: true });
+};
+
+/**
+ * 0041 بعد الإعادة: صفّ الحقل ذهب مع التراجع، والقاعتان بترتيبهما الطبيعيّ («قاعة 9» قبل «قاعة 10»، لا بالاسم)، وترتيب مقلوب يُحفظ بالنسخة 2 ويتبعه
+ * جدول الحقل، والثابت صفر.
+ */
+const hall41Redone = async (db) => {
+  const problems = [];
+  const site = await value(db.admin, "select id from public.sites where name = 'حقل الأمل'");
+  const read = () => db.asUser(U.manager, async (q) => ({
+    order: (await value(q, 'select public.site_hall_order($1)', [site])).halls.map((h) => h.name),
+    overview: (await value(q, 'select public.flocks_overview()')).sites.find((s) => s.id === site).halls.map((h) => h.name),
+  }));
+  const before = await read();
+  if (JSON.stringify(before) !== JSON.stringify({ order: ['قاعة 9', 'قاعة 10'], overview: ['قاعة 9', 'قاعة 10'] })) problems.push(`الترتيب الطبيعيّ بعد الإعادة: ${JSON.stringify(before)}`);
+  const rows = await value(db.admin, 'select count(*)::int from public.hall_orders');
+  if (rows !== 0) problems.push(`صفوف الترتيب بعد التراجع والإعادة ${rows} (المتوقّع صفر)`);
+  try {
+    const saved = await db.asUser(U.manager, async (q) => value(q, `select public.set_hall_order($1, (select array_agg(x.id order by x.n desc) from unnest(y.ids) with ordinality as x(id, n)), y.ids)
+      from (select array_agg((j.e ->> 'id')::uuid order by j.n) as ids from jsonb_array_elements(public.site_hall_order($1) -> 'halls') with ordinality as j(e, n)) as y`, [site]), { commit: true });
+    if (saved.version !== 2 || saved.count !== 2) problems.push(`الترتيب بعد الإعادة: ${JSON.stringify(saved)}`);
+  } catch (error) {
+    problems.push(`الترتيب بعد الإعادة رُفض: ${error.message}`);
+  }
+  const after = await read();
+  if (JSON.stringify(after) !== JSON.stringify({ order: ['قاعة 10', 'قاعة 9'], overview: ['قاعة 10', 'قاعة 9'] })) problems.push(`الترتيب المحفوظ بعد الإعادة: ${JSON.stringify(after)}`);
+  const bad = await db.asService(async (q) => (await q('select check_name, violations::text as v from public.verify_hall_order()')).rows.filter((r) => r.v !== '0').map((r) => `${r.check_name} = ${r.v}`));
+  if (bad.length) problems.push(`الثوابت بعد الترتيب: ${bad.join('، ')}`);
+  return problems;
+};
+
+/**
  * 0030 (طريق الرفض): نهاية دورة مفتوحة (null) لا تقبلها قاعدة 0029؛ حالتان كلّ واحدة ببذرتها (المدير بدوالّ 0030): جدول اللاحم بلا نهاية (type)، وجدول
  * قاعة بلا نهاية (hall).
  */
@@ -966,6 +1011,15 @@ const deleteHallRedone = async (db) => {
 };
 
 export const BLOCKING_SEEDS = {
+  41: [
+    {
+      name: 'ترتيب قاعات محفوظ',
+      code: 'rollback_blocked',
+      seed: hall41Seed(true),
+      data: "select (select count(*) from public.hall_orders where cardinality(hall_ids) > 0)::text || '/' || (select count(*) from public.halls)::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_orders > 0 then', 'if false then'),
+    },
+  ],
   40: [
     {
       name: 'ترتيب قسم محفوظ',
@@ -1564,6 +1618,7 @@ export const BLOCKING_REQUIRED = [
   [38, 3, 'قاعة مقسومة، ووجبة مغلقة بأعداد أقسام، وزيارة ملغاة بهلاكات أقسام، كلّ واحدة توقف التراجع'],
   [39, 1, 'فوج ملغى بحذف قاعته يوقف التراجع'],
   [40, 3, 'ترتيب قسم محفوظ، ولون مادّة، وإعدادات ألوان، كلّ واحد يوقف التراجع'],
+  [41, 1, 'ترتيب قاعات محفوظ لحقل يوقف التراجع'],
 ];
 
 /**
@@ -2284,6 +2339,10 @@ const sectionsRedone = async (db) => {
 };
 
 export const ROLLBACK_EXTRAS = {
+  41: {
+    seed: hall41Seed(false),
+    afterRedo: hall41Redone,
+  },
   39: {
     seed: deleteHallReady,
     afterRollback: deleteHallOn0038,

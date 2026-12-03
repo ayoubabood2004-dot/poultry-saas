@@ -50,6 +50,9 @@ export const HALLS_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   // وflock_day_rebuild)، فالقيد لا ينخرق من شاشة؛ وجملتاه هنا خارج التثبيت المسبق (هامشه 2026-11-27 كان 108 بايت).
   flock_visits_dead_parts_check: () => t('constraint.flock_visits_dead_parts_check', 'هلاكات أقسام الزيارة أعداد صحيحة من صفر فأكثر، خانة لكلّ قسم، ومجموعها هلاكات الزيارة.'),
   flock_daily_dead_parts_check: () => t('constraint.flock_daily_dead_parts_check', 'هلاكات أقسام اليوم أعداد صحيحة من صفر فأكثر، خانة لكلّ قسم، ومجموعها هلاكات اليوم.'),
+  // 0041: ترتيب قاعات الحقل (يكتبه set_hall_order وحده، فالقيد لا ينخرق من شاشة؛ وجملتاه هنا مع «رتّب القاعات» في حزمة القاعات).
+  hall_orders_halls_check: () => t('constraint.hall_orders_halls_check', 'ترتيب القاعات بلا قاعة مكرّرة ولا فارغة، و1,000 قاعة على الأكثر.'),
+  hall_orders_version_check: () => t('constraint.hall_orders_version_check', 'نسخة ترتيب القاعات يكتبها الخادم.'),
 };
 
 registerConstraintHints(HALLS_CONSTRAINT_HINTS);
