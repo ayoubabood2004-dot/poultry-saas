@@ -933,6 +933,26 @@ export default async function (t, db) {
       value: true,
       expect: all('ok:true'),
     },
+    // 0041 (رسالة الزبون 2026-11-30): ترتيب قاعات الحقل لكلّ دور (flock.manage منذ 0034) بكلّ قاعاته الفعّالة، والإعادة بالترتيب نفسه بلا رفض؛ ودفتر المادّة
+    // لكلّ دور بمنشأة (read) ورصيد آخر شهر اليوم فيه = رصيد المخزن الآن.
+    site_hall_order: {
+      sql: () => ["select (r ->> 'can_arrange') || ':' || (jsonb_array_length(r -> 'halls') = (select count(*) from public.halls h where h.site_id = $1 and h.archived_at is null))::text as v from public.site_hall_order($1) as r", [farm.site]],
+      value: true,
+      expect: all('ok:true:true'),
+    },
+    set_hall_order: {
+      sql: () => [
+        "select (public.set_hall_order($1, x.ids, x.ids) ->> 'count')::int = cardinality(x.ids) as v from (select array_agg((j.e ->> 'id')::uuid order by j.n) as ids from jsonb_array_elements(public.site_hall_order($1) -> 'halls') with ordinality as j(e, n)) as x",
+        [farm.site],
+      ],
+      value: true,
+      expect: all('ok:true'),
+    },
+    item_ledger: {
+      sql: () => ["select (public.item_ledger($1, $2, null, false) ->> 'closing')::numeric = (select b.qty from public.stock_balances b where b.item_id = $1 and b.warehouse_id = $2) as v", [stock.kerosene, generalStore]],
+      value: true,
+      expect: all('ok:true'),
+    },
     // 0023 (ترتيب معمل العلف، كلمة المالك 2026-11-10): ترتيب العلائق وموادّ المسوّدة لمن يفعّل الخلطة (المالك والمدير)، كلّ واحد بما يراه الآن؛
     // والإنتاج بنداء واحد بفعل التسويد: المالك والمدير يرحّلان، ومشغّل المعمل مسوّدة تنتظر ختم الكلف؛ والتقرير لكلّ دور بمنشأة بنطاق الدفعة.
     set_recipe_order: {

@@ -1,0 +1,323 @@
+{
+  "_note": "عيّنات القاعدة الحقيقية (supabase/tests/hall-order-ledger.test.mjs بـHALL_ORDER_SAMPLES_OUT=1، اليوم المثبَّت 2026-12-03)؛ محلّلات الشاشات تقرؤها. «حقل لحم» بقاعات الزبون («قاعة 7» و«قاعه 1، 4، 5، 6» و«قاعه سيد صفاء») قبل الترتيب (site_hall_order_natural) وبعد set_hall_order («قاعه سيد صفاء» و«قاعة 7» أوّلاً) في site_hall_order وflocks_overview، و«حقل البيض» بترتيبه الطبيعيّ («قاعه ٣» ثمّ 5 ثمّ 44)، والرفض بتلميحه.",
+  "ids": {
+    "site": "37dd7430-9b87-48b0-a29c-315e997c2008",
+    "layer": "30ee21ee-559b-4df7-9d54-528980a33fb4",
+    "halls": {
+      "h7": "ba9d576c-9b28-4ba4-aad5-2d8941de6c8d",
+      "h1": "4ef32692-437b-495e-bc0d-99a740ec31cf",
+      "h4": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+      "h5": "c850905a-af9c-4b42-b42c-b4f13a1907a8",
+      "h6": "29e1fcae-4b0f-4440-b6af-aec617684b62",
+      "saad": "3dc85bb0-fe31-4115-9ff3-60a9187a684c",
+      "l44": "a432fa90-2ccc-49be-b5ce-b6f551dc5636",
+      "l5": "effbaff7-c273-4655-84d5-175c6614f8d0",
+      "l3": "9173ed17-418f-4fb7-ae53-5a00a6e17537",
+      "r1": "144c2850-64d6-4fc3-aa8e-6971be3b4f17",
+      "r2": "7cb93072-5d78-4a1e-b134-741c94bea079",
+      "r3": "8c9984f0-f513-4b8d-916c-8e163a1c7aec",
+      "h2": "1e4417da-d75c-43eb-af90-a3b02654f8f3"
+    }
+  },
+  "refusals": {
+    "order_changed": {
+      "code": "order_changed",
+      "hint": "تغيّرت قاعات «حقل لحم» أو ترتيبها من نافذة أو جهاز آخر بعد أن فتحت «رتّب القاعات». حدّث الشاشة ورتّب من جديد."
+    },
+    "halls_required": {
+      "code": "halls_required",
+      "hint": "تعذّر الحفظ دون الترتيب وما رأيته منه. حدّث الشاشة وأعد المحاولة."
+    },
+    "halls_required_partial": {
+      "code": "halls_required",
+      "hint": "الترتيب لا يشمل كلّ قاعات «حقل لحم». حدّث الشاشة وأعد المحاولة."
+    },
+    "hall_not_found_null": {
+      "code": "hall_not_found",
+      "hint": "في الترتيب قاعة بلا معرّف. حدّث الشاشة وأعد المحاولة."
+    },
+    "hall_not_found": {
+      "code": "hall_not_found",
+      "hint": "قاعة في الترتيب لم تعد في «حقل لحم» (حُذفت أو ليست منه). حدّث الشاشة ورتّب من جديد."
+    },
+    "duplicate_hall": {
+      "code": "duplicate_hall",
+      "hint": "قاعة مكرّرة في الترتيب. حدّث الشاشة وأعد المحاولة."
+    },
+    "site_not_found": {
+      "code": "site_not_found",
+      "hint": "هذا الحقل غير موجود في منشأتك. حدّث الشاشة."
+    },
+    "site_not_farm": {
+      "code": "site_not_found",
+      "hint": "«المعمل» ليس حقل لحم أو بيض قائماً، فلا قاعات تُرتَّب فيه."
+    }
+  },
+  "site_hall_order_natural": {
+    "halls": [
+      {
+        "id": "4ef32692-437b-495e-bc0d-99a740ec31cf",
+        "name": "قاعه 1"
+      },
+      {
+        "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+        "name": "قاعه 4"
+      },
+      {
+        "id": "c850905a-af9c-4b42-b42c-b4f13a1907a8",
+        "name": "قاعه 5"
+      },
+      {
+        "id": "29e1fcae-4b0f-4440-b6af-aec617684b62",
+        "name": "قاعه 6"
+      },
+      {
+        "id": "ba9d576c-9b28-4ba4-aad5-2d8941de6c8d",
+        "name": "قاعة 7"
+      },
+      {
+        "id": "3dc85bb0-fe31-4115-9ff3-60a9187a684c",
+        "name": "قاعه سيد صفاء"
+      }
+    ],
+    "site_id": "37dd7430-9b87-48b0-a29c-315e997c2008",
+    "site_name": "حقل لحم",
+    "can_arrange": true
+  },
+  "set_hall_order": {
+    "count": 6,
+    "site_id": "37dd7430-9b87-48b0-a29c-315e997c2008",
+    "version": 2
+  },
+  "site_hall_order": {
+    "halls": [
+      {
+        "id": "3dc85bb0-fe31-4115-9ff3-60a9187a684c",
+        "name": "قاعه سيد صفاء"
+      },
+      {
+        "id": "ba9d576c-9b28-4ba4-aad5-2d8941de6c8d",
+        "name": "قاعة 7"
+      },
+      {
+        "id": "4ef32692-437b-495e-bc0d-99a740ec31cf",
+        "name": "قاعه 1"
+      },
+      {
+        "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+        "name": "قاعه 4"
+      },
+      {
+        "id": "c850905a-af9c-4b42-b42c-b4f13a1907a8",
+        "name": "قاعه 5"
+      },
+      {
+        "id": "29e1fcae-4b0f-4440-b6af-aec617684b62",
+        "name": "قاعه 6"
+      }
+    ],
+    "site_id": "37dd7430-9b87-48b0-a29c-315e997c2008",
+    "site_name": "حقل لحم",
+    "can_arrange": true
+  },
+  "site_hall_order_layer": {
+    "halls": [
+      {
+        "id": "9173ed17-418f-4fb7-ae53-5a00a6e17537",
+        "name": "قاعه ٣"
+      },
+      {
+        "id": "effbaff7-c273-4655-84d5-175c6614f8d0",
+        "name": "قاعه 5"
+      },
+      {
+        "id": "a432fa90-2ccc-49be-b5ce-b6f551dc5636",
+        "name": "قاعه 44"
+      }
+    ],
+    "site_id": "30ee21ee-559b-4df7-9d54-528980a33fb4",
+    "site_name": "حقل البيض",
+    "can_arrange": true
+  },
+  "flocks_overview": {
+    "sites": [
+      {
+        "id": "1766805d-efb1-427f-8d67-fed619c70ebe",
+        "kind": "broiler",
+        "name": "حقل السباق",
+        "halls": [
+          {
+            "id": "144c2850-64d6-4fc3-aa8e-6971be3b4f17",
+            "name": "قاعة أ",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "7cb93072-5d78-4a1e-b134-741c94bea079",
+            "name": "قاعة ب",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "8c9984f0-f513-4b8d-916c-8e163a1c7aec",
+            "name": "قاعة ج",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          }
+        ],
+        "can_manage": true,
+        "division_id": "f62260c2-773e-47db-87a2-388d833b5ef3"
+      },
+      {
+        "id": "37dd7430-9b87-48b0-a29c-315e997c2008",
+        "kind": "broiler",
+        "name": "حقل لحم",
+        "halls": [
+          {
+            "id": "3dc85bb0-fe31-4115-9ff3-60a9187a684c",
+            "name": "قاعه سيد صفاء",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "ba9d576c-9b28-4ba4-aad5-2d8941de6c8d",
+            "name": "قاعة 7",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "4ef32692-437b-495e-bc0d-99a740ec31cf",
+            "name": "قاعه 1",
+            "flock": {
+              "id": "f597630e-c9f8-42ab-a9fc-398f26447c9a",
+              "fcr": null,
+              "kind": "broiler",
+              "live": 8000,
+              "breed": null,
+              "today": null,
+              "status": "active",
+              "version": 1,
+              "age_days": 8,
+              "closed_on": null,
+              "feed_days": 0,
+              "gas_today": null,
+              "placed_on": "2026-11-25",
+              "count_diff": 0,
+              "dead_total": 0,
+              "eggs_today": null,
+              "feed_today": [],
+              "hdep_today": null,
+              "sold_birds": 0,
+              "last_weight": null,
+              "sold_net_kg": "0.000",
+              "culled_total": 0,
+              "placed_count": 8000,
+              "section_dead": null,
+              "feed_kg_total": "0.000",
+              "feed_today_kg": null,
+              "mortality_pct": "0.00",
+              "feed_span_days": 8,
+              "section_counts": null,
+              "ticketed_birds": 0,
+              "rejects_pending": 0,
+              "live_start_today": 8000,
+              "gas_today_version": null,
+              "last_feed_item_id": null,
+              "days_since_placement": 9,
+              "age_days_at_placement": 0
+            },
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "ea927a8a-d55d-4b75-8f10-15f209ce579b",
+            "name": "قاعه 4",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "c850905a-af9c-4b42-b42c-b4f13a1907a8",
+            "name": "قاعه 5",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "29e1fcae-4b0f-4440-b6af-aec617684b62",
+            "name": "قاعه 6",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          }
+        ],
+        "can_manage": true,
+        "division_id": "f62260c2-773e-47db-87a2-388d833b5ef3"
+      },
+      {
+        "id": "30ee21ee-559b-4df7-9d54-528980a33fb4",
+        "kind": "layer",
+        "name": "حقل البيض",
+        "halls": [
+          {
+            "id": "9173ed17-418f-4fb7-ae53-5a00a6e17537",
+            "name": "قاعه ٣",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "effbaff7-c273-4655-84d5-175c6614f8d0",
+            "name": "قاعه 5",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          },
+          {
+            "id": "a432fa90-2ccc-49be-b5ce-b6f551dc5636",
+            "name": "قاعه 44",
+            "flock": null,
+            "version": 1,
+            "capacity": null,
+            "sections": 1
+          }
+        ],
+        "can_manage": true,
+        "division_id": "56cbc8cd-1a81-46b2-8fc0-aa3551439bd5"
+      }
+    ],
+    "today": "2026-12-03",
+    "feed_items": [
+      {
+        "name": "علف جرش بياض احمر",
+        "units": [],
+        "item_id": "8ce8add9-0782-4c1f-94c1-db028b727402",
+        "on_hand": "5000.000",
+        "base_unit": "kg"
+      },
+      {
+        "name": "علف م/1",
+        "units": [],
+        "item_id": "a325624b-39c0-4a19-9a6b-ab01cbb1cb56",
+        "on_hand": "1550.000",
+        "base_unit": "kg"
+      }
+    ]
+  }
+}

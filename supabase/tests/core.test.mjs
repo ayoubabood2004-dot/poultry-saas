@@ -553,6 +553,14 @@ export default async function (t, db) {
     }, { commit: true });
   }
 
+  // 0041: ترتيب قاعات «حقل العزل» لكلّ منشأة (المالك) مقلوباً، فجدول ترتيب القاعات بصفوف للطرفين.
+  for (const [key, owner] of [['a', U.aOwner], ['b', U.bOwner]]) {
+    await db.asUser(owner, async (q) => {
+      const ids = (await value(q, 'select public.site_hall_order($1)', [birdsOf[key].site])).halls.map((x) => x.id);
+      await q('select public.set_hall_order($1, $2::uuid[], $3::uuid[])', [birdsOf[key].site, [...ids].reverse(), ids]);
+    }, { commit: true });
+  }
+
   // ── العزل بكل جدول مستأجر (القائمة من الكتالوج، فجدول جديد يدخل وحده) ──────────────────────────────────────────
   const tenantTables = (await db.admin(`
     select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -891,6 +899,9 @@ export default async function (t, db) {
     // 0040: لون مادّة كاز كلّ مالك وحدّها، وقسم العلف بترتيبه.
     item_mark: (persona) => [stockOf[persona === U.bOwner ? 'b' : 'a'].fuel],
     store_section_items: () => ['feed'],
+    // 0041: ترتيب قاعات «حقل العزل» لكلّ منشأة، ودفتر كاز المخزن العامّ لشهر اليوم الحاليّ بالملغى (فجسمه كلّه ينفّذ).
+    site_hall_order: (persona) => [birdsOf[persona === U.bOwner ? 'b' : 'a'].site],
+    item_ledger: (persona) => [stockOf[persona === U.bOwner ? 'b' : 'a'].fuel, stockOf[persona === U.bOwner ? 'b' : 'a'].general, coreToday, true],
     // 0024: «المال بين يديك»: الحركة والذمم بسنة، والكشف بجهة كلّ مالك، والسند بقبضه، والتحويل بتحويله، وخلاصة الشهر بشهر مضى.
     money_moves: () => ['2026-01-01', '2026-12-31', null, null, null, null, 50],
     debts_overview: () => ['receivable', null, null, null, 'amount', null, false, null, 50],
@@ -984,6 +995,9 @@ export default async function (t, db) {
     // 0040: لون المادّة وترتيب القسم لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.
     item_mark: { [U.aSpare]: 'forbidden' },
     store_section_items: { [U.aSpare]: 'forbidden' },
+    // 0041: ترتيب قاعات الحقل ودفتر المادّة لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.
+    site_hall_order: { [U.aSpare]: 'forbidden' },
+    item_ledger: { [U.aSpare]: 'forbidden' },
     // 0024: قرّاء المال لأدوار الحسابات (accounts.view ويّا can_see_accounts)، كالتقارير القائمة.
     money_overview: NO_ACCOUNTS,
     money_moves: NO_ACCOUNTS,
