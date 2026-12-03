@@ -32,7 +32,7 @@ const REAL36 = readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'rou
 // بالمنقول إليها (سطر carry) والمرسل.
 const FEED36 = readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'round-feed-0036.json'), 'utf8');
 const OVERRIDES = ['loadOverviewJson', 'loadFlockDetail', 'recordFlockWeight'];
-const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections'];
+const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections', 'loadSiteHallOrder', 'setHallOrder'];
 const STUBS = {
   // loadOverview مثل الحقيقي بالضبط (parseOverview(await loadOverviewJson())) بس عبر البديل، حتى الرئيسية القديمة تقرا من نفس الخادم المزيّف.
   flocks: `export * from ${REAL_FLOCKS}; import { parseOverview as __parseOverview } from ${REAL_FLOCKS}; ${OVERRIDES.map((n) => `export const ${n} = (...a) => globalThis.__farm.call('${n}', a);`).join(' ')}
@@ -134,6 +134,21 @@ const body = () => globalThis.document.body;
 const all = () => descendants(body());
 const byAction = (name, root = body()) => descendants(root).filter((n) => n.getAttribute('data-action') === name);
 const byIdSuffix = (suffix) => all().filter((n) => n.id.endsWith(suffix));
+/**
+ * بند من «المزيد» (⋯) في صفّ جدول الحقل (0041: «اصرف» وحده زرّاً ظاهراً، و«افتح فوجاً» و«عدّل الفوج» و«عدّل القاعة» و«احذف القاعة» في ⋯): يفتح ⋯ صفّ القاعة
+ * (أو أوّل صفّ) إن لم يكن البند ظاهراً، ثمّ يرجعه.
+ */
+const fromMenu = async (action, hallName = null) => {
+  if (byAction(action).length === 0) {
+    const link = hallName === null ? null : byAction('hall-open').find((n) => n.textContent === hallName);
+    let row = link ?? null;
+    while (row && row.localName !== 'tr') row = row.parentNode;
+    const more = row ? byAction('row-more', row)[0] : byAction('row-more')[0];
+    if (more) fire(more, 'click');
+    await settle();
+  }
+  return byAction(action)[0] ?? null;
+};
 const text = () => body().textContent;
 const type = (input, value) => {
   if (!input) return;
@@ -1132,8 +1147,9 @@ export default async function (t) {
       const { calls } = fresh(owner('u-1'), { loadOverviewJson: broiler, openFlock: () => 'f-new' });
       await mount('/broiler');
       t.ok(text().includes('حقل الشمال') && text().includes('1.24%') && text().includes('0.555'), 'F1: الحقل والقاعات بالنفوق ومعامل التحويل');
-      t.ok(byAction('hall-add').length === 1 && byAction('flock-open').length === 1 && byAction('farm-round').length === 1, 'F1: المدير: أضف قاعة، وافتح فوجاً للقاعة الفارغة، والجولة');
-      fire(byAction('flock-open')[0], 'click');
+      const openItem = await fromMenu('flock-open', 'قاعة 3');
+      t.ok(byAction('hall-add').length === 1 && byAction('flock-open').length === 1 && byAction('farm-round').length === 1, 'F1: المدير: أضف قاعة، وافتح فوجاً للقاعة الفارغة (في «المزيد»، 0041)، والجولة');
+      fire(openItem, 'click');
       await settle();
       type(byIdSuffix('-count')[0], '5000');
       await settle();
@@ -1145,7 +1161,7 @@ export default async function (t) {
       const worker = () => ({ today: TODAY, sites: [site('s-1', 'broiler', broiler().sites[0].halls, false)] });
       fresh({ status: 'ready', workspace: ws({ role: 'hall_worker', divisions: ['broiler'] }), offline: false }, { loadOverviewJson: worker });
       await mount('/broiler');
-      t.same([byAction('farm-round').length, byAction('hall-add').length, byAction('flock-open').length], [1, 0, 0], 'F1: عامل القاعة يشوف الجولة بلا إضافة قاعة ولا فتح فوج');
+      t.same([byAction('farm-round').length, byAction('hall-add').length, byAction('flock-open').length, byAction('row-more').length], [1, 0, 0, 0], 'F1: عامل القاعة يشوف الجولة بلا إضافة قاعة ولا فتح فوج (ولا «المزيد»)');
     });
 
     // ── FS: القاعة المقسومة (0038): «أقسام القاعة» في نافذة القاعة، وعدد كلّ قسم عند فتح الفوج ومجموعه العدد الداخل ──────────────────────
@@ -1163,7 +1179,7 @@ export default async function (t) {
       fire(byAction('hall-save')[0], 'click');
       await settle(60);
       t.same(calls.find(([name]) => name === 'createHall')?.[1], ['s-1', 'قاعة 1+2', null, 2], 'FS «أضف قاعة» بـ«قسمان»: createHall بأقسامها');
-      fire(byAction('flock-open')[0], 'click');
+      fire(await fromMenu('flock-open', 'قاعة 3'), 'click');
       await settle();
       const sectionInputs = byAction('section-count');
       // العقد (مراجعة 2026-11-27): العدد الداخل يُكتب، وأعداد الأقسام تُملأ منه بالتساوي (الباقي للأوّل) وتُعدَّل بيد.
@@ -1370,7 +1386,7 @@ export default async function (t) {
       await unmount();
       fresh(owner('u-j'), { loadOverviewJson: withEmpty });
       await mount('/broiler');
-      fire(byAction('flock-open')[0], 'click');
+      fire(await fromMenu('flock-open', 'قاعة 3'), 'click');
       await settle();
       type(byIdSuffix('-age')[0], '21');
       type(byIdSuffix('-breed')[0], 'روس 308');

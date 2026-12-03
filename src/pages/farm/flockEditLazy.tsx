@@ -72,3 +72,5 @@ export const HallDialogLazy = fromHalls((halls) => halls.HallDialog);
 export const OpenFlockDialogLazy = fromHalls((halls) => halls.OpenFlockDialog);
 /** «احذف» في جدول الحقل (0037): ما سيُحذف والحذف يحتاجان الخادم، فالنافذة من حزمة القاعات كأخواتها، وبلا نت نافذة تقول السبب. */
 export const DeleteHallDialogLazy = fromHalls((halls) => halls.DeleteHallDialog);
+/** «رتّب القاعات» في جدول الحقل (0041): الترتيب يُقرأ ويُحفظ في الخادم، فالنافذة من حزمة القاعات كأخواتها، وبلا نت نافذة تقول السبب. */
+export const HallArrangeDialogLazy = fromHalls((halls) => halls.HallArrangeDialog);

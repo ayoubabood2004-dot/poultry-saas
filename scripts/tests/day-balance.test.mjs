@@ -12,7 +12,7 @@
 // 2026-11-26: «ترتيب رسمي… وبالاعلى الاسماء الدالة») برأسها وشبكة بياناتها وجداولها الرسمية بشريط اسم كلّ قسم وصفّ أسماء أعمدته وتذييلها، وA4 بالطول؛
 // S11 «أرسل PDF» يرسل ملفّ PDF لا نصّاً (الرسالة نفسها: «لازم يروح على شكل بي دي اف»)، وما رفضه المتصفّح جاهزٌ بضغطة، وبلا مشاركة يُنزَّل، والفشل
 // يُقال؛ S12 المشاهد بلا ملاحظة، والفراغ بلا طباعة ولا إرسال؛ S14 رفض day_in_future بتلميحه وزرّ «اليوم»؛ S15 القشرة
-// print:hidden؛ S16 «حركات المادّة» في ملفّ المادّة؛ وR مراجعة 0022 العدائية فيما بقي من الصفحة؛
+// print:hidden؛ S16 «حركات المادّة» صارت دفتر المادّة (0041، فحوصه في item-ledger-screens)؛ وR مراجعة 0022 العدائية فيما بقي من الصفحة؛
 // B بطاقات المخزن بأقسامها: «مواد العلف» و«العلف» دائماً بعدد كلّ منهما، و«أخرى» إن لم يكن فارغاً، والبحث عبر الأقسام، و«أضف مادّة» داخل القسم
 // بنوعه (مادّة للمعمل أو علف جاهز) حتى createItem.
 import { build } from 'esbuild';
@@ -901,52 +901,12 @@ export default async function (t) {
       }
     });
 
-    // ── S16: «حركات المادّة» في ملفّ المادّة ─────────────────────────────────────────────────────────────────────
-    const W_EMPTY = '6bc1bee2-2e40-4a9f-8f96-0000000000b1';
-    const W_FULL = '6bc1bee2-2e40-4a9f-8f96-0000000000b2';
+    // ── S16: «حركات المادّة» في ملفّ المادّة صارت «دفتر {المادّة}» شهراً بشهر (0041): فحوصها (أزرار المخازن والأوّل بموجود، والمخزن الواحد يُسمّى، وبلا
+    // مخازن لا قسم، والمادّة النافدة بمخزن حركاتها، وإعادة قراءة الملفّ تُبقي الدفتر مرسوماً) في item-ledger-screens (S وK).
     const fileWith = (stores) => ({
       today: OWN.today, can_record: false, can_edit: false,
       item: { id: 'i-corn', name: 'ذرة', kind: 'raw', base_unit: 'kg', density_kg_per_l: null, archived: false, tracks_expiry: false },
       on_hand_qty: '20000.000', purchased_qty: '0.000', purchases_count: 0, purchases: [], more: false, stores,
-    });
-    const store = (id, name, qty) => ({ warehouse_id: id, name, kind: 'raw', qty, available: qty, expired: '0.000' });
-    const move = (seq, memo, qty, running) => ({ moveId: `mv-${seq}`, seq: BigInt(seq), movedOn: '2026-11-05', docKind: 'receipt', docId: `r-${seq}`, doc: `PU-2026-000${seq}`, memo, qty, running, lotId: `l-${seq}`, reversesMoveId: null, reversed: false, money: null });
-    await step('S16', async () => {
-      const { calls } = fresh(VIEWER, {
-        loadItemMoves: (itemId, warehouseId, after) =>
-          after === undefined
-            ? { rows: [move(1, `شراء من مورّد الحبوب إلى ${warehouseId === W_FULL ? 'الثاني' : 'الأوّل'}`, 25_000_000n, 25_000_000n)], next: 7n, total: 2 }
-            : { rows: [move(7, 'بيع إلى أبي أحمد', -5_000_000n, 20_000_000n)], next: null, total: 2 },
-      }, { item_file: async () => fileWith([store(W_EMPTY, 'مخزن أ', '0.000'), store(W_FULL, 'مخزن ب', '20000.000')]) });
-      await mount('/inventory/items/i-corn');
-      const moves = byAction('file-moves')[0];
-      t.ok(moves !== undefined && descendants(moves).some((n) => n.localName === 'h2' && n.textContent === 'حركات المادّة'), 'S16: قسم «حركات المادّة» لكلّ من يفتح الملفّ (المشاهد هنا)');
-      t.same(byAction('moves-store').map((n) => [n.textContent, n.getAttribute('aria-pressed')]), [['مخزن أ', 'false'], ['مخزن ب', 'true']], 'S16: زرّ لكلّ مخزن، والأوّل بموجود مختار');
-      t.same(named(calls, 'loadItemMoves'), [['i-corn', W_FULL]], 'S16: دفتر ذلك المخزن');
-      t.ok(text().includes('شراء من مورّد الحبوب إلى الثاني') && headersIn(moves).includes('الرصيد (كغم)'), 'S16: الجدول القائم بالبيان والرصيد');
-      await click(byAction('more-file-moves')[0]);
-      t.same([named(calls, 'loadItemMoves').at(-1), text().includes('بيع إلى أبي أحمد'), byAction('more-file-moves').length], [['i-corn', W_FULL, 7n], true, 0], 'S16: «المزيد» بعد آخر رقم، ثمّ لا مزيد');
-      await click(byAction('moves-store')[0]);
-      t.same([named(calls, 'loadItemMoves').at(-1), text().includes('شراء من مورّد الحبوب إلى الأوّل'), text().includes('بيع إلى أبي أحمد')], [['i-corn', W_EMPTY], true, false], 'S16: مخزن آخر يقرأ دفتره من أوّله');
-    });
-    await step('S16-one', async () => {
-      const { calls } = fresh(VIEWER, { loadItemMoves: () => ({ rows: [], next: null, total: 0 }) }, { item_file: async () => fileWith([store(W_FULL, 'مخزن ب', '20000.000')]) });
-      await mount('/inventory/items/i-corn');
-      t.same([byAction('moves-store').length, named(calls, 'loadItemMoves'), text().includes('في «مخزن ب»')], [0, [['i-corn', W_FULL]], true], 'S16: مخزن واحد: بلا أزرار، ويسمّيه');
-    });
-    await step('S16-none', async () => {
-      const { calls } = fresh(VIEWER, {}, { item_file: async () => fileWith([]) });
-      await mount('/inventory/items/i-corn');
-      t.same([byAction('file-moves').length, named(calls, 'loadItemMoves').length], [0, 0], 'S16: بلا مخازن: بلا قسم ولا قراءة');
-    });
-    await step('S16-sold-out', async () => {
-      // جواب القاعدة الحقيقي لمادّة بيعت كلّها (0022 move_stores): stores فارغة، ومخازن حركاتها فيها مخزنها برصيد صفر — فالقسم يظهر بدفتره.
-      const gone = clone(F.item_file.owner_gone);
-      const at = gone.move_stores[0];
-      t.same([gone.stores.length, gone.move_stores.length, at.qty], [0, 1, '0.000'], 'S16: شرط العيّنة: بلا رصيد في أيّ مخزن، وحركات في مخزن واحد');
-      const { calls } = fresh(MANAGER, { loadItemMoves: () => ({ rows: [], next: null, total: 0 }) }, { item_file: async () => gone });
-      await mount(`/inventory/items/${gone.item.id}`);
-      t.same([byAction('file-moves').length, named(calls, 'loadItemMoves'), text().includes(`في «${at.name}»`)], [1, [[gone.item.id, at.warehouse_id]], true], 'S16: مادّة نفدت: «حركات المادّة» تظهر بدفتر مخزنها (move_stores)');
     });
 
     // ── R: مراجعة الشاشات العدائية (0022) فيما بقي من الصفحة ───────────────────────────────────────────────────────
@@ -1104,38 +1064,8 @@ export default async function (t) {
         'R-R7: نافذة «عدّل المادّة» تعود إلى الملفّ بطريقه، ولا تقبل رابطاً خارجياً ولا وسيطاً آخر',
       );
     });
-    // R8: كلّ إعادة قراءة للملفّ (بعد أيّ عملية) كانت تطوي «حركات المادّة» إلى «جارٍ الفتح…» وتُسقط صفحات «المزيد».
+    // R8 (إعادة قراءة الملفّ تُبقي «حركات المادّة» مرسومة) صار في دفتر المادّة (0041): item-ledger-screens K.
     const mv = (id, memo, qty, running) => ({ moveId: `mv-${id}`, seq: 1n, movedOn: '2026-11-05', docKind: 'receipt', docId: `r-${id}`, doc: `PU-${id}`, memo, qty, running, lotId: `l-${id}`, reversesMoveId: null, reversed: false, money: null });
-    await step('R-R8', async () => {
-      const refile = deferred();
-      const removes = deferred();
-      let firsts = 0;
-      const file = (archived) => ({ ...fileWith([store(W_FULL, 'مخزن ب', '20000.000')]), can_edit: true, item: { ...fileWith([]).item, archived, version: 1 } });
-      fresh(MANAGER, {
-        loadItem: () => ({ ...itemRow('i-corn', 'ذرة', null), archived: true }),
-        setArchived: () => 2,
-        loadItemMoves: (_item, _wh, after) => {
-          if (after !== undefined) return { rows: [mv('b', 'بيع إلى أبي أحمد', -5_000_000n, 20_000_000n)], next: null, total: 2 };
-          firsts += 1;
-          const page = { rows: [mv('a', 'شراء من مورّد الحبوب', 25_000_000n, 25_000_000n)], next: 1n, total: 2 };
-          return firsts === 1 ? page : removes.promise.then(() => page);
-        },
-      }, { item_file: (_args, n) => (n === 1 ? Promise.resolve(file(true)) : refile.promise.then(() => file(false))) });
-      await mount('/inventory/items/i-corn');
-      await click(byAction('more-file-moves')[0]);
-      await click(byAction('show-item')[0]);
-      await click(byAction('confirm-hide-item')[0]);
-      refile.resolve();
-      await settle();
-      await settle();
-      const shown = byAction('file-moves')[0]?.textContent ?? '';
-      t.ok(shown.includes('شراء من مورّد الحبوب') && shown.includes('بيع إلى أبي أحمد') && !shown.includes('جارٍ الفتح'), `R-R8: إعادة قراءة الملفّ تُبقي الحركات المعروضة: «${shown.slice(0, 60)}»`);
-      t.eq(byAction('more-file-moves').length, 0, 'R-R8: ولا «المزيد» على قائمة تُقرأ من جديد');
-      removes.resolve();
-      await settle();
-      await settle();
-      t.same([(byAction('file-moves')[0]?.textContent ?? '').includes('شراء من مورّد الحبوب'), byAction('more-file-moves').length], [true, 1], 'R-R8: ثمّ الصفحة الأولى الجديدة و«المزيد»');
-    });
     // R9: الترقيم بالتاريخ (0022): حركة بتاريخ أقدم رُحّلت بين صفحتين تُعيد صفّاً معروضاً في التالية: التكرار بمعرّف الحركة يقرأ القائمة من أوّلها.
     const r9Moves = () => {
       let firsts = 0;
@@ -1150,15 +1080,7 @@ export default async function (t) {
       };
     };
     const rowsWith = (memo) => all().filter((n) => n.localName === 'tr' && n.textContent.includes(memo)).length;
-    await step('R-R9', async () => {
-      const { calls } = fresh(VIEWER, { loadItemMoves: r9Moves() }, { item_file: async () => fileWith([store(W_FULL, 'مخزن ب', '3000.000')]) });
-      await mount('/inventory/items/i-corn');
-      await click(byAction('more-file-moves')[0]);
-      await settle();
-      await settle();
-      t.same([rowsWith('حركة ب'), rowsWith('حركة س المؤرّخة قبل'), named(calls, 'loadItemMoves').length], [1, 1, 3], 'R-R9: صفحة تكرّر حركة معروضة: تُقرأ الحركات من أوّلها، بلا تكرار، ومعها الحركة الجديدة');
-      t.ok(globalThis.__db.toasts.some((entry) => entry.title.includes('من أوّلها')), 'R-R9: ويُقال لماذا');
-    });
+    // R-R9 لملفّ المادّة شيلت مع «حركات المادّة» (دفتر 0041 شهراً بشهر بلا صفحات «المزيد»)، وبقي لدفتر البطاقة (/details).
     await step('R-R9-card', async () => {
       const setup = {
         divisions: [{ id: 'd-mill', kind: 'feed_mill', goLiveOn: '2026-10-01', frozen: true }],

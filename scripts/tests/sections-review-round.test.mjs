@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks.ts'));
 const REAL_SHEET = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'hallSheet.ts'));
 const OVERRIDES = ['loadOverviewJson', 'loadFlockDetail', 'archiveHall', 'recordFlockWeight'];
-const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections'];
+const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections', 'loadSiteHallOrder', 'setHallOrder'];
 const STUBS = {
   flocks: `export * from ${REAL_FLOCKS}; import { parseOverview as __parseOverview } from ${REAL_FLOCKS}; ${OVERRIDES.map((n) => `export const ${n} = (...a) => globalThis.__farm.call('${n}', a);`).join(' ')}
     export const loadOverview = async () => __parseOverview(await globalThis.__farm.call('loadOverviewJson', []));
@@ -62,6 +62,21 @@ async function screens() {
 const body = () => globalThis.document.body;
 const all = () => descendants(body());
 const byAction = (name, root = body()) => descendants(root).filter((n) => n.getAttribute('data-action') === name);
+/**
+ * بند من «المزيد» (⋯) في صفّ جدول الحقل (0041: «اصرف» وحده زرّاً ظاهراً، و«افتح فوجاً» و«عدّل الفوج» و«عدّل القاعة» و«احذف القاعة» في ⋯): يفتح ⋯ صفّ القاعة
+ * (أو أوّل صفّ) إن لم يكن البند ظاهراً، ثمّ يرجعه.
+ */
+const fromMenu = async (action, hallName = null) => {
+  if (byAction(action).length === 0) {
+    const link = hallName === null ? null : byAction('hall-open').find((n) => n.textContent === hallName);
+    let row = link ?? null;
+    while (row && row.localName !== 'tr') row = row.parentNode;
+    const more = row ? byAction('row-more', row)[0] : byAction('row-more')[0];
+    if (more) fire(more, 'click');
+    await settle();
+  }
+  return byAction(action)[0] ?? null;
+};
 const byIdSuffix = (suffix) => all().filter((n) => n.id.endsWith(suffix));
 const type = (input, value) => {
   if (!input) return;
@@ -210,7 +225,7 @@ export default async function (t) {
         },
       });
       await mount('/broiler');
-      fire(byAction('hall-edit')[0], 'click');
+      fire(await fromMenu('hall-edit'), 'click');
       await settle(80);
       type(byIdSuffix('-name')[0], 'قاعة 1 الكبيرة');
       fire(all().find((n) => n.getAttribute('role') === 'radio' && n.textContent === 'ثلاثة أقسام') ?? body(), 'click');
@@ -242,7 +257,7 @@ export default async function (t) {
       });
       await mount('/broiler');
       const attempt = async () => {
-        fire(byAction('hall-edit')[0], 'click');
+        fire(await fromMenu('hall-edit'), 'click');
         await settle(80);
         fire(all().find((n) => n.getAttribute('role') === 'radio' && n.textContent === 'ثلاثة أقسام') ?? body(), 'click');
         await settle();
@@ -268,7 +283,7 @@ export default async function (t) {
     await step('OF1 total over the limit', async () => {
       const { calls } = fresh(owner('u-of1'), { loadOverviewJson: () => ({ today: TODAY, sites: [site([{ id: 'h-3', name: 'قاعة 3', capacity: 6000, version: 1, sections: 2, flock: null }])], feed_items: [] }), openFlock: () => 'f-new' });
       await mount('/broiler');
-      fire(byAction('flock-open')[0], 'click');
+      fire(await fromMenu('flock-open'), 'click');
       await settle(80);
       const inputs = byAction('section-count');
       type(inputs[0], '6000000');
@@ -287,7 +302,7 @@ export default async function (t) {
     await step('OF2 even split default', async () => {
       const { calls } = fresh(owner('u-of2'), { loadOverviewJson: () => ({ today: TODAY, sites: [site([{ id: 'h-3', name: 'قاعة 3', capacity: 30000, version: 1, sections: 2, flock: null }])], feed_items: [] }), openFlock: () => 'f-new' });
       await mount('/broiler');
-      fire(byAction('flock-open')[0], 'click');
+      fire(await fromMenu('flock-open'), 'click');
       await settle(80);
       type(byIdSuffix('-count')[0], '27051');
       await settle();

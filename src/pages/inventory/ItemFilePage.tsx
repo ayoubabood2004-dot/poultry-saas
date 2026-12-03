@@ -16,7 +16,6 @@ import { describeError, RejectedError } from '../../lib/errors';
 import { columnDecimals, fmtDay, fmtMoney, fmtQtyCell } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import * as inventory from '../../lib/repo/inventory';
-import type { ItemMoves } from '../../lib/repo/inventory';
 import * as purchases from '../../lib/repo/purchases';
 import type { ConversionInput, FilePurchase, ItemFile, RecordedPurchase, TransferInput } from '../../lib/repo/purchases';
 import { loadItemMark, shownColor } from '../../lib/repo/storeMarks';
@@ -24,7 +23,7 @@ import { useSession } from '../../lib/session';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { useLoad, type LoadState } from '../../lib/useLoad';
 import { ConvertDialog } from './ConvertDialog';
-import { appendMovesPage, MovesTable, movesShiftedText } from './ItemCardPage';
+import { ItemLedger } from './ItemLedger';
 import { PendingBanner, sessionFor, type OpItem, type OpSession } from './ItemOps';
 import { MarkDialog, markSavedText } from './MarkDialog';
 import { colorName, MARK_LOOK } from './markColors';
@@ -32,7 +31,6 @@ import { PriceDialog } from './PriceDialog';
 import { PurchaseDialog } from './PurchaseDialog';
 import { newSalePath } from '../sales/saleParts';
 import { baseQty, itemFilePath } from './simple-shared';
-import { PageFooter } from './stock-shared';
 import { TransferDialog } from './TransferDialog';
 
 // ملفّ المادّة (كلمة المالك 2026-11-06، «المخزن ببساطة»: «راح ينفتحلي ملف الذرة بشكل بطاقة… هذا الملف يسجلي بالضبط كل شراء ذرة»):
@@ -45,8 +43,8 @@ import { TransferDialog } from './TransferDialog';
 // «احذف» لمادّة لم تُستعمل قطّ (can_delete) وإلّا «أخفِ» (الأرشفة القائمة، والسجلّ باقٍ) بتأكيد يسمّي أثره، و«أظهِرها» للمؤرشفة.
 // والشراء الذي دخل بلا سعر «بلا سعر» في جدوله ومعه «أكمل السعر».
 // و«حركات المادّة» (كلمة المالك 2026-11-09، 0022: «لما يدوس على مادة الذرة… يدخل لملف الذرة كامل ويشوف كل تحركاتها وشوكت اشترينا وشوكت بعنا
-// وشنو اشترينا ومنين»): دفتر المادّة بمخزن واحد (MovesTable القائم: التاريخ | المستند | البيان | داخل | خارج | الرصيد) تحت المشتريات لكلّ من يفتح
-// الملفّ، وأزرار المخازن حين تكون المادّة في أكثر من مخزن، و«المزيد».
+// وشنو اشترينا ومنين»): دفتر المادّة بمخزن واحد، وأزرار المخازن حين تكون المادّة في أكثر من مخزن. وصار في 0041 (كلمة المالك 2026-12-03: «استعن بسهولة
+// ترتيب ملفات الاكسل») «دفتر {المادّة}» شهراً بشهر كورقة إكسل الزبون (ItemLedger) قبل المشتريات، و«المشتريات بأسعارها» تحته.
 
 /** نصّ سعر لوحدة الأساس: «450.00 دينار لكل كغم». */
 function perUnit(price: Fils, file: Pick<ItemFile, 'item'>): string {
@@ -287,114 +285,6 @@ export function PurchasesList({ file, onPrice }: { file: ItemFile; onPrice?: (ro
   );
 }
 
-/** المخزن الذي تُعرض حركاته أوّلاً: أوّل مخزن فيه شيء من المادّة، وإلّا الأوّل. */
-export function firstMovesStore(stores: readonly { warehouseId: string; qty: bigint }[]): string | null {
-  return (stores.find((store) => store.qty > 0n) ?? stores[0])?.warehouseId ?? null;
-}
-
-interface MorePages {
-  key: string;
-  pages: readonly ItemMoves[];
-  busy: boolean;
-  error: unknown;
-}
-
-const NO_PAGES: readonly ItemMoves[] = [];
-
-/**
- * «حركات المادّة» في الملفّ: دفتر مخزن واحد (item_moves_qty، 100 حركة للصفحة و«المزيد» بعد آخر رقم)، وأزرار المخازن حين تكون للمادّة حركات في أكثر
- * من مخزن — من move_stores (0022: كلّ مخزن لها فيه حركة ولو نفد رصيدها)، وإلّا stores من خادم قبله. كلّ قراءة جديدة للملفّ (بعد شراء أو بيع أو
- * نقل) تقرأ الحركات من جديد: الملفّ الجديد كائن جديد؛ وما في الشاشة يبقى مرسوماً حتى تصل (كان يُطوى إلى «جارٍ الفتح…» ويُسقط صفحات «المزيد»،
- * مراجعة 0022 R8)، بلا «المزيد» عليه. وصفحة تكرّر حركة معروضة تعني أنّ الترقيم انزاح، فتُقرأ الحركات من أوّلها (appendMovesPage، R9).
- */
-function MovesSection({ file }: { file: ItemFile }) {
-  const itemId = file.item.id;
-  const stores = file.moveStores ?? file.stores;
-  const [picked, setPicked] = useState<string | null>(null);
-  const warehouseId = picked !== null && stores.some((store) => store.warehouseId === picked) ? picked : firstMovesStore(stores);
-  const [seen, setSeen] = useState<{ file: ItemFile; generation: number }>({ file, generation: 0 });
-  if (seen.file !== file) setSeen({ file, generation: seen.generation + 1 });
-  const storeKey = `${itemId}:${warehouseId ?? ''}`;
-  const key = `${storeKey}:${seen.generation}`;
-  const load = useCallback(() => (warehouseId === null ? Promise.resolve(null) : inventory.loadItemMoves(itemId, warehouseId)), [itemId, warehouseId]);
-  const first = useLoad(load, key);
-  const [more, setMore] = useState<MorePages>({ key: '', pages: NO_PAGES, busy: false, error: null });
-  const extra = more.key === key ? more : { key, pages: NO_PAGES, busy: false, error: null };
-  const [shown, setShown] = useState<{ storeKey: string; first: ItemMoves; extra: readonly ItemMoves[] } | null>(null);
-  if (first.data !== null && (shown === null || shown.storeKey !== storeKey || shown.first !== first.data || shown.extra !== extra.pages)) {
-    setShown({ storeKey, first: first.data, extra: extra.pages });
-  }
-  if (warehouseId === null) return null;
-  const live = first.data !== null;
-  const pages = first.data !== null ? [first.data, ...extra.pages] : shown !== null && shown.storeKey === storeKey ? [shown.first, ...shown.extra] : [];
-  const next = live ? (pages.at(-1)?.next ?? null) : null;
-  const loadMore = () => {
-    if (next === null || first.data === null) return;
-    const base = [first.data, ...extra.pages];
-    setMore({ ...extra, busy: true, error: null });
-    inventory.loadItemMoves(itemId, warehouseId, next).then(
-      (page) => {
-        const joined = appendMovesPage(base, page);
-        if (joined === null) {
-          setMore((current) => (current.key === key ? { key, pages: NO_PAGES, busy: false, error: null } : current));
-          first.retry();
-          toast({ tone: 'info', title: movesShiftedText() });
-          return;
-        }
-        setMore((current) => (current.key === key ? { key, pages: joined.slice(1), busy: false, error: null } : current));
-      },
-      (caught: unknown) => setMore((current) => (current.key === key ? { ...current, busy: false, error: caught } : current)),
-    );
-  };
-  const store = stores.find((entry) => entry.warehouseId === warehouseId);
-  return (
-    <section className="flex flex-col gap-2" data-action="file-moves">
-      <h2 className="font-semibold">{t('file.moves', 'حركات المادّة')}</h2>
-      {stores.length > 1 ? (
-        <div role="group" aria-label={t('file.moves.stores', 'مخزن الحركات')} className="flex flex-wrap items-center gap-2">
-          {stores.map((entry) => (
-            <Button
-              key={entry.warehouseId}
-              size="sm"
-              variant={entry.warehouseId === warehouseId ? 'primary' : 'secondary'}
-              aria-pressed={entry.warehouseId === warehouseId}
-              onClick={() => setPicked(entry.warehouseId)}
-              data-action="moves-store"
-              data-id={entry.warehouseId}
-            >
-              {entry.name}
-            </Button>
-          ))}
-        </div>
-      ) : store ? (
-        <p className="text-sm text-ink-muted">{t('file.moves.in', 'في «{store}»، الأحدث آخراً.', { store: store.name })}</p>
-      ) : null}
-      {first.error ? <LoadFailed what={t('stock.moves.what', 'حركات المادّة')} error={first.error} onRetry={first.retry} /> : null}
-      {pages[0] === undefined ? (
-        first.error ? null : (
-          <p role="status" className="text-sm text-ink-muted">
-            {t('page.loading', 'جارٍ الفتح…')}
-          </p>
-        )
-      ) : (
-        <>
-          <MovesTable moves={pages.flatMap((page) => page.rows)} baseUnit={file.item.baseUnit} />
-          <PageFooter
-            shown={pages.reduce((sum, page) => sum + page.rows.length, 0)}
-            total={pages[0].total}
-            next={next !== null}
-            busy={extra.busy}
-            error={extra.error}
-            what={t('stock.moves.what', 'حركات المادّة')}
-            onMore={loadMore}
-            action="more-file-moves"
-          />
-        </>
-      )}
-    </section>
-  );
-}
-
 /**
  * آخر قراءة ناجحة تبقى مرسومة أثناء إعادة القراءة (بعد الحفظ): useLoad يجعل data = null أثناء كلّ قراءة جديدة، فكانت الصفحة تُطوى
  * إلى «جارٍ الفتح…» لحظة. والمفتاح الآخر (مادّة أخرى) يبدأ فارغاً. نمط React «معلومة من رسم سابق» بشرط يتوقّف، لا متغيّراً عامّاً.
@@ -565,7 +455,7 @@ export default function ItemFilePage() {
       {backButton}
       <PageHeader
         title={file.item.name}
-        subtitle={t('file.subtitle', 'وحدتها: {unit}. كلّ شراء لها في الجدول أدناه، الأحدث أوّلاً.', { unit: baseUnitLabel(file.item.baseUnit) })}
+        subtitle={t('file.subtitle.ledger', 'وحدتها: {unit}. دفترها شهراً بشهر أدناه، ثمّ مشترياتها بأسعارها.', { unit: baseUnitLabel(file.item.baseUnit) })}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {file.canEdit && !file.item.archived ? (
@@ -633,8 +523,10 @@ export default function ItemFilePage() {
           ) : null}
         </div>
       ) : null}
+      {/* دفتر المادّة شهراً بشهر (0041) قبل المشتريات: الوارد ومن أين، والصادر وإلى أين، والرصيد بعد كلّ سطر. */}
+      <ItemLedger file={file} />
       <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">{t('file.purchases', 'المشتريات')}</h2>
+        <h2 className="text-lg font-semibold">{t('file.purchases.priced', 'المشتريات بأسعارها')}</h2>
         <PurchasesList file={file} onPrice={(row) => setOp({ price: row })} />
         {file.more ? (
           <p className="text-sm text-ink-muted">
@@ -642,7 +534,6 @@ export default function ItemFilePage() {
           </p>
         ) : null}
       </section>
-      <MovesSection file={file} />
       {costs ? (
         <Link to={`/inventory/items/${file.item.id}/details`} className="inline-flex items-center gap-2 self-start text-sm font-medium text-brand-700 dark:text-brand-200" data-action="open-item-details">
           <NotebookText aria-hidden="true" className="size-4" />

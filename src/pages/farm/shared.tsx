@@ -16,14 +16,9 @@ import { useLoad } from '../../lib/useLoad';
 // مشترك شاشات الحقول (المرحلة 2، النسخة الأولى): المسار والعنوان لكل نوع، وختم الهويّة للطابور، ونسخة الجهاز من قراءة الحقول
 // (FOUNDATION ٢١٧: الجولة تنفتح بلا نت من آخر قراءة ناجحة لكل مستخدم ومنشأة؛ التحديث يستبدلها ما يدمجها)، وبطاقة المؤشّر.
 
-export const farmPath = (kind: FlockKind): string => (kind === 'broiler' ? '/broiler' : '/layers');
+// مسار الحقل وصفحة القاعة في feed (روابط القاعة المشتركة بين حزم الحقول والمخزن: دفتر المادّة في المخزن يربط القاعة بصفحتها، 0041)، وتُصدَّر من هنا كما كانت.
+export { farmPath, hallPath } from './feed';
 export const farmTitle = (kind: FlockKind): string => (kind === 'broiler' ? t('nav.broiler', 'حقول اللحم') : t('nav.layers', 'حقول البيض'));
-
-/**
- * صفحة القاعة (كلمة المالك 2026-11-16: «طريقة الدخول الها واضحة ومو مبهمة»): المكان ثابت والفوج يتغيّر كلّ دورة، فالرابط بالقاعة
- * ويفتح فوجها القائم أو يقول إنّها فارغة.
- */
-export const hallPath = (kind: FlockKind, hallId: string): string => `${farmPath(kind)}/hall/${hallId}`;
 
 const CHIP = 'inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-sm font-semibold';
 const CHIP_TONES = {
