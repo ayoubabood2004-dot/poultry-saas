@@ -352,6 +352,16 @@ export default async function (t) {
       t.same(named(log, 'item_ledger'), [{ p_item: I.corn, p_warehouse: I.raw_store, p_month: '2026-11-01', p_voided: false }], 'T الدفتر يُقرأ للمادّة ومخزنها وشهر الرابط بلا الملغى');
       t.same(descendants(section() ?? body()).find((n) => n.localName === 'h2')?.textContent ?? null, 'دفتر ذره', 'T العنوان «دفتر {المادّة}»');
       t.same(heads(), ['ت', 'التاريخ', 'الوارد (كغم)', 'الصادر (كغم)', 'الرصيد (كغم)', 'الملاحظات'], 'T الأعمدة كورقة الزبون: ت | التاريخ | الوارد | الصادر | الرصيد | الملاحظات، والوحدة في الرأس');
+      // الهاتف (التكامل 0041، المقيس في Chromium على 390): رؤوس الكمّيات الثلاث تلتفّ عند الحاجة («الوارد» فوق «(كغم)») فيظهر ت والتاريخ والوارد والصادر
+      // والرصيد بلا تمرير (355 من 356 بكسلاً، وكانت 427 فيُقصّ الرصيد)، والملاحظات وحدها بالتمرير داخل إطار الجدول؛ وعلى الحاسوب سطر واحد كما كانت،
+      // والأرقام نفسها لا تلتفّ.
+      const nowrap = (n) => (n.getAttribute('class') ?? '').split(/\s+/u).includes('whitespace-nowrap');
+      const headCells = descendants(part('thead')).filter((n) => n.localName === 'th');
+      t.same(
+        [headCells.map(nowrap), (bodyRows()[1]?.children ?? []).slice(2, 5).map(nowrap)],
+        [[true, true, false, false, false, false], [true, true, true]],
+        'T رؤوس الوارد والصادر والرصيد تلتفّ (والتسلسل والتاريخ سطر واحد، والملاحظات تلتفّ كما كانت)، وخلايا الكمّيات لا تلتفّ',
+      );
       const rows = bodyRows();
       t.same(cells(rows[0]), ['', '01/11/2026', '', '', '12,500.0', 'رصيد أوّل الشهر'], 'T أوّله صفّ «رصيد أوّل الشهر» بالرصيد وحده');
       t.same(rows.slice(1).map((tr) => cells(tr)[0]), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], 'T التسلسل «ت» لكلّ سطر بالأقدم أوّلاً');
