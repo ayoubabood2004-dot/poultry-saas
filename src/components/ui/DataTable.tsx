@@ -25,6 +25,11 @@ export interface Column<Row> {
   wrap?: boolean;
   /** العمود ثابت بأوّل الجدول بالتمرير الأفقي (اسم الجهة بجدول الحسابات، FOUNDATION ١١٣). */
   sticky?: boolean;
+  /**
+   * رأس العمود يلتفّ عند المسافة («معامل» فوق «التحويل») فلا يعرّض عموده أكثر من قيمه (جدول الحقل، 0041: لا تمرير أفقيّ على الحاسوب المحمول بأعمدة
+   * اللحم كلّها). والخلايا كما هي؛ وبلاه الرأس كما كان.
+   */
+  headWrap?: boolean;
 }
 
 /**
@@ -80,7 +85,8 @@ function cellClass(column: Pick<Column<unknown>, 'kind' | 'wrap'>, size: TableSi
   return 'whitespace-nowrap text-start';
 }
 
-const headClass = (column: Pick<Column<unknown>, 'kind' | 'wrap'>, size: TableSize): string => (size === 'sm' && column.kind === 'number' ? NUMBER_HEAD_WRAP : cellClass(column, size));
+const headClass = (column: Pick<Column<unknown>, 'kind' | 'wrap' | 'headWrap'>, size: TableSize): string =>
+  (size === 'sm' || column.headWrap) && column.kind === 'number' ? NUMBER_HEAD_WRAP : column.headWrap ? 'text-start' : cellClass(column, size);
 
 /** خلية تذييل ترسم شي (مثل hasTotal). */
 const filled = (value: ReactNode | undefined): boolean => value !== undefined && value !== null && value !== false && value !== '';

@@ -4,7 +4,7 @@
 // وflock_feed) على core بديل يسجّل كلّ نداء، وقراءتا الحقل والفوج بديلان (نسخة الجهاز حقيقية كما في farm-round).
 // P المحلّلات: جواب edit_flock وdelete_flock بصرامة، والعمر عند التسكين في ملخّص الفوج.
 // B الأزرار لكلّ دور: «عدّل القاعة» (بدل «عدّل») و«عدّل الفوج» للمدير لكلّ فوج قائم وحده، ولا شيء لعامل القاعة.
-// N القاعات بترتيب أرقامها («قاعة 5» قبل «قاعة 44»، وشاشة الزبون عكسها).
+// N القاعات بترتيب الخادم كما تصل (0041: الترتيب في الخادم، ترتيب المستخدم أو أرقام الأسماء؛ كانت الشاشة ترتّبها بأرقامها، فحص 0041 في hall-order-screens).
 // E النافذة: القيم المحفوظة أوّلاً، والحفظ معطّل بلا تغيير ولتاريخ بعد اليوم، والحمولة edit_flock بالضبط (اليوم ISO والأرقام والسلالة
 //   الفارغة null)، والمرجع نفسه للإعادة بعد جواب ضاع، والنجاح برسالته ثمّ القراءة من جديد، والرفض بتلميحه داخل النافذة بلا قراءة.
 // S stale_flock: التلميح، والقراءة من جديد والنافذة باقية، ثمّ تُفتح بالقيم الجديدة ونسختها ومرجع جديد.
@@ -109,6 +109,22 @@ const rowOf = (name) => all().find((n) => n.localName === 'tr' && descendants(n)
 const inRow = (name, action) => {
   const row = rowOf(name);
   return row ? byAction(action, row) : [];
+};
+/** بند «المزيد» (⋯) في صفّ القاعة (0041: «اصرف» وحده زرّاً ظاهراً، و«عدّل الفوج» و«عدّل القاعة» و«احذف القاعة» و«افتح فوجاً» في ⋯): يُفتح ⋯ الصفّ ثمّ يُرجَع البند. */
+const rowItem = async (name, action) => {
+  const more = inRow(name, 'row-more')[0];
+  if (more) fire(more, 'click', { button: 0 });
+  await settle(20);
+  return byAction(action)[0] ?? null;
+};
+/** بنود «المزيد» في صفّ القاعة بأفعالها (data-action)، ثمّ تُغلق القائمة. */
+const menuOf = async (name) => {
+  await rowItem(name, 'row-menu');
+  const menu = byAction('row-menu')[0];
+  const items = menu ? descendants(menu).filter((n) => n.getAttribute('role') === 'menuitem').map((n) => [n.getAttribute('data-action'), n.textContent]) : [];
+  fire(globalThis.document, 'keydown', { key: 'Escape' });
+  await settle();
+  return items;
 };
 /** نافذة بعنوان يبدأ بنصّ: الحقول تُطلب داخلها (شاشة الفوج فيها خانة تاريخ للوزن أيضاً). */
 const dialogTitled = (start) => all().find((n) => n.getAttribute('role') === 'dialog' && descendants(n).some((c) => c.localName === 'h2' && c.textContent.startsWith(start))) ?? null;
@@ -306,14 +322,16 @@ export default async function (t) {
     await step('B المدير', async () => {
       fresh('manager', { loadOverviewJson: () => overview() });
       await mount('/broiler');
-      t.same(hallOrder(), ['قاعة 1', 'قاعة 2', 'قاعة 5', 'قاعة 10', 'قاعة 44'], 'N القاعات بترتيب أرقامها: «قاعة 5» قبل «قاعة 10» و«قاعة 44» (القاعدة ترسلها حرفاً حرفاً)');
+      t.same(hallOrder(), ['قاعة 1', 'قاعة 10', 'قاعة 2', 'قاعة 44', 'قاعة 5'], 'N القاعات بترتيب الخادم كما تصل (0041: الترتيب في الخادم، فلا ترتيب في الشاشة)');
+      const menus = [];
+      for (const name of ['قاعة 1', 'قاعة 2', 'قاعة 5', 'قاعة 10', 'قاعة 44']) menus.push(await menuOf(name));
       t.same(
-        byAction('hall-edit').map((n) => n.textContent),
+        menus.map((items) => items.filter(([action]) => action === 'hall-edit').map(([, label]) => label).join('|')),
         ['عدّل القاعة', 'عدّل القاعة', 'عدّل القاعة', 'عدّل القاعة', 'عدّل القاعة'],
-        'B زرّ القاعة «عدّل القاعة» (كان «عدّل» وحده فظنّه الزبون تعديلاً للفوج)',
+        'B «عدّل القاعة» في «المزيد» لكلّ قاعة (كان «عدّل» وحده فظنّه الزبون تعديلاً للفوج)',
       );
       t.same(
-        ['قاعة 1', 'قاعة 2', 'قاعة 5', 'قاعة 10', 'قاعة 44'].map((name) => inRow(name, 'flock-edit').map((n) => n.textContent).join('|')),
+        menus.map((items) => items.filter(([action]) => action === 'flock-edit').map(([, label]) => label).join('|')),
         ['عدّل الفوج', '', 'عدّل الفوج', '', 'عدّل الفوج'],
         'B «عدّل الفوج» لكلّ فوج قائم (لا للقاعة الفارغة ولا لفوج قيد التجهيز)',
       );
@@ -326,14 +344,20 @@ export default async function (t) {
         async (role) => {
           fresh(role, { loadOverviewJson: () => overview({ empty5: true }) });
           await mount('/broiler');
-          const print = printOf(body());
+          // «المزيد» (0041) لقاعة فارغة ثمّ لفوج قائم: بنودهما في البصمة.
+          await rowItem('قاعة 5', 'row-menu');
+          const empty = printOf(body());
+          fire(globalThis.document, 'keydown', { key: 'Escape' });
+          await settle();
+          await rowItem('قاعة 1', 'row-menu');
+          const print = `${empty}\n${printOf(body())}`;
           m.flushSync(() => root.unmount());
           body().textContent = '';
           await settle();
           root = null;
           return print;
         },
-        ['data-action="hall-issue"', 'data-action="flock-open"', 'data-action="flock-edit"', 'data-action="hall-edit"'],
+        ['data-action="hall-issue"', 'data-action="row-more"', 'data-action="flock-open"', 'data-action="flock-edit"', 'data-action="hall-edit"', 'data-action="hall-delete"'],
       );
     });
     await step('B عامل القاعة', async () => {
@@ -341,14 +365,17 @@ export default async function (t) {
       fresh('hall_worker', { loadOverviewJson: () => overview() });
       await mount('/broiler');
       t.ok(rowOf('قاعة 5') !== null, 'B ضابط: عامل القاعة يرى قاعاته');
-      t.same([byAction('flock-edit').length, byAction('hall-edit').length], [3, 5], 'B عامل القاعة: «عدّل الفوج» لكلّ فوج قائم و«عدّل القاعة» لكلّ قاعة كالمالك (0034)');
+      const menus = [];
+      for (const name of ['قاعة 1', 'قاعة 2', 'قاعة 5', 'قاعة 10', 'قاعة 44']) menus.push(await menuOf(name));
+      const count = (action) => menus.filter((items) => items.some(([one]) => one === action)).length;
+      t.same([count('flock-edit'), count('hall-edit')], [3, 5], 'B عامل القاعة: «عدّل الفوج» لكلّ فوج قائم و«عدّل القاعة» لكلّ قاعة كالمالك (0034)، في «المزيد»');
     });
     await step('B الخادم بلا إدارة', async () => {
       // علم الخادم لا الدور: جواب can_manage=false (خادم أقدم).
       fresh('owner', { loadOverviewJson: () => overview({ canManage: false }) });
       await mount('/broiler');
       t.ok(rowOf('قاعة 5') !== null, 'B ضابط: القاعات ظاهرة');
-      t.same([byAction('flock-edit').length, byAction('hall-edit').length, byAction('flock-delete').length], [0, 0, 0], 'B الخادم أجاب can_manage=false (خادم أقدم): بلا «عدّل الفوج» ولا «عدّل القاعة»');
+      t.same([byAction('flock-edit').length, byAction('hall-edit').length, byAction('flock-delete').length, byAction('row-more').length], [0, 0, 0, 0], 'B الخادم أجاب can_manage=false (خادم أقدم): بلا «عدّل الفوج» ولا «عدّل القاعة» (ولا «المزيد»)');
     });
 
     // ── E: النافذة والحمولة والمرجع والنجاح ─────────────────────────────────────────────────────────────────────────
@@ -366,7 +393,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       t.ok(editDialog()?.textContent.includes('تعديل فوج «قاعة 5»'), 'E النافذة بعنوان «تعديل فوج «قاعة 5»»');
       t.same(values(), [m.fmtDay(PLACED), '5000', '1', 'روس 308'], 'E القيم المحفوظة أوّلاً: تاريخ التسكين يوم/شهر/سنة، والعدد، والعمر عند التسكين، والسلالة');
       const save = () => byAction('flock-edit-save')[0];
@@ -397,7 +424,7 @@ export default async function (t) {
     await step('E السلالة', async () => {
       const calls = fresh('manager', { loadOverviewJson: () => overview() }, { edit_flock: () => editedJson({ breed: 'كوب 500' }) });
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       type(field('-breed'), '  كوب 500 ');
       await settle();
       await click(byAction('flock-edit-save')[0]);
@@ -408,7 +435,7 @@ export default async function (t) {
     await step('E الأقسام', async () => {
       const calls = fresh('manager', { loadOverviewJson: () => overview({ f5: { section_counts: [2500, 2500], section_dead: [3, 1] } }) }, { edit_flock: () => editedJson({ placed_count: 5100 }) });
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       const inputs = byAction('section-count');
       t.same([inputs.map((n) => n.value), field('-count'), byAction('section-total')[0]?.textContent], [['2500', '2500'], null, 'مجموع الطيور المسكّنة: 5,000'], 'E الأقسام: خانة لكلّ قسم بعدده بدل العدد الواحد، والمجموع تحتها');
       type(inputs[1], '2600');
@@ -429,7 +456,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       type(field('-day'), m.fmtDay(m.addDays(TODAY, -2)));
       await settle();
       await click(byAction('flock-edit-save')[0]);
@@ -459,7 +486,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       type(field('-count'), '5300');
       await settle();
       await click(byAction('flock-edit-save')[0]);
@@ -486,7 +513,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       type(field('-count'), '5300');
       await settle();
       await click(byAction('flock-edit-save')[0]);
@@ -495,7 +522,7 @@ export default async function (t) {
       await click(byAction('dialog-close', editDialog() ?? body())[0]);
       await click(byAction('dialog-discard')[0]);
       t.ok(editDialog() === null, 'S ضابط: النافذة أُغلقت بعد «اخرج وتجاهل التعديلات»');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       t.same(values().slice(0, 2), [m.fmtDay(FIXED), '5100'], 'S تُفتح من جديد بالقيم التي قُرئت بعد الرفض');
       type(field('-count'), '5300');
       await settle();
@@ -522,7 +549,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       const remove = byAction('flock-delete')[0];
       t.same([remove?.textContent, disabled(remove)], ['احذف الفوج', false], 'D «احذف الفوج» في النافذة');
       await click(remove);
@@ -552,7 +579,7 @@ export default async function (t) {
     await step('D محذوف من قبل', async () => {
       const calls = fresh('manager', { loadOverviewJson: () => overview() }, { delete_flock: () => ({ flock_id: F5, deleted: false }) });
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       await click(byAction('flock-delete')[0]);
       await click(byAction('flock-delete-confirm')[0]);
       t.same([lastToast(), editDialog() === null, overviewReads(calls)], [['info', 'فوج «قاعة 5» محذوف من قبل، فلم يتغيّر شيء.'], true, 2], 'D deleted:false: «محذوف من قبل» لا «حُذف»، ثمّ القراءة من جديد');
@@ -569,7 +596,7 @@ export default async function (t) {
         },
       );
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       await click(byAction('flock-delete')[0]);
       await click(byAction('flock-delete-confirm')[0]);
       t.same(
@@ -672,7 +699,7 @@ export default async function (t) {
       fresh('manager', { loadOverviewJson: () => overview() });
       globalThis.__fe.hallsFail = true;
       await mount('/broiler');
-      await click(inRow('قاعة 5', 'flock-edit')[0]);
+      await click(await rowItem('قاعة 5', 'flock-edit'));
       t.same([byAction('flock-edit-offline').length, Boolean(editDialog()), byAction('flock-edit-save').length, byAction('flock-delete').length], [1, true, 0, 0],
         'O بلا حزمة القاعات: نافذة «تعديل فوج» تقول إنّ التعديل يحتاج اتصالاً، بلا حفظ ولا حذف');
     });

@@ -1,0 +1,140 @@
+{
+  "_note": "عيّنات مكتوبة باليد بأشكال عقد 0041 حرفاً (docs/plans/0041/contract-0041.md: site_hall_order وset_hall_order ورفض order_changed، وflocks_overview بترتيب الخادم). أسماء قاعات الزبون كما في صورته (قاعة 7 بالتاء والبقيّة بالهاء)؛ والترتيب الأوّل ترتيب الخادم بلا ترتيب محفوظ (بأرقام الأسماء وة = ه)، والثاني ترتيب رتّبه المستخدم. تُستبدل بعيّنات القاعدة الحقيقية (hall-order-0041.json) عند التكامل، والفحص يقرأ الاثنين.",
+  "ids": {
+    "site": "0a410000-0000-4000-8000-000000000001",
+    "site_layers": "0a410000-0000-4000-8000-000000000002",
+    "h1": "0a410000-0000-4000-8000-0000000000a1",
+    "h4": "0a410000-0000-4000-8000-0000000000a4",
+    "h5": "0a410000-0000-4000-8000-0000000000a5",
+    "h6": "0a410000-0000-4000-8000-0000000000a6",
+    "h7": "0a410000-0000-4000-8000-0000000000a7",
+    "hs": "0a410000-0000-4000-8000-0000000000a8",
+    "added": "0a410000-0000-4000-8000-0000000000a9",
+    "l1": "0a410000-0000-4000-8000-0000000000b1",
+    "f1": "0a410000-0000-4000-8000-0000000000c1",
+    "f4": "0a410000-0000-4000-8000-0000000000c4",
+    "f5": "0a410000-0000-4000-8000-0000000000c5",
+    "f6": "0a410000-0000-4000-8000-0000000000c6",
+    "f7": "0a410000-0000-4000-8000-0000000000c7"
+  },
+  "site_hall_order": {
+    "site_id": "0a410000-0000-4000-8000-000000000001",
+    "site_name": "حقل لحم",
+    "can_arrange": true,
+    "halls": [
+      { "id": "0a410000-0000-4000-8000-0000000000a1", "name": "قاعه 1" },
+      { "id": "0a410000-0000-4000-8000-0000000000a4", "name": "قاعه 4" },
+      { "id": "0a410000-0000-4000-8000-0000000000a5", "name": "قاعه 5" },
+      { "id": "0a410000-0000-4000-8000-0000000000a6", "name": "قاعه 6" },
+      { "id": "0a410000-0000-4000-8000-0000000000a7", "name": "قاعة 7" },
+      { "id": "0a410000-0000-4000-8000-0000000000a8", "name": "قاعه سيد صفاء" }
+    ]
+  },
+  "site_hall_order_changed": {
+    "site_id": "0a410000-0000-4000-8000-000000000001",
+    "site_name": "حقل لحم",
+    "can_arrange": true,
+    "halls": [
+      { "id": "0a410000-0000-4000-8000-0000000000a7", "name": "قاعة 7" },
+      { "id": "0a410000-0000-4000-8000-0000000000a1", "name": "قاعه 1" },
+      { "id": "0a410000-0000-4000-8000-0000000000a4", "name": "قاعه 4" },
+      { "id": "0a410000-0000-4000-8000-0000000000a6", "name": "قاعه 6" },
+      { "id": "0a410000-0000-4000-8000-0000000000a8", "name": "قاعه سيد صفاء" },
+      { "id": "0a410000-0000-4000-8000-0000000000a9", "name": "قاعه 9" }
+    ]
+  },
+  "site_hall_order_viewer": {
+    "site_id": "0a410000-0000-4000-8000-000000000001",
+    "site_name": "حقل لحم",
+    "can_arrange": false,
+    "halls": [
+      { "id": "0a410000-0000-4000-8000-0000000000a1", "name": "قاعه 1" },
+      { "id": "0a410000-0000-4000-8000-0000000000a4", "name": "قاعه 4" }
+    ]
+  },
+  "set_hall_order": { "site_id": "0a410000-0000-4000-8000-000000000001", "count": 6, "version": 2 },
+  "order_changed": {
+    "ok": false,
+    "code": "order_changed",
+    "hint": "تغيّر ترتيب قاعات الحقل أو قاعاته من نافذة أو جهاز آخر بعد أن فتحت «رتّب القاعات». قُرئ الحقل من جديد، فراجع الترتيب ثمّ احفظ."
+  },
+  "duplicate_hall": { "ok": false, "code": "duplicate_hall", "hint": "القاعة مكرّرة في الترتيب." },
+  "flocks_overview": {
+    "today": "2026-12-03",
+    "feed_items": [],
+    "sites": [
+      {
+        "id": "0a410000-0000-4000-8000-000000000001",
+        "name": "حقل لحم",
+        "division_id": "0a410000-0000-4000-8000-0000000000d1",
+        "kind": "broiler",
+        "can_manage": true,
+        "halls": [
+          { "id": "0a410000-0000-4000-8000-0000000000a8", "name": "قاعه سيد صفاء", "capacity": 30000, "version": 3, "sections": 1, "flock": null },
+          {
+            "id": "0a410000-0000-4000-8000-0000000000a7", "name": "قاعة 7", "capacity": 30000, "version": 2, "sections": 1,
+            "flock": {
+              "id": "0a410000-0000-4000-8000-0000000000c7", "kind": "broiler", "breed": "روس", "status": "active", "version": 6,
+              "placed_on": "2026-11-10", "placed_count": 25000, "age_days_at_placement": 0, "age_days": 23, "days_since_placement": 23,
+              "dead_total": 410, "culled_total": 15, "live": 24575, "live_start_today": 24590, "mortality_pct": "1.70", "feed_kg_total": "38250.000",
+              "feed_days": 22, "feed_span_days": 23, "last_weight": { "on_date": "2026-12-01", "sample_count": 50, "avg_g": "1050.0" }, "fcr": "1.482",
+              "today": { "on_date": "2026-12-03", "version": 3, "dead": 15, "culled": 0, "feed_kg": null, "temp_min": null, "temp_max": null, "eggs_total": null, "eggs_cracked": null, "eggs_broken": null, "note": null, "dead_entered": true },
+              "eggs_today": null, "hdep_today": null, "rejects_pending": 0
+            }
+          },
+          {
+            "id": "0a410000-0000-4000-8000-0000000000a1", "name": "قاعه 1", "capacity": 28000, "version": 4, "sections": 1,
+            "flock": {
+              "id": "0a410000-0000-4000-8000-0000000000c1", "kind": "broiler", "breed": "روس", "status": "active", "version": 9,
+              "placed_on": "2026-11-12", "placed_count": 26500, "age_days_at_placement": 0, "age_days": 21, "days_since_placement": 21,
+              "dead_total": 520, "culled_total": 30, "live": 25950, "live_start_today": 25950, "mortality_pct": "2.08", "feed_kg_total": "35120.500",
+              "feed_days": 20, "feed_span_days": 21, "last_weight": null, "fcr": null, "today": null,
+              "eggs_today": null, "hdep_today": null, "rejects_pending": 0
+            }
+          },
+          {
+            "id": "0a410000-0000-4000-8000-0000000000a4", "name": "قاعه 4", "capacity": 30000, "version": 2, "sections": 1,
+            "flock": {
+              "id": "0a410000-0000-4000-8000-0000000000c4", "kind": "broiler", "breed": "روس", "status": "active", "version": 5,
+              "placed_on": "2026-11-14", "placed_count": 25250, "age_days_at_placement": 0, "age_days": 19, "days_since_placement": 19,
+              "dead_total": 300, "culled_total": 0, "live": 24950, "live_start_today": 24970, "mortality_pct": "1.19", "feed_kg_total": "28000.000",
+              "feed_days": 18, "feed_span_days": 19, "last_weight": null, "fcr": "1.395",
+              "today": { "on_date": "2026-12-03", "version": 2, "dead": 20, "culled": 0, "feed_kg": null, "temp_min": null, "temp_max": null, "eggs_total": null, "eggs_cracked": null, "eggs_broken": null, "note": null, "dead_entered": true },
+              "eggs_today": null, "hdep_today": null, "rejects_pending": 0
+            }
+          },
+          {
+            "id": "0a410000-0000-4000-8000-0000000000a5", "name": "قاعه 5", "capacity": 30000, "version": 2, "sections": 1,
+            "flock": {
+              "id": "0a410000-0000-4000-8000-0000000000c5", "kind": "broiler", "breed": null, "status": "preparing", "version": 1,
+              "placed_on": null, "placed_count": null, "age_days_at_placement": 0, "age_days": null, "days_since_placement": null,
+              "dead_total": 0, "culled_total": 0, "live": 0, "live_start_today": 0, "mortality_pct": null, "feed_kg_total": "0.000",
+              "feed_days": 0, "feed_span_days": 0, "last_weight": null, "fcr": null, "today": null,
+              "eggs_today": null, "hdep_today": null, "rejects_pending": 0
+            }
+          },
+          {
+            "id": "0a410000-0000-4000-8000-0000000000a6", "name": "قاعه 6", "capacity": 30000, "version": 2, "sections": 1,
+            "flock": {
+              "id": "0a410000-0000-4000-8000-0000000000c6", "kind": "broiler", "breed": "روس", "status": "active", "version": 4,
+              "placed_on": "2026-11-20", "placed_count": 24000, "age_days_at_placement": 0, "age_days": 13, "days_since_placement": 13,
+              "dead_total": 1250, "culled_total": 40, "live": 22710, "live_start_today": 22710, "mortality_pct": "5.38", "feed_kg_total": "15500.000",
+              "feed_days": 12, "feed_span_days": 13, "last_weight": null, "fcr": null, "today": null,
+              "eggs_today": null, "hdep_today": null, "rejects_pending": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "0a410000-0000-4000-8000-000000000002",
+        "name": "حقل بيض",
+        "division_id": "0a410000-0000-4000-8000-0000000000d2",
+        "kind": "layer",
+        "can_manage": true,
+        "halls": [
+          { "id": "0a410000-0000-4000-8000-0000000000b1", "name": "قاعة البيض", "capacity": 10000, "version": 1, "sections": 1, "flock": null }
+        ]
+      }
+    ]
+  }
+}

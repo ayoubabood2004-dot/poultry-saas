@@ -27,7 +27,7 @@ const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks
 const REAL_HALLS = JSON.stringify(path.join(ROOT, 'src', 'pages', 'halls', 'HallsRoutes.tsx'));
 // قراءة الحقل بديل، والباقي من flocks.ts حقيقيّ؛ وكتابات القاعة والفوج من repo/hallAdmin (0038) بدائل.
 const OVERRIDES = ['loadOverviewJson', 'loadFlockDetail'];
-const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections'];
+const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections', 'loadSiteHallOrder', 'setHallOrder'];
 const STUBS = {
   flocks: `export * from ${REAL_FLOCKS}; import { parseOverview as __parseOverview } from ${REAL_FLOCKS}; ${OVERRIDES.map((n) => `export const ${n} = (...a) => globalThis.__dh.call('${n}', a);`).join(' ')}
     export const loadOverview = async () => __parseOverview(await globalThis.__dh.call('loadOverviewJson', []));`,
@@ -477,8 +477,24 @@ export default async function (t) {
     const toasts = () => globalThis.__dh.toasts.map((spec) => [spec.tone, spec.title, spec.detail ?? null]);
     const reads = (calls) => named(calls, 'loadOverviewJson').length;
     const PREVIEW_RPC = { delete_hall_preview: (args) => previewOf(args.p_hall) };
+    /** بند «المزيد» (⋯) في صفّ القاعة (0041: «اصرف» وحده زرّاً ظاهراً، و«عدّل القاعة» و«افتح فوجاً» و«احذف القاعة» في ⋯): يُفتح ⋯ الصفّ ثمّ يُرجَع البند. */
+    const rowItem = async (name, action) => {
+      const more = name === null ? byAction('row-more')[0] : inRow(name, 'row-more')[0];
+      if (more) fire(more, 'click', { button: 0 });
+      await settle(20);
+      return byAction(action)[0] ?? null;
+    };
+    /** بنود «المزيد» في صفّ القاعة، ثمّ تُغلق القائمة. */
+    const menuOf = async (name) => {
+      await rowItem(name, 'row-menu');
+      const menu = byAction('row-menu')[0];
+      const items = menu ? descendants(menu).filter((n) => n.getAttribute('role') === 'menuitem').map((n) => n.textContent) : [];
+      fire(globalThis.document, 'keydown', { key: 'Escape' });
+      await settle();
+      return items;
+    };
     const openDelete = async (name) => {
-      await click(inRow(name, 'hall-delete')[0]);
+      await click(await rowItem(name, 'hall-delete'));
       await settle(40);
     };
 
@@ -487,10 +503,12 @@ export default async function (t) {
       fresh({ loadOverviewJson: () => overview() });
       await mount();
       t.ok(rowOf('قاعة 8 تجريبي') !== null && rowOf('قاعة 4') !== null, 'B ضابط: القاعات ظاهرة');
+      const menus = [];
+      for (const name of ['قاعة 8 تجريبي', 'قاعة 4', 'قاعه 5 تجريبي', 'قاعه 6 تجريبي']) menus.push(await menuOf(name));
       t.same(
-        ['قاعة 8 تجريبي', 'قاعة 4', 'قاعه 5 تجريبي', 'قاعه 6 تجريبي'].map((name) => inRow(name, 'hall-delete').map((n) => n.textContent).join('|')),
-        ['احذف', 'احذف', 'احذف', 'احذف'],
-        'B «احذف» لكلّ قاعة: بفوج نشط، وفارغة، وبفوج يمنع حذفه، وبفوج قيد التجهيز (كان «أرشف» للفارغة وحدها)',
+        menus.map((items) => items.filter((item) => item.startsWith('احذف')).join('|')),
+        ['احذف القاعة', 'احذف القاعة', 'احذف القاعة', 'احذف القاعة'],
+        'B «احذف القاعة» في «المزيد» لكلّ قاعة: بفوج نشط، وفارغة، وبفوج يمنع حذفه، وبفوج قيد التجهيز (كان «أرشف» للفارغة وحدها)',
       );
       t.same(byAction('hall-archive').length, 0, 'B لا «أرشف» بعد');
     });
@@ -498,7 +516,7 @@ export default async function (t) {
       fresh({ loadOverviewJson: () => overview({ canManage: false }) });
       await mount();
       t.ok(rowOf('قاعة 8 تجريبي') !== null, 'B ضابط: القاعات ظاهرة بلا إدارة');
-      t.same(byAction('hall-delete').length, 0, 'B ضابط: الخادم أجاب can_manage=false فلا «احذف»');
+      t.same([byAction('hall-delete').length, byAction('row-more').length], [0, 0], 'B ضابط: الخادم أجاب can_manage=false فلا «احذف» ولا «المزيد»');
     });
 
     // ── L وR: القراءة وفشلها ─────────────────────────────────────────────────────────────────────────────────────────
@@ -914,7 +932,7 @@ export default async function (t) {
     await step('D', async () => {
       const calls = fresh({ loadOverviewJson: () => overview(), updateHall: () => undefined }, { ...PREVIEW_RPC, delete_hall: () => DELETED.running });
       await mount();
-      await click(inRow('قاعة 8 تجريبي', 'hall-edit')[0]);
+      await click(await rowItem('قاعة 8 تجريبي', 'hall-edit'));
       const remove = byAction('hall-edit-delete', editDialog() ?? body())[0] ?? null;
       t.same([remove?.textContent ?? null, remove?.getAttribute('type') ?? null, (remove?.getAttribute('class') ?? '').includes('bg-brand-600')], ['احذف القاعة', 'button', false], 'D «احذف القاعة» في ذيل «عدّل القاعة»: زرّ type="button" وليس الزرّ الأساسيّ');
       await click(remove);
@@ -930,7 +948,7 @@ export default async function (t) {
     await step('D لا تُعرف من التعديل', async () => {
       const calls = fresh({ loadOverviewJson: () => overview() }, { ...PREVIEW_RPC, delete_hall: () => Promise.reject(new m.UnknownOutcomeError()) });
       await mount();
-      await click(inRow('قاعة 4', 'hall-edit')[0]);
+      await click(await rowItem('قاعة 4', 'hall-edit'));
       await click(byAction('hall-edit-delete', editDialog() ?? body())[0]);
       await click(confirmButton());
       t.eq(confirmButton()?.textContent ?? null, 'أعد المحاولة', 'D ضابط: النتيجة لا تُعرف');
@@ -940,7 +958,7 @@ export default async function (t) {
     await step('D محذوفة من قبل من التعديل', async () => {
       fresh({ loadOverviewJson: () => overview() }, { delete_hall_preview: () => Promise.reject(new m.RejectedError('hall_not_found')) });
       await mount();
-      await click(inRow('قاعة 4', 'hall-edit')[0]);
+      await click(await rowItem('قاعة 4', 'hall-edit'));
       await click(byAction('hall-edit-delete', editDialog() ?? body())[0]);
       t.eq(byAction('hall-delete-gone', deleteDialog() ?? body()).length, 1, 'D ضابط: «حُذفت من قبل»');
       await click(cancelButton());
@@ -1007,7 +1025,7 @@ export default async function (t) {
     await step('F تعديل القاعة', async () => {
       const calls = fresh({ loadOverviewJson: () => overview(), updateHall: () => undefined });
       await mount();
-      await click(inRow('قاعة 4', 'hall-edit')[0]);
+      await click(await rowItem('قاعة 4', 'hall-edit'));
       const dialog = editDialog();
       type(fieldIn(dialog, '-capacity'), '12000');
       await settle();
@@ -1017,7 +1035,7 @@ export default async function (t) {
     await step('F الفوج', async () => {
       const calls = fresh({ loadOverviewJson: () => overview(), openFlock: () => 'f-new' });
       await mount();
-      await click(inRow('قاعة 4', 'flock-open')[0]);
+      await click(await rowItem('قاعة 4', 'flock-open'));
       const dialog = dialogTitled('فوج جديد');
       const save = byAction('flock-open-save', dialog ?? body())[0] ?? null;
       t.same([save?.getAttribute('type') ?? null, Boolean(formOf(save))], ['submit', true], 'F «افتح الفوج» type="submit" مربوط بنموذج النافذة');
@@ -1045,7 +1063,7 @@ export default async function (t) {
         };
         fresh({ loadOverviewJson: () => one }, { delete_hall_preview: () => sample });
         await mount();
-        await click(byAction('hall-delete')[0]);
+        await click(await rowItem(null, 'hall-delete'));
         await settle(40);
         const blocked = Array.isArray(sample.blocks) && sample.blocks.length > 0;
         const back = sample.flock?.back?.length ?? 0;

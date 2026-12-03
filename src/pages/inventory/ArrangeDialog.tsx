@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
+import { indexAt, moveItem, reconcile, sameOrder } from '../../domain/arrange';
 import { describeError, RejectedError } from '../../lib/errors';
 import { fmtInt } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -16,33 +17,8 @@ import { useLoad } from '../../lib/useLoad';
 // مادّة) يقرأ القسم من جديد ويُبقي ترتيبك لما بقي، وما أُضيف في آخره، ويقوله؛ والنتيجة المجهولة تُعاد بالطلب نفسه (الخادم يقبل الترتيب نفسه
 // مرّة ثانية). وبهذا الترتيب تظهر بطاقات المخزن والرصيد اليوميّ معاً.
 
-/** المادّة من مكان إلى مكان، وما بينهما يتزحزح. */
-export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
-  const next = [...list];
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved as T);
-  return next;
-}
-
-/** مكان الإصبع بين الصفوف: أوّل صفّ يقع منتصفه تحت الإصبع، وإلّا آخرها. */
-export function indexAt(rows: readonly { top: number; bottom: number }[], y: number): number {
-  for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index];
-    if (row && y < (row.top + row.bottom) * 0.5) return index;
-  }
-  return Math.max(0, rows.length - 1);
-}
-
-/** ترتيبك على قائمة قُرئت من جديد: ما بقي منها بترتيبك، وما أُضيف في آخره بترتيب القراءة. */
-export function reconcile(mine: readonly string[], fresh: readonly string[]): string[] {
-  const live = new Set(fresh);
-  const kept = mine.filter((id) => live.has(id));
-  const seen = new Set(kept);
-  return [...kept, ...fresh.filter((id) => !seen.has(id))];
-}
-
-const sameOrder = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, index) => id === b[index]);
+// المساعدات الصافية في domain/arrange (0041: نافذة «رتّب القاعات» في حزمة القاعات تستعملها أيضاً)، وتُصدَّر من هنا كما كانت.
+export { indexAt, moveItem, reconcile };
 
 const CHANGED = new Set(['order_changed', 'item_not_found', 'items_required']);
 

@@ -18,7 +18,7 @@ const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks
 const REAL_SHEET = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'hallSheet.ts'));
 const SHEET = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'hall-sheet.hand.json'), 'utf8')).hall_sheet.broiler;
 const OVERRIDES = ['loadOverviewJson', 'loadFlockDetail', 'loadFlockFeed', 'recordFlockWeight'];
-const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections'];
+const ADMIN = ['createHall', 'updateHall', 'openFlock', 'setHallSections', 'loadSiteHallOrder', 'setHallOrder'];
 const STUBS = {
   flocks: `export * from ${REAL_FLOCKS}; import { parseOverview as __parseOverview } from ${REAL_FLOCKS}; ${OVERRIDES.map((n) => `export const ${n} = (...a) => globalThis.__hp.call('${n}', a);`).join(' ')}
     export const loadOverview = async () => __parseOverview(await globalThis.__hp.call('loadOverviewJson', []));
@@ -200,11 +200,11 @@ export default async function (t) {
     // ── H1: جدول الحقل ─────────────────────────────────────────────────────────────────────────────────────────────
     const farm = () =>
       overviewOf([
-        // ترتيب القاعدة حرفاً حرفاً («قاعة 10» قبل «قاعة 2»)، والشاشة بأرقام الأسماء.
-        hall('h-10', 'قاعة 10', cycle('f-10', 9, [[0, { dead: 3, version: 2 }]]).summary),
+        // بترتيب الخادم (0041: ما لم يرتّبه المستخدم بأرقام الأسماء، «قاعة 2» قبل «قاعة 10»)، والشاشة كما يصل (فحص ترتيب المستخدم في hall-order-screens).
         hall('h-1', '1', cycle('f-1', 9).summary),
         hall('h-2', 'قاعة 2', null),
         hall('h-3', 'قاعة 3', { ...cycle('f-3', 0).summary, status: 'preparing', placed_on: null, days_since_placement: null, age_days: null, last_weight: null }),
+        hall('h-10', 'قاعة 10', cycle('f-10', 9, [[0, { dead: 3, version: 2 }]]).summary),
       ]);
     const farmTable = () => tableBy('حقل الشمال');
     const farmRowOf = (hallId) => trOf(byAction('hall-open').find((a) => a.getAttribute('href') === `/broiler/hall/${hallId}`)) ?? null;
@@ -220,7 +220,7 @@ export default async function (t) {
           ['a', 'قاعة 3', '/broiler/hall/h-3'],
           ['a', 'قاعة 10', '/broiler/hall/h-10'],
         ],
-        'H1 اسم كلّ قاعة رابط إلى صفحتها /broiler/hall/<القاعة> (والفارغة أيضاً)، و«1» وحده «قاعة 1»، وبترتيب الأرقام',
+        'H1 اسم كلّ قاعة رابط إلى صفحتها /broiler/hall/<القاعة> (والفارغة أيضاً)، و«1» وحده «قاعة 1»، وبترتيب الخادم كما يصل',
       );
       t.same(
         HALLS.map((id) => {
@@ -246,11 +246,14 @@ export default async function (t) {
     await step('H1 أزرار الصفّ', async () => {
       fresh('manager', { loadOverviewJson: farm });
       await mount('/broiler');
+      // «افتح فوجاً» في «المزيد» (⋯) لصفّ القاعة الفارغة (0041: «اصرف» وحده زرّاً ظاهراً في الصفّ).
+      await click(farmRowOf('h-2') ? byAction('row-more', farmRowOf('h-2'))[0] : null);
+      t.eq(where(), '/broiler', 'H1 ⋯ يأخذ النقرة لا الصفّ');
       await click(byAction('flock-open')[0] ?? null);
       t.same(
         [Boolean(dialogTitled('فوج جديد في «قاعة 2»')), byAction('flock-open-save').length, where()],
         [true, 1, '/broiler'],
-        'H1 «افتح فوجاً» في صفّ القاعة الفارغة يفتح نافذة الفوج، والصفحة باقية /broiler (الزرّ يأخذ النقرة لا الصفّ)',
+        'H1 «افتح فوجاً» من «المزيد» في صفّ القاعة الفارغة يفتح نافذة الفوج، والصفحة باقية /broiler (البند يأخذ النقرة لا الصفّ)',
       );
     });
     await step('H1 رابط في الصفّ', async () => {
@@ -272,7 +275,8 @@ export default async function (t) {
     const names = { 'f-10': ['h-10', 'قاعة 10'], 'f-1': ['h-1', '1'], 'f-2': ['h-2', 'قاعة 2'] };
     const hallsOverview = (canManage = true) =>
       overviewOf(
-        [hall('h-10', 'قاعة 10', cycles['f-10'].summary), hall('h-1', '1', cycles['f-1'].summary), hall('h-2', 'قاعة 2', cycles['f-2'].summary), hall('h-3', 'قاعة 3', null)],
+        // بترتيب الخادم (0041): السابقة والتالية كما تصل، كجدول الحقل.
+        [hall('h-1', '1', cycles['f-1'].summary), hall('h-2', 'قاعة 2', cycles['f-2'].summary), hall('h-3', 'قاعة 3', null), hall('h-10', 'قاعة 10', cycles['f-10'].summary)],
         canManage,
       );
     const hallsHandlers = (canManage = true) => ({
@@ -286,7 +290,7 @@ export default async function (t) {
       await mount('/broiler/hall/h-2');
       t.same(named(calls, 'hall_sheet'), [['f-2']], 'H2 /broiler/hall/h-2 يقرأ ورقة فوج هذه القاعة وحده (f-2)');
       t.eq(heading(), 'قاعة 2', 'H2 عنوان الصفحة اسم القاعة «قاعة 2» (0036: «هلاكات قاعة (2)» شريط الجدول الملوّن، لا عنواناً ثانياً)');
-      t.same([navOf('hall-prev'), navOf('hall-next'), hrefOf('hall-back')], [['قاعة 1', '/broiler/hall/h-1'], ['قاعة 3', '/broiler/hall/h-3'], '/broiler'], 'H2 السابقة والتالية بترتيب الأرقام («1» ثمّ «قاعة 2» ثمّ «قاعة 3»)، والرجوع إلى الحقل');
+      t.same([navOf('hall-prev'), navOf('hall-next'), hrefOf('hall-back')], [['قاعة 1', '/broiler/hall/h-1'], ['قاعة 3', '/broiler/hall/h-3'], '/broiler'], 'H2 السابقة والتالية بترتيب الخادم («1» ثمّ «قاعة 2» ثمّ «قاعة 3»)، والرجوع إلى الحقل');
     });
     await step('H2 القاعة «1»', async () => {
       const { calls } = fresh('manager', hallsHandlers());
@@ -301,7 +305,7 @@ export default async function (t) {
         [1, 1, 1, `/halls/cycles?back=${encodeURIComponent('/broiler/hall/h-3')}`, 'قاعة 3', 0],
         'H2 القاعة الفارغة تقول ذلك، وللمدير «افتح فوجاً» و«عدّل القاعة»، و«الدورات السابقة» برجوع إليها، بلا قراءة فوج',
       );
-      t.same([navOf('hall-prev'), navOf('hall-next')], [['قاعة 2', '/broiler/hall/h-2'], ['قاعة 10', '/broiler/hall/h-10']], 'H2 «قاعة 2» قبل «قاعة 10» (ترتيب الأرقام لا ترتيب الحروف)');
+      t.same([navOf('hall-prev'), navOf('hall-next')], [['قاعة 2', '/broiler/hall/h-2'], ['قاعة 10', '/broiler/hall/h-10']], 'H2 «قاعة 2» قبل «قاعة 10» (ترتيب الخادم بأرقام الأسماء، 0041)');
       await click(byAction('flock-open')[0] ?? null);
       t.same([Boolean(dialogTitled('فوج جديد في «قاعة 3»')), where()], [true, '/broiler/hall/h-3'], 'H2 «افتح فوجاً» يفتح نافذة الفوج لهذه القاعة');
     });

@@ -16,7 +16,6 @@ import type { Day } from '../../domain/dates';
 import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
 import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
-import { naturalCompare } from '../../domain/naturalOrder';
 import type { BaseUnit } from '../../domain/units';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
@@ -1860,8 +1859,8 @@ export function HallPage({ kind }: { kind: FlockKind }) {
   const state = useLoad(load);
   const kept = useKept(state.data);
   const sites = (kept?.overview.sites ?? []).filter((site) => site.kind === kind);
-  // بترتيب الحقل نفسه: بالاسم كما يُقرأ («5» يُقرأ «قاعة 5» فيأتي بعد «قاعة 3»).
-  const ordered = sites.flatMap((site) => [...site.halls].sort((a, b) => naturalCompare(hallLabel(a.name), hallLabel(b.name))).map((hall) => ({ site, hall })));
+  // بترتيب الحقل نفسه كما يرسله الخادم (0041: ترتيب المستخدم، وما لم يُرتَّب بأرقام الأسماء)، كجدول الحقل والجولة.
+  const ordered = sites.flatMap((site) => site.halls.map((hall) => ({ site, hall })));
   const found = ordered.find((entry) => entry.hall.id === id);
   if (state.error && !kept) {
     return state.error instanceof NotConnectedError ? <Notice tone="info" title={describeError(state.error).title} /> : <LoadFailed what={t('hall.what', 'القاعة')} error={state.error} onRetry={state.retry} />;

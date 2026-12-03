@@ -1,3 +1,4 @@
+import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
 import { fmtInt, fmtQty } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -34,6 +35,14 @@ export const LINK_CLASS = 'text-sm font-semibold text-brand-700 dark:text-brand-
 export const BUTTON_LINK_CLASS = 'inline-flex h-11 items-center gap-2 rounded-full bg-brand-600 px-5 font-semibold text-white shadow-soft hover:bg-brand-700';
 /** بطاقة قسم (الجولة والفوج والصرف). */
 export const CARD_CLASS = 'card flex flex-col gap-3 p-4';
+
+export const farmPath = (kind: FlockKind): string => (kind === 'broiler' ? '/broiler' : '/layers');
+
+/**
+ * صفحة القاعة (كلمة المالك 2026-11-16: «طريقة الدخول الها واضحة ومو مبهمة»): المكان ثابت والفوج يتغيّر كلّ دورة، فالرابط بالقاعة
+ * ويفتح فوجها القائم أو يقول إنّها فارغة. ودفتر المادّة في المخزن (0041) يربط «صرف إلى «قاعه 4»» بها.
+ */
+export const hallPath = (kind: FlockKind, hallId: string): string => `${farmPath(kind)}/hall/${hallId}`;
 
 const hallPage =
   (prefix: string) =>

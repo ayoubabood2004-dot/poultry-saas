@@ -1,4 +1,5 @@
 import { decimalText } from '../../domain/decimal';
+import type { FlockKind } from '../../domain/flocks';
 import type { Fils, Milli } from '../../domain/money';
 import { BASE_UNITS, ITEM_KINDS, WAREHOUSE_KINDS, type ItemKind, type WarehouseKind } from '../../domain/stores';
 import type { BaseUnit } from '../../domain/units';
@@ -844,4 +845,189 @@ export function parseSalesReport(value: unknown): SalesReport {
 /** تقرير المبيعات بفترة مجمَّعاً بالجهة أو المادّة أو اليوم (المرحَّل وحده). */
 export async function loadSalesReport(from: string, to: string, group: SalesGroup): Promise<SalesReport> {
   return parseSalesReport(await call<unknown>('sales_report', { p_from: from, p_to: to, p_group: group }));
+}
+
+// ─── دفتر المادّة شهراً بشهر (0041) ─────────────────────────────────────────────────────────────────────────────────
+// كلمة المالك 2026-12-03 ورسالة الزبون («الملف مالتها الوارد للذرة والصادر من عدها… ومنين أجت، من يا مورد، وإذا خرجت… يكتب لي بالملاحظات»، عقد
+// docs/plans/0041/contract-0041.md): item_ledger لمادّة في مخزن واحد وشهر واحد كورقة إكسل الزبون — رصيد أوّل الشهر، وسطر لكلّ مستند في اليوم بوارده وصادره
+// والرصيد بعده، ومجموع الشهر ورصيد آخره، وما يصف كلّ سطر من المستند نفسه (المورّد أو الزبون، والخلطة وكمية دفعتها، والقاعة، والمخزن الآخر، والمادّة
+// الأخرى، وفئة المصروف، وملاحظة المستند المكتوبة). الكمّيات نصوص بثلاث مراتب (Milli)، وكلّ خانة قد تأتي null تُقرأ null، وما يُرسل بشكله كلّه أو يُرفض.
+
+export type LedgerKind = 'receipt' | 'supplier_return' | 'sale' | 'production' | 'flock_issue' | 'flock_return' | 'transfer' | 'conversion' | 'stock_use' | 'opening' | 'count';
+export const LEDGER_KINDS: readonly LedgerKind[] = ['receipt', 'supplier_return', 'sale', 'production', 'flock_issue', 'flock_return', 'transfer', 'conversion', 'stock_use', 'opening', 'count'];
+const FLOCK_KINDS: readonly FlockKind[] = ['broiler', 'layer'];
+
+/** جهة أو مخزن أو مادّة بمعرّفها واسمها. */
+export interface LedgerRef {
+  id: string;
+  name: string;
+}
+
+/** خلطة دفعة الإنتاج: اسمها من نسخة الدفعة، وكمية الدفعة بالكيلو (أو null)، وoutput: هذا المخزن مخزن ناتجها (إنتاج لا استهلاك). */
+export interface LedgerRecipe {
+  name: string;
+  batchKg: Milli | null;
+  output: boolean;
+}
+
+/** القاعة التي صُرف لها أو أُرجع منها، باسم حقلها ونوع قسمه (لصفحتها). */
+export interface LedgerHall {
+  id: string;
+  name: string;
+  site: string;
+  kind: FlockKind;
+}
+
+export interface LedgerRow {
+  on: string;
+  kind: LedgerKind;
+  docId: string;
+  /** رقم المستند (stock_doc_label). */
+  doc: string;
+  /** مجموع الموجب، أو null. */
+  in: Milli | null;
+  /** مجموع السالب موجباً، أو null. */
+  out: Milli | null;
+  /** الرصيد بعد هذا السطر. */
+  balance: Milli;
+  /** سطر العكس (إلغاء المستند). */
+  reversal: boolean;
+  /** سطر أصلٍ حركاته معكوسة (يظهر مع «أظهر الملغى» وحده). */
+  voided: boolean;
+  party: LedgerRef | null;
+  recipe: LedgerRecipe | null;
+  hall: LedgerHall | null;
+  store: LedgerRef | null;
+  otherItem: LedgerRef | null;
+  /** اسم فئة المصروف لصرف المخزن، أو null. */
+  category: string | null;
+  /** سبب إلغاء المستند (لسطر العكس)، أو null. */
+  reason: string | null;
+  /** ملاحظة المستند المكتوبة بيد المستخدم، أو null. */
+  note: string | null;
+}
+
+export interface ItemLedger {
+  item: { id: string; name: string; baseUnit: BaseUnit };
+  warehouse: LedgerRef;
+  /** أوّل الشهر (YYYY-MM-01). */
+  month: string;
+  /** يوم الخادم. */
+  today: string;
+  /** حركات قبل أوّل الشهر (فالشهر السابق له ما يُعرض). */
+  prev: boolean;
+  /** الشهر قبل شهر اليوم. */
+  next: boolean;
+  voided: boolean;
+  opening: Milli;
+  inTotal: Milli;
+  outTotal: Milli;
+  closing: Milli;
+  /** بالأقدم أوّلاً. */
+  rows: readonly LedgerRow[];
+  /** بعد حدّ السطور سطور أخرى في الشهر (والمجاميع للشهر كلّه). */
+  more: boolean;
+}
+
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/u;
+const MONTH_START = /^\d{4}-(?:0[1-9]|1[0-2])-01$/u;
+
+const dayOf = (row: Row, field: string, shape = DAY_TEXT): string => {
+  const value = str(row, field);
+  if (!shape.test(value)) throw new RowShapeError(field);
+  return value;
+};
+
+const boxOf = (row: Row, field: string): Row | null => (row[field] === null || row[field] === undefined ? null : obj(row[field], field));
+
+const refOf = (row: Row, field: string): LedgerRef | null => {
+  const box = boxOf(row, field);
+  return box ? { id: str(box, 'id'), name: str(box, 'name') } : null;
+};
+
+/** كمية لا تكون إلّا موجبة: null أو موجبة. */
+const positiveOf = (row: Row, field: string): Milli | null => {
+  const value = scaled(row, field, 3);
+  if (value !== null && value <= 0n) throw new RowShapeError(field);
+  return value;
+};
+
+/** نصّ اختياريّ: null (والفارغ null) أو نصّ. */
+const textOf = (row: Row, field: string): string | null => {
+  const value = optStr(row, field);
+  return value === null || value === '' ? null : value;
+};
+
+function ledgerRowOf(entry: unknown, month: string): LedgerRow {
+  const row = obj(entry, 'rows');
+  const on = dayOf(row, 'on');
+  if (on.slice(0, 7) !== month.slice(0, 7)) throw new RowShapeError('on');
+  const into = positiveOf(row, 'in');
+  const out = positiveOf(row, 'out');
+  if (into === null && out === null) throw new RowShapeError('in');
+  const reversal = bool(row, 'reversal');
+  const voided = bool(row, 'voided');
+  if (reversal && voided) throw new RowShapeError('voided');
+  const recipe = boxOf(row, 'recipe');
+  const hall = boxOf(row, 'hall');
+  return {
+    on,
+    kind: oneOf(row, 'kind', LEDGER_KINDS),
+    docId: str(row, 'doc_id'),
+    doc: str(row, 'doc'),
+    in: into,
+    out,
+    balance: qtyOf(row, 'balance'),
+    reversal,
+    voided,
+    party: refOf(row, 'party'),
+    recipe: recipe ? { name: str(recipe, 'name'), batchKg: positiveOf(recipe, 'batch_kg'), output: bool(recipe, 'output') } : null,
+    hall: hall ? { id: str(hall, 'id'), name: str(hall, 'name'), site: str(hall, 'site'), kind: oneOf(hall, 'kind', FLOCK_KINDS) } : null,
+    store: refOf(row, 'store'),
+    otherItem: refOf(row, 'other_item'),
+    category: textOf(row, 'category'),
+    reason: textOf(row, 'reason'),
+    note: textOf(row, 'note'),
+  };
+}
+
+/** جواب item_ledger بشكله كلّه؛ والمادّة والمخزن المطلوبان نفساهما حين يُعطيان. */
+export function parseItemLedger(value: unknown, itemId?: string, warehouseId?: string): ItemLedger {
+  const json = obj(value, 'item_ledger');
+  const item = obj(json.item, 'item');
+  const warehouse = obj(json.warehouse, 'warehouse');
+  const id = str(item, 'id');
+  const storeId = str(warehouse, 'id');
+  if (itemId !== undefined && id !== itemId) throw new RowShapeError('item');
+  if (warehouseId !== undefined && storeId !== warehouseId) throw new RowShapeError('warehouse');
+  const month = dayOf(json, 'month', MONTH_START);
+  return {
+    item: { id, name: str(item, 'name'), baseUnit: oneOf(item, 'base_unit', BASE_UNITS) },
+    warehouse: { id: storeId, name: str(warehouse, 'name') },
+    month,
+    today: dayOf(json, 'today'),
+    prev: bool(json, 'prev'),
+    next: bool(json, 'next'),
+    voided: bool(json, 'voided'),
+    opening: qtyOf(json, 'opening'),
+    inTotal: qtyOf(json, 'in_total'),
+    outTotal: qtyOf(json, 'out_total'),
+    closing: qtyOf(json, 'closing'),
+    rows: arr(json.rows, 'rows').map((entry) => ledgerRowOf(entry, month)),
+    more: bool(json, 'more'),
+  };
+}
+
+/** الشهر في الرابط «YYYY-MM» (من 01 إلى 12)، وإلّا null (شهر اليوم عند الخادم). */
+export function ledgerMonth(value: string | null): string | null {
+  return value !== null && /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(value) ? value : null;
+}
+
+/** دفتر المادّة في مخزن لشهر («YYYY-MM»، وnull: شهر اليوم عند الخادم)، والملغى معه أو بلاه. */
+export async function loadItemLedger(itemId: string, warehouseId: string, month: string | null, voided: boolean): Promise<ItemLedger> {
+  return parseItemLedger(
+    await call<unknown>('item_ledger', { p_item: itemId, p_warehouse: warehouseId, p_month: month === null ? null : `${month}-01`, p_voided: voided }),
+    itemId,
+    warehouseId,
+  );
 }

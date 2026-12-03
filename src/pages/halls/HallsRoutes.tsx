@@ -27,6 +27,8 @@ export { FlockEditDialog } from '../farm/FlockEditDialog';
 export { HallDialog, OpenFlockDialog } from '../farm/hallDialogs';
 // «احذف القاعة» كأنّها لم تكن (0037): نافذة الحذف لجدول الحقل من هنا (pages/farm/flockEditLazy)، ونافذة «عدّل القاعة» تفتحها فوقها.
 export { DeleteHallDialog } from '../farm/DeleteHallDialog';
+// «رتّب القاعات» (0041): الترتيب يُقرأ ويُحفظ في الخادم، فنافذته لجدول الحقل من هنا (pages/farm/flockEditLazy) خارج التثبيت المسبق.
+export { HallArrangeDialog } from '../farm/HallArrangeDialog';
 // صفحة القاعة (كلمة المالك 2026-11-16) هنا أيضاً: كلّها من الخادم (الفوج وأيامه والجولة لأيّ يوم والوزن)، فلا تُثقل التثبيت المسبق؛ ومسارها
 // /broiler/hall/:id في حزمة الحقول يحمّلها كسولةً (pages/farm/FarmRoutes).
 export { default as FlockPage, HallPage } from '../farm/FlockPage';
