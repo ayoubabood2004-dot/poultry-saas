@@ -321,8 +321,11 @@ async function scenario(t, db) {
     });
     // 0038 زاد مفاتيح الأقسام (dead_parts لكلّ يوم وفي المجاميع، وsections في رأس الجواب، فارغة لغير المقسومة): تُشال مع مفاتيح الكاز، فالمقارنة بجسم 0035
     // للمفاتيح القائمة وحدها.
-    const strip = (s) => ({ ...omit(s, 'sections'), days: s.days.map((d) => omit(d, 'kerosene', 'kerosene_version', 'dead_parts')), totals: omit(s.totals, 'kerosene', 'dead_parts'),
-      summary: omit(s.summary, 'kerosene') });
+    // و0042 زاد مفاتيح التسويق ورصيد البيض والحيّ أوّل اليوم والأشهر: تُشال كذلك.
+    const strip = (s) => ({ ...omit(s, 'sections', 'months'),
+      days: s.days.map((d) => omit(d, 'kerosene', 'kerosene_version', 'dead_parts', 'live_start', 'eggs_out', 'eggs_out_version', 'eggs_balance')),
+      totals: omit(s.totals, 'kerosene', 'dead_parts', 'eggs_out', 'eggs_broken'),
+      summary: omit(s.summary, 'kerosene', 'eggs_opening', 'eggs_opening_version', 'eggs_total', 'eggs_broken', 'eggs_out', 'eggs_balance') });
     const c = await sheet(F.c);
     t.ok(Boolean(old.a?.totals) && !('kerosene' in old.a.totals) && !('kerosene' in old.a.summary) && !('kerosene' in old.a.days[0]), 'ضابط: الورقة بجسم 0035 بلا مفاتيح الكاز');
     same([strip(a), strip(c)], [old.a, old.c], 'المفاتيح القائمة كلّها بأسمائها وقيمها وترتيب أيّامها كما في جسم 0035 (الواجهة المنشورة تقرؤها بين التطبيق والدمج)، والجديد مفاتيح الكاز وحدها');

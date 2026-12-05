@@ -52,6 +52,10 @@
 // 0041: البذرة نفسها وفوقها قاعتان في «حقل الأمل» ونداء set_hall_order بترتيبهما الطبيعيّ نفسه (صفّ حقل بقائمة فارغة لا يضيع منه شيء، ROLLBACK_EXTRAS)،
 // فالتراجع يكمل؛ وبعد الإعادة الترتيب الطبيعيّ («قاعة 9» قبل «قاعة 10») ثمّ ترتيب مقلوب يُحفظ ويتبعه جدول الحقل. والطريق الثاني: ترتيب قاعات محفوظ يوقف
 // التراجع بصوت.
+// 0042: البذرة نفسها وفوقها «حقل البيض» بفوج بيّاض وإنتاج يومين وقيد افتتاح لـ«أبو علي» (ROLLBACK_EXTRAS، بلا تسويق ولا رصيد سابق)، فالتراجع يكمل ويرجّع
+// الأجسام الستّة؛ وبين التراجع والإعادة إنتاج اليوم وقبض من «أبو علي» بالأجسام القديمة، وبعد الإعادة رصيد سابق وتسويق بالكتابة والإضافة والورقة ترصدها
+// يوماً يوماً وفي المجاميع والأشهر والخلاصة، وسجلّ العملاء يرى القيدين. والطريق الثاني بسبعة فروع، كلّ واحد ببذرته: تسويق مسجَّل، وتسويق مُسح (الصفّ
+// يبقى بنسخته)، ورصيد سابق، ورصيد سابق مُسح (نسخته تبقى)، وتسويق مركون، وإضافة تسويق مركونة، ورصيد سابق مركون.
 
 const U = {
   owner: '60000000-0000-4000-8000-000000000001',
@@ -655,6 +659,124 @@ const hall41Redone = async (db) => {
   return problems;
 };
 
+const H42 = (n) => `60000000-0000-4000-8000-0000000042${String(n).padStart(2, '0')}`;
+const LAYER_FLOCK = "select f.id from public.flocks f join public.halls h on h.org_id = f.org_id and h.id = f.hall_id where h.name = 'قاعة البيض'";
+
+/** 0042: «حقل البيض» بـ«قاعة البيض» وفوج بيّاض 500 دجاجة سُكّن قبل ثلاثة أيّام (المدير، open_flock)، بعد البذرة الحقيقية. */
+const layerReady = async (db) => {
+  await seedThroughRpcs(db);
+  await db.asUser(U.manager, async (q) => {
+    const layer = await value(q, "select id from public.divisions where kind = 'layer'");
+    const site = await value(q, "insert into public.sites (division_id, name, kind) values ($1, 'حقل البيض', 'farm') returning id", [layer]);
+    const hall = await value(q, "insert into public.halls (site_id, name) values ($1, 'قاعة البيض') returning id", [site]);
+    await q('select public.open_flock($1, public.app_today() - 3, 500, 0, null, $2)', [hall, H42(1)]);
+  }, { commit: true });
+};
+
+/**
+ * 0042 (طريق الرفض): ما لا يحمله النموذج القديم، كلّ حقيقة ببذرتها على فوج البيّاض (المدير): تسويق أمس 120 بيضة؛ وتسويق مُسح (الصفّ يبقى بنسخته 2 ولا
+ * بيض فيه)؛ ورصيد بيض سابق 2,000؛ ورصيد سابق مُسح (لا رصيد ونسخته 2)؛ وتسويق وإضافة تسويق مركونان من الطابور بيوم في الفترة المقفلة (البذرة تقفل حتى قبل
+ * 30 يوماً)؛ ورصيد سابق مركون (يومه يوم التسكين، فالقفل يتقدّم إليه أوّلاً). التراجع يُسقطها فطريق الرفض يوقفه، وطفرة كلّ فرع تعبر بذرته (وطفرتا «الممسوح»
+ * تعدّان ما فيه بيض أو رصيد وحده، فلا يوقفه إلّا عدّ كلّ صفّ وكلّ نسخة).
+ */
+const eggsSeed = (variant) => async (db) => {
+  await layerReady(db);
+  await db.asUser(U.manager, async (q) => {
+    const flock = await value(q, LAYER_FLOCK);
+    // الجواب بلا يومه (يوم الخادم)، والمفاتيح بترتيب jsonb.
+    const expect = (got, want) => {
+      if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`بذرة 0042 (${variant}): ${JSON.stringify(got)}`);
+    };
+    const out = (eggs, base, n) => value(q, "select (public.set_flock_eggs_out($1, public.app_today() - 1, $2, $3, $4, false) -> 'eggs_out') - 'on'", [flock, eggs, base, H42(n)]);
+    const opening = (eggs, base, n) => value(q, "select public.set_flock_eggs_opening($1, $2, $3, $4, false) -> 'eggs_opening'", [flock, eggs, base, H42(n)]);
+    const parked = { reason: 'period_locked', status: 'parked' };
+    if (variant === 'out' || variant === 'out_cleared') expect(await out(120, null, 2), { eggs: 120, version: 1 });
+    if (variant === 'out_cleared') expect(await out(null, 1, 3), { eggs: null, version: 2 });
+    if (variant === 'opening' || variant === 'opening_cleared') expect(await opening(2000, 0, 4), { eggs: 2000, version: 1 });
+    if (variant === 'opening_cleared') expect(await opening(null, 1, 5), { eggs: null, version: 2 });
+    if (variant === 'out_parked') expect(await value(q, 'select public.set_flock_eggs_out($1, public.app_today() - 31, 40, null, $2, true)', [flock, H42(6)]), parked);
+    if (variant === 'add_parked') expect(await value(q, 'select public.add_flock_eggs_out($1, public.app_today() - 31, 40, $2, true)', [flock, H42(7)]), parked);
+    if (variant === 'opening_parked') {
+      await q('select public.set_period_lock(public.app_today() - 3)');
+      expect(await value(q, 'select public.set_flock_eggs_opening($1, 2000, 0, $2, true)', [flock, H42(8)]), parked);
+    }
+  }, { commit: true });
+};
+
+const GENERAL_BOOK = "select b.id from public.ledger_books b join public.divisions d on d.id = b.division_id where d.kind = 'general'";
+
+/**
+ * 0042: حالة التراجع الكاملة بلا ما يوقفه (المدير): فوج البيّاض بإنتاج يومين (أوّل أمس هلاك واحد و400 بيضة منها 4 مكسورة، وأمس 420 منها 5 مشروخة)، وقيد
+ * افتتاح 500,000 لـ«أبو علي» بالدفتر العامّ، فالتراجع يكمل ويرجّع الأجسام الستّة؛ وبين التراجع والإعادة إنتاج اليوم (410 منها 2 مكسورتان) وقبض 200,000 من
+ * «أبو علي» في «الصندوق» بالأجسام القديمة؛ وبعد الإعادة رصيد سابق 1,000 وتسويق أمس 300 بالكتابة واليوم 150 ثمّ 50 بالإضافة، والورقة ترصدها (الحيّ أوّل كلّ
+ * يوم، والرصيد آخره 1,000 ← 1,396 ← 1,516 ← 1,724، والمشروخ لا يُطرح) وفي المجاميع والأشهر والخلاصة، وملخّص الوجبة بتسويق اليوم ونسخته، وسجلّ العملاء يرى
+ * «أبو علي» بالقيدين (لنا 500,000 وله 200,000 وما تبقّى 300,000)، والثوابت صفر.
+ */
+const eggsFullReady = async (db) => {
+  await layerReady(db);
+  await db.asUser(U.manager, async (q) => {
+    const flock = await value(q, LAYER_FLOCK);
+    await q('select public.save_flock_day($1, public.app_today() - 2, 1, null, null, null, null, null, 400, null, 4, null, null, $2, false)', [flock, H42(10)]);
+    await q('select public.save_flock_day($1, public.app_today() - 1, null, null, null, null, null, null, 420, 5, null, null, null, $2, false)', [flock, H42(11)]);
+    const party = await value(q, "select id from public.parties where name = 'أبو علي'");
+    await q('select public.record_opening_balance($1, $2, $3, 500000, public.app_today() - 3, $4)', [H42(12), party, await value(q, GENERAL_BOOK), H42(13)]);
+  }, { commit: true });
+};
+
+const eggsOn0041 = async (db) => {
+  await db.asUser(U.manager, async (q) => {
+    const flock = await value(q, LAYER_FLOCK);
+    await q('select public.save_flock_day($1, public.app_today(), null, null, null, null, null, null, 410, null, 2, null, null, $2, false)', [flock, H42(14)]);
+    const party = await value(q, "select id from public.parties where name = 'أبو علي'");
+    const box = await value(q, "select id from public.cash_accounts where name = 'الصندوق'");
+    await q('select public.record_party_payment($1, $2, $3, 200000, $4, public.app_today(), $5)', [H42(15), party, await value(q, GENERAL_BOOK), box, H42(16)]);
+  }, { commit: true });
+};
+
+const eggsRedone = async (db) => {
+  const problems = [];
+  try {
+    const got = await db.asUser(U.manager, async (q) => {
+      const flock = await value(q, LAYER_FLOCK);
+      const opening = await value(q, "select public.set_flock_eggs_opening($1, 1000, 0, $2, false) -> 'eggs_opening'", [flock, H42(20)]);
+      const out = await value(q, "select (public.set_flock_eggs_out($1, public.app_today() - 1, 300, null, $2, false) -> 'eggs_out') - 'on'", [flock, H42(21)]);
+      await q('select public.add_flock_eggs_out($1, public.app_today(), 150, $2, false)', [flock, H42(22)]);
+      const add = await value(q, "select (public.add_flock_eggs_out($1, public.app_today(), 50, $2, false) -> 'eggs_out') - 'on'", [flock, H42(23)]);
+      const sheet = await value(q, 'select public.hall_sheet($1)', [flock]);
+      const register = await value(q, 'select public.parties_register(null, null, 100)');
+      const sum = (key) => sheet.months.reduce((total, m) => total + m[key], 0);
+      return {
+        writes: [opening, out, add],
+        days: sheet.days.map((d) => [d.live_start, d.live_end, d.eggs_total, d.eggs_broken, d.eggs_out, d.eggs_out_version, d.eggs_balance]),
+        totals: [sheet.totals.eggs_total, sheet.totals.eggs_broken, sheet.totals.eggs_out],
+        summary: [sheet.summary.eggs_opening, sheet.summary.eggs_opening_version, sheet.summary.eggs_balance],
+        months: [sum('days'), sum('eggs_out'), sheet.months[0].live_start, sheet.months.at(-1).live_end, sheet.months[0].eggs_balance_start, sheet.months.at(-1).eggs_balance_end],
+        register: register.rows.map((r) => [r.name, r.debit, r.credit, r.balance]),
+        registerTotals: [register.totals.parties, register.totals.debit, register.totals.credit, register.totals.receivable, register.totals.payable, register.next],
+      };
+    }, { commit: true });
+    const summary = (await db.admin(`select private.flock_summary(f) as v from public.flocks f where f.id = (${LAYER_FLOCK})`)).rows[0].v;
+    got.flockSummary = [summary.eggs_today, summary.eggs_broken_today, summary.eggs_out_today, summary.eggs_out_today_version, summary.eggs_balance];
+    const want = {
+      writes: [{ eggs: 1000, version: 1 }, { eggs: 300, version: 1 }, { eggs: 200, version: 2 }],
+      days: [[500, 500, null, null, null, null, 1000], [500, 499, 400, 4, null, null, 1396], [499, 499, 420, null, 300, 1, 1516], [499, 499, 410, 2, 200, 2, 1724]],
+      totals: [1230, 6, 500],
+      summary: [1000, 1, 1724],
+      months: [4, 500, 500, 499, 1000, 1724],
+      register: [['أبو علي', '500000', '200000', '300000']],
+      registerTotals: [1, '500000', '200000', '300000', '0', null],
+      flockSummary: [410, 2, 200, 2, 1724],
+    };
+    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`البيض والسجلّ بعد الإعادة: ${JSON.stringify(got)}`);
+  } catch (error) {
+    problems.push(`البيض والسجلّ بعد الإعادة رُفضا: ${error.message}`);
+  }
+  const bad = await db.asService(async (q) => (await q('select check_name, violations::text as v from public.verify_flock_eggs() union all select check_name, violations::text from public.verify_parties_register() '
+    + 'union all select check_name, violations::text from public.verify_hall_sheet()')).rows.filter((r) => r.v !== '0').map((r) => `${r.check_name} = ${r.v}`));
+  if (bad.length) problems.push(`الثوابت بعد البيض والسجلّ: ${bad.join('، ')}`);
+  return problems;
+};
+
 /**
  * 0030 (طريق الرفض): نهاية دورة مفتوحة (null) لا تقبلها قاعدة 0029؛ حالتان كلّ واحدة ببذرتها (المدير بدوالّ 0030): جدول اللاحم بلا نهاية (type)، وجدول
  * قاعة بلا نهاية (hall).
@@ -1011,6 +1133,57 @@ const deleteHallRedone = async (db) => {
 };
 
 export const BLOCKING_SEEDS = {
+  42: [
+    {
+      name: 'تسويق مسجَّل',
+      code: 'rollback_blocked',
+      seed: eggsSeed('out'),
+      data: "select (select count(*) from public.flock_day_eggs_out where eggs is not null)::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_eggs_out > 0 then', 'if false then'),
+    },
+    {
+      name: 'تسويق مُسح (الصفّ يبقى بنسخته)',
+      code: 'rollback_blocked',
+      seed: eggsSeed('out_cleared'),
+      data: "select (select count(*) from public.flock_day_eggs_out where eggs is null and version > 1)::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace("'select count(*) from public.flock_day_eggs_out'", "'select count(*) from public.flock_day_eggs_out where eggs is not null'"),
+    },
+    {
+      name: 'رصيد بيض سابق',
+      code: 'rollback_blocked',
+      seed: eggsSeed('opening'),
+      data: "select (select count(*) from public.flocks where eggs_opening is not null)::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_opening > 0 then', 'if false then'),
+    },
+    {
+      name: 'رصيد بيض سابق مُسح (نسخته تبقى)',
+      code: 'rollback_blocked',
+      seed: eggsSeed('opening_cleared'),
+      data: "select (select count(*) from public.flocks where eggs_opening is null and eggs_opening_version > 1)::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('where f.eggs_opening_version > 0', 'where f.eggs_opening is not null'),
+    },
+    {
+      name: 'تسويق مركون من الطابور',
+      code: 'rollback_blocked',
+      seed: eggsSeed('out_parked'),
+      data: "select (select count(*) from public.flock_day_rejects where payload ? 'eggs_out')::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace("array[''eggs_out'', ''eggs_out_add'', ''eggs_opening'']", "array[''eggs_out_add'', ''eggs_opening'']"),
+    },
+    {
+      name: 'إضافة تسويق مركونة من الطابور',
+      code: 'rollback_blocked',
+      seed: eggsSeed('add_parked'),
+      data: "select (select count(*) from public.flock_day_rejects where payload ? 'eggs_out_add')::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace("array[''eggs_out'', ''eggs_out_add'', ''eggs_opening'']", "array[''eggs_out'', ''eggs_opening'']"),
+    },
+    {
+      name: 'رصيد بيض سابق مركون من الطابور',
+      code: 'rollback_blocked',
+      seed: eggsSeed('opening_parked'),
+      data: "select (select count(*) from public.flock_day_rejects where payload ? 'eggs_opening')::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace("array[''eggs_out'', ''eggs_out_add'', ''eggs_opening'']", "array[''eggs_out'', ''eggs_out_add'']"),
+    },
+  ],
   41: [
     {
       name: 'ترتيب قاعات محفوظ',
@@ -1619,6 +1792,7 @@ export const BLOCKING_REQUIRED = [
   [39, 1, 'فوج ملغى بحذف قاعته يوقف التراجع'],
   [40, 3, 'ترتيب قسم محفوظ، ولون مادّة، وإعدادات ألوان، كلّ واحد يوقف التراجع'],
   [41, 1, 'ترتيب قاعات محفوظ لحقل يوقف التراجع'],
+  [42, 7, 'تسويق مسجَّل، وتسويق مُسح فبقي صفّه بنسخته، ورصيد بيض سابق، ورصيد سابق مُسح فبقيت نسخته، وتسويق مركون، وإضافة تسويق مركونة، ورصيد سابق مركون، كلّ واحد يوقف التراجع'],
 ];
 
 /**
@@ -2339,6 +2513,11 @@ const sectionsRedone = async (db) => {
 };
 
 export const ROLLBACK_EXTRAS = {
+  42: {
+    seed: eggsFullReady,
+    afterRollback: eggsOn0041,
+    afterRedo: eggsRedone,
+  },
   41: {
     seed: hall41Seed(false),
     afterRedo: hall41Redone,

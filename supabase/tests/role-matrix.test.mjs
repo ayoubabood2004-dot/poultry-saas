@@ -508,6 +508,18 @@ export default async function (t, db) {
     },
     { commit: true },
   );
+  // 0042 (قاعة البيض كورقة الإكسل): «حقل البيض» بـ«قاعة البيض» وفوج بيّاض (500 دجاجة قبل ثلاثة أيّام) بلا تسويق ولا رصيد سابق، بكتابة المالك ودالّته؛ فكلّ
+  // خانة تكتب على يوم فارغ ووجبة بلا رصيد، بمعاملة تُرجَع.
+  const p42 = await db.asUser(
+    USERS.owner,
+    async (q) => {
+      const one = async (sql, params) => Object.values((await q(sql, params)).rows[0])[0];
+      const site = await one("insert into public.sites (division_id, name, kind) values ($1, 'حقل البيض', 'farm') returning id", [layer]);
+      const hall = await one("insert into public.halls (site_id, name) values ($1, 'قاعة البيض') returning id", [site]);
+      return { flock: await one("select public.open_flock($1, public.app_today() - 3, 500, 0, null, gen_random_uuid()) ->> 'flock_id'", [hall]) };
+    },
+    { commit: true },
+  );
 
   const ROWS = {
     accept_invite_code: { sql: (role) => ["select public.accept_invite_code($1, '000000')", [member[role]]], expect: all('invite_not_found') },
@@ -747,12 +759,14 @@ export default async function (t, db) {
       expect: all('ok:true'),
     },
     // 0027 (تقارير القاعات): التقرير اليوميّ وقائمة الدورات لكلّ دور بمنشأة (read) بنطاق حقل القاعة، فمن لا يرى حقل اللحم يرى صفراً بلا رفض.
-    halls_day: { sql: () => ["select public.halls_day(public.app_today()) -> 'totals' ->> 'flocks' as v", []], value: true, expect: all('ok:4') },
-    // 0028: أربعة أفواج («قاعة 1» وقاعات البيع والإغلاق والنقل، والأخيرة أُغلقت اليوم فتظهر يومها).
-    flock_cycles: { sql: () => ["select jsonb_array_length(public.flock_cycles() -> 'cycles') as v", []], value: true, expect: all('ok:4') },
+    // 0042: وفوج «قاعة البيض» خامساً.
+    halls_day: { sql: () => ["select public.halls_day(public.app_today()) -> 'totals' ->> 'flocks' as v", []], value: true, expect: all('ok:5') },
+    // 0028: أربعة أفواج («قاعة 1» وقاعات البيع والإغلاق والنقل، والأخيرة أُغلقت اليوم فتظهر يومها)؛ و0042: وفوج «قاعة البيض» خامساً.
+    flock_cycles: { sql: () => ["select jsonb_array_length(public.flock_cycles() -> 'cycles') as v", []], value: true, expect: all('ok:5') },
     // 0031 («من أوّل ما بدينا»): التقرير لكلّ دور بمنشأة (read) بنطاق حقل القاعة كـhalls_day، فمن لا يرى حقل اللحم يرى بلا نوع بلا رفض؛ وملاحظة اليوم بفعل
     // halls_note.write (المالك والمدير وحدهما).
-    halls_history: { sql: () => ["select jsonb_array_length(public.halls_history(null) -> 'kinds') as v", []], value: true, expect: all('ok:1') },
+    // 0042: ونوع البيّاض بفوج «قاعة البيض»، فنوعان.
+    halls_history: { sql: () => ["select jsonb_array_length(public.halls_history(null) -> 'kinds') as v", []], value: true, expect: all('ok:2') },
     set_halls_note: {
       sql: () => ["select public.set_halls_note(public.app_today(), 'ملاحظة المصفوفة', null) -> 'note' ->> 'text' as v", []],
       value: true,
@@ -1055,6 +1069,30 @@ export default async function (t, db) {
         [p2.hall, p2.flock]],
       value: true,
       expect: all('ok:true:false:true'),
+    },
+    // 0042 (قاعة البيض كورقة الإكسل) تحت 0034: كلّ عضو فعّال يكتب التسويق ويضيفه ويكتب الرصيد السابق كالمالك (flock_day.save)؛ والخانة بمعاملة تُرجَع،
+    // فكلّ دور يكتب 600 بيضة ليوم بلا تسويق (saved بالنسخة 1)، ويضيف 200 إلى يوم بلا تسويق (النسخة 1)، ويكتب رصيداً سابقاً 2,400 لوجبة بلا رصيد (النسخة 1).
+    set_flock_eggs_out: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'eggs_out' ->> 'eggs') || ':' || (r -> 'eggs_out' ->> 'version') as v from public.set_flock_eggs_out($1, public.app_today(), 600, null, gen_random_uuid(), false) as r", [p42.flock]],
+      value: true,
+      expect: all('ok:saved:600:1'),
+    },
+    add_flock_eggs_out: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'eggs_out' ->> 'eggs') || ':' || (r -> 'eggs_out' ->> 'version') as v from public.add_flock_eggs_out($1, public.app_today(), 200, gen_random_uuid(), false) as r", [p42.flock]],
+      value: true,
+      expect: all('ok:saved:200:1'),
+    },
+    set_flock_eggs_opening: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'eggs_opening' ->> 'eggs') || ':' || (r -> 'eggs_opening' ->> 'version') as v from public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), false) as r", [p42.flock]],
+      value: true,
+      expect: all('ok:saved:2400:1'),
+    },
+    // 0042 (سجلّ العملاء «لنا | له | ما تبقى»): لأدوار الحسابات (accounts.view ويّا can_see_accounts) كـdebts_overview، والأرقام نفسها لكلّ دور: «لنا» للجهات
+    // كلّها كما تقوله debts_overview، والمجاميع متّسقة (لنا − له = ما لنا − ما علينا).
+    parties_register: {
+      sql: () => ["select (r -> 'totals' ->> 'receivable') || ':' || ((r -> 'totals' ->> 'debit')::numeric - (r -> 'totals' ->> 'credit')::numeric = (r -> 'totals' ->> 'receivable')::numeric - (r -> 'totals' ->> 'payable')::numeric)::text as v from public.parties_register(null, null, 100) as r", []],
+      value: true,
+      expect: all('ok:400000:true'),
     },
   };
 
@@ -1451,6 +1489,13 @@ export default async function (t, db) {
     // 0037: الكاز على وجبة منشأة أخرى، بنداء مباشر ومن الطابور (لا ركن لما ليس في المنشأة).
     set_flock_kerosene: ["select public.set_flock_kerosene($1, public.app_today(), 120, null, gen_random_uuid(), false) ->> 'status' as v", [otherFlock]],
     set_flock_kerosene_queued: ["select public.set_flock_kerosene($1, public.app_today(), 120, null, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
+    // 0042: التسويق وإضافته والرصيد السابق على وجبة منشأة أخرى، بنداء مباشر ومن الطابور (لا ركن لما ليس في المنشأة).
+    set_flock_eggs_out: ["select public.set_flock_eggs_out($1, public.app_today(), 600, null, gen_random_uuid(), false) ->> 'status' as v", [otherFlock]],
+    set_flock_eggs_out_queued: ["select public.set_flock_eggs_out($1, public.app_today(), 600, null, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
+    add_flock_eggs_out: ["select public.add_flock_eggs_out($1, public.app_today(), 200, gen_random_uuid(), false) ->> 'status' as v", [otherFlock]],
+    add_flock_eggs_out_queued: ["select public.add_flock_eggs_out($1, public.app_today(), 200, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
+    set_flock_eggs_opening: ["select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), false) ->> 'status' as v", [otherFlock]],
+    set_flock_eggs_opening_queued: ["select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
   };
   const across = {};
   for (const role of ROLES) {
@@ -1469,8 +1514,10 @@ export default async function (t, db) {
       identity: 'ok:false', stock_on_hand: 'out_of_scope', rows: 'ok:0', hall_sheet: 'flock_not_found', set_flock_gas: 'flock_not_found', send_flock_feed: 'flock_not_found',
       set_flock_dead: 'flock_not_found', set_flock_dead_queued: 'flock_not_found', add_flock_gas: 'flock_not_found', add_flock_gas_queued: 'flock_not_found',
       set_flock_kerosene: 'flock_not_found', set_flock_kerosene_queued: 'flock_not_found',
+      set_flock_eggs_out: 'flock_not_found', set_flock_eggs_out_queued: 'flock_not_found', add_flock_eggs_out: 'flock_not_found', add_flock_eggs_out_queued: 'flock_not_found',
+      set_flock_eggs_opening: 'flock_not_found', set_flock_eggs_opening_queued: 'flock_not_found',
     }),
-    'شيء منشأة أخرى: خارج النطاق لكلّ دور، ولا صفّ منها؛ ووجبة منشأة أخرى (0035) لا ورقة لها ولا غاز ولا علف، ولا هلاكات ولا غاز مضاف (0036) ولا كاز (0037) ولو من الطابور، لكلّ دور',
+    'شيء منشأة أخرى: خارج النطاق لكلّ دور، ولا صفّ منها؛ ووجبة منشأة أخرى (0035) لا ورقة لها ولا غاز ولا علف، ولا هلاكات ولا غاز مضاف (0036) ولا كاز (0037) ولا تسويق ولا رصيد بيض سابق (0042) ولو من الطابور، لكلّ دور',
   );
   // دوالّ التحقّق لـservice_role وحدها (catalog.test)، ومنها verify_hall_sheet (0035): لا يناديها دور ولو صار كالمالك (0034).
   const verifyAs = {};

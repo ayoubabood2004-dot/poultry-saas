@@ -561,6 +561,22 @@ export default async function (t, db) {
     }, { commit: true });
   }
 
+  // 0042: «حقل البيض» بـ«قاعة البيض» وفوج بيّاض لكلّ منشأة (المالك) بإنتاج أمس وتسويقه، وإضافة تسويق اليوم، ورصيد بيض سابق، وتسويق مركون في الفترة المقفلة
+  // (تُقفل حتى 2026-01-31)؛ فجدول التسويق بصفوف للطرفين.
+  for (const [owner, org] of [[U.aOwner, orgA], [U.bOwner, orgB]]) {
+    const layer = await division(org, 'layer');
+    await db.asUser(owner, async (q) => {
+      const site = await value(q, "insert into public.sites (division_id, name, kind) values ($1, 'حقل البيض', 'farm') returning id", [layer]);
+      const hall = await value(q, "insert into public.halls (site_id, name) values ($1, 'قاعة البيض') returning id", [site]);
+      const flock = await value(q, "select public.open_flock($1, public.app_today() - 3, 1000, 0, null, gen_random_uuid()) ->> 'flock_id'", [hall]);
+      await q('select public.save_flock_day($1, public.app_today() - 1, 1, null, null, null, null, null, 800, 4, 6, null, null, gen_random_uuid(), false)', [flock]);
+      await q('select public.set_flock_eggs_out($1, public.app_today() - 1, 500, null, gen_random_uuid(), false)', [flock]);
+      await q('select public.add_flock_eggs_out($1, public.app_today(), 200, gen_random_uuid(), false)', [flock]);
+      await q('select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), false)', [flock]);
+      await q("select public.set_flock_eggs_out($1, date '2026-01-31', 90, null, gen_random_uuid(), true)", [flock]);
+    }, { commit: true });
+  }
+
   // ── العزل بكل جدول مستأجر (القائمة من الكتالوج، فجدول جديد يدخل وحده) ──────────────────────────────────────────
   const tenantTables = (await db.admin(`
     select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -905,6 +921,8 @@ export default async function (t, db) {
     // 0024: «المال بين يديك»: الحركة والذمم بسنة، والكشف بجهة كلّ مالك، والسند بقبضه، والتحويل بتحويله، وخلاصة الشهر بشهر مضى.
     money_moves: () => ['2026-01-01', '2026-12-31', null, null, null, null, 50],
     debts_overview: () => ['receivable', null, null, null, 'amount', null, false, null, 50],
+    // 0042: سجلّ العملاء بلا بحث من أوّله بصفحة 50.
+    parties_register: () => [null, null, 50],
     party_statement_v2: (persona) => [own(persona).party, null, '2026-01-01', '2026-12-31'],
     voucher_detail: (persona) => [own(persona).payment],
     transfer_detail: (persona) => [own(persona).transfer],
@@ -1006,6 +1024,8 @@ export default async function (t, db) {
     voucher_detail: NO_ACCOUNTS,
     transfer_detail: NO_ACCOUNTS,
     month_summary: NO_ACCOUNTS,
+    // 0042: سجلّ العملاء لأدوار الحسابات كـdebts_overview.
+    parties_register: NO_ACCOUNTS,
   };
   const readOnlyFailures = [];
   let rejected = 0;
