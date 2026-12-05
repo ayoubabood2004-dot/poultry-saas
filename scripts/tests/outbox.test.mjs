@@ -751,13 +751,15 @@ export default async function (t) {
   }
 
   // D4) الرفع: كلّ دالّة بمرجعها؛ dead_recorded إلى رفّ المراجعة بصفّ اليوم كما هو؛ والنسخة بعد الحفظ ترتفع لما يرتبط بها وحده: صفّ اليوم بعد الهلاكات
-  // لمجموع اليوم بعدها، وصفّ الغاز بعد الإضافة لتصحيح الغاز بعدها؛ ولا نسخة لهلاكات ولا لإضافة.
+  // لمجموع اليوم بعدها، وصفّ الغاز بعد الإضافة لتصحيح الغاز بعدها الذي رآها (seen، مراجعة 0042 F2؛ وما لم يرها في eggs-screens F2)؛ ولا نسخة لهلاكات ولا
+  // لإضافة.
   {
     const db = await open();
     await q.saveRound(db, ALI, dead('d4', '2026-11-24', 6));
-    await q.saveRound(db, ALI, gasAdd('d4', '2026-11-24', 2));
+    const added = await q.saveRound(db, ALI, gasAdd('d4', '2026-11-24', 2));
     await q.saveRound(db, ALI, day('d4', '2026-11-24', { note: 'بعد الهلاكات' }, 1));
-    await q.saveRound(db, ALI, { fn: 'set_flock_gas', flockId: 'd4', day: '2026-11-24', payload: { cylinders: 1 }, baseVersion: null });
+    // رأى صفّ الغاز بنسخته 6 والإضافة فيه، والإضافة تُحفظ بالنسخة التالية (7): لا كتابة بينهما (sawAdd).
+    await q.saveRound(db, ALI, { fn: 'set_flock_gas', flockId: 'd4', day: '2026-11-24', payload: { cylinders: 1 }, baseVersion: 6, seen: [added.id] });
     await q.saveRound(db, ALI, dead('d4b', '2026-11-24', 9));
     const sent = [];
     const recorded = { on_date: '2026-11-24', version: 3, dead: 4, culled: 1, dead_entered: true };

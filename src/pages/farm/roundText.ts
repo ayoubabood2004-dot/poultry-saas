@@ -107,6 +107,8 @@ export interface GasSoFar {
   pending: boolean;
   /** قناني إضافات في الطريق أو مجهولة النتيجة: لا تُعدّ في cylinders (ربّما صارت في المحفوظ)، وتُقال وحدها (مراجعة 0036 R8). */
   unsure: number;
+  /** معرّفات الإضافات المعدودة في cylinders (بعد آخر تصحيح): ما يراه من يكتب تصحيح الورقة الآن (GasOp.seen، مراجعة 0042 F2). */
+  seen: string[];
 }
 
 /**
@@ -114,15 +116,19 @@ export interface GasSoFar {
  * فلا تُضاف (كالزيارة الجديدة)، والتصحيح يُطبَّق في كلّ حالاته (تطبيقه مرّتين القيمة نفسها).
  */
 export function gasSoFar(saved: number | null, ops: readonly OutboxOp[]): GasSoFar {
-  const total: GasSoFar = { cylinders: saved, pending: false, unsure: 0 };
+  const total: GasSoFar = { cylinders: saved, pending: false, unsure: 0, seen: [] };
   for (const op of [...ops].sort((a, b) => a.createdAt - b.createdAt)) {
     if (op.fn === 'set_flock_gas') {
       total.cylinders = op.payload.cylinders;
       total.pending = true;
+      total.seen = [];
     } else if (op.fn === 'add_flock_gas') {
       total.pending = true;
       if (op.state === 'sending' || op.state === 'unknown') total.unsure += op.payload.add;
-      else total.cylinders = (total.cylinders ?? 0) + op.payload.add;
+      else {
+        total.cylinders = (total.cylinders ?? 0) + op.payload.add;
+        total.seen.push(op.id);
+      }
     }
   }
   return total;
@@ -136,6 +142,8 @@ export interface EggsOutSoFar {
   pending: boolean;
   /** بيض إضافات في الطريق أو مجهولة النتيجة: لا يُعدّ في eggs (ربّما صار في المحفوظ)، ويُقال وحده كالغاز. */
   unsure: number;
+  /** معرّفات الإضافات المعدودة في eggs كالغاز (EggsOutOp.seen). */
+  seen: string[];
 }
 
 /**
@@ -143,15 +151,19 @@ export interface EggsOutSoFar {
  * المجهولة لا تُضاف (ربّما صارت في المحفوظ بقراءة بعدها).
  */
 export function eggsOutSoFar(saved: number | null, ops: readonly OutboxOp[]): EggsOutSoFar {
-  const total: EggsOutSoFar = { eggs: saved, pending: false, unsure: 0 };
+  const total: EggsOutSoFar = { eggs: saved, pending: false, unsure: 0, seen: [] };
   for (const op of [...ops].sort((a, b) => a.createdAt - b.createdAt)) {
     if (op.fn === 'set_flock_eggs_out') {
       total.eggs = op.payload.eggs_out;
       total.pending = true;
+      total.seen = [];
     } else if (op.fn === 'add_flock_eggs_out') {
       total.pending = true;
       if (op.state === 'sending' || op.state === 'unknown') total.unsure += op.payload.eggs_out_add;
-      else total.eggs = (total.eggs ?? 0) + op.payload.eggs_out_add;
+      else {
+        total.eggs = (total.eggs ?? 0) + op.payload.eggs_out_add;
+        total.seen.push(op.id);
+      }
     }
   }
   return total;

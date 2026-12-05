@@ -36,12 +36,16 @@ import {
 //   وحدها؛ ولا يقطع دمج مجموع اليوم ولا يدخله.
 // - الجولة (0036): هلاكات اليوم مرّة (set_flock_dead) تحلّ قيمتها الأحدث محلّ أحدث عملية هلاكات منتظرة لليوم، وتقطع دمج مجموع اليوم (تغيّر صفّه) وترفع
 //   نسخته لما بعدها من مجموع اليوم كالزيارة؛ وقناني أُرسلت الآن (add_flock_gas) تُجمع في أحدث إضافة منتظرة لليوم (لم تُرسل قطّ، فمرجعها لم يُستعمل)، وما في
-//   الطريق أو مجهول النتيجة لا يُمسّ: الإضافة التالية عملية بمرجعها، فلا يضيع شيء ولا يُرسل مرّتين؛ وغاز اليوم بعد الإضافة يرفع نسخته لتصحيح الورقة بعدها.
+//   الطريق أو مجهول النتيجة لا يُمسّ: الإضافة التالية عملية بمرجعها، فلا يضيع شيء ولا يُرسل مرّتين؛ وغاز اليوم بعد الإضافة يرفع نسخته لتصحيح الورقة بعدها إن رآها.
 // - كاز اليوم (set_flock_kerosene، 0037) كالغاز تماماً بصفّه هو: يندمج بأحدث عملية كاز منتظرة لليوم وحدها، ونسخته ترتفع لعمليات الكاز بعده وحدها؛ ولا يقطع
 //   دمج مجموع اليوم ولا الغاز ولا يدخلهما.
 // - البيض (0042): تسويق اليوم من الورقة (set_flock_eggs_out) كالكاز بصفّه هو، وما سُوّق من الجولة (add_flock_eggs_out) يُجمع في أحدث إضافة منتظرة لليوم
-//   كقناني الغاز، وتسويق اليوم بعد أيٍّ منهما يرفع نسخته لتصحيح الورقة بعده؛ والرصيد السابق (set_flock_eggs_opening) بيوم التسكين بنسخته على الوجبة (0 =
-//   لم يُكتب قطّ). والثلاث لا تقطع دمج مجموع اليوم ولا تدخله.
+//   كقناني الغاز، وتسويق اليوم بعد أيٍّ منهما يرفع نسخته لتصحيح الورقة بعده (بعد الإضافة إن رآها)؛ والرصيد السابق (set_flock_eggs_opening) بيوم التسكين
+//   بنسخته على الوجبة (0 = لم يُكتب قطّ). والثلاث لا تقطع دمج مجموع اليوم ولا تدخله.
+// - التصحيح والإضافة صفٌّ واحد (الغاز بنوعيه والتسويق بنوعيه؛ مراجعة 0042 F1 وF2): الكتابة تندمج بأحدث عملية للصفّ كلّه أو تحذفها بالمسح، وبس إذا هي من
+//   نوعها ومنتظرة؛ وإلّا عملية بعدها تُرسل بترتيب كتابتها (كان الدمج بأحدث عملية من نوعها يتخطّى إضافةً بعدها فيُرسل قبلها، والمسح يحذف تصحيحاً قبلها). والإضافة
+//   ترفع نسخة تصحيحٍ رآها وحده (seen: كانت في القيمة المعروضة حين كُتب) ولم يُكتب صفّها بينهما (sawAdd)؛ والمجهولة النتيجة لا تُعرض، فتصحيحٌ لم يرها يُردّ
+//   stale إلى الرفّ ولا يمحوها بصمت، وكذلك ما كتبه جهاز آخر قبل الإضافة.
 
 const DB_NAME = 'poultry-outbox';
 const DB_VERSION = 6;
@@ -161,15 +165,16 @@ export type EnqueueInput =
        */
       amend?: boolean;
     }
-  | { fn: 'set_flock_gas'; flockId: string; day: string; payload: FlockGasPayload; baseVersion: number | null }
+  /** seen: إضافات الغاز التي رآها في القيمة المعروضة (مراجعة 0042 F2، GasOp.seen). */
+  | { fn: 'set_flock_gas'; flockId: string; day: string; payload: FlockGasPayload; baseVersion: number | null; seen?: readonly string[] }
   /** 0036: هلاكات اليوم مرّة، بلا نسخة. */
   | { fn: 'set_flock_dead'; flockId: string; day: string; payload: FlockDeadPayload; baseVersion: null }
   /** 0036: قناني أُرسلت الآن تُضاف إلى مجموع اليوم، بلا نسخة. */
   | { fn: 'add_flock_gas'; flockId: string; day: string; payload: FlockGasAddPayload; baseVersion: null }
   /** 0037: كاز اليوم باللتر بنسخة صفّه (null يمسحه). */
   | { fn: 'set_flock_kerosene'; flockId: string; day: string; payload: FlockKerosenePayload; baseVersion: number | null }
-  /** 0042: تسويق اليوم بالبيض بنسخة صفّه (null يمسحه). */
-  | { fn: 'set_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutPayload; baseVersion: number | null }
+  /** 0042: تسويق اليوم بالبيض بنسخة صفّه (null يمسحه)، وseen إضافات الجولة التي رآها كالغاز. */
+  | { fn: 'set_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutPayload; baseVersion: number | null; seen?: readonly string[] }
   /** 0042: بيض سُوّق الآن يُضاف إلى تسويق اليوم، بلا نسخة. */
   | { fn: 'add_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutAddPayload; baseVersion: null }
   /** 0042: رصيد البيض السابق بنسخته على الوجبة (0 = لم يُكتب)؛ واليوم يوم التسكين. */
@@ -177,6 +182,9 @@ export type EnqueueInput =
 
 /** معرّف الزيارة لعملية زيارة، وإلا null. */
 export const visitIdOf = (op: OutboxOp): string | null => (op.fn === 'save_flock_visit' ? op.payload.visitId : null);
+
+/** صفّ عملية الخانة الواحدة: الإضافة والتصحيح صفٌّ واحد (الغاز بنوعيه والتسويق بنوعيه، مراجعة 0042 F1). */
+const rowOf = (fn: string): string => fn.replace('add_', 'set_');
 
 const newestOf = (ops: readonly OutboxOp[]) => ops.reduce<OutboxOp | null>((latest, op) => (!latest || op.createdAt > latest.createdAt ? op : latest), null);
 
@@ -234,21 +242,23 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
       return merged;
     }
   } else if (one) {
-    // خانة واحدة بصفّها (ONE): أحدث عملية من نوعها للمفتاح وحدها، وبس إذا بعدها منتظرة (لم تُرسل قطّ). الإضافة (قناني الغاز، والتسويق من الجولة) تُجمع
-    // فيها ما دام المجموع في حدّ الخادم ليوم، وإلّا عملية بجنبها؛ والوضع (الغاز والكاز والتسويق من الورقة، والرصيد السابق) يحلّ محلّ قيمتها ونسختها كما
-    // هي، ومسحُ ما لم يُرسل وحده ولم يرَ قيمةً في الخادم يحذفها (unsentAlone).
+    // خانة واحدة بصفّها (ONE): أحدث عملية لصفّها في المفتاح (الإضافة والتصحيح صفٌّ واحد)، وبس إذا هي من نوعها وبعدها منتظرة (لم تُرسل قطّ). الإضافة (قناني
+    // الغاز، والتسويق من الجولة) تُجمع فيها ما دام المجموع في حدّ الخادم ليوم، وإلّا عملية بجنبها؛ والوضع (الغاز والكاز والتسويق من الورقة، والرصيد السابق)
+    // يحلّ محلّ قيمتها ونسختها كما هي ويضيف ما رآه إلى ما رأته، ومسحُ ما لم يُرسل وحده في صفّه ولم يرَ قيمةً في الخادم يحذفها (unsentAlone). وأحدثها من النوع
+    // الآخر: عملية بعدها (مراجعة 0042 F1).
     const [field, max, add] = one;
-    const own = existing.filter((op) => op.fn === input.fn);
-    const open = newestOf(own);
-    if (open?.state === 'pending') {
+    const row = existing.filter((op) => rowOf(op.fn) === rowOf(input.fn));
+    const open = newestOf(row);
+    if (open?.fn === input.fn && open.state === 'pending') {
       const value = amountOf(input.payload, field);
       const sum = (amountOf(open.payload, field) ?? 0) + (value ?? 0);
-      if (!add && value === null && unsentAlone(open, own)) {
+      if (!add && value === null && unsentAlone(open, row)) {
         await requestResult(store.delete(open.id));
         return null;
       }
       if (!add || sum <= max) {
-        const merged = { ...open, payload: { [field]: add ? sum : value }, updatedAt: now } as OutboxOp;
+        const seen = [...new Set([...('seen' in open ? (open.seen ?? []) : []), ...('seen' in input ? (input.seen ?? []) : [])])];
+        const merged = { ...open, payload: { [field]: add ? sum : value }, ...(seen.length > 0 ? { seen } : {}), updatedAt: now } as OutboxOp;
         await requestResult(store.put(merged));
         return merged;
       }
@@ -290,6 +300,7 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
     ...key,
     displayName: stamp.displayName,
     payload: { ...input.payload },
+    ...('seen' in input && input.seen?.length ? { seen: [...input.seen] } : {}),
     baseVersion,
     state: 'pending',
     attempts: 0,
@@ -374,27 +385,36 @@ export function visitDayVersion(day: unknown): number | null {
   return typeof version === 'number' && Number.isInteger(version) && version >= 1 ? version : null;
 }
 
-/** النسخة التي ترفعها عملية حُفظت لعملية بعدها لنفس (الفوج، اليوم)، أو null: لا علاقة بين نسختيهما. */
 /**
- * مسح غازٍ أو كازٍ لم يُرسل قطّ (مراجعة 2026-11-27): العملية المنتظرة وحدها لنوعها في اليوم وبلا نسخة لم ترَ صفّاً في الخادم، فمسحها لا يبقي شيئاً يُرسل
- * فتُحذف (كإلغاء زيارة لم تُرسل). كانت تصير {فارغ} بلا نسخة، والخادم يجيبها «حُفظ» بلا صفّ ولا نسخة. وعمليةٌ أقدم من نوعها لليوم في الطريق (تُرسل أو
- * نتيجتها مجهولة) تُبقي الدمج: نسختها تأتي من جواب تلك (removeSaved)، ولو حُذفت المنتظرة لبقيت قيمة تلك في الخادم والمطلوب مسحها.
+ * مسح غازٍ أو كازٍ لم يُرسل قطّ (مراجعة 2026-11-27): العملية المنتظرة وحدها لصفّها في اليوم وبلا نسخة لم ترَ صفّاً في الخادم، فمسحها لا يبقي شيئاً يُرسل
+ * فتُحذف (كإلغاء زيارة لم تُرسل). كانت تصير {فارغ} بلا نسخة، والخادم يجيبها «حُفظ» بلا صفّ ولا نسخة. وعمليةٌ أخرى لصفّها في اليوم (أقدم في الطريق أو
+ * مجهولة النتيجة، أو إضافة من الجولة قبلها) تُبقي الدمج: نسختها تأتي من جواب تلك (removeSaved)، ولو حُذفت المنتظرة لبقيت قيمة تلك في الخادم والمطلوب
+ * مسحها (مراجعة 0042 F1: كان مسح تصحيحٍ بعد إضافة يحذف التصحيح ويُبقيها).
  */
-function unsentAlone(open: OutboxOp, own: readonly OutboxOp[]): boolean {
+function unsentAlone(open: OutboxOp, row: readonly OutboxOp[]): boolean {
   // والرصيد السابق (0042) نسخته على الوجبة 0 حين لم يُكتب قطّ: لم يرَ قيمة في الخادم كالنسخة null للصفّ الغائب.
-  return (open.baseVersion === null || (open.fn === 'set_flock_eggs_opening' && open.baseVersion === 0)) && own.length === 1;
+  return (open.baseVersion === null || (open.fn === 'set_flock_eggs_opening' && open.baseVersion === 0)) && row.length === 1;
 }
 
+/**
+ * إضافةٌ ترفع نسخة تصحيحٍ بعدها (مراجعة 0042 F2): رآها التصحيح في القيمة التي حلّ محلّها (seen)، ولم يُكتب صفّها بينها وبين ما رآه (الإضافة تكبّر نسخة
+ * صفّها واحداً، والصفّ الغائب 0: نسختها بعدها ما رآه + 1). وإلّا فالتصحيح يمحو ما لم يره (إضافةً في الطريق أو مجهولة النتيجة، أو كتابةَ جهاز آخر قبلها)،
+ * فيبقى بنسخته ويُردّ stale إلى رفّ المراجعة.
+ */
+const sawAdd = (op: OutboxOp, saved: Extract<SendResult, { kind: 'saved' }>, next: { seen?: string[]; baseVersion: number | null }): boolean =>
+  next.seen?.includes(op.id) === true && saved.version === (next.baseVersion ?? 0) + 1;
+
+/** النسخة التي ترفعها عملية حُفظت لعملية بعدها لنفس (الفوج، اليوم)، أو null: لا علاقة بين نسختيهما. */
 function versionFor(op: OutboxOp, saved: Extract<SendResult, { kind: 'saved' }>, next: OutboxOp): number | null {
   switch (op.fn) {
     case 'set_flock_gas':
     case 'add_flock_gas':
-      // غاز اليوم بعد التصحيح أو الإضافة: نسخة صفّه لتصحيح الغاز بعده (الإضافة لا نسخة لها).
-      return next.fn === 'set_flock_gas' ? saved.version : null;
+      // غاز اليوم بعد التصحيح أو الإضافة: نسخة صفّه لتصحيح الغاز بعده (الإضافة لا نسخة لها)؛ وبعد الإضافة لتصحيحٍ رآها وحده (مراجعة 0042 F2، sawAdd).
+      return next.fn === 'set_flock_gas' && (op.fn === next.fn || sawAdd(op, saved, next)) ? saved.version : null;
     case 'set_flock_eggs_out':
     case 'add_flock_eggs_out':
-      // تسويق اليوم بعد التصحيح أو الإضافة (0042): نسخة صفّه لتصحيح الورقة بعده (الإضافة لا نسخة لها).
-      return next.fn === 'set_flock_eggs_out' ? saved.version : null;
+      // تسويق اليوم بعد التصحيح أو الإضافة (0042): نسخة صفّه لتصحيح الورقة بعده (الإضافة لا نسخة لها)، وبعد الإضافة لتصحيحٍ رآها وحده كالغاز.
+      return next.fn === 'set_flock_eggs_out' && (op.fn === next.fn || sawAdd(op, saved, next)) ? saved.version : null;
     case 'set_flock_kerosene':
     case 'set_flock_eggs_opening':
     case 'save_flock_day':

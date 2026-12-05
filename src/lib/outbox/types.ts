@@ -146,6 +146,12 @@ export interface VisitOp extends OpBase {
 export interface GasOp extends OpBase {
   fn: 'set_flock_gas';
   payload: FlockGasPayload;
+  /**
+   * إضافات صفّه (add_flock_*) التي رآها من كتبه في القيمة التي حلّ محلّها (مراجعة 0042 F2): حفظُ إضافةٍ منها وحدها يرفع نسخته، وبس إذا لم يُكتب صفّها بينها
+   * وبين ما رآه (removeSaved وsawAdd). إضافةٌ لم يرها (في الطريق أو مجهولة النتيجة) أو كتابةُ جهاز آخر قبلها تُحفظ وهو بنسخته فيُردّ stale إلى رفّ المراجعة،
+   * لا يمحوها بصمت؛ والعملية بلا seen (قبل المراجعة) كذلك.
+   */
+  seen?: string[];
 }
 
 export interface DeadOp extends OpBase {
@@ -166,6 +172,8 @@ export interface KeroseneOp extends OpBase {
 export interface EggsOutOp extends OpBase {
   fn: 'set_flock_eggs_out';
   payload: FlockEggsOutPayload;
+  /** كالغاز (GasOp.seen): إضافات التسويق من الجولة التي رآها. */
+  seen?: string[];
 }
 
 export interface EggsOutAddOp extends OpBase {
