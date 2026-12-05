@@ -62,6 +62,7 @@ async function bundle() {
   ].join('\n');
   const result = await build({
     stdin: { contents: entry, resolveDir: ROOT, loader: 'tsx' },
+    loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
     bundle: true,
     write: false,
     format: 'esm',

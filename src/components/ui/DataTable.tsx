@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode, type TableHTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
+import { Fragment, useCallback, useRef, type ReactNode, type TableHTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
+import './datatable.css';
 
 // الجدول الوحيد بالنظام (قانون المالك للجداول، docs/DECISIONS.md 2026-10-24): شبكة كلاسيكية مثل إكسل،
 // خطوط لكل خلية، رأس ثابت بالتمرير، صفّ مجاميع بخطّ مزدوج فوكه، والأرقام محاذية على خانة الآحاد.
@@ -121,6 +122,40 @@ const ofcCell = (column: Pick<Column<unknown>, 'kind' | 'wrap'>): string => (col
 /** رأس الجدول الرسميّ يلتفّ دائماً: رأسٌ طويل لا يعرّض عموده أكثر من قيمه. */
 const ofcHead = (column: Pick<Column<unknown>, 'kind'>): string => (column.kind === 'number' ? NUMBER_HEAD_WRAP : 'text-start');
 
+/**
+ * الجدول جزءٌ من الصفحة لا صندوقٌ فيها (كلمة المالك 2026-12-03: «خلي عرض الشاشات يكون على كل حجم الشاشة بحيث ما يخلي فراغات او مساطرة نضطر نحركها»):
+ * ما دام الجدول يسع عرض مكانه وليس داخل شيءٍ يُمرَّر (نافذة بإطارها)، يأخذ إطاره data-page فيُشال حدّ الارتفاع ولا يُمرَّر الإطار، فتتمرّر الصفحة وحدها
+ * ورأس الجدول ثابتٌ تحت الشريط العلويّ (datatable.css؛ مراجعة 0036 R2: الرأس لا يغيب في آخر الوجبة). والجدول الأعرض من مكانه (الهاتف غالباً) يبقى في
+ * إطاره بحدّه ورأسه الثابت فيه كما كان. يُقاس حين يُركَّب الإطار (مرجعٌ يُستدعى في الإيداع كتأثير التخطيط، قبل الرسم الأوّل، وبلا تحذير الرسم على
+ * الخادم) ثمّ مع كلّ تغيّر في حجم الجدول أو إطاره: الجدول بأقلّ عرضه لا يتغيّر حجمه والنافذة تضيق، فالإطار مرصودٌ أيضاً وإلّا قُصّ الجدول (clip) بلا
+ * مسطرة. والقرار بالعرضين وحدهما: تبديل الإطار يغيّر ارتفاعه لا عرضه فلا حلقة قياس، والعرض المتاح عرض الإطار كلّه بلا حدّيه (بلا شريط تمريره) فلا
+ * يتردّد بين الحالين. وبلا ResizeObserver (فحوص node) يبقى الإطار كما كان.
+ */
+function pageFrame(box: HTMLDivElement): ResizeObserver | null {
+  if (typeof ResizeObserver !== 'function') return null;
+  const table = box.firstElementChild;
+  if (!table) return null;
+  const check = () => {
+    const style = window.getComputedStyle(box);
+    const room = box.getBoundingClientRect().width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+    box.toggleAttribute('data-page', table.getBoundingClientRect().width <= room + 1 && !insideScroller(box));
+  };
+  check();
+  const observer = new ResizeObserver(check);
+  observer.observe(table);
+  observer.observe(box);
+  return observer;
+}
+
+/** داخل شيءٍ يُمرَّر (نافذة بإطار تمرير): رأس الجدول يثبت فيه لا تحت شريط الصفحة، فيبقى الإطار كما كان. */
+function insideScroller(box: HTMLElement): boolean {
+  for (let node = box.parentElement; node && node !== document.body; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (!['visible', 'clip'].includes(style.overflowX) || !['visible', 'clip'].includes(style.overflowY)) return true;
+  }
+  return false;
+}
+
 /** نقرة على عنصر تفاعلي داخل الصفّ (رابط أو زرّ أو خانة) له فعله، فلا تفتح الصفّ معه. */
 const INTERACTIVE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'label']);
 interface Hit {
@@ -197,6 +232,11 @@ export function DataTable<Row>({
 }) {
   const official = variant === 'official';
   const sized = tight && size === 'lg' ? LG_TIGHT : SIZES[size];
+  const observer = useRef<ResizeObserver | null>(null);
+  const frame = useCallback((box: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = box ? pageFrame(box) : null;
+  }, []);
   const firstTotal = columns.findIndex(hasTotal);
   // «المجموع» ياخذ مكان الأعمدة النصّية قبل أوّل مجموع؛ مجموع بأوّل عمود كان يختفي بصمت.
   if (totalLabel !== undefined && firstTotal === 0) throw new Error('datatable_total_label_needs_leading_text_column');
@@ -313,17 +353,21 @@ export function DataTable<Row>({
       </table>
   );
   // الرسميّ: شريط العنوان خارج إطار التمرير (يبقى ظاهراً حين يُمرَّر الجدول أفقيّاً في الهاتف)، والإطار overflow-auto بحدّ ارتفاعه كالعاديّ (ورقة القاعة
-  // تمرّره إلى صفّ اليوم، والرأس ثابت فيه). والشريط عنوانٌ لقارئ الشاشة بمستواه (مراجعة 0036 R3: يُتنقَّل إليه بالعناوين كما كانت h2 وh3 قبله)، وcaption
-  // الجدول اسمه كما كان.
+  // تمرّره إلى صفّ اليوم، والرأس ثابت فيه) ما لم يكن جزءاً من الصفحة (pageFrame). والشريط عنوانٌ لقارئ الشاشة بمستواه (مراجعة 0036 R3: يُتنقَّل إليه
+  // بالعناوين كما كانت h2 وh3 قبله)، وcaption الجدول اسمه كما كان.
   return official ? (
     <div className="ofc">
       <div className="ofc-band" role="heading" aria-level={titleLevel}>
         {title ?? caption}
       </div>
-      <div className="ofc-frame max-h-[70dvh] overflow-auto">{table}</div>
+      <div ref={frame} className="ofc-frame max-h-[70dvh] overflow-auto">
+        {table}
+      </div>
     </div>
   ) : (
     // بالطباعة كل الصفوف بلا تمرير (FOUNDATION ٧٨٨): print.css بشاشات الحسابات يشيل حدّ الارتفاع من overflow-auto.
-    <div className="max-h-[70dvh] overflow-auto rounded-lg border border-line bg-surface-1">{table}</div>
+    <div ref={frame} className="max-h-[70dvh] overflow-auto rounded-lg border border-line bg-surface-1">
+      {table}
+    </div>
   );
 }

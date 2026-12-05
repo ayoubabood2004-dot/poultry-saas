@@ -803,7 +803,13 @@ button.sale-btn-icon {
 
 /* ─── قائمة المبيعات ───────────────────────────────────────────────────────────────────────────────────────── */
 
-/* العنوان و«بيع جديد» صفّ ثابت تحت الشريط العلويّ (مراجعة D14): الزرّ في المتناول دائماً ولا يطفو فوق خلايا المال في الجدول. */
+/* العنوان و«بيع جديد» صفّ ثابت تحت الشريط العلويّ (مراجعة D14): الزرّ في المتناول دائماً ولا يطفو فوق خلايا المال في الجدول. وارتفاعه ثابت
+   (--sale-head، والعنوان سطرٌ واحد) ليثبت رأس الجدول الذي هو جزءٌ من الصفحة تحته لا وراءه (datatable.css: --dt-top؛ مقيس في Chromium 2026-12-03:
+   رأس جدول الفواتير اختبأ تحت «المبيعات»). */
+.sale-list-page {
+  --sale-head: 4rem;
+  --dt-top: calc(3.5rem + 1px + env(safe-area-inset-top, 0px) + var(--sale-head));
+}
 .sale-list-head {
   position: sticky;
   top: calc(3.5rem + 1px + env(safe-area-inset-top));
@@ -812,11 +818,16 @@ button.sale-btn-icon {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  height: var(--sale-head);
   margin-block: -0.5rem;
   padding-block: 0.5rem;
   background: rgb(var(--surface));
 }
 .sale-list-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1.5rem;
   font-weight: 700;
 }

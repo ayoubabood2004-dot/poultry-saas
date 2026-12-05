@@ -8,6 +8,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* مكان شريط تمرير الصفحة محجوزٌ دائماً: الصفحة بعرض الشاشة والجدول جزءٌ منها (2026-12-03)، فلا يضيق عرضها حين يطول الجدول فيتردّد بين حاليه. */
+    scrollbar-gutter: stable;
   }
 
   body {

@@ -48,6 +48,7 @@ async function bundle() {
       resolveDir: ROOT,
       loader: 'tsx',
     },
+    loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
     bundle: true,
     write: false,
     format: 'esm',

@@ -50,6 +50,7 @@ const BUNDLE = {
   target: 'node20',
   logLevel: 'silent',
   define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"' },
+  loader: { '.css': 'empty' }, // أنماط الجدول الكسولة (datatable.css) بلا مخرَج هنا
 };
 const loaded = (result) => import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 

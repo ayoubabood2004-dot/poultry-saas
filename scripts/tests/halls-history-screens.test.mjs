@@ -65,7 +65,6 @@ async function bundle() {
     "export { NOTE_SPACES, noteText } from './src/pages/inventory/DayBalanceView.tsx';",
     "export { HallsShapeError } from './src/lib/repo/halls.ts';",
     "export { RejectedError, NetworkError } from './src/lib/errors.ts';",
-    "export { wideStore } from './src/lib/wide.ts';",
   ].join('\n');
   const result = await build({
     stdin: { contents: entry, resolveDir: ROOT, loader: 'tsx' },
@@ -1130,10 +1129,10 @@ export default async function (t) {
             descendants(byAction('report-sign')[0] ?? body()).filter((n) => n.localName === 'p').map((n) => n.textContent),
             ['report-head', 'day-report', 'hist-kind', 'hist-note', 'report-foot'].map(inPaper),
             ['day-controls', 'back'].map(inPaper),
-            m.wideStore.get(),
+            all().filter((n) => n.getAttribute('data-wide') !== null || (n.getAttribute('class') ?? '').split(' ').some((cls) => /^max-w-(?!full$)|^mx-auto$/u.test(cls))).length,
           ],
-          ['أعدّه: علي', 'طُبع في 17/11/2026 الساعة 09:05', ['المسؤول: ………………………', 'التوقيع: ………………………'], [1, 1, 2, 1, 1], [0, 0], 1],
-          'O1 التذييل: «أعدّه» باسم المستخدم و«طُبع في» وسطرا «المسؤول» و«التوقيع»؛ والورقة تحمل التقرير كلّه والأزرار خارجها؛ والصفحة عريضة',
+          ['أعدّه: علي', 'طُبع في 17/11/2026 الساعة 09:05', ['المسؤول: ………………………', 'التوقيع: ………………………'], [1, 1, 2, 1, 1], [0, 0], 0],
+          'O1 التذييل: «أعدّه» باسم المستخدم و«طُبع في» وسطرا «المسؤول» و«التوقيع»؛ والورقة تحمل التقرير كلّه والأزرار خارجها؛ ولا شيء في الصفحة يضيّقها (لا data-wide ولا max-w ولا mx-auto: كلّ صفحة بعرض الشاشة، 2026-12-03)',
         );
         t.same(
           ['send-image', 'print-day', 'share-day'].map((name) => (byAction(name)[0]?.getAttribute('class') ?? '').split(' ').includes('h-11')),
@@ -1158,9 +1157,6 @@ export default async function (t) {
       } finally {
         globalThis.Date = RealDate;
       }
-    });
-    await step('O2 الصفحة العريضة تُترك عند المغادرة', async () => {
-      t.eq(m.wideStore.get(), 0, 'O2 بعد إزالة التقرير اليوميّ يعود العدّاد صفراً (القشرة تشيل data-wide)');
     });
 
     // ── X: أجوبة القاعدة الحقيقية ──────────────────────────────────────────────────────────────────────────────────

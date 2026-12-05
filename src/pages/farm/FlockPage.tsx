@@ -9,7 +9,8 @@ import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { Segmented } from '../../components/ui/Segmented';
-import { useWidePage } from '../../components/ui/OfficialReport';
+// أنماط الجدول الرسميّ (official.css) لورقة القاعة: كانت تأتي مع عدّاد «الصفحة العريضة» منه حتى 2026-12-03، والورقة لا تستعمل قطعةً منه (فحص official-tables G1).
+import '../../components/ui/OfficialReport';
 import { toast } from '../../components/ui/Toast';
 import { WeightPad } from '../../components/ui/WeightPad';
 import type { Day } from '../../domain/dates';
@@ -1140,7 +1141,8 @@ function SheetTable({ sheet, ops, saved, view }: { sheet: HallSheet; ops: readon
   const layer = sheet.flock.kind === 'layer';
   const todayRef = useRef<HTMLSpanElement>(null);
   const scrolled = useRef(false);
-  // اليوم ظاهر عند الفتح: يُمرَّر جدول الورقة وحده (لا الصفحة) حتى يتوسّطه صفّ اليوم، مرّة لكلّ فتح.
+  // اليوم ظاهر عند الفتح، مرّة لكلّ فتح: في إطارها المحدود (الهاتف) يُمرَّر جدول الورقة وحده (لا الصفحة) حتى يتوسّطه صفّ اليوم؛ والورقة جزءٌ من الصفحة
+  // (data-page من DataTable، كلمة المالك 2026-12-03: بلا مساطر) تُمرَّر الصفحة أقلّ ما يكفي ليظهر صفّ اليوم فوق حافة الشاشة السفلى، ولا تتحرّك إن كان ظاهراً.
   useEffect(() => {
     const mark = todayRef.current;
     if (scrolled.current || !mark) return;
@@ -1151,6 +1153,11 @@ function SheetTable({ sheet, ops, saved, view }: { sheet: HallSheet; ops: readon
     while (row && row.localName !== 'tr') row = row.parentElement;
     if (!box || !row || typeof row.getBoundingClientRect !== 'function' || typeof box.getBoundingClientRect !== 'function') return;
     const at = row.getBoundingClientRect();
+    if (box.getAttribute('data-page') !== null) {
+      const below = at.bottom - (window.innerHeight - 16);
+      if (below > 0) window.scrollBy(0, below);
+      return;
+    }
     const frame = box.getBoundingClientRect();
     box.scrollTop += at.top - frame.top - (box.clientHeight - at.height) / 2;
   });
@@ -1541,8 +1548,6 @@ function gridLabel(field: GridField): string {
 
 /** الورقة لفوج: القاعة من قراءة الحقول (للسابقة والتالية والبيع والتعديل) حين تُفتح من صفحة القاعة. */
 function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: FlockKind; flockId: string; nav?: Nav; site?: SiteView; summary?: FlockSummary; onGone?: () => void }) {
-  // الورقة جدولٌ رسميّ بعرض أكبر في الشاشات الكبيرة (عقد 0036 S1).
-  useWidePage();
   // رفعُ نافذة أخرى على الجهاز يصل الورقة (مراجعة 0036 R8؛ الاستماع هنا في حزمة القاعات لا في الرافع المحفوظ).
   useEffect(listenOtherWindows, []);
   const navigate = useNavigate();
@@ -1846,9 +1851,6 @@ function EmptyHall({ kind, site, hall, nav, onChanged }: { kind: FlockKind; site
  * حالها فارغة.
  */
 export function HallPage({ kind }: { kind: FlockKind }) {
-  // عريضةٌ بكلّ حالها (مراجعة 0036 R6): القاعة الفارغة وأثناء القراءة كورقة الفوج، فلا يقفز عرض الصفحة بين قاعة وأخرى بالسابقة والتالية. والورقة
-  // تحمل العرض بنفسها أيضاً (SheetScreen في /flock/:id خارج هذه الصفحة)، والعدّاد يتّسع للاثنين.
-  useWidePage();
   const { id = '' } = useParams();
   const stamp = useStamp();
   const userId = stamp?.userId ?? null;
