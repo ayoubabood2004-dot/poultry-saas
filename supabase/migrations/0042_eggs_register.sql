@@ -24,7 +24,7 @@
 --   • الحرّاس حيث زاد الكاز: edit_flock (آخره 0039) لا ينقل التسكين بعد يوم تسويق مسجَّل وتلميحه يسمّي «تسويق» بعد «كاز»، وflock_activity_after (آخره
 --     0037) يعدّ أيّام التسويق المسجَّلة فلا تُغلق الوجبة قبلها، وdelete_flock (آخره 0039) يسمّي «التسويق» و«رصيد البيض السابق» حين يُسجَّلان ويحذف صفوف
 --     التسويق الممسوحة مع الوجبة.
---   • public.parties_register (accounts.view وcan_see_accounts، والدفاتر بنطاق القارئ كـdebts_overview): سجلّ العملاء — لكلّ جهة لها قيد حتى اليوم: «لنا»
+--   • public.parties_register (accounts.view وcan_see_accounts، والدفاتر بنطاق القارئ كـdebts_overview): سجلّ العملاء — لكلّ جهة لها قيد حتى اليوم (عدا حساب النظام «زبون نقديّ»، مراجعة 0042 #1): «لنا»
 --     مجموع القيود الموجبة و«له» مجموع السالبة بلا إشارة، بلا القيد المُلغى ولا قيد إلغائه، و«ما تبقى» مجموع القيود كلّها (= لنا − له)؛ والبحث بالاسم أو
 --     بأرقام الهاتف كـdebts_overview، والترتيب natural_key للاسم ثمّ المعرّف بمؤشّر {key, id}، والمجاميع لكلّ الجهات المطابقة لا للصفحة وحدها.
 --   • الثوابت (مفتاح الخادم): verify_flock_eggs (صفوف التسويق في أيّام وجبتها وبقاعتها ولوجبات البيّاض وحدها، والنسخ موجبة، والرصيد السابق للبيّاض
@@ -1055,12 +1055,11 @@ begin
     select b.id from public.ledger_books b
     where b.org_id = v_org and b.archived_at is null and public.in_scope_book(b.id)
   ), ent as (
-    -- القيد المُلغى وقيد إلغائه خارج «لنا» و«له» حين يكونان كلاهما حتى اليوم (الإلغاء من الدفتر نفسه والجهة نفسها، بيوم كتابته).
-    select e.party_id, e.amount, e.on_date,
-      (e.reverses_entry_id is not null and exists (select 1 from public.party_entries o where o.org_id = e.org_id and o.party_id = e.party_id
-          and o.book_id = e.book_id and o.id = e.reverses_entry_id and o.on_date <= v_today))
-        or exists (select 1 from public.party_entries r where r.org_id = e.org_id and r.party_id = e.party_id and r.book_id = e.book_id
-          and r.reverses_entry_id = e.id and r.on_date <= v_today) as voided
+    -- القيد المُلغى وقيد إلغائه خارج «لنا» و«له» حين يكونان كلاهما حتى اليوم. الزوج مفتاحه معرّف الأصل (coalesce(reverses_entry_id, id)): القيد العكسيّ
+    -- من الجهة والدفتر نفسيهما (المفتاح الأجنبيّ المركّب)، ولكلّ أصل عكسٌ واحد على الأكثر (فريد)، ولا يُعكس العكسيّ (party_entries_check)؛ فبين قيود
+    -- اليوم وما قبله في الدفاتر المقروءة الزوج كامل حين يعدّ مفتاحه قيدين. عدٌّ بفرز واحد لا مسبار لكلّ قيد (مراجعة 0042 #2: exists مترابطان، وربطان
+    -- يساريّان أيضاً، كانا يمرّان بلا إحصاءات للجدول لكلّ قيد على قيود دفتره كلّها: 5.6 ثانية للصفحة بأربعة آلاف قيد، و25 بـ12,300).
+    select e.party_id, e.amount, e.on_date, count(*) over (partition by coalesce(e.reverses_entry_id, e.id)) > 1 as voided
     from public.party_entries e join books k on k.id = e.book_id
     where e.org_id = v_org and e.on_date <= v_today
   ), sums as (
@@ -1069,7 +1068,9 @@ begin
     from ent x group by x.party_id
   ), listed as (
     select p.id, p.name, p.phone, p.is_customer, p.is_supplier, s.debit, s.credit, s.balance, s.last_on, private.natural_key(p.name) as key
-    from sums s join public.parties p on p.org_id = v_org and p.id = s.party_id
+    -- حساب النظام «زبون نقديّ» (system_kind) خارج السجلّ كما هو خارج قوائم الجهات وتقرير الأرصدة (0033؛ الدالّة definer فلا تحجبه parties_not_system،
+    -- مراجعة 0042 #1: كان كلّ بيع نقديّ ينفخ «لنا» و«له»، وبحث سند القبض يعرضه ثمّ يرفضه القبض بـwalk_in_party).
+    from sums s join public.parties p on p.org_id = v_org and p.id = s.party_id and p.system_kind is null
     where v_text is null or (v_name is not null and position(v_name in p.name_norm) > 0)
       or (v_digits is not null and position(v_digits in coalesce(p.phone_key, '')) > 0)
   ), paged as (
@@ -1446,6 +1447,7 @@ begin
         full join (
           select e.party_id, sum(e.amount) as balance, max(e.on_date) as last_on
           from public.party_entries e join public.ledger_books b on b.org_id = e.org_id and b.id = e.book_id and b.archived_at is null
+          join public.parties p on p.org_id = e.org_id and p.id = e.party_id and p.system_kind is null
           where e.org_id = v_org.org_id and e.on_date <= v_today
           group by e.party_id
         ) as t on t.party_id = s.party_id

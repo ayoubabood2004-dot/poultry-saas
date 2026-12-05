@@ -12,6 +12,7 @@
 import { writeFileSync } from 'node:fs';
 import { call, makeOrg } from './ledger-kit.mjs';
 import { mutant } from './purchase-kit.mjs';
+import { postedOpening } from './stock-kit.mjs';
 
 const TODAY = '2026-12-03';
 const DAY_MS = 86400000;
@@ -20,6 +21,8 @@ const id = (n) => `d4243000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const phone = (n) => `96477042430${String(n).padStart(2, '0')}`;
 const id2 = (n) => `d4243100-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const phone2 = (n) => `96477042431${String(n).padStart(2, '0')}`;
+const id3 = (n) => `d4243200-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const phone3 = (n) => `96477042432${String(n).padStart(2, '0')}`;
 
 const REG = 'select public.parties_register($1, $2::jsonb, $3) as v';
 const SIG = 'public.parties_register(text, jsonb, integer)';
@@ -37,7 +40,8 @@ const ANCHOR = {
   cursorId: "        or coalesce(p_after ->> 'id', '') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then",
   fold: "    v_name := nullif(private.searchable(v_text), '');",
   books: '    where b.org_id = v_org and b.archived_at is null and public.in_scope_book(b.id)\n',
-  reversalDay: 'and r.reverses_entry_id = e.id and r.on_date <= v_today) as voided',
+  reversalDay: 'count(*) over (partition by coalesce(e.reverses_entry_id, e.id)) > 1 as voided',
+  notSystem: 'and p.id = s.party_id and p.system_kind is null',
   entryDay: '    where e.org_id = v_org and e.on_date <= v_today\n',
   debit: 'coalesce(sum(x.amount) filter (where not x.voided and x.amount > 0), 0) as debit',
   credit: 'coalesce(sum(-x.amount) filter (where not x.voided and x.amount < 0), 0) as credit',
@@ -329,7 +333,8 @@ async function scenario(t, db) {
       },
       {
         name: 'الإلغاء بعد اليوم يُخرج زوجه',
-        fns: [[ANCHOR.reversalDay, 'and r.reverses_entry_id = e.id) as voided']],
+        // التطبيق البديل المعقول: «له عكسٌ» بلا يومه (كما كانت exists الثانية بلا شرط اليوم).
+        fns: [[ANCHOR.reversalDay, '(count(*) over (partition by coalesce(e.reverses_entry_id, e.id)) > 1 or exists (select 1 from public.party_entries r where r.org_id = e.org_id and r.reverses_entry_id = e.id)) as voided']],
         run: async ({ attempt }) => rowOf(await regIn(attempt), 'E')?.credit,
         correct: (v) => v === '25000',
       },
@@ -464,6 +469,53 @@ async function scenario(t, db) {
     if (process.env.REGISTER_MUTANTS_OUT) writeFileSync(process.env.REGISTER_MUTANTS_OUT, JSON.stringify(outcomes, null, 1));
     t.same(outcomes.filter((o) => !o.real).map((o) => `${o.name}: ${o.shown}`), [], `الطفرات (${CASES.length}): الشفرة الحقيقية بالصحيح في كلّ حالة`);
     t.same(outcomes.filter((o) => !o.caught).map((o) => `${o.name}: ${o.broken}`), [], `الطفرات: ${outcomes.filter((o) => o.caught).length} من ${CASES.length} مُسكت`);
+  });
+
+  // ── ٧) الزبون النقديّ (مراجعة 0042 #1): حساب النظام «زبون نقديّ» (system_kind = 'walk_in') خارج السجلّ ومجاميعه وبحثه، كما هو خارج قوائم الجهات
+  // وتقرير الأرصدة (0033). الدالّة definer فلا تحجبه سياسة parties_not_system، وفاتورة نقديّة كاملة عليه قيدا بيع ودفع (لنا وله 10,000 ورصيد صفر)
+  // كانت تنفخ «لنا» و«له» بكلّ بيع نقديّ، ويعرضه بحث سند القبض فيرفضه record_party_payment بـwalk_in_party. والقيدان يُكتبان كما يكتبهما
+  // record_sale_v2 نفسها، والثابت يمسك ظهوره (register_entries).
+  await section('الزبون النقديّ', async () => {
+    const before = await page();
+    const searchBefore = await page('زبون');
+    const W = Object.fromEntries((await db.admin('select kind, id from public.warehouses where org_id = $1', [org])).rows.map((r) => [r.kind, r.id]));
+    const diesel = await one(U.owner, "insert into public.items (name, kind, base_unit) values ('كاز', 'fuel', 'L') returning id");
+    await postedOpening(db, U.owner, W.general, day(-5), [{ item: diesel, qty: 300, value: '240000.00' }]);
+    const sold = await call(db, U.owner, 'select public.record_sale_v2($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9) as v', [id(71), id(72), W.general, null, TODAY,
+      JSON.stringify([{ line_id: id(73), item_id: diesel, unit_id: null, qty: '10', unit_price: '1000', discount: '0' }]), 0,
+      JSON.stringify([{ leg_id: id(74), cash_account_id: box, amount: '10000' }]), null]);
+    if (!sold.ok) throw new Error(`record_sale_v2: ${sold.code} ${sold.hint}`);
+    const walkIn = sold.value.party_id;
+    const written = (await db.admin('select count(*)::int as n from public.party_entries where party_id = $1', [walkIn])).rows[0].n;
+    const after = await page();
+    const searchAfter = await page('زبون');
+    const ids = (p) => p.rows.map((r) => r.party_id);
+    same([written, ids(after).includes(walkIn), after.totals, ids(searchAfter).includes(walkIn), ids(searchAfter)],
+      [2, false, before.totals, false, ids(searchBefore)], 'قيدا البيع النقديّ كُتبا، والسجلّ وبحثه بلا «زبون نقديّ»، والمجاميع كما كانت قبل البيع');
+    same(await db.asService(verifyOf), VERIFY_ZERO, 'والثابت صفر بقيود الزبون النقديّ');
+    const leak = await mutant(db, U.owner, [[SIG, [[ANCHOR.notSystem, 'and p.id = s.party_id']]]], async ({ oq }) => (await verifyOf(oq)).register_entries);
+    t.ok(leak > 0, `register_entries يمسك سجلّاً يُظهر «زبون نقديّ» (${leak})`);
+  });
+
+  // ── ٨) الحجم بلا إحصاءات (مراجعة 0042 #2): «الملغى» عدٌّ بفرز واحد على مفتاح الزوج (coalesce(reverses_entry_id, id)) لا مسبار لكلّ قيد (exists مترابطان،
+  // وربطان يساريّان أيضاً كما قيس): جدول القيود بلا إحصاءات (reltuples = -1، قاعدة جديدة) كان يمرّ لكلّ قيد على قيود دفتره كلّها (3,000 جهة و12,300 قيد:
+  // 25–29 ثانية للصفحة و417 للثابت). منشأة ثالثة بأربعة آلاف جهة لكلّ منها افتتاحيّ في دفتر واحد (record_opening_balance)، والإحصاءات تُعاد بـanalyze في finally.
+  await section('الحجم بلا إحصاءات', async () => {
+    const G3 = await makeOrg(db, { name: 'منشأة الحجم', id: id3, phone: phone3, roles: [['owner', 'owner']] });
+    await one(G3.users.owner, "insert into public.parties (name, is_customer) select 'زبون ' || g, true from generate_series(1, 4000) as g returning 1");
+    // أربعة آلاف نداء في جملة واحدة تتجاوز مهلة طلب المستخدم (statement_timeout): بصاحب الهجرات ومطالبات المالك (asOwner)، والدالّة كما هي.
+    await at(-10, () => db.asOwner((q) => q('select count(public.record_opening_balance(gen_random_uuid(), p.id, $1, 5000, $2, gen_random_uuid())) from public.parties p where p.org_id = $3',
+      [G3.books.feed_mill, day(-10), G3.org]), G3.users.owner, { commit: true }));
+    try {
+      await db.admin("update pg_class set reltuples = -1 where oid = 'public.party_entries'::regclass");
+      const started = performance.now();
+      const read = await call(db, G3.users.owner, REG, [null, null, 100], { commit: false });
+      const ms = performance.now() - started;
+      t.ok(read.ok && read.value.totals.parties === 4000 && read.value.totals.debit === '20000000', `السجلّ بأربعة آلاف جهة: المجاميع لكلّ الجهات (${read.ok ? JSON.stringify(read.value.totals) : read.code})`);
+      t.ok(ms < 2000, `صفحة السجلّ بأربعة آلاف قيد بلا إحصاءات أقلّ من ثانيتين (${Math.round(ms)} م.ث)`);
+    } finally {
+      await db.admin('analyze public.party_entries, public.parties');
+    }
   });
 
   same(await db.asService(verifyOf), VERIFY_ZERO, 'الثابت صفر في نهاية الملفّ');

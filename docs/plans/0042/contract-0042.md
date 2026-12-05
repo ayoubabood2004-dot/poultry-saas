@@ -72,7 +72,8 @@
 
 - **`public.parties_register(p_search text, p_after jsonb, p_limit int) returns jsonb`**: الإذن والنطاق كـ`debts_overview` (`accounts.view`
   و`can_see_accounts()`، والدفاتر بنطاق القارئ)، والبحث بالاسم (`private.searchable`) أو بأرقام الهاتف كـ`debts_overview`. لكلّ جهة لها قيدٌ حتى
-  اليوم (`on_date <= app_today()`):
+  اليوم (`on_date <= app_today()`)، **عدا حساب النظام «زبون نقديّ»** (`system_kind = 'walk_in'`، كما هو خارج قوائم الجهات وتقرير الأرصدة في 0033 —
+  مراجعة 0042 #1، 2026-12-05):
   `{ "party_id", "name", "phone", "is_customer", "is_supplier", "debit", "credit", "balance", "last_on" }`؛
   `debit` («لنا») مجموع القيود الموجبة، و`credit` («له») مجموع السالبة بلا إشارة، **بلا القيد المُلغى ولا قيد إلغائه** (`reverses_entry_id`)،
   و`balance` («ما تبقى») مجموع كلّ القيود = `debit − credit` (موجب لنا، سالب علينا). المبالغ نصوص بالدينار (`numeric` بمرتبتين على الأكثر، تقرؤها الشاشة فلوساً بـ`fils` من `statement.ts`) كبقيّة القرّاء — صُحّح 2026-12-05: كان مكتوباً «بالفلس» خطأً، والقاعدة والشاشة بنيتا على الدينار.
