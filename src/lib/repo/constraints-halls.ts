@@ -35,9 +35,6 @@ export const HALLS_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   flocks_kind_check: () => t('constraint.flocks_kind_check', 'نوع الفوج إمّا لحم أو بيّاض.'),
   flocks_breed_check: () => t('constraint.flocks_breed_check', 'اسم السلالة لا يزيد على 80 حرفاً.'),
   flocks_placed_count_check: () => t('constraint.flocks_placed_count_check', 'عدد الطيور المسكَّنة عدد صحيح من 1 إلى 10,000,000.'),
-  // 0042: رصيد البيض السابق للوجبة (تكتبه set_flock_eggs_opening وحدها، بنسخة لا تمسّ نسخة الوجبة).
-  flocks_eggs_opening_check: () => t('constraint.flocks_eggs_opening_check', 'رصيد البيض السابق عدد صحيح من صفر إلى 10,000,000، أو فارغ.'),
-  flocks_eggs_opening_version_check: () => t('constraint.flocks_eggs_opening_version_check', 'نسخة رصيد البيض السابق يكتبها الخادم.'),
   flocks_age_check: () => t('constraint.flocks_age_check', 'عمر الطيور عند التسكين من 0 إلى 1,000 يوم.'),
   flocks_chick_source_check: () => t('constraint.flocks_chick_source_check', 'مصدر الفراخ غير معروف.'),
   flocks_status_check: () => t('constraint.flocks_status_check', 'حالة الفوج غير معروفة.'),
