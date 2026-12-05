@@ -4,8 +4,9 @@
 // القاعدة الحقيقية للكشف والسند (fixtures/money-b.json)؛ وhtml-to-image بديل يسجّل ما يُصوَّر.
 // P المحلّل: الشكل بالضبط، والصرامة (خانة غائبة، ومبلغ رقماً لا نصّاً، و«لنا» أو «له» أو مجموع سالباً، ومؤشّر بغير شكله)، وبناء النداء (البحث مطبَّعاً،
 //   والفارغ null، والمؤشّر كما هو، والحدّ 100)، و«الدالّة غير موجودة» بالمصنّف الحقيقيّ (PGRST202 و42883) لا بغيرهما.
-// G السجلّ: الأعمدة (الجهة | الهاتف | لنا | له | ما تبقى)، وجلال «3,000,000 علينا» والزبون «لنا»، والمجموع من totals لا من الصفحة المحمّلة، والبحث في
-//   الرابط، و«حمّل المزيد» بالمؤشّر، والصفّ يفتح الكشف، و«سند قبض» لكلّ صفّ وفي الرأس.
+// G السجلّ: الأعمدة (الجهة والهاتف تحت الاسم | لنا | له | ما تبقى | سند قبض آخراً)، وسطر «لنا عند الناس · علينا للناس» فوق الجدول، وجلال «3,000,000
+//   علينا» والزبون «لنا»، والمجموع من totals لا من الصفحة المحمّلة، والبحث في الرابط، و«حمّل المزيد» بالمؤشّر، والصفّ يفتح الكشف، و«سند قبض» لكلّ صفّ
+//   وفي الرأس.
 // M الدالّة غير موجودة: جملة بطريقين قائمين لا «تعذّر» يُعاد (السجلّ وبحث السند)، وغيرها من الأخطاء «تعذّر» كما هو.
 // R سند القبض: البحث ← الاختيار ← ما تبقى لكلّ حساب ← المبلغ ← «احفظ» ← record_party_payment بالمطلوب ← صفحة السند ?done=1؛ والطلب محفوظ قبل أن
 //   يخرج ويُمحى بعد الجواب؛ ولمستان سريعتان قبض واحد.
@@ -14,11 +15,15 @@
 //   يمحوه ويعيد الخانات بمرجع جديد؛ و«سُجّلت من محاولة سابقة» تفتح الكشف.
 // W صفحة السند ?done=1: «حُفظ سند القبض» برقمه، و«أرسل على واتساب» أوّلاً؛ الصورة تُجهَّز فور التحميل، والضغطة تنادي navigator.share داخلها
 //   بالملفّ الجاهز؛ والرفض «أرسله» بضغطة جديدة، وبلا مشاركة بالملفّات تنزيل؛ و«ملفّ PDF» ملفّ حقيقيّ؛ و«اطبع» بعنوانه؛ وخطّ السند أكبر (papers.css).
+// ومن المراجعة العدائية (2026-12-05، كلّ فحص فشل على الشفرة قبل إصلاحه): U7 وU8 جوابٌ لا يُقرأ بعد الإرسال (ربّما ثبت) كالمجهولة: مجمَّدة بالمرجع نفسه
+//   والطلب باقٍ، وبعد المغادرة «لم تُعرف» لا «لم يُسجَّل»؛ R8 الفائض قبل الحفظ؛ R9 يوم الخادم لا ساعة الجهاز (التاريخ الافتراضيّ، وحدّ الأيام السبعة، وأوّل
+//   مدّة الكشف)؛ G1 وG8 الهاتف تحت الاسم وسطر الخلاصة فوق الجدول؛ W9 الرجوع من مستند سدّده السند بلا ?done=1؛ R10 الخانات مقفولة أثناء الحفظ؛ U9 الطلب
+//   المعلَّق في localStorage فتبويب ثانٍ يفتح مجمَّداً، وU10 بلا localStorage الذاكرة وحدها.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Comment, Text } from './dom.mjs';
-import { byAction, click, clone, createEnv, descendants, Element, FIXTURE, fils, fire, first, installDom, money, ROOT, SESSION, settle, tableOf, tablesIn, text, typeIn } from './money-b-dom.mjs';
+import { byAction, click, clone, createEnv, descendants, Element, FIXTURE, fils, fire, first, fmtDay, installDom, money, ROOT, SESSION, settle, tableOf, tablesIn, text, typeIn } from './money-b-dom.mjs';
 
 // عيّنات القاعدة الحقيقية (supabase/tests/register.test.mjs بـREGISTER_SAMPLES_OUT=scripts/tests/fixtures/register-0042.json، اليوم المثبَّت
 // 2026-12-03): تمرّ بالمحلّل الحقيقيّ وتُرسم بها الصفحة (تكامل 0042، القسم I). ملفّ غائب يُفشل الفحص لا يتخطّاه.
@@ -149,7 +154,26 @@ const daysAgo = (n) => {
   at.setDate(at.getDate() - n);
   return dayOf(at);
 };
-const cashRpc = (accounts = [BOX]) => () => ({ to: TODAY, accounts: clone(accounts), total: { opening: '0', inflow: '0', outflow: '0', closing: '1000000' } });
+/** report_cash_balances بيوم الخادم (to حين p_to = null). */
+const cashRpc = (accounts = [BOX], to = TODAY) => () => ({ to, accounts: clone(accounts), total: { opening: '0', inflow: '0', outflow: '0', closing: '1000000' } });
+/** أوّل مدّة الصناديق في سند القبض: ثابت لا من ساعة الجهاز (رصيدها الختاميّ لا يتغيّر بأوّل المدّة). */
+const BOXES_FROM = '2000-01-01';
+/**
+ * party_statement_v2 بيوم الخادم: يوم العيّنة الحقيقيّة مضى (2026-11-10)، فيوم الخادم في الفحوص اليوم إلّا فحص يوم الخادم (R9)؛ وpatch يغيّر الجواب
+ * (ختام الحساب، أو حساب ثانٍ).
+ */
+const statementRpc = (today = TODAY, patch = null) => () => {
+  const answer = { ...clone(ST.customer), today };
+  patch?.(answer);
+  return answer;
+};
+/** خانة مقفولة: معطّلة بنفسها أو داخل fieldset معطّل (المتصفّح يقفل كلّ ما فيه). */
+const lockedField = (node) => {
+  if (!node) return null;
+  if (node.hasAttribute('disabled')) return true;
+  for (let up = node.parentNode; up; up = up.parentNode) if (up.localName === 'fieldset' && up.hasAttribute?.('disabled')) return true;
+  return false;
+};
 const posted = (args) => ({ id: args.p_id, kind: 'payment', doc_no: 'RC-2026-0099', on_date: args.p_on_date });
 /** السند الذي حفظه record_party_payment كما يقرؤه voucher_detail: سدّد من فاتورة الزبون المفتوحة. */
 const savedVoucher = (entryId, amount = '10000') => ({ ...clone(VOUCHER), entry_id: entryId, doc_no: 'RC-2026-0099', amount, on_date: TODAY, allocations: [{ ...clone(VOUCHER.allocations[0]), amount }], unallocated: '0' });
@@ -198,6 +222,7 @@ export default async function (t) {
   const restoreDom = installDom();
   const saved = {
     session: Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'),
+    local: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
     navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
     clone: Object.getOwnPropertyDescriptor(Element.prototype, 'cloneNode'),
     textClone: Object.getOwnPropertyDescriptor(Text.prototype, 'cloneNode'),
@@ -207,8 +232,13 @@ export default async function (t) {
     createUrl: URL.createObjectURL,
     revokeUrl: URL.revokeObjectURL,
   };
+  /** تخزين نصّيّ بخريطة (sessionStorage لكلّ تبويب، وlocalStorage مشترك بين تبويبات المتصفّح). */
+  const storageOf = (map) => ({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k), clear: () => map.clear() });
+  const setStorage = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   const store = new Map();
-  Object.defineProperty(globalThis, 'sessionStorage', { value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k), clear: () => store.clear() }, configurable: true, writable: true });
+  const local = new Map();
+  setStorage('sessionStorage', storageOf(store));
+  setStorage('localStorage', storageOf(local));
   const setNavigator = (value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
   // ما لا يحمله dom.mjs ويحتاجه تصوير الورقة: نسخ العقد، وقياسها (بلا تخطيط: صفر)، والنقر على رابط التنزيل (يُسجَّل).
   const cloneOf = function cloneNode(deep) {
@@ -269,7 +299,10 @@ export default async function (t) {
     const ROUTES = routesOf(m);
     const where = (e = env) => `${e.location()?.pathname ?? ''}${e.location()?.search ?? ''}`;
     const step = async (label, fn) => {
+      setStorage('sessionStorage', storageOf(store));
+      setStorage('localStorage', storageOf(local));
       store.clear();
+      local.clear();
       for (const mod of [m, mB]) for (const row of ROWS) mod?.storeReceiptPending(mod.receiptPendingKey('u-1', 'org-1', row.party_id), null);
       m.onlineStore.set(true);
       mB?.onlineStore.set(true);
@@ -354,15 +387,22 @@ export default async function (t) {
       await env.mount('/accounts/register', ROUTES);
       t.same(env.calls('parties_register'), [{ p_search: null, p_after: null, p_limit: 100 }], 'G1 قراءة واحدة بلا بحث، بحدّ 100');
       const table = tableOf(tablesIn(body())[0]);
-      t.same(table.headers, ['الجهة', 'الهاتف', 'لنا', 'له', 'ما تبقى', 'إجراءات'], 'G1 الأعمدة: الجهة | الهاتف | لنا | له | ما تبقى، و«سند قبض» لمن يقبض');
+      t.same(table.headers, ['الجهة', 'لنا', 'له', 'ما تبقى', 'إجراءات'], 'G1 الأعمدة: الجهة | لنا | له | ما تبقى، و«سند قبض» آخراً لمن يقبض (لا عمود للهاتف قبل المال: على الهاتف كان «ما تبقى» خارج الإطار كلّه)');
       t.same(
         table.body,
         [
-          ['جلال', m.fmtPhone(JALAL.phone), '5,000,000', '8,000,000', '3,000,000علينا', 'سند قبض'],
-          [HAJI.name, HAJI.phone, money(fils(HAJI.debit)), money(fils(HAJI.credit)), `${money(fils(HAJI.balance))}لنا`, 'سند قبض'],
-          ['مورّد مسدَّد', '—', '100,000', '100,000', '—', 'سند قبض'],
+          [`جلال${m.fmtPhone(JALAL.phone)}`, '5,000,000', '8,000,000', '3,000,000علينا', 'سند قبض'],
+          [`${HAJI.name}${m.fmtPhone(HAJI.phone)}`, money(fils(HAJI.debit)), money(fils(HAJI.credit)), `${money(fils(HAJI.balance))}لنا`, 'سند قبض'],
+          ['مورّد مسدَّد', '100,000', '100,000', '—', 'سند قبض'],
         ],
-        'G1 الصفوف بأرقام الخادم: جلال «3,000,000 علينا» (الرقم بلا إشارة وكلمته)، والزبون «لنا»، والمسدَّد «—»',
+        'G1 الصفوف بأرقام الخادم: جلال «3,000,000 علينا» (الرقم بلا إشارة وكلمته)، والزبون «لنا»، والمسدَّد «—»؛ والهاتف تحت الاسم في خليته، وبلا هاتف الاسم وحده',
+      );
+      const nameCell = tableOf(tablesIn(body())[0]).rows[0]?.children[0];
+      const phone = descendants(nameCell ?? body()).find((n) => n.localName === 'bdi');
+      t.same(
+        [phone?.getAttribute('dir'), phone ? text(phone) : null, first('party-link', nameCell) ? text(first('party-link', nameCell)) : null, descendants(phone ?? body()).some((n) => n.getAttribute?.('data-action') === 'party-link')],
+        ['ltr', m.fmtPhone(JALAL.phone), 'جلال', false],
+        'G1 الهاتف في خلية «الجهة» تحت الاسم (bdi باتّجاه ltr، خارج رابط الكشف)',
       );
       t.same(byAction('remaining', tablesIn(body())[0]).slice(0, 2).map((n) => n.getAttribute('data-side')), ['theirs', 'ours'], 'G1 جهة «ما تبقى» في الصفّ مكتوبة لا بلون وحده');
       const totals = totalsOf(ROWS);
@@ -380,12 +420,19 @@ export default async function (t) {
             ['علينا للناس', '3,000,000علينا', ''],
           ],
           [
-            [2, 1, 1, 1, 1],
-            [4, 1, 1],
-            [4, 1, 1],
+            [1, 1, 1, 1, 1],
+            [3, 1, 1],
+            [3, 1, 1],
           ],
         ],
         'G2 المجموع من totals: «لنا» و«له» لكلّ الجهات تحت عموديهما، و«ما تبقى» سطران كما أرسلهما الخادم (لنا عند الناس، وعلينا للناس)',
+      );
+      const summary = first('register-summary');
+      const order = descendants(body());
+      t.same(
+        [summary ? text(first('summary-ours', summary) ?? summary) : null, summary ? text(first('summary-theirs', summary) ?? summary) : null, Boolean(summary) && order.indexOf(summary) < order.indexOf(tablesIn(body())[0])],
+        [`لنا عند الناس ${money(fils(totals.receivable))}`, 'علينا للناس 3,000,000', true],
+        'G8 سطر الخلاصة فوق الجدول (يُرى بلا سحب على أيّ عرض): «لنا عند الناس» و«علينا للناس» من totals كما أرسلهما الخادم',
       );
       t.same(
         [first('party-link')?.getAttribute('href'), first('row-receipt')?.getAttribute('href'), first('new-receipt')?.getAttribute('href')],
@@ -399,36 +446,49 @@ export default async function (t) {
     });
 
     await step('G search and paging', async () => {
+      // الاسم من رابط الكشف في خليته (الهاتف تحته في الخلية نفسها).
+      const names = () => byAction('party-link', tablesIn(body())[0]).map((n) => text(n));
       fresh({ session: SESSION('accountant'), rpc: { parties_register: registerRpc(ROWS, { pageSize: 2 }) } });
       await env.mount('/accounts/register', ROUTES);
       let table = tableOf(tablesIn(body())[0]);
       const totals = totalsOf(ROWS);
       t.same(
-        [table.body.map((row) => row[0]), table.foot[0], text(first('register-count')), byAction('more-register').length],
+        [names(), table.foot[0], text(first('register-count')), byAction('more-register').length],
         [['جلال', HAJI.name], ['المجموع (3 جهات)', money(fils(totals.debit)), money(fils(totals.credit)), '', ''], '2 من المجموع 3', 1],
         'G5 صفحة أولى من جهتين: المجموع للجهات الثلاث كما أرسله الخادم (لا مجموع الصفحة)، و«حمّل المزيد»',
       );
       await click(first('more-register'));
       table = tableOf(tablesIn(body())[0]);
       t.same(
-        [env.calls('parties_register')[1], table.body.map((row) => row[0]), text(first('register-count')), byAction('more-register').length],
-        [{ p_search: null, p_after: { key: HAJI.name, id: HAJI.party_id }, p_limit: 100 }, ['جلال', HAJI.name, 'مورّد مسدَّد'], '3 من المجموع 3', 0],
-        'G5 «حمّل المزيد» بالمؤشّر كما أرجعه الخادم، والصفوف تُلحق، ولا زرّ في آخرها',
+        [env.calls('parties_register')[1], names(), table.foot[0], text(first('register-count')), byAction('more-register').length],
+        [{ p_search: null, p_after: { key: HAJI.name, id: HAJI.party_id }, p_limit: 100 }, ['جلال', HAJI.name, 'مورّد مسدَّد'], ['المجموع (3 جهات)', money(fils(totals.debit)), money(fils(totals.credit)), '', ''], '3 من المجموع 3', 0],
+        'G5 «حمّل المزيد» بالمؤشّر كما أرجعه الخادم، والصفوف تُلحق والمجموع كما هو (من totals)، ولا زرّ في آخرها',
       );
       await typeIn(first('register-search'), 'جلال');
       table = tableOf(tablesIn(body())[0]);
       t.same(
-        [where(), env.calls('parties_register').at(-1), table.body.map((row) => row[0]), table.foot[0][1]],
+        [where(), env.calls('parties_register').at(-1), names(), table.foot[0][1]],
         [`/accounts/register?q=${encodeURIComponent('جلال')}`, { p_search: 'جلال', p_after: null, p_limit: 100 }, ['جلال'], '5,000,000'],
         'G6 البحث في الرابط، والقراءة من أوّلها بالبحث، والمجموع للمطابق وحده',
       );
+      t.same([first('summary-ours') ? text(first('summary-ours')) : null, first('summary-theirs') ? text(first('summary-theirs')) : null], ['لنا عند الناس 0', 'علينا للناس 3,000,000'], 'G8 وسطر الخلاصة للمطابق وحده');
       t.eq(first('row-receipt')?.getAttribute('href'), `/accounts/receipt/new?party=${JALAL.party_id}&back=${encodeURIComponent(`/accounts/register?q=${encodeURIComponent('جلال')}`)}`, 'G6 الرجوع من السند إلى السجلّ ببحثه');
       await typeIn(first('register-search'), 'لا أحد');
       t.ok(text().includes('لا جهة بهذا الاسم أو الهاتف.'), 'G6 بحث بلا نتيجة: «لا جهة بهذا الاسم أو الهاتف.»');
       await env.unmount();
       fresh({ session: SESSION('accountant'), rpc: { parties_register: registerRpc(ROWS) } });
       await env.mount(`/accounts/register?q=${encodeURIComponent('زبون')}`, ROUTES);
-      t.same([first('register-search')?.value, env.calls('parties_register')[0]?.p_search, tableOf(tablesIn(body())[0]).body.map((row) => row[0])], ['زبون', 'زبون', [HAJI.name]], 'G7 العودة إلى السجلّ ببحثه من الرابط');
+      t.same([first('register-search')?.value, env.calls('parties_register')[0]?.p_search, names()], ['زبون', 'زبون', [HAJI.name]], 'G7 العودة إلى السجلّ ببحثه من الرابط');
+      await env.unmount();
+      // صفحة أولى بجهة واحدة (جلال، «علينا»): الخلاصة لكلّ الجهات كما أرسلها الخادم، لا لما حُمّل («لنا عند الناس» من زبون لم يُحمَّل بعد).
+      fresh({ session: SESSION('accountant'), rpc: { parties_register: registerRpc(ROWS, { pageSize: 1 }) } });
+      await env.mount('/accounts/register', ROUTES);
+      const all = totalsOf(ROWS);
+      t.same(
+        [names(), first('summary-ours') ? text(first('summary-ours')) : null, first('summary-theirs') ? text(first('summary-theirs')) : null],
+        [['جلال'], `لنا عند الناس ${money(fils(all.receivable))}`, 'علينا للناس 3,000,000'],
+        'G8 الخلاصة من totals الخادم لا من الصفوف المحمّلة (صفحة أولى بجهة واحدة)',
+      );
     });
 
     // ── I: عيّنات القاعدة الحقيقية بالمحلّل الحقيقيّ وعلى الصفحة (تكامل 0042) ─────────────────────────────────────────
@@ -469,9 +529,14 @@ export default async function (t) {
       await env.mount('/accounts/register', ROUTES);
       const table = tableOf(tablesIn(body())[0]);
       t.same(
-        [table.body.map((row) => row[0]), table.foot[0].slice(0, 3), text(first('register-count'))],
+        [table.rows.map((tr) => (first('party-link', tr.children[0]) ? text(first('party-link', tr.children[0])) : null)), table.foot[0].slice(0, 3), text(first('register-count'))],
         [page.rows.map((row) => row.name), [`المجموع (${page.rows.length} جهات)`, money(page.totals.debit), money(page.totals.credit)], `${page.rows.length} من المجموع ${page.rows.length}`],
         'I4 الصفحة بجواب القاعدة الحقيقيّ: كلّ جهة بترتيب الخادم، والمجموع من totals',
+      );
+      t.same(
+        [table.body.map((row) => row[0]), first('summary-ours') ? text(first('summary-ours')) : null, first('summary-theirs') ? text(first('summary-theirs')) : null],
+        [page.rows.map((row) => (row.phone ? `${row.name}${m.fmtPhone(row.phone)}` : row.name)), `لنا عند الناس ${money(page.totals.receivable)}`, `علينا للناس ${money(page.totals.payable)}`],
+        'I4 وهاتف الجهة تحت اسمها حين يكون (زبون 10 وزبون أحمد)، وسطر الخلاصة من totals الحقيقيّة',
       );
     });
 
@@ -530,10 +595,10 @@ export default async function (t) {
         session: SESSION('accountant'),
         rpc: {
           parties_register: registerRpc(ROWS),
-          party_statement_v2: () => clone(ST.customer),
+          party_statement_v2: statementRpc(),
           report_cash_balances: cashRpc(),
           record_party_payment: (args) => {
-            pendingAtCall = globalThis.sessionStorage.getItem(KEY);
+            pendingAtCall = globalThis.localStorage.getItem(KEY);
             return posted(args);
           },
           voucher_detail: (args) => savedVoucher(args.p_entry),
@@ -556,8 +621,8 @@ export default async function (t) {
       t.same(env.search(), { back: '/accounts/register', party: HAJI.party_id }, 'R2 الجهة المختارة في الرابط (الرجوع والتحميل يعيدانها)');
       t.same(
         [env.calls('party_statement_v2'), env.calls('report_cash_balances')],
-        [[{ p_party: HAJI.party_id, p_book: null, p_from: daysAgo(7), p_to: null }], [{ p_from: `${TODAY.slice(0, 4)}-01-01`, p_to: null }]],
-        'R2 ما تبقى من كشف الجهة حتى يوم الخادم، والصناديق بأرصدتها حتى يومه',
+        [[{ p_party: HAJI.party_id, p_book: null, p_from: TODAY, p_to: null }], [{ p_from: BOXES_FROM, p_to: null }]],
+        'R2 الصناديق بأرصدتها حتى يوم الخادم من أوّل ثابت (لا من ساعة الجهاز)، ثمّ ما تبقى من كشف الجهة حتى يومه بمدّة تبدأ بيوم الخادم الذي أرسلته الصناديق',
       );
       const remaining = tableOf(tablesIn(first('receipt-party'))[0]);
       t.same(
@@ -578,7 +643,7 @@ export default async function (t) {
       );
       const pending = JSON.parse(pendingAtCall ?? 'null');
       t.same([pending?.ref?.id, pending?.ref?.clientRef, pending?.input?.amount, pending?.input?.partyId], [sent?.p_id, sent?.p_client_ref, '1000000', HAJI.party_id], 'R4 الطلب محفوظ خارج المكوّن قبل أن يخرج، بمرجعه');
-      t.eq(globalThis.sessionStorage.getItem(KEY), null, 'R4 ويُمحى بعد الجواب');
+      t.eq(globalThis.localStorage.getItem(KEY), null, 'R4 ويُمحى بعد الجواب');
       t.eq(where(), doneUrl(sent?.p_id), 'R5 حُفظ: صفحة السند ?done=1 والرجوع إلى السجلّ');
       t.same(
         [env.calls('voucher_detail'), byAction('voucher-done').length, text(first('voucher-done-title'))],
@@ -592,7 +657,7 @@ export default async function (t) {
       fresh({
         session: SESSION('accountant'),
         rpc: {
-          party_statement_v2: () => clone(ST.customer),
+          party_statement_v2: statementRpc(),
           report_cash_balances: cashRpc(),
           record_party_payment: (args) =>
             new Promise((resolve) => {
@@ -614,7 +679,7 @@ export default async function (t) {
 
     await step('R choose box', async () => {
       const second = { ...BOX, account_id: uid(0xb2), name: 'صندوق المعمل' };
-      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: () => clone(ST.customer), report_cash_balances: cashRpc([BOX, second]), record_party_payment: posted } });
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(), report_cash_balances: cashRpc([BOX, second]), record_party_payment: posted } });
       await env.mount(RECEIPT_URL, ROUTES);
       await typeIn(amountInput(), '10,000');
       await click(first('save-receipt'));
@@ -627,9 +692,110 @@ export default async function (t) {
       t.eq(env.calls('record_party_payment')[0]?.p_account, second.account_id, 'R7 والمختار يُرسل');
     });
 
+    await step('R surplus before saving', async () => {
+      const closing = fils(BOOK.closing);
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(), report_cash_balances: cashRpc(), record_party_payment: posted } });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), money(closing));
+      t.same([byAction('receipt-sentence').length, byAction('receipt-surplus').length], [1, 0], 'R8 ضابط: المبلغ = ما تبقى على الجهة في الحساب: لا فائض');
+      await typeIn(amountInput(), money(closing + 200_000n));
+      t.same(
+        [first('receipt-surplus') ? text(first('receipt-surplus')) : null, env.calls('record_party_payment').length],
+        ['الفائض 2,000 يبقى رصيداً للجهة في الحساب نفسه.', 0],
+        'R8 المبلغ أكبر ممّا تبقى: الفائض بجملة «قبضنا» نفسها قبل الحفظ (لا يُحفظ بلا كلمة)',
+      );
+      await env.unmount();
+      // الجهة لها رصيد عندنا قبله (ما تبقى «علينا»): المبلغ كلّه فائض.
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(TODAY, (answer) => (answer.books[0].closing = '-50000')), report_cash_balances: cashRpc(), record_party_payment: posted } });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      t.eq(first('receipt-surplus') ? text(first('receipt-surplus')) : null, 'الفائض 10,000 يبقى رصيداً للجهة في الحساب نفسه.', 'R8 وما تبقى «علينا» قبله: المبلغ كلّه فائض');
+      await env.unmount();
+      // ما تبقى بفلوس (1,234.50) والمبلغ بالدينار الصحيح: الفائض بكسره (fmtMoney بلا كسور يرمي فتسقط الشاشة).
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(TODAY, (answer) => (answer.books[0].closing = '1234.50')), report_cash_balances: cashRpc(), record_party_payment: posted } });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '2,000');
+      t.same(
+        [first('receipt-surplus') ? text(first('receipt-surplus')) : null, Boolean(first('save-receipt'))],
+        ['الفائض 765.50 يبقى رصيداً للجهة في الحساب نفسه.', true],
+        'R8 وما تبقى بفلوس: الفائض بكسره والشاشة قائمة',
+      );
+    });
+
+    await step('R server today', async () => {
+      // ساعة الجهاز متقدّمة 10 أيام على يوم الخادم (بغداد): كلّ يوم في الشاشة يوم الخادم.
+      const server = daysAgo(10);
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(server), report_cash_balances: cashRpc([BOX], server), record_party_payment: posted, voucher_detail: (args) => savedVoucher(args.p_entry) } });
+      await env.mount(RECEIPT_URL, ROUTES);
+      const dayInput = () => fieldByLabel(first('receipt-form') ?? body(), 'التاريخ');
+      t.same(
+        [env.calls('report_cash_balances'), env.calls('party_statement_v2'), dayInput()?.value],
+        [[{ p_from: BOXES_FROM, p_to: null }], [{ p_party: HAJI.party_id, p_book: null, p_from: server, p_to: null }], fmtDay(server)],
+        'R9 الكشف يبدأ بيوم الخادم الذي أرسلته الصناديق (لا بساعة الجهاز)، والتاريخ الافتراضيّ يوم الخادم (today في الكشف) لا يوم الجهاز',
+      );
+      await typeIn(amountInput(), '10,000');
+      await typeIn(dayInput(), fmtDay(TODAY));
+      await click(first('save-receipt'));
+      t.same([env.calls('record_party_payment').length, text(first('receipt-form')).includes('التاريخ بعد اليوم.')], [0, true], 'R9 يوم الجهاز بعد يوم الخادم: «التاريخ بعد اليوم.» قبل الإرسال');
+      await typeIn(dayInput(), fmtDay(daysAgo(18)));
+      await click(first('save-receipt'));
+      t.same(
+        [env.calls('record_party_payment').length, text(first('receipt-form')).includes(`لا يُقبل تاريخ أقدم من 7 أيام؛ أقدم تاريخ ${fmtDay(daysAgo(17))}.`)],
+        [0, true],
+        'R9 حدّ الأيام السبعة من يوم الخادم: أقدم تاريخ يوم الخادم − 7',
+      );
+      await typeIn(dayInput(), fmtDay(daysAgo(17)));
+      await click(first('save-receipt'));
+      t.same([env.calls('record_party_payment').length, env.calls('record_party_payment')[0]?.p_on_date], [1, daysAgo(17)], 'R9 ويوم الخادم − 7 يُقبل ويُرسل (وكان يُرفض بساعة الجهاز)');
+      await env.unmount();
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(server), report_cash_balances: cashRpc([BOX], server), record_party_payment: posted, voucher_detail: (args) => savedVoucher(args.p_entry) } });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      await click(first('save-receipt'));
+      t.eq(env.calls('record_party_payment')[0]?.p_on_date, server, 'R9 وبلا كتابة تاريخ: يوم الخادم يُرسل');
+    });
+
+    await step('R fields locked while saving', async () => {
+      let release = () => {};
+      const twoBooks = (answer) => answer.books.push({ ...clone(answer.books[0]), book_id: uid(0xbc), division_id: uid(0xdc), division_kind: 'general', name: 'دفتر المخازن العامة' });
+      fresh({
+        session: SESSION('accountant'),
+        rpc: {
+          party_statement_v2: statementRpc(TODAY, twoBooks),
+          report_cash_balances: cashRpc(),
+          record_party_payment: () =>
+            new Promise((resolve, reject) => {
+              release = () => reject(new m.RejectedError('period_locked', 'الفترة مقفلة.'));
+            }),
+        },
+      });
+      await env.mount(RECEIPT_URL, ROUTES);
+      const fields = () => ['الحساب', 'المبلغ (دينار)', 'الصندوق', 'التاريخ'].map((label) => fieldByLabel(first('receipt-form') ?? body(), label));
+      const book = fields()[0];
+      book.value = BOOK.book_id;
+      fire(book, 'change');
+      await settle();
+      await typeIn(amountInput(), '10,000');
+      t.same(fields().map(lockedField), [false, false, false, false], 'R10 ضابط: الحساب والمبلغ والصندوق والتاريخ تُكتب قبل الحفظ');
+      fire(first('save-receipt'), 'click', { button: 0 });
+      await settle();
+      t.same(
+        [env.calls('record_party_payment').length, fields().map(lockedField)],
+        [1, [true, true, true, true]],
+        'R10 أثناء الحفظ: الحساب والمبلغ والصندوق والتاريخ مقفولة (ما يُكتب بعد الإرسال لا يُرسل، ولا يُمحى بصمت بما أُرسل عند الرفض)',
+      );
+      release();
+      await settle();
+      t.same(
+        [fields().map(lockedField), amountInput()?.value, fields()[0]?.value, text(first('receipt-form')).includes('الفترة مقفلة.')],
+        [[false, false, false, false], '10,000', BOOK.book_id, true],
+        'R10 رُفض: الخانات تُفتح بما أُرسل والسبب ظاهر',
+      );
+    });
+
     // ── O: بلا اتّصال ─────────────────────────────────────────────────────────────────────────────────────────────
     await step('O offline', async () => {
-      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: () => clone(ST.customer), report_cash_balances: cashRpc(), record_party_payment: posted } });
+      fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: statementRpc(), report_cash_balances: cashRpc(), record_party_payment: posted } });
       m.onlineStore.set(false);
       await env.mount(RECEIPT_URL, ROUTES);
       await typeIn(amountInput(), '10,000');
@@ -650,7 +816,7 @@ export default async function (t) {
       fresh({
         session: SESSION('accountant'),
         rpc: {
-          party_statement_v2: () => clone(ST.customer),
+          party_statement_v2: statementRpc(),
           report_cash_balances: cashRpc(),
           record_party_payment: (args, count) => {
             if (count === 1) throw new m.UnknownOutcomeError('timeout');
@@ -669,7 +835,7 @@ export default async function (t) {
         [1, 0, 1, true],
         'U1 لا نعرف إن حُفظ: الشاشة مجمَّدة بما أُرسل و«أعد المحاولة»، بلا نموذج يُكتب فيه قبض آخر',
       );
-      const stored = JSON.parse(globalThis.sessionStorage.getItem(KEY) ?? 'null');
+      const stored = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
       t.same([stored?.ref?.id, stored?.ref?.clientRef, stored?.summary], [firstCall?.p_id, firstCall?.p_client_ref, `قبض 10,000 دينار من «${HAJI.name}» في حساب «معمل العلف».`], 'U1 والطلب باقٍ خارج المكوّن بمرجعه');
       await click(first('retry-receipt'));
       t.same([env.calls('record_party_payment').length, env.calls('record_party_payment')[1]], [2, firstCall], 'U2 الإعادة بالطلب نفسه حرفاً: المرجع ومعرّف القيد والمبلغ والصندوق واليوم');
@@ -684,7 +850,7 @@ export default async function (t) {
       t.same([byAction('receipt-frozen').length, byAction('receipt-form').length], [1, 0], 'U3 العودة بعد الرجوع: مجمَّدة بلا كتابة');
       await click(first('retry-receipt'));
       t.same([env.calls('record_party_payment').length, env.calls('record_party_payment')[2]], [3, firstCall], 'U3 والإعادة بعدها بالمرجع نفسه');
-      t.same([where(), globalThis.sessionStorage.getItem(KEY)], [doneUrl(firstCall?.p_id), null], 'U3 حُفظ: السند ?done=1، والطلب المحفوظ مُحي');
+      t.same([where(), globalThis.localStorage.getItem(KEY)], [doneUrl(firstCall?.p_id), null], 'U3 حُفظ: السند ?done=1، والطلب المحفوظ مُحي');
     });
 
     await step('U reload', async () => {
@@ -692,7 +858,7 @@ export default async function (t) {
       envB = createEnv(mB);
       mB.onlineStore.set(true);
       const handlers = {
-        party_statement_v2: () => clone(ST.customer),
+        party_statement_v2: statementRpc(),
         report_cash_balances: cashRpc(),
         record_party_payment: (args, count) => {
           if (count === 1) throw new m.UnknownOutcomeError('timeout');
@@ -706,29 +872,86 @@ export default async function (t) {
       await click(first('save-receipt'));
       const [firstCall] = env.calls('record_party_payment');
       await env.unmount();
-      const kept = globalThis.sessionStorage.getItem(KEY);
+      const kept = globalThis.localStorage.getItem(KEY);
       // ضابط: نسخة الحزمة الثانية بذاكرة فارغة؛ بلا التخزين لا تعرف الطلب.
-      globalThis.sessionStorage.removeItem(KEY);
+      globalThis.localStorage.removeItem(KEY);
       envB.fresh({ session: SESSION('accountant'), rpc: handlers });
       globalThis.__mb.toasts = [];
       await envB.mount(RECEIPT_URL, routesOf(mB));
       t.same([byAction('receipt-frozen').length, byAction('receipt-form').length], [0, 1], 'U4 ضابط: الحزمة الثانية بلا ذاكرة الأولى (بلا التخزين نموذج فارغ)');
       await envB.unmount();
-      globalThis.sessionStorage.setItem(KEY, kept);
+      globalThis.localStorage.setItem(KEY, kept);
       envB.fresh({ session: SESSION('accountant'), rpc: { ...handlers, record_party_payment: posted } });
       globalThis.__mb.toasts = [];
       await envB.mount(RECEIPT_URL, routesOf(mB));
-      t.eq(byAction('receipt-frozen').length, 1, 'U4 بعد إعادة التحميل (ذاكرة فارغة): مجمَّدة من sessionStorage');
+      t.eq(byAction('receipt-frozen').length, 1, 'U4 بعد إعادة التحميل (ذاكرة فارغة): مجمَّدة من localStorage');
       await click(first('retry-receipt'));
       t.same([envB.calls('record_party_payment').length, envB.calls('record_party_payment')[0]], [1, firstCall], 'U4 والإعادة بالمرجع نفسه، لا قبض ثانٍ بمرجع جديد');
       t.eq(where(envB), doneUrl(firstCall?.p_id), 'U4 ثمّ السند');
+    });
+
+    await step('U second tab', async () => {
+      const handlers = {
+        party_statement_v2: statementRpc(),
+        report_cash_balances: cashRpc(),
+        record_party_payment: (args, count) => {
+          if (count === 1) throw new m.UnknownOutcomeError('timeout');
+          return posted(args);
+        },
+        voucher_detail: (args) => savedVoucher(args.p_entry),
+      };
+      fresh({ session: SESSION('accountant'), rpc: handlers });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      await click(first('save-receipt'));
+      const [firstCall] = env.calls('record_party_payment');
+      t.eq(byAction('receipt-frozen').length, 1, 'U9 ضابط: التبويب الأوّل مجمَّد بنتيجة مجهولة');
+      // تبويب ثانٍ (التطبيق المثبَّت وتبويب في المتصفّح): ذاكرة وحدات فارغة وsessionStorage له وحده، وlocalStorage مشترك.
+      setStorage('sessionStorage', storageOf(new Map()));
+      envB.fresh({ session: SESSION('accountant'), rpc: { ...handlers, record_party_payment: posted } });
+      globalThis.__mb.toasts = [];
+      await envB.mount(RECEIPT_URL, routesOf(mB));
+      // التبويب الأوّل باقٍ مفتوحاً (مجمَّداً) في المستند نفسه: العدّ واللمس في حاوية الثاني وحدها (آخر ما رُكِّب).
+      const tabB = body().children[body().children.length - 1];
+      t.same([byAction('receipt-frozen', tabB).length, byAction('receipt-form', tabB).length], [1, 0], 'U9 التبويب الثاني للجهة نفسها يفتح مجمَّداً بالطلب نفسه، لا نموذجاً لقبض ثانٍ بمرجع جديد');
+      await click(first('retry-receipt', tabB));
+      t.same([envB.calls('record_party_payment').length, envB.calls('record_party_payment')[0]], [1, firstCall], 'U9 والإعادة منه بالمرجع نفسه حرفاً');
+    });
+
+    await step('U no localStorage', async () => {
+      // localStorage ممنوع (إعداد المتصفّح): الذاكرة وحدها، فالرجوع ثمّ العودة في التبويب نفسه مجمَّدة.
+      const refuse = () => {
+        throw new Error('SecurityError');
+      };
+      setStorage('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse, clear: refuse });
+      fresh({
+        session: SESSION('accountant'),
+        rpc: {
+          party_statement_v2: statementRpc(),
+          report_cash_balances: cashRpc(),
+          record_party_payment: (args, count) => {
+            if (count === 1) throw new m.UnknownOutcomeError('timeout');
+            return posted(args);
+          },
+          voucher_detail: (args) => savedVoucher(args.p_entry),
+        },
+      });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      await click(first('save-receipt'));
+      const [firstCall] = env.calls('record_party_payment');
+      await env.unmount();
+      await env.mount(RECEIPT_URL, ROUTES);
+      t.same([byAction('receipt-frozen').length, byAction('receipt-form').length], [1, 0], 'U10 بلا localStorage: الذاكرة وحدها تعيدها مجمَّدة');
+      await click(first('retry-receipt'));
+      t.same([env.calls('record_party_payment')[1], where()], [firstCall, doneUrl(firstCall?.p_id)], 'U10 والإعادة بالمرجع نفسه');
     });
 
     await step('U definite refusal', async () => {
       fresh({
         session: SESSION('accountant'),
         rpc: {
-          party_statement_v2: () => clone(ST.customer),
+          party_statement_v2: statementRpc(),
           report_cash_balances: cashRpc(),
           record_party_payment: (args, count) => {
             if (count === 1) throw new m.UnknownOutcomeError('timeout');
@@ -744,7 +967,7 @@ export default async function (t) {
       await click(first('retry-receipt'));
       const [firstCall] = env.calls('record_party_payment');
       t.same(
-        [byAction('receipt-frozen').length, amountInput()?.value, globalThis.sessionStorage.getItem(KEY), byAction('receipt-sentence').length],
+        [byAction('receipt-frozen').length, amountInput()?.value, globalThis.localStorage.getItem(KEY), byAction('receipt-sentence').length],
         [0, '10,000', null, 1],
         'U5 رفض أكيد بعد المجهولة (لم يُحفظ): ما أُرسل يعود إلى الخانات، والطلب المحفوظ يُمحى',
       );
@@ -757,7 +980,7 @@ export default async function (t) {
       fresh({
         session: SESSION('accountant'),
         rpc: {
-          party_statement_v2: () => clone(ST.customer),
+          party_statement_v2: statementRpc(),
           report_cash_balances: cashRpc(),
           record_party_payment: () => {
             throw new m.RejectedError('ref_reused', null);
@@ -768,9 +991,71 @@ export default async function (t) {
       await typeIn(amountInput(), '10,000');
       await click(first('save-receipt'));
       t.same(
-        [where(), globalThis.__mb.toasts.map((toast) => toast.title), globalThis.sessionStorage.getItem(KEY)],
+        [where(), globalThis.__mb.toasts.map((toast) => toast.title), globalThis.localStorage.getItem(KEY)],
         [m.statementPath(HAJI.party_id, '/accounts/register'), ['سُجّلت العملية من محاولة سابقة'], null],
         'U6 المرجع ثبت من محاولة سابقة: لا قبض ثانٍ، والكشف يُظهره، والطلب يُمحى',
+      );
+    });
+
+    await step('U unreadable answer', async () => {
+      fresh({
+        session: SESSION('accountant'),
+        rpc: {
+          party_statement_v2: statementRpc(),
+          report_cash_balances: cashRpc(),
+          // ثبت القبض على الخادم وجوابه لا يُقرأ (parsePosted يرمي: kind غائب): لا نعرف إن حُفظ.
+          record_party_payment: (args, count) => (count === 1 ? { id: args.p_id } : posted(args)),
+          voucher_detail: (args) => savedVoucher(args.p_entry),
+        },
+      });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      await click(first('save-receipt'));
+      const [firstCall] = env.calls('record_party_payment');
+      const stored = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
+      t.same(
+        [byAction('receipt-frozen').length, byAction('receipt-form').length, byAction('retry-receipt').length, [stored?.ref?.id, stored?.ref?.clientRef], globalThis.__mb.toasts.length],
+        [1, 0, 1, [firstCall?.p_id, firstCall?.p_client_ref], 0],
+        'U7 جواب لا يُقرأ بعد الإرسال (ربّما ثبت): مجمَّدة بما أُرسل كالمجهولة، والطلب باقٍ بمرجعه (لا نموذج حرّ ولا محو)',
+      );
+      await env.unmount();
+      await env.mount(RECEIPT_URL, ROUTES);
+      t.same([byAction('receipt-frozen').length, byAction('receipt-form').length], [1, 0], 'U7 الرجوع ثمّ العودة: مجمَّدة به، فلا قبض ثانٍ بمرجع جديد');
+      await click(first('retry-receipt'));
+      t.same(
+        [env.calls('record_party_payment').length, env.calls('record_party_payment')[1], where(), globalThis.localStorage.getItem(KEY)],
+        [2, firstCall, doneUrl(firstCall?.p_id), null],
+        'U7 والإعادة بالطلب نفسه حرفاً ثمّ السند، والطلب يُمحى',
+      );
+    });
+
+    await step('U unreadable answer away', async () => {
+      let release = () => {};
+      fresh({
+        session: SESSION('accountant'),
+        rpc: {
+          party_statement_v2: statementRpc(),
+          report_cash_balances: cashRpc(),
+          record_party_payment: (args) =>
+            new Promise((resolve) => {
+              release = () => resolve({ id: args.p_id });
+            }),
+        },
+      });
+      await env.mount(RECEIPT_URL, ROUTES);
+      await typeIn(amountInput(), '10,000');
+      fire(first('save-receipt'), 'click', { button: 0 });
+      await settle();
+      const [sent] = env.calls('record_party_payment');
+      // غادر الصفحة قبل الجواب، ثمّ وصل جوابٌ لا يُقرأ.
+      await env.unmount();
+      release();
+      await settle();
+      const stored = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
+      t.same(
+        [globalThis.__mb.toasts.map((toast) => [toast.tone, toast.title]), stored?.ref?.clientRef === sent?.p_client_ref],
+        [[['warning', 'لم تُعرف نتيجة سند القبض: افتح «سند قبض» للجهة نفسها وأعد المحاولة؛ لن يُسجَّل مرّتين.']], true],
+        'U8 والصفحة مغادَرة: «لم تُعرف نتيجة سند القبض» لا «لم يُسجَّل»، والطلب باقٍ لفتحها التالي',
       );
     });
 
@@ -912,6 +1197,20 @@ export default async function (t) {
       }
     });
 
+    await step('W back from a settled document', async () => {
+      // بعد الحفظ: فتح الفاتورة التي سدّدها السند ثمّ «رجوع» يعود إلى السند بلا حالة «حُفظ» (هي لزيارة الحفظ وحدها).
+      fresh({ session: SESSION('accountant'), rpc: { voucher_detail: () => clone(VOUCHER) } });
+      await env.mount(voucherUrl(VOUCHER), ROUTES);
+      const link = descendants(first('voucher-allocation') ?? body()).find((n) => n.localName === 'a');
+      const href = link?.getAttribute('href') ?? '';
+      const back = new URLSearchParams(href.includes('?') ? href.slice(href.indexOf('?') + 1) : '').get('back');
+      t.same(
+        [byAction('voucher-done').length, Boolean(link), back],
+        [1, true, `/accounts/voucher/${VOUCHER.entry_id}?back=%2Faccounts%2Fregister`],
+        'W9 رابط المستند الذي سدّده السند يرجع إلى السند بلا ?done=1 (ورجوعه إلى حيث بدأ كما هو)',
+      );
+    });
+
     await step('W larger voucher font', async () => {
       fresh({ session: SESSION('accountant'), rpc: { voucher_detail: () => clone(VOUCHER) } });
       await env.mount(voucherUrl(VOUCHER, false), ROUTES);
@@ -946,6 +1245,7 @@ export default async function (t) {
     delete globalThis.__mb;
     for (const [key, descriptor] of [
       ['sessionStorage', saved.session],
+      ['localStorage', saved.local],
       ['navigator', saved.navigator],
     ]) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

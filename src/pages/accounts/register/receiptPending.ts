@@ -2,8 +2,9 @@ import type { Day } from '../../../domain/dates';
 import type { PaymentInput, PostRef } from '../../../lib/repo/parties';
 
 // سند القبض الذي لا تُعرف نتيجته (عقد 0042 هـ، درس 2026-11-10): الطلب بمرجعه ومعرّف قيده يُحفظ خارج المكوّن قبل أن يخرج، بمفتاح المستخدم والمنشأة
-// والجهة، في sessionStorage (يبقى بعد إعادة التحميل في التبويب نفسه) وفي الذاكرة إن تعذّر؛ فالرجوع ثمّ العودة (أو إعادة التحميل) تعيد الشاشة مجمَّدة
-// به، والإعادة به وحده (لا قبض ثانٍ بمرجع جديد). ويُمحى عند جواب نهائي (حُفظ، أو رفض أكيد).
+// والجهة، في localStorage (يراه كلّ تبويب في هذا المتصفّح ويبقى بعد إعادة التحميل؛ مراجعة 0042: كان sessionStorage فتبويب ثانٍ يفتح نموذجاً جديداً
+// فقبضاً ثانياً بمرجع جديد)؛ فالرجوع ثمّ العودة أو إعادة التحميل أو تبويب آخر تعيد الشاشة مجمَّدة به، والإعادة به وحده. ويُمحى عند جواب نهائي (حُفظ،
+// أو رفض أكيد). وكتابةٌ رفضها التخزين (تصفّح خاصّ أو ممنوع أو ممتلئ) تبقى في ذاكرة هذا التبويب، وهي أولى من التخزين ما دامت.
 
 export interface PendingReceipt {
   v: 1;
@@ -13,20 +14,21 @@ export interface PendingReceipt {
   summary: string;
 }
 
-const memory = new Map<string, string>();
+/** ما رفض التخزين كتابته بمفتاحه (والمحو كتابة): يُقرأ قبل التخزين، ويُترك حين تنجح كتابة بعده. */
+const memory = new Map<string, string | null>();
 
 export const receiptPendingKey = (userId: string, orgId: string, partyId: string): string => `accounts.receipt.pending:${userId}:${orgId}:${partyId}`;
 
 export function storeReceiptPending(key: string, pending: PendingReceipt | null): void {
   if (key === '') return;
   const text = pending === null ? null : JSON.stringify({ ...pending, input: { ...pending.input, amount: pending.input.amount.toString() } });
-  if (text === null) memory.delete(key);
-  else memory.set(key, text);
   try {
-    if (text === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, text);
+    if (text === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, text);
+    memory.delete(key);
   } catch {
-    // بلا sessionStorage (تصفّح خاصّ أو ممنوع): الذاكرة وحدها تحمي من الرجوع والعودة.
+    // بلا localStorage (تصفّح خاصّ أو ممنوع أو ممتلئ): الذاكرة وحدها تحمي من الرجوع والعودة في هذا التبويب.
+    memory.set(key, text);
   }
 }
 
@@ -38,11 +40,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function readReceiptPending(key: string): PendingReceipt | null {
   if (key === '') return null;
   let text: string | null = null;
-  try {
-    text = sessionStorage.getItem(key);
-  } catch { // swallow-ok: sessionStorage ممنوع (تصفّح خاصّ أو إعداد المتصفّح)؛ الطلب في الذاكرة بعده
+  if (memory.has(key)) text = memory.get(key) ?? null;
+  else {
+    try {
+      text = localStorage.getItem(key);
+    } catch { // swallow-ok: localStorage ممنوع (تصفّح خاصّ أو إعداد المتصفّح) ولم يُكتب شيء في الذاكرة؛ لا طلب معلَّق
+    }
   }
-  text = text ?? memory.get(key) ?? null;
   if (text === null) return null;
   let value: unknown;
   try {

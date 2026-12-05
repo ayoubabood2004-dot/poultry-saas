@@ -17,11 +17,13 @@ import { isMissingFunction, loadRegister, type RegisterCursor, type RegisterPage
 import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
 import { statementPath } from '../debts/DebtsPage';
-import { money } from '../papers';
+import { money, moneyText } from '../papers';
 
 // سجلّ العملاء (عقد 0042 د، كلمة المالك 2026-12-05: «لنا | له | ما تبقى»، وجلال: كم سدّدنا وكم علينا): جدول لكلّ جهة لها حركة حتى اليوم بأرقام الخادم
 // (parties_register): «لنا» مجموع ما عليها، و«له» مجموع ما لها، و«ما تبقى» الفرق بكلمته «لنا» أو «علينا» (الرقم أوّلاً فتصطفّ آحاد العمود). والمجموع من
 // totals لكلّ الجهات المطابقة للبحث (لا للصفحة المحمّلة)، و«ما تبقى» فيه سطران «لنا عند الناس» و«علينا للناس» كما أرسلهما الخادم بلا حساب في الشاشة.
+// وعلى الهاتف (مراجعة 0042، مقيس في Chromium بعرض 390): الهاتف تحت الاسم في خلية «الجهة» لا عموداً قبل المال (كان «ما تبقى» خارج الإطار كلّه)، وسطر
+// «لنا عند الناس · علينا للناس» فوق الجدول من totals نفسها يُرى بلا سحب على أيّ عرض، و«سند قبض» آخر عمود.
 // الصفّ يفتح كشف الجهة، و«سند قبض» لكلّ صفّ يفتح السند باسمها؛ والبحث في الرابط (?q=) فالرجوع من الكشف أو السند يعيد القائمة كما كانت. والخادم بلا
 // الدالّة بعد (الهجرة لم تُطبَّق): جملة تقول ذلك بدل «تعذّر» يُعاد أبداً.
 
@@ -98,12 +100,18 @@ export function RegisterTable({
       header: t('debts.col.party', 'الجهة'),
       sticky: true,
       cell: (row) => (
-        <Link to={statementPath(row.partyId, back)} className="font-medium text-brand-700 hover:underline dark:text-brand-200" data-action="party-link">
-          {row.name}
-        </Link>
+        <>
+          <Link to={statementPath(row.partyId, back)} className="font-medium text-brand-700 hover:underline dark:text-brand-200" data-action="party-link">
+            {row.name}
+          </Link>
+          {row.phone ? (
+            <span className="block text-sm text-ink-muted">
+              <bdi dir="ltr">{fmtPhone(row.phone)}</bdi>
+            </span>
+          ) : null}
+        </>
       ),
     },
-    { key: 'phone', header: t('party.phone', 'الهاتف'), cell: (row) => (row.phone ? <bdi dir="ltr">{fmtPhone(row.phone)}</bdi> : t('file.none', '—')) },
     { key: 'debit', header: t('register.col.debit', 'لنا'), kind: 'number', cell: (row) => money(row.debit), total: money(totals.debit) },
     { key: 'credit', header: t('register.col.credit', 'له'), kind: 'number', cell: (row) => money(row.credit), total: money(totals.credit) },
     { key: 'balance', header: t('register.col.balance', 'ما تبقى'), kind: 'number', cell: (row) => <Remaining amount={row.balance} /> },
@@ -127,16 +135,31 @@ export function RegisterTable({
     { key: 'payable', label: t('home.accounts.payable', 'علينا للناس'), cells: { balance: <Remaining amount={-totals.payable} /> } },
   ];
   return (
-    <DataTable
-      caption={t('register.caption', 'سجلّ العملاء: لكلّ جهة لنا وله وما تبقى')}
-      columns={columns}
-      rows={rows}
-      rowKey={(row) => row.partyId}
-      empty={searching ? t('register.empty.search', 'لا جهة بهذا الاسم أو الهاتف.') : t('register.empty', 'لا جهة لها حركة حتى اليوم.')}
-      totalLabel={t('register.total.label', 'المجموع ({parties})', { parties: partiesText(totals.parties) })}
-      footers={footers}
-      onRowClick={onOpen}
-    />
+    <>
+      {/* الخلاصة فوق الجدول: على الهاتف عمود «ما تبقى» وسطرا مجموعه خارج الإطار حتى يُسحب، وهذا السطر يُرى بلا سحب. وعلى الهاتف نصفاه سطران
+          (سطرٌ يلتفّ بعرض 360 أبقى «·» معلّقاً في آخره)، ومن عرض sm سطر واحد بينهما «·». */}
+      <p className="flex flex-col flex-wrap gap-x-2 gap-y-1 font-semibold sm:flex-row sm:items-center" data-action="register-summary">
+        <span className="whitespace-nowrap" data-action="summary-ours">
+          {t('register.summary.ours', 'لنا عند الناس {amount}', { amount: moneyText(totals.receivable) })}
+        </span>
+        <span aria-hidden="true" className="hidden sm:block">
+          ·
+        </span>
+        <span className="whitespace-nowrap" data-action="summary-theirs">
+          {t('register.summary.theirs', 'علينا للناس {amount}', { amount: moneyText(totals.payable) })}
+        </span>
+      </p>
+      <DataTable
+        caption={t('register.caption', 'سجلّ العملاء: لكلّ جهة لنا وله وما تبقى')}
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.partyId}
+        empty={searching ? t('register.empty.search', 'لا جهة بهذا الاسم أو الهاتف.') : t('register.empty', 'لا جهة لها حركة حتى اليوم.')}
+        totalLabel={t('register.total.label', 'المجموع ({parties})', { parties: partiesText(totals.parties) })}
+        footers={footers}
+        onRowClick={onOpen}
+      />
+    </>
   );
 }
 

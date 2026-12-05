@@ -465,6 +465,21 @@ export default async function (t) {
       const offline = S.afterFailure(unknown, sent, new E.NetworkError());
       return (unknown.ref === attempt.ref && unknown.frozen === sent && reused === 'recorded' && rejected.ref.clientRef !== attempt.ref.clientRef && rejected.frozen === null && offline === unknown) || { unknown, reused, rejected };
     });
+    // مراجعة 0042 (سند القبض): جوابٌ لا يُقرأ بعد أن ثبت (المحلّل يرمي) أو خطأ في الشفرة بعد الإرسال كان «كما هي» (محاولة غير مجمَّدة): تُغلق النافذة
+    // فتُنسى (rememberAttempt يحفظ المجمَّدة وحدها) وتُفتح بمرجع جديد، فقبض ثانٍ. ما ليس «لم يخرج أو رجع أكيداً» يُجمَّد كـ«ما نعرف».
+    check('بعد خطأ غير مصنّف (جواب لا يُقرأ، أو خطأ بعد الإرسال): مجمَّدة بالمرجع نفسه كـ«ما نعرف»؛ وما لم يخرج أو رجع أكيداً بلا شيء كما هي', () => {
+      const attempt = S.freshAttempt();
+      const unreadable = S.afterFailure(attempt, sent, new Error('statement_shape:kind'));
+      const thrown = S.afterFailure(attempt, sent, new TypeError("Cannot read properties of undefined (reading 'id')"));
+      const notSent = [new E.NetworkError(), new E.RetryableError('40P01'), new E.IdentityError('no_session'), new E.NotConnectedError(), new E.ZeroRowsError()].map((error) => S.afterFailure(attempt, sent, error));
+      return (
+        (unreadable.ref === attempt.ref && unreadable.frozen === sent && thrown.ref === attempt.ref && thrown.frozen === sent && notSent.every((next) => next === attempt)) || {
+          unreadable: unreadable.frozen === sent,
+          thrown: thrown.frozen === sent,
+          notSent: notSent.map((next) => next === attempt),
+        }
+      );
+    });
     // الإعادة بنفس المرجع والمعطيات حتى لو المستخدم عدّل النموذج: ثلاث محاولات متتالية بالمنطق نفسه اللي تمشي بيه النوافذ.
     const posts = [];
     const replies = [new E.UnknownOutcomeError('timeout'), new E.RejectedError('ref_reused', null)];
