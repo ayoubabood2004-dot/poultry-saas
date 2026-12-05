@@ -88,6 +88,10 @@ export interface CellChange {
   on: Day;
   field: WriteField;
   value: CellValue;
+  /** خانة جزءٍ من البيض (0042): البيض كلّه يُكتب كما هو لا جزءه (التراجع والإعادة، مراجعة 0042 F3). */
+  eggs?: number | null;
+  /** مسحٌ (Delete أو محرّر فارغ) لا صفرٌ مكتوب: خانة الطبقات يُشال معها ما لا يكمل طبقة. */
+  clear?: boolean;
 }
 
 /**
@@ -99,7 +103,15 @@ export type ChangeCheck = { kind: 'ok'; shown: string } | { kind: 'error'; error
  * مصير تغيير: saved في الخادم، أو device على هذا الجهاز ينتظر الرفع، أو same، أو error (لم يُكتب: سببه)، أو failed (لم يُحفظ: سببه؛ وrefused حين ردّه الخادم
  * وقيل بتنبيه).
  */
-export type ChangeResult = { kind: 'saved' } | { kind: 'device' } | { kind: 'same' } | { kind: 'error'; error: string } | { kind: 'failed'; message: string; refused?: boolean };
+export type ChangeResult = ({ kind: 'saved' } & Wrote) | ({ kind: 'device' } & Wrote) | { kind: 'same' } | { kind: 'error'; error: string } | { kind: 'failed'; message: string; refused?: boolean };
+/**
+ * ما كتبته خانة جزءٍ من البيض (مراجعة 0042 F3): البيض كلّه ليومها قبل الكتابة وبعدها (التراجع والإعادة يكتبانه كلّه)، وما تعرضه خانتها بعدها (الطبقات فوق 11
+ * صارت كراتين): عليه يُفحص «تغيّرت من جهاز آخر».
+ */
+interface Wrote {
+  eggs?: { before: number | null; after: number | null };
+  shown?: CellValue;
+}
 
 /** كتابة خانة من ورقتها السفلية بالجدول نفسه: القيمة (عدد، أو نصّ الملاحظة، أو null: امسح الغاز) ومصيرها. */
 export type SheetSubmit = (value: CellValue) => Promise<ChangeResult>;
@@ -172,12 +184,13 @@ interface Overlay {
   model: SheetGridProps['cell'] | null;
 }
 
-/** تغيير حُفظ: قبله وبعده (للتراجع والإعادة). */
+/** تغيير حُفظ: قبله وبعده كما تعرضهما خانته (للتراجع والإعادة)، وخانة البيض بالبيض كلّه ليومها (Wrote). */
 interface StepEntry {
   on: Day;
   field: WriteField;
   before: CellValue;
   after: CellValue;
+  eggs?: { before: number | null; after: number | null };
 }
 
 interface History {
@@ -539,7 +552,7 @@ export function SheetGrid(props: SheetGridProps) {
           const entry = next[key];
           if (!entry || entry.token !== tokens[index]) return;
           const result = results[index];
-          if (result?.kind === 'saved' || result?.kind === 'device') next[key] = { ...entry, sending: false, model };
+          if (result?.kind === 'saved' || result?.kind === 'device') next[key] = { ...entry, ...(result.shown !== undefined ? { value: result.shown } : {}), sending: false, model };
           else delete next[key];
         });
         return next;
@@ -558,7 +571,8 @@ export function SheetGrid(props: SheetGridProps) {
       const done: StepEntry[] = changes.flatMap((change, index) => {
         const result = results[index];
         if (result?.kind !== 'saved' && result?.kind !== 'device') return [];
-        return [{ on: change.on, field: change.field, before: before[index] ?? null, after: typeof change.value === 'string' ? change.value.trim() : change.value }];
+        const after = result.shown !== undefined ? result.shown : typeof change.value === 'string' ? change.value.trim() : change.value;
+        return [{ on: change.on, field: change.field, before: before[index] ?? null, after, ...(result.eggs ? { eggs: result.eggs } : {}) }];
       });
       if (done.length) {
         const current = historyRef.current;
@@ -647,7 +661,7 @@ export function SheetGrid(props: SheetGridProps) {
       finish();
       return true;
     }
-    const change: CellChange = { on: day.on, field, value: parsed.value };
+    const change: CellChange = { on: day.on, field, value: parsed.value, ...(current.text.trim() === '' ? { clear: true } : {}) };
     const [check] = propsRef.current.check([change]);
     if (check?.kind === 'error') {
       writeEdit({ ...current, error: check.error });
@@ -711,7 +725,7 @@ export function SheetGrid(props: SheetGridProps) {
         entries.push({ ...base, status: 'same', reason: null });
         continue;
       }
-      entries.push({ ...base, status: 'ok', reason: null, change: { on: day.on, field, value } });
+      entries.push({ ...base, status: 'ok', reason: null, change: { on: day.on, field, value, ...(raw === null || raw.trim() === '' ? { clear: true } : {}) } });
     }
     const pending = entries.filter((entry) => entry.change !== null);
     const checks = propsRef.current.check(pending.map((entry) => entry.change as CellChange));
@@ -759,7 +773,7 @@ export function SheetGrid(props: SheetGridProps) {
       say(t('sheet.grid.empty_cell', 'الخانة فارغة.'));
       return;
     }
-    const change: CellChange = { on: cell.on, field, value: clearValue(field) };
+    const change: CellChange = { on: cell.on, field, value: clearValue(field), clear: true };
     if (zeroClears(field)) {
       setClearing({ change, before: spokenAt(cell) });
       return;
@@ -880,7 +894,8 @@ export function SheetGrid(props: SheetGridProps) {
         moved += 1;
         continue;
       }
-      changes.push({ on: entry.on, field: entry.field, value: restoreValue(entry.field, target) });
+      // خانة البيض بالبيض كلّه قبلها أو بعدها (مراجعة 0042 F3): جزؤها وحده كان يُشيل ما لا يكمل طبقة ويُبقي الطبقات المحمولة كارتوناً.
+      changes.push({ on: entry.on, field: entry.field, value: restoreValue(entry.field, target), ...(entry.eggs ? { eggs: direction === 'undo' ? entry.eggs.before : entry.eggs.after } : {}) });
     }
     const first = changes[0];
     if (!first) {

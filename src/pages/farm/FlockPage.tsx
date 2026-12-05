@@ -16,7 +16,7 @@ import { toast } from '../../components/ui/Toast';
 import { WeightPad } from '../../components/ui/WeightPad';
 import { addDays, type Day } from '../../domain/dates';
 import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
-import { eggParts, eggsOf, signedPart } from '../../domain/eggs';
+import { eggParts, eggsOf, MAX_EGGS, signedPart } from '../../domain/eggs';
 import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
 import type { BaseUnit } from '../../domain/units';
@@ -128,7 +128,8 @@ const rowDay = (on: Day): string => fmtDay(on).slice(0, 5);
 export type SavedEdit =
   | { kind: 'gas'; on: Day; version: number; cylinders: number | null }
   | { kind: 'kerosene'; on: Day; version: number; liters: number | null }
-  | { kind: 'day'; on: Day; version: number; dead?: number; deadParts?: number[] | null; culled?: number; eggs?: number | null; note?: string | null }
+  /** broken: مكسور اليوم في صفّه بعد زيارة أو هلاكات اليوم (مراجعة 0042 C3)؛ ومجموع اليوم من الورقة لا يكتبه. */
+  | { kind: 'day'; on: Day; version: number; dead?: number; deadParts?: number[] | null; culled?: number; eggs?: number | null; broken?: number | null; note?: string | null }
   /** 0042 (البيّاض): تسويق اليوم بعد التصحيح أو الإضافة بنسخة صفّه، والرصيد السابق للوجبة بنسخته (يومه يوم التسكين). */
   | { kind: 'eggsOut'; on: Day; version: number; eggs: number | null }
   | { kind: 'opening'; on: Day; version: number; eggs: number | null };
@@ -200,7 +201,7 @@ export function savedEdits(runs: readonly RoundRun[], key: string, flockId: stri
         if (after === null) continue;
         try {
           const row = parseDayRow(entry.result.day);
-          edits.push({ kind: 'day', on: entry.day, version: after, dead: row.dead ?? 0, deadParts: row.deadParts, culled: row.culled ?? 0, eggs: row.eggsTotal, note: row.note });
+          edits.push({ kind: 'day', on: entry.day, version: after, dead: row.dead ?? 0, deadParts: row.deadParts, culled: row.culled ?? 0, eggs: row.eggsTotal, broken: row.eggsBroken, note: row.note });
         } catch { // swallow-ok: صفّ يوم بشكل غريب لا يُعرض؛ القراءة من جديد بعد الرفع تعرضه من الخادم
           continue;
         }
@@ -281,7 +282,10 @@ interface Shown {
   keroseneVersion: number | null;
   /** لليوم جولة محفوظة أو منتظرة: الهلاكات تُعرض ولو صفراً. */
   recorded: boolean;
-  /** 0042 (البيّاض): المكسور كما يُرى (قراءة اليوم وزيارات هذا الجهاز معها؛ لا يُكتب من الورقة). */
+  /**
+   * 0042 (البيّاض): المكسور كما يُرى (قراءة اليوم، ثمّ صفّه بعد زيارة حُفظت من هذا الجهاز بنسخة أحدث، ثمّ زياراته التي لم تُرفع؛ لا يُكتب من الورقة). كان
+   * من القراءة وحدها بعد الزيارة المحفوظة حتى تصل قراءة بعدها، فيزيد الرصيد بمكسورها ويُفحص الإنتاج على مكسور قديم (مراجعة 0042 C3).
+   */
   broken: number | null;
   /**
    * 0042: تسويق اليوم بالبيض كما يُرى (قراءته، ثمّ ما حُفظ من هذا الجهاز بنسخة أحدث، ثمّ عمليات الجهاز: التصحيح يحلّ محلّه والإضافة من الجولة تُضاف،
@@ -289,6 +293,9 @@ interface Shown {
    */
   eggsOut: number | null;
   eggsOutVersion: number | null;
+  /** إضافات الجولة المعدودة في الغاز والتسويق كما يُريان (gasSoFar وeggsOutSoFar): يحملها تصحيح الورقة (seen، مراجعة 0042 F2). */
+  gasSeen: string[];
+  eggsOutSeen: string[];
   /** في الخانة عملية لم تُرفع بعد. */
   pending: ReadonlySet<CellField>;
 }
@@ -301,6 +308,7 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
   let culled = day.culled;
   let deadParts = day.deadParts;
   let eggs = day.eggsTotal;
+  let broken = day.eggsBroken;
   let note = day.note;
   let gas = day.gas;
   let kerosene = day.kerosene;
@@ -338,6 +346,7 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
     if (edit.deadParts !== undefined) deadParts = edit.deadParts;
     if (edit.culled !== undefined) culled = edit.culled;
     if (edit.eggs !== undefined) eggs = edit.eggs;
+    if (edit.broken !== undefined) broken = edit.broken;
     if (edit.note !== undefined) note = edit.note;
     dayVersion = edit.version;
   }
@@ -376,7 +385,7 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
       if (op.payload.eggs_total !== null) for (const field of PROD_FIELDS) pending.add(field);
     }
   }
-  const total = soFar({ dead: deadOnly + culled, culled: 0, feedKg: null, eggsTotal: eggs, eggsBroken: day.eggsBroken, deadParts }, totals);
+  const total = soFar({ dead: deadOnly + culled, culled: 0, feedKg: null, eggsTotal: eggs, eggsBroken: broken, deadParts }, totals);
   return {
     dead: total.dead + total.culled,
     deadParts: total.deadParts,
@@ -392,6 +401,8 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
     broken: total.eggsBroken,
     eggsOut,
     eggsOutVersion,
+    gasSeen: gasNow.seen,
+    eggsOutSeen: outNow.seen,
     pending,
   };
 }
@@ -604,7 +615,7 @@ type CellWrite = { kind: 'input'; input: EnqueueInput } | { kind: 'same' } | { k
  * الحيّ الآن مع هلاكات اليوم نفسه، والقناني حتى 1,000، والبيض حتى 10,000,000، والملاحظة حتى 500 حرف)، والنسخة التي يُبنى عليها التعديل أكبر ما رآه هذا
  * الجهاز لصفّه (قراءة الورقة، أو ما حُفظ منه بعدها)؛ والمستبعد القديم يُصفَّر مع الهلاكات. value: عدد، أو نصّ الملاحظة، أو null (امسح الغاز).
  */
-function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Shown, value: number | string | null, opening: Opening | null = null): CellWrite {
+function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Shown, value: number | string | null, opening: Opening | null = null, how: EggHow = {}): CellWrite {
   const base = { flockId: sheet.flock.id, day: day.on };
   if (field === 'note') {
     const text = (typeof value === 'string' ? value : '').trim();
@@ -612,7 +623,7 @@ function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Sho
     if (text === (shown.note ?? '')) return { kind: 'same' };
     return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { note: text }, baseVersion: shown.dayVersion } };
   }
-  if (isEggField(field)) return eggWrite(sheet, day, field, shown, value, opening);
+  if (isEggField(field)) return eggWrite(sheet, day, field, shown, value, opening, how);
   if (field === 'gas' && value === null) {
     if (shown.gas === null) return { kind: 'same' };
     return { kind: 'input', input: { fn: 'set_flock_gas', ...base, payload: { cylinders: null }, baseVersion: shown.gasVersion } };
@@ -652,18 +663,24 @@ function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Sho
   return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { dead: n, culled: shown.culled > 0 ? 0 : null }, baseVersion: shown.dayVersion } };
 }
 
+/** كيف تُكتب خانة جزءٍ من البيض (CellChange): البيض كلّه كما هو (التراجع والإعادة)، أو مسحها (Delete أو محرّر فارغ). */
+type EggHow = Pick<CellChange, 'eggs' | 'clear'>;
+
 /**
- * خانة جزءٍ من البيض إلى عمليتها (عقد 0042): البيض كلّه من الجزء المكتوب والجزء الآخر كما يُرى (eggsOf: الطبقات فوق 11 تُحمل كارتوناً، والمجموع حتى
- * 10,000,000)، وما لا يكمل طبقة (يومٌ كُتب بيضه عدداً قبل 0042، «و14 بيضة» تحت الطبقات) يُشال حين يُكتب جزءٌ من ذلك اليوم: الخانتان بعدها هما البيض كلّه
- * كما يُرى. الإنتاج save_flock_day بنسخة صفّ اليوم (الصفر يُسجَّل، ولا يقلّ عن المكسور والمشعور المسجّلين ولا يزيد على الحيّ أوّل اليوم، كما يفحص
+ * خانة جزءٍ من البيض إلى عمليتها (عقد 0042): البيض كلّه من الجزء المكتوب والجزء الآخر وما لا يكمل طبقة كما تُرى (eggsOf: الطبقات فوق 11 تُحمل كارتوناً،
+ * والمجموع حتى 10,000,000). وما لا يكمل طبقة (يومٌ كُتب بيضه عدداً قبل 0042، «و14 بيضة» تحت الطبقات) يبقى كما هو، ومسحُ خانة الطبقات (how.clear) يشيله
+ * معها كما يقول تأكيده (مراجعة 0042 F3: كان يُشال بأيّ كتابة، فثلاثة كراتين على 1,000 بيضة تُرسل 1,350). والتراجع والإعادة يكتبان البيض كلّه (how.eggs)
+ * لا جزءه: الطبقات المحمولة كارتوناً تعود كما كانت. الإنتاج save_flock_day بنسخة صفّ اليوم (الصفر يُسجَّل، ولا يقلّ عن المكسور والمشعور المسجّلين ولا يزيد على الحيّ أوّل اليوم، كما يفحص
  * الخادم)، والتسويق set_flock_eggs_out بنسخة صفّه، والرصيد السابق (سطر «رصيد سابق») set_flock_eggs_opening بنسخته ويومه يوم التسكين؛ والصفر فيهما
  * مسحٌ (الخانة فارغة كيومٍ بلا تسويق).
  */
-function eggWrite(sheet: HallSheet, day: SheetDay, field: EggField, shown: Shown, value: CellValue, opening: Opening | null): CellWrite {
+function eggWrite(sheet: HallSheet, day: SheetDay, field: EggField, shown: Shown, value: CellValue, opening: Opening | null, how: EggHow): CellWrite {
   const n = typeof value === 'number' ? value : 0;
   const kind = eggKind(field);
   const parts = eggParts(eggsIn(field, shown, opening) ?? 0);
-  const eggs = cartonsPart(field) ? eggsOf(n, parts.trays) : eggsOf(parts.cartons, n);
+  const whole = cartonsPart(field) ? eggsOf(n, parts.trays) : eggsOf(parts.cartons, n);
+  const rest = how.clear && !cartonsPart(field) ? 0 : parts.rest;
+  const eggs = how.eggs !== undefined ? (how.eggs ?? 0) : whole === null || whole + rest > MAX_EGGS ? null : whole + rest;
   if (eggs === null) return { kind: 'error', error: t('sheet.eggs.max', 'البيض حتى 10,000,000 بيضة.') };
   const base = { flockId: sheet.flock.id, day: day.on };
   if (kind === 'prod') {
@@ -711,6 +728,7 @@ function CellSheet({
   const part = partIndex(field);
   // خانة جزءٍ من البيض (0042): البيض كلّه كما يُرى مكتوباً فوق اللوحة، واللوحة تكتب جزءها (الكراتين أو الطبقات).
   const eggs = isEggField(field) ? eggsIn(field, shown, opening) : null;
+  const rest = eggs === null ? 0 : eggParts(eggs).rest;
   const current =
     part !== null
       ? shown.recorded
@@ -847,9 +865,14 @@ function CellSheet({
             ) : null}
             {isEggField(field) ? (
               <p className="text-sm text-ink-muted" data-action="cell-eggs-hint">
+                {/* وما لا يكمل طبقة يُسمّى: يبقى كما هو (مراجعة 0042 F3). */}
                 {cartonsPart(field)
-                  ? t('sheet.eggs.hint_cartons', 'يُكتب هنا عدد الكراتين، والطبقات كما هي.')
-                  : t('sheet.eggs.hint_trays', 'يُكتب هنا عدد الطبقات، والكراتين كما هي (والطبقات فوق 11 تصير كراتين).')}
+                  ? rest > 0
+                    ? t('sheet.eggs.hint_cartons_rest', 'يُكتب هنا عدد الكراتين، والطبقات و{eggs} كما هي.', { eggs: eggCountText(rest) })
+                    : t('sheet.eggs.hint_cartons', 'يُكتب هنا عدد الكراتين، والطبقات كما هي.')
+                  : rest > 0
+                    ? t('sheet.eggs.hint_trays_rest', 'يُكتب هنا عدد الطبقات، والكراتين و{eggs} كما هي (والطبقات فوق 11 تصير كراتين).', { eggs: eggCountText(rest) })
+                    : t('sheet.eggs.hint_trays', 'يُكتب هنا عدد الطبقات، والكراتين كما هي (والطبقات فوق 11 تصير كراتين).')}
               </p>
             ) : null}
             <WeightPad value={value} onChange={setValue} unitLabel={unit} maxDecimals={0} onEnter={() => void save()} />
@@ -1926,7 +1949,7 @@ function useSheetCells(
         const day = rowOf(change.on);
         if (!day) return { kind: 'error', error: t('sheet.grid.no_day', 'هذا اليوم ليس في الورقة.') };
         const shown = after.get(day.on) ?? shownOf(day, ops, saved);
-        const outcome = cellWrite(sheet, day, change.field, shown, change.value, carryOf(day) === 'opening' ? opening : null);
+        const outcome = cellWrite(sheet, day, change.field, shown, change.value, carryOf(day) === 'opening' ? opening : null, change);
         if (outcome.kind === 'error') return outcome;
         if (outcome.kind === 'input') {
           // جزءا البيض في يوم واحد: الثاني يُفحص على البيض بعد الأوّل.
@@ -1967,6 +1990,8 @@ function useSheetCells(
     async (changes: readonly CellChange[]): Promise<ChangeResult[]> => {
       if (!stamp || !sheet) return changes.map(() => ({ kind: 'failed', message: t('sheet.held', 'محفوظ على هذا الجهاز: ادخل من جديد ليُرسل.') }));
       const results: ChangeResult[] = changes.map(() => ({ kind: 'same' }));
+      // البيض كلّه لكلّ خانة جزءٍ تُكتب (مراجعة 0042 F3): ليومها ونوعها قبل الدفعة وبعدها (للتراجع والإعادة)، ومنه ما تعرضه خانتها بعدها.
+      const eggGroups = new Map<number, { field: EggField; before: number | null; after: number | null }>();
       try {
         const db = await openOutbox();
         const step = enqueueLock.current.then(async () => {
@@ -1979,6 +2004,7 @@ function useSheetCells(
           const eggInputs = new Map<string, { input: EnqueueInput; at: number[] }>();
           const written = new Map<string, Shown>();
           let opening = balances ? openingOf(sheet, fresh, latest) : null;
+          const groups = new Map<string, { before: number | null; after: number | null; at: number[] }>();
           changes.forEach((change, index) => {
             const day = rowOf(change.on);
             if (!day) {
@@ -1988,12 +2014,25 @@ function useSheetCells(
             // أقسام يومٍ كُتب فيه قسمٌ قبل هذا في الدفعة نفسها (0038): يُبنى عليها، فلا يمحو القسم الثاني الأوّل في العملية المدموجة.
             const shown = written.get(day.on) ?? shownOf(day, fresh, latest);
             if (sameShown(change, shown)) return;
-            const outcome = cellWrite(sheet, day, change.field, shown, change.value, carryOf(day) === 'opening' ? opening : null);
+            const before = carryOf(day) === 'opening' ? opening : null;
+            const outcome = cellWrite(sheet, day, change.field, shown, change.value, before, change);
             if (outcome.kind !== 'input') {
               results[index] = outcome;
               return;
             }
-            const input = outcome.input;
+            let input = outcome.input;
+            // تصحيح الغاز والتسويق يحمل إضافات الجولة التي رآها في خانته: من لقطة الشاشة لا من الطابور الآن (مراجعة 0042 F2).
+            if (input.fn === 'set_flock_gas' || input.fn === 'set_flock_eggs_out') {
+              const view = shownOf(day, ops, saved);
+              input = { ...input, seen: input.fn === 'set_flock_gas' ? view.gasSeen : view.eggsOutSeen };
+            }
+            if (isEggField(change.field)) {
+              const key = `${eggKind(change.field)}|${day.on}`;
+              const group = groups.get(key) ?? { before: eggsIn(change.field, shown, before), after: null, at: [] };
+              group.after = input.fn === 'save_flock_day' ? (input.payload.eggs_total ?? null) : input.fn === 'set_flock_eggs_out' ? input.payload.eggs_out : input.fn === 'set_flock_eggs_opening' ? input.payload.eggs_opening : null;
+              group.at.push(index);
+              groups.set(key, group);
+            }
             if (partIndex(change.field) !== null && input.fn === 'save_flock_day') {
               written.set(day.on, { ...shown, dead: input.payload.dead ?? shown.dead, deadParts: input.payload.dead_parts ?? shown.deadParts, recorded: true });
             }
@@ -2012,6 +2051,12 @@ function useSheetCells(
               eggInputs.set(key, { input, at: [...(same?.at ?? []), index] });
             } else gasInputs.push({ input, at: [index] });
           });
+          for (const group of groups.values()) {
+            for (const index of group.at) {
+              const field = changes[index]?.field;
+              if (field && isEggField(field)) eggGroups.set(index, { field, before: group.before, after: group.after });
+            }
+          }
           const queued: { op: OutboxOp | null; at: number[] }[] = [];
           for (const entry of [...dayInputs.values(), ...gasInputs, ...eggInputs.values()]) queued.push({ op: await saveRound(db, stamp, entry.input), at: entry.at });
           return queued;
@@ -2030,7 +2075,17 @@ function useSheetCells(
           const result = op ? (uploaded.find((entry) => entry.opId === op.id)?.result ?? null) : null;
           // بلا عملية: مسحٌ لقيمة لم تُرسل قطّ حذف عمليتها (الطابور)، فلا شيء يُرسل والخانة كالخادم.
           const mapped: ChangeResult = op === null ? { kind: 'saved' } : result === null ? { kind: 'device' } : result.kind === 'saved' ? { kind: 'saved' } : { kind: 'failed', message: refusalText(result), refused: true };
-          for (const index of at) results[index] = mapped;
+          for (const index of at) {
+            const group = eggGroups.get(index);
+            if (!group || (mapped.kind !== 'saved' && mapped.kind !== 'device')) {
+              results[index] = mapped;
+              continue;
+            }
+            // خانة البيض بعد الكتابة كما تعرضها (الطبقات فوق 11 صارت كراتين) والبيض كلّه قبلها وبعدها: التراجع يعيده كلّه.
+            const parts = group.after === null ? null : eggParts(group.after);
+            const shown = parts === null ? null : signedPart(parts, cartonsPart(group.field) ? parts.cartons : parts.trays);
+            results[index] = { ...mapped, eggs: { before: group.before, after: group.after }, shown };
+          }
           // ما رُدّ يُقال بتنبيه كورقة الخانة (أوّله وحده: لصق كثير لا يغرق الشاشة بالتنبيهات، والباقي في خاناته).
           if (result !== null && result.kind !== 'saved' && !told) {
             told = true;
@@ -2045,7 +2100,7 @@ function useSheetCells(
         onWritten();
       }
     },
-    [stamp, sheet, balances, rowOf, flockId, online, onWritten],
+    [stamp, sheet, balances, rowOf, flockId, online, onWritten, ops, saved],
   );
 
   return { cell, check, commit, label: gridLabel };
