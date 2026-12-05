@@ -2,10 +2,12 @@
 // 0035) وsave_flock_visit (0032: زيارة بمعرّف من الجهاز ونسختها، تُجمع ولا تتعارض) وset_flock_gas (0035: قناني غاز اليوم بنسخة صفّها، «فوج + يوم»)،
 // ومنذ 0036 (الجولة، كلمة المالك 2026-11-24): set_flock_dead (هلاكات اليوم مرّة واحدة: لا نسخة، والخادم يقول «سُجّلت قبل» بـdead_recorded) وadd_flock_gas
 // (قناني أُرسلت الآن تُضاف إلى مجموع اليوم: لا نسخة، وكلّ إضافة بمرجعها)، ومنذ 0037 (رسالة الزبون 2026-11-26): set_flock_kerosene (كاز اليوم باللتر بنسخة
-// صفّه، «فوج + يوم»، كالغاز من ورقة القاعة وحدها).
+// صفّه، «فوج + يوم»، كالغاز من ورقة القاعة وحدها)، ومنذ 0042 (رسالة المالك 2026-12-05): set_flock_eggs_out (تسويق اليوم بالبيض بنسخة صفّه، من الورقة)
+// وadd_flock_eggs_out (بيض سُوّق الآن يُضاف إلى تسويق اليوم، من الجولة: لا نسخة) وset_flock_eggs_opening (رصيد البيض السابق للوجبة بنسخته الخاصّة، و«اليوم»
+// يوم التسكين: هناك يركنه الخادم).
 // ماكو post_* ولا تسديد، لأن السحب من الدفعات والديون يحتاج الرصيد الحقيقي لحظة الترحيل (وعلف الجولة والورقة يُرسل بنت وحده).
 
-export const QUEUEABLE_FUNCTIONS = ['save_flock_day', 'save_flock_visit', 'set_flock_gas', 'set_flock_dead', 'add_flock_gas', 'set_flock_kerosene'] as const;
+export const QUEUEABLE_FUNCTIONS = ['save_flock_day', 'save_flock_visit', 'set_flock_gas', 'set_flock_dead', 'add_flock_gas', 'set_flock_kerosene', 'set_flock_eggs_out', 'add_flock_eggs_out', 'set_flock_eggs_opening'] as const;
 export type QueueableFunction = (typeof QUEUEABLE_FUNCTIONS)[number];
 
 /** ختم الهويّة: المستخدم والمنشأة اللي أكّدها الخادم لحظة الحفظ. العملية ما ترتفع إلا بهويّتها. */
@@ -80,6 +82,24 @@ export type FlockKerosenePayload = Absent<FlockDayPayload> & {
   liters: number | null;
 };
 
+/**
+ * تسويق اليوم بالبيض (0042، جواب المالك 2026-12-05: «كمية في الورقة الآن»): كما كُتب في الورقة (كارتوناً وطبقة على الشاشة، بيضاً هنا)، وnull يمسحه. أسماء
+ * الخانات أسماء مركون الخادم نفسه ({"eggs_out": n})، فلا تلتقي بخانات مجموع اليوم ولا بإضافة الغاز (add).
+ */
+export type FlockEggsOutPayload = Absent<FlockDayPayload> & {
+  eggs_out: number | null;
+};
+
+/** بيض سُوّق الآن من الجولة (0042، add_flock_eggs_out): يُضاف إلى تسويق اليوم، من 1 إلى 10,000,000. */
+export type FlockEggsOutAddPayload = Absent<FlockDayPayload> & {
+  eggs_out_add: number;
+};
+
+/** رصيد البيض السابق للوجبة (0042، set_flock_eggs_opening): كما كُتب بالبيض، وnull يمسحه. */
+export type FlockEggsOpeningPayload = Absent<FlockDayPayload> & {
+  eggs_opening: number | null;
+};
+
 export type OpState =
   /** تنتظر الرفع، وتندمج ويّاها التعديلات اللاحقة (لنفس اليوم في save_flock_day، ولنفس الزيارة في save_flock_visit). */
   | 'pending'
@@ -99,7 +119,8 @@ interface OpBase extends Stamp {
   day: string;
   /**
    * save_flock_day: نسخة صفّ اليوم اللي شافها المستخدم (null = «أتوقّع ماكو صفّ»). save_flock_visit: نسخة الزيارة (null = زيارة جديدة).
-   * set_flock_gas: نسخة صفّ غاز اليوم (null = لا صفّ بعد)، وset_flock_kerosene نسخة صفّ كازه. set_flock_dead وadd_flock_gas: null دائماً (لا نسخة تُشرط).
+   * set_flock_gas: نسخة صفّ غاز اليوم (null = لا صفّ بعد)، وset_flock_kerosene نسخة صفّ كازه، وset_flock_eggs_out نسخة صفّ تسويقه (0042). set_flock_dead
+   * وadd_flock_gas وadd_flock_eggs_out: null دائماً (لا نسخة تُشرط). set_flock_eggs_opening: نسخة الرصيد السابق على الوجبة (0 = لم يُكتب قطّ).
    */
   baseVersion: number | null;
   state: OpState;
@@ -142,7 +163,22 @@ export interface KeroseneOp extends OpBase {
   payload: FlockKerosenePayload;
 }
 
-export type OutboxOp = DayOp | VisitOp | GasOp | DeadOp | GasAddOp | KeroseneOp;
+export interface EggsOutOp extends OpBase {
+  fn: 'set_flock_eggs_out';
+  payload: FlockEggsOutPayload;
+}
+
+export interface EggsOutAddOp extends OpBase {
+  fn: 'add_flock_eggs_out';
+  payload: FlockEggsOutAddPayload;
+}
+
+export interface EggsOpeningOp extends OpBase {
+  fn: 'set_flock_eggs_opening';
+  payload: FlockEggsOpeningPayload;
+}
+
+export type OutboxOp = DayOp | VisitOp | GasOp | DeadOp | GasAddOp | KeroseneOp | EggsOutOp | EggsOutAddOp | EggsOpeningOp;
 
 /** رفّ المراجعة: المرفوض من الخادم بالنسختين جنب بعض، وما ينحذف تلقائياً أبداً. */
 export interface ReviewEntry extends Stamp {
@@ -160,9 +196,10 @@ export type SendResult =
    * والزيارة ترجع معها الزيارة كما حُفظت (visit_json خاماً بعد فحص محلّله) وصفّ اليوم بعدها (flock_day_json، أو null حين لا تبقى زيارة حيّة)؛
    * وset_flock_dead صفّ اليوم بعدها (day)، وadd_flock_gas غاز اليوم بعد الإضافة (gas: {on, cylinders, version})، وset_flock_kerosene كاز اليوم بعدها
    * (kerosene: {on, liters, version}) ونسختها نسخة صفّه. وnull وحدها لمسح غازٍ أو كازٍ لا صفّ له في الخادم (حُفظ بلا كتابة: لا صفّ ولا نسخة؛ مراجعة
-   * 2026-11-27): لا نسخة تنتقل إلى ما بعدها ولا يُعرض شيء.
+   * 2026-11-27): لا نسخة تنتقل إلى ما بعدها ولا يُعرض شيء. وset_flock_eggs_out وadd_flock_eggs_out تسويق اليوم بعدهما (eggsOut: {on, eggs, version}، 0042)
+   * ونسختهما نسخة صفّه؛ وset_flock_eggs_opening الرصيد السابق بعدها (eggsOpening: {eggs, version}) ونسختها نسخته.
    */
-  | { kind: 'saved'; version: number | null; visit?: unknown; day?: unknown; gas?: unknown; kerosene?: unknown }
+  | { kind: 'saved'; version: number | null; visit?: unknown; day?: unknown; gas?: unknown; kerosene?: unknown; eggsOut?: unknown; eggsOpening?: unknown }
   /**
    * set_flock_dead (0036) ليوم سُجّلت هلاكاته قبلها برقم آخر: لم يُكتب شيء ولا يُضاف إلى ما سُجّل، والجهاز يبقيها في رفّ المراجعة بالرقمين (server =
    * صفّ اليوم كما هو، flock_day_json).
@@ -184,6 +221,10 @@ export type SendResult =
   | { kind: 'stale_gas'; server: unknown }
   /** كاز اليوم تغيّر بعد ما شافه المستخدم (0037): رفّ المراجعة بـ«قيمتك والمحفوظة» (server = {on, liters, version}). */
   | { kind: 'stale_kerosene'; server: unknown }
+  /** تسويق اليوم تغيّر بعد ما شافه المستخدم (0042): رفّ المراجعة بـ«قيمتك والمحفوظة» (server = {on, eggs, version}). */
+  | { kind: 'stale_eggs_out'; server: unknown }
+  /** الرصيد السابق تغيّر بعد ما شافه المستخدم (0042): رفّ المراجعة بالقيمتين (server = {eggs, version}). */
+  | { kind: 'stale_eggs_opening'; server: unknown }
   | { kind: 'rejected'; code: string; hint: string | null }
   /** 401، أو 42501 على الدالّة، أو PGRST301. */
   | { kind: 'identity_rejected' }

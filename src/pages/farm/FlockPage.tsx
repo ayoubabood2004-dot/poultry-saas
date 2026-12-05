@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { DataTable, Num, type Column } from '../../components/ui/DataTable';
+import { groupedHead } from '../../components/ui/groupedHead';
 import { Dialog } from '../../components/ui/Dialog';
 import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
@@ -13,8 +14,9 @@ import { Segmented } from '../../components/ui/Segmented';
 import '../../components/ui/OfficialReport';
 import { toast } from '../../components/ui/Toast';
 import { WeightPad } from '../../components/ui/WeightPad';
-import type { Day } from '../../domain/dates';
+import { addDays, type Day } from '../../domain/dates';
 import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
+import { eggParts, eggsOf, signedPart } from '../../domain/eggs';
 import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
 import type { BaseUnit } from '../../domain/units';
@@ -34,6 +36,8 @@ import {
   visitDayVersion,
   type EnqueueInput,
   type FlockDayPayload,
+  type FlockEggsOpeningPayload,
+  type FlockEggsOutPayload,
   type FlockGasPayload,
   type FlockKerosenePayload,
   type OutboxOp,
@@ -41,9 +45,24 @@ import {
   type SendResult,
 } from '../../lib/outbox';
 import type { FlockSummary, HallView, SiteView } from '../../lib/repo/flocks';
-import { parseDayRow, parseGas, parseKerosene, recordFlockWeight } from '../../lib/repo/flocks';
+import { parseDayRow, parseEggsOpening, parseEggsOut, parseGas, parseKerosene, recordFlockWeight } from '../../lib/repo/flocks';
 import { listenOtherWindows } from '../../lib/roundWindows';
-import { decideFlockReject, loadHallSheet, sendFlockFeed, toBaseQty, voidSheetFeed, type FeedSend, type HallSheet, type RejectDecision, type SheetDay, type SheetFeedItem, type SheetFeedLine, type SheetReject, type SheetUnit } from '../../lib/repo/hallSheet';
+import {
+  decideFlockReject,
+  loadHallSheet,
+  sendFlockFeed,
+  toBaseQty,
+  voidSheetFeed,
+  type FeedSend,
+  type HallSheet,
+  type RejectDecision,
+  type SheetDay,
+  type SheetFeedItem,
+  type SheetFeedLine,
+  type SheetMonth,
+  type SheetReject,
+  type SheetUnit,
+} from '../../lib/repo/hallSheet';
 import { refreshRoundQueue, roundQueueStore, stampKey, uploadRounds, type RoundRun } from '../../lib/roundUploads';
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
@@ -54,8 +73,9 @@ import { CARD_CLASS, givePath, LINK_CLASS } from './feed';
 import { FlockEditDialog } from './FlockEditDialog';
 import { HallDialog, OpenFlockDialog } from './hallDialogs';
 import { BARREL_LITERS } from './gridLogic';
-import { SheetGrid, type CellChange, type CellValue, type ChangeCheck, type ChangeResult, type DeadPartField, type GridCell, type GridField, type SheetGridView, type SheetSubmit, type WriteField } from './SheetGrid';
-import { gasSoFar, loadTransport, parkText, soFar } from './roundText';
+import { eggCountText, EggPart, eggsPhrase } from './eggsText';
+import { isEggField, SheetGrid, type CellChange, type CellValue, type ChangeCheck, type ChangeResult, type DeadPartField, type EggField, type GridCell, type GridField, type SheetGridView, type SheetSubmit, type WriteField } from './SheetGrid';
+import { eggsOutSoFar, gasSoFar, loadTransport, parkText, soFar } from './roundText';
 import { farmPath, farmTitle, hallLabel, hallPath, loadOverviewKept, useStamp } from './shared';
 
 // صفحة القاعة = ورقة القاعة (طلب المالك 2026-11-21 بصورة ورقته «هلاكات قاعة (7)»، «وجبة 2026-11-13»؛ عقد 0034/0035 الجزء C/S2،
@@ -108,7 +128,10 @@ const rowDay = (on: Day): string => fmtDay(on).slice(0, 5);
 export type SavedEdit =
   | { kind: 'gas'; on: Day; version: number; cylinders: number | null }
   | { kind: 'kerosene'; on: Day; version: number; liters: number | null }
-  | { kind: 'day'; on: Day; version: number; dead?: number; deadParts?: number[] | null; culled?: number; eggs?: number | null; note?: string | null };
+  | { kind: 'day'; on: Day; version: number; dead?: number; deadParts?: number[] | null; culled?: number; eggs?: number | null; note?: string | null }
+  /** 0042 (البيّاض): تسويق اليوم بعد التصحيح أو الإضافة بنسخة صفّه، والرصيد السابق للوجبة بنسخته (يومه يوم التسكين). */
+  | { kind: 'eggsOut'; on: Day; version: number; eggs: number | null }
+  | { kind: 'opening'; on: Day; version: number; eggs: number | null };
 
 const given = <T,>(value: T | null | undefined): value is T => value !== null && value !== undefined;
 
@@ -140,6 +163,25 @@ export function savedEdits(runs: readonly RoundRun[], key: string, flockId: stri
         } catch { // swallow-ok: جواب بشكل غريب لا يُعرض؛ القراءة من جديد بعد الرفع تعرضه من الخادم
           continue;
         }
+      } else if (entry.fn === 'set_flock_eggs_out' || entry.fn === 'add_flock_eggs_out') {
+        // تسويق اليوم (0042) بعد التصحيح أو الإضافة كما أرجعه الخادم (فحصه المحلّل قبل أن تُعدّ محفوظة)، وإلّا التصحيح كما أُرسل؛ والإضافة بلا جوابها لا
+        // يُعرف مجموعها فلا تُعرض (القراءة بعد الرفع تعرضه).
+        let eggs: number | null | undefined = entry.fn === 'set_flock_eggs_out' ? (entry.payload as FlockEggsOutPayload).eggs_out : undefined;
+        try {
+          if (entry.result.eggsOut !== undefined) eggs = parseEggsOut(entry.result.eggsOut).eggs;
+        } catch { // swallow-ok: جواب بشكل غريب: التصحيح كما أُرسل، والإضافة تنتظر القراءة بعد الرفع
+          if (entry.fn === 'add_flock_eggs_out') continue;
+        }
+        if (eggs !== undefined) edits.push({ kind: 'eggsOut', on: entry.day, version, eggs });
+      } else if (entry.fn === 'set_flock_eggs_opening') {
+        // الرصيد السابق (0042) كما أرجعه الخادم، وإلّا كما أُرسل.
+        let eggs = (entry.payload as FlockEggsOpeningPayload).eggs_opening;
+        try {
+          if (entry.result.eggsOpening !== undefined) eggs = parseEggsOpening(entry.result.eggsOpening).eggs;
+        } catch { // swallow-ok: جواب بشكل غريب: يُعرض ما أُرسل، والقراءة بعد الرفع تعرض الخادم
+          /* كما أُرسل */
+        }
+        edits.push({ kind: 'opening', on: entry.day, version, eggs });
       } else if (entry.fn === 'save_flock_day') {
         const payload = entry.payload as FlockDayPayload;
         edits.push({
@@ -239,9 +281,20 @@ interface Shown {
   keroseneVersion: number | null;
   /** لليوم جولة محفوظة أو منتظرة: الهلاكات تُعرض ولو صفراً. */
   recorded: boolean;
+  /** 0042 (البيّاض): المكسور كما يُرى (قراءة اليوم وزيارات هذا الجهاز معها؛ لا يُكتب من الورقة). */
+  broken: number | null;
+  /**
+   * 0042: تسويق اليوم بالبيض كما يُرى (قراءته، ثمّ ما حُفظ من هذا الجهاز بنسخة أحدث، ثمّ عمليات الجهاز: التصحيح يحلّ محلّه والإضافة من الجولة تُضاف،
+   * eggsOutSoFar)، ونسخة صفّه: عليها يُبنى تصحيح الورقة التالي.
+   */
+  eggsOut: number | null;
+  eggsOutVersion: number | null;
   /** في الخانة عملية لم تُرفع بعد. */
   pending: ReadonlySet<CellField>;
 }
+
+const PROD_FIELDS: readonly CellField[] = ['prodCartons', 'prodTrays'];
+const OUT_FIELDS: readonly CellField[] = ['outCartons', 'outTrays'];
 
 function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedEdit[]): Shown {
   let deadOnly = day.dead - day.culled;
@@ -254,7 +307,18 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
   let dayVersion = day.dayVersion;
   let gasVersion = day.gasVersion;
   let keroseneVersion = day.keroseneVersion;
+  let eggsOut = day.eggsOut;
+  let eggsOutVersion = day.eggsOutVersion;
   for (const edit of saved.filter((entry) => entry.on === day.on).sort((a, b) => a.version - b.version)) {
+    // الرصيد السابق للوجبة (يومه يوم التسكين) ليس من صفّ اليوم: openingOf.
+    if (edit.kind === 'opening') continue;
+    if (edit.kind === 'eggsOut') {
+      if (edit.version > (eggsOutVersion ?? 0)) {
+        eggsOut = edit.eggs;
+        eggsOutVersion = edit.version;
+      }
+      continue;
+    }
     if (edit.kind === 'gas') {
       if (edit.version > (gasVersion ?? 0)) {
         gas = edit.cylinders;
@@ -283,9 +347,13 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
   const gasNow = gasSoFar(gas, own);
   gas = gasNow.cylinders;
   if (gasNow.pending) pending.add('gas');
+  // والتسويق كذلك (0042): تصحيح الورقة يحلّ محلّه، وما سُوّق من الجولة يُضاف إليه.
+  const outNow = eggsOutSoFar(eggsOut, own);
+  eggsOut = outNow.eggs;
+  if (outNow.pending) for (const field of OUT_FIELDS) pending.add(field);
   const totals = own.filter((op) => op.fn !== 'set_flock_gas' && op.fn !== 'add_flock_gas' && op.fn !== 'set_flock_kerosene');
   for (const op of own) {
-    if (op.fn === 'set_flock_gas' || op.fn === 'add_flock_gas') {
+    if (op.fn === 'set_flock_gas' || op.fn === 'add_flock_gas' || op.fn === 'set_flock_eggs_out' || op.fn === 'add_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') {
       continue;
     } else if (op.fn === 'set_flock_kerosene') {
       // كاز اليوم (0037): التصحيح يحلّ محلّ المحفوظ، كتصحيح الغاز.
@@ -298,14 +366,14 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
       if (given(op.payload.dead)) pending.add('dead');
       if (given(op.payload.dead_parts)) deadParts = op.payload.dead_parts;
       if (given(op.payload.culled)) culled = op.payload.culled;
-      if (given(op.payload.eggs_total)) pending.add('eggs');
+      if (given(op.payload.eggs_total)) for (const field of PROD_FIELDS) pending.add(field);
       if (given(op.payload.note)) {
         note = op.payload.note === '' ? null : op.payload.note;
         pending.add('note');
       }
     } else {
       pending.add('dead');
-      if (op.payload.eggs_total !== null) pending.add('eggs');
+      if (op.payload.eggs_total !== null) for (const field of PROD_FIELDS) pending.add(field);
     }
   }
   const total = soFar({ dead: deadOnly + culled, culled: 0, feedKg: null, eggsTotal: eggs, eggsBroken: day.eggsBroken, deadParts }, totals);
@@ -321,8 +389,130 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
     gasVersion,
     keroseneVersion,
     recorded: dayVersion !== null || pending.has('dead'),
+    broken: total.eggsBroken,
+    eggsOut,
+    eggsOutVersion,
     pending,
   };
+}
+
+/** الرصيد السابق للوجبة كما يُرى (0042): قراءة الورقة، ثمّ ما حُفظ من هذا الجهاز بنسخة أحدث، ثمّ أحدث عملية على الجهاز لم تُرفع. */
+interface Opening {
+  eggs: number | null;
+  /** نسخته على الوجبة (0: لم يُكتب قطّ)، أو null: خادم قبل 0042. */
+  version: number | null;
+  pending: boolean;
+}
+
+function openingOf(sheet: HallSheet, ops: readonly OutboxOp[], saved: readonly SavedEdit[]): Opening {
+  let eggs = sheet.summary.eggsOpening;
+  let version = sheet.summary.eggsOpeningVersion;
+  for (const edit of saved) {
+    if (edit.kind === 'opening' && edit.version > (version ?? 0)) {
+      eggs = edit.eggs;
+      version = edit.version;
+    }
+  }
+  const own = ops.filter((op) => op.fn === 'set_flock_eggs_opening').sort((a, b) => a.createdAt - b.createdAt);
+  const last = own[own.length - 1];
+  if (last?.fn === 'set_flock_eggs_opening') eggs = last.payload.eggs_opening;
+  return { eggs, version, pending: own.length > 0 };
+}
+
+/**
+ * رصيد البيض آخر كلّ يوم كما يُرى (0042): رصيد الخادم لذلك اليوم وفوقه فرق ما على هذا الجهاز ولم تصله القراءة، متراكماً من أوّل الوجبة (الرصيد السابق،
+ * ثمّ لكلّ يوم الإنتاج − المكسور − التسويق كما تُرى ناقص قراءتها)، وأوّل يوم سالب لجملة الورقة. للبيّاض من خادم 0042 وحده (eggsReady)، وإلّا null.
+ */
+interface Balances {
+  opening: Opening;
+  days: ReadonlyMap<Day, number>;
+  firstNegative: Day | null;
+}
+
+function balancesOf(sheet: HallSheet, ops: readonly OutboxOp[], saved: readonly SavedEdit[]): Balances {
+  const opening = openingOf(sheet, ops, saved);
+  const days = new Map<Day, number>();
+  let delta = (opening.eggs ?? 0) - (sheet.summary.eggsOpening ?? 0);
+  let firstNegative: Day | null = null;
+  for (const day of [...sheet.days].sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0))) {
+    if (day.eggsBalance === null) continue;
+    const shown = shownOf(day, ops, saved);
+    delta += (shown.eggs ?? 0) - (day.eggsTotal ?? 0) - ((shown.broken ?? 0) - (day.eggsBroken ?? 0)) - ((shown.eggsOut ?? 0) - (day.eggsOut ?? 0));
+    const eggs = day.eggsBalance + delta;
+    days.set(day.on, eggs);
+    if (eggs < 0 && firstNegative === null) firstNegative = day.on;
+  }
+  return { opening, days, firstNegative };
+}
+
+/** سطر «رصيد سابق» أوّل ورقة الشهر (0042): الرصيد السابق للوجبة يُكتب في شهرها الأوّل (opening)، وفي غيره رصيد آخر الشهر الذي قبله للقراءة (month). */
+type Carry = 'opening' | 'month';
+type CarryRow = SheetDay & { carry: Carry };
+const carryOf = (day: SheetDay): Carry | null => (day as Partial<CarryRow>).carry ?? null;
+
+/** الخادم يعرف التسويق والرصيد السابق والأشهر (0042) لهذه الوجبة البيّاض؛ وإلّا فالأيّام كلّها بلا أشهر، والتسويق والرصيد للقراءة. */
+const eggsReady = (sheet: HallSheet): boolean => sheet.flock.kind === 'layer' && sheet.months !== null && sheet.summary.eggsOpeningVersion !== null;
+
+/**
+ * أشهر الورقة (0042، months) التي بدأت حتى يوم الخادم، والأحدث أوّلاً (الشهر الحاليّ أوّلها؛ وكلّها إن لم يبدأ شيء)؛ أو null: خادم قبل 0042 أو بلا
+ * أيّام. لأوراق الأشهر ولتقرير الشهر.
+ */
+export function startedMonths(sheet: HallSheet): SheetMonth[] | null {
+  if (!sheet.months) return null;
+  const started = sheet.months.filter((month) => month.from <= sheet.today);
+  const months = started.length > 0 ? started : sheet.months;
+  return months.length === 0 ? null : [...months].sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0));
+}
+
+/** أوراق الأشهر (0042، كأوراق الإكسل «شهر 2026-12») لورقة البيّاض وحدها؛ واللحم أو خادم قبل 0042 null: الأيّام كلّها كما كانت. */
+export const sheetMonths = (sheet: HallSheet): SheetMonth[] | null => (eggsReady(sheet) ? startedMonths(sheet) : null);
+
+/** الشهر المختار، وإلّا شهر يوم الخادم، وإلّا أحدث شهر. */
+export function pickMonth(months: readonly SheetMonth[], picked: string | null, today: Day): SheetMonth | null {
+  return months.find((month) => month.month === picked) ?? months.find((month) => month.from <= today && today <= month.to) ?? months[0] ?? null;
+}
+
+/**
+ * صفوف الورقة المعروضة: أيّام الشهر المختار وقبلها سطر «رصيد سابق» (يومه اليوم الذي قبل أوّلها، والعدد الحيّ أوّل الشهر، والرصيد السابق للوجبة أو رصيد
+ * أوّل الشهر)؛ وبلا شهر (اللحم، أو خادم قبل 0042) الأيّام كلّها كما كانت.
+ */
+export function sheetRows(sheet: HallSheet, month: SheetMonth | null): SheetDay[] {
+  if (!month) return sheet.days;
+  const days = sheet.days.filter((day) => day.on >= month.from && day.on <= month.to);
+  const first = days[0];
+  if (!first) return days;
+  const opening = first.on <= sheet.flock.placedOn;
+  const live = opening ? (first.liveStart ?? sheet.flock.placedCount) : month.liveStart;
+  const carry: CarryRow = {
+    on: addDays(first.on, -1),
+    age: first.age - 1,
+    dayNo: 0,
+    dead: 0,
+    culled: 0,
+    dayVersion: null,
+    note: null,
+    gas: null,
+    gasVersion: null,
+    kerosene: null,
+    deadParts: null,
+    keroseneVersion: null,
+    feedKg: null,
+    carryInKg: null,
+    feedBackKg: null,
+    feed: [],
+    eggsTotal: null,
+    eggsCracked: null,
+    eggsBroken: null,
+    soldBirds: 0,
+    soldNetKg: null,
+    liveEnd: live,
+    liveStart: live,
+    eggsOut: null,
+    eggsOutVersion: null,
+    eggsBalance: opening ? sheet.summary.eggsOpening : month.eggsBalanceStart,
+    carry: opening ? 'opening' : 'month',
+  };
+  return [carry, ...days];
 }
 
 /** نتيجة رفع خانة بجملة (أو «على الجهاز» حين لم تُرفع). */
@@ -341,8 +531,12 @@ function resultToast(result: SendResult | null, online: boolean) {
     case 'stale_day':
     case 'stale_gas':
     case 'stale_kerosene':
+    case 'stale_eggs_out':
     case 'stale_visit':
       toast({ tone: 'warning', title: t('sheet.stale', 'تغيّر هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.'), detail: t('sheet.on_shelf', 'بقي على هذا الجهاز في «جولات تحتاج مراجعة».') });
+      return;
+    case 'stale_eggs_opening':
+      toast({ tone: 'warning', title: t('sheet.stale_opening', 'تغيّر رصيد البيض السابق من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.'), detail: t('sheet.on_shelf', 'بقي على هذا الجهاز في «جولات تحتاج مراجعة».') });
       return;
     case 'rejected':
       toast({ tone: 'danger', title: t('sheet.rejected', 'لم يُحفظ.'), detail: result.hint ?? describeError(new Error(result.code)).detail });
@@ -376,12 +570,31 @@ function fieldLabel(field: CellField): string {
       return t('sheet.col.gas', 'الغاز');
     case 'kerosene':
       return t('sheet.col.kerosene', 'الكاز (لتر)');
-    case 'eggs':
-      return t('sheet.col.eggs', 'البيض');
+    case 'prodCartons':
+      return t('sheet.col.prod_cartons', 'الإنتاج (كارتون)');
+    case 'prodTrays':
+      return t('sheet.col.prod_trays', 'الإنتاج (طبقة)');
+    case 'outCartons':
+      return t('sheet.col.out_cartons', 'التسويق (كارتون)');
+    case 'outTrays':
+      return t('sheet.col.out_trays', 'التسويق (طبقة)');
+    case 'balCartons':
+      return t('sheet.col.bal_cartons', 'الرصيد (كارتون)');
+    case 'balTrays':
+      return t('sheet.col.bal_trays', 'الرصيد (طبقة)');
     case 'note':
       return t('sheet.col.note', 'الملاحظات');
   }
 }
+
+/** ما يُكتب بخانة جزءٍ من البيض: الإنتاج أو التسويق أو الرصيد السابق (سطر «رصيد سابق»). */
+const eggKind = (field: EggField): 'prod' | 'out' | 'opening' => (field === 'prodCartons' || field === 'prodTrays' ? 'prod' : field === 'outCartons' || field === 'outTrays' ? 'out' : 'opening');
+const cartonsPart = (field: EggField): boolean => field === 'prodCartons' || field === 'outCartons' || field === 'balCartons';
+/** البيض الذي تكتب فيه خانة جزء كما يُرى: إنتاج اليوم أو تسويقه أو الرصيد السابق. */
+const eggsIn = (field: EggField, shown: Shown, opening: Opening | null): number | null => {
+  const kind = eggKind(field);
+  return kind === 'prod' ? shown.eggs : kind === 'out' ? shown.eggsOut : (opening?.eggs ?? null);
+};
 
 /** ما تكتبه خانة يوم: عملية الطابور، أو لا شيء (الملاحظة كما هي، أو غاز فارغ يُمسح)، أو جملة الخطأ. */
 type CellWrite = { kind: 'input'; input: EnqueueInput } | { kind: 'same' } | { kind: 'error'; error: string };
@@ -391,7 +604,7 @@ type CellWrite = { kind: 'input'; input: EnqueueInput } | { kind: 'same' } | { k
  * الحيّ الآن مع هلاكات اليوم نفسه، والقناني حتى 1,000، والبيض حتى 10,000,000، والملاحظة حتى 500 حرف)، والنسخة التي يُبنى عليها التعديل أكبر ما رآه هذا
  * الجهاز لصفّه (قراءة الورقة، أو ما حُفظ منه بعدها)؛ والمستبعد القديم يُصفَّر مع الهلاكات. value: عدد، أو نصّ الملاحظة، أو null (امسح الغاز).
  */
-function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Shown, value: number | string | null): CellWrite {
+function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Shown, value: number | string | null, opening: Opening | null = null): CellWrite {
   const base = { flockId: sheet.flock.id, day: day.on };
   if (field === 'note') {
     const text = (typeof value === 'string' ? value : '').trim();
@@ -399,6 +612,7 @@ function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Sho
     if (text === (shown.note ?? '')) return { kind: 'same' };
     return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { note: text }, baseVersion: shown.dayVersion } };
   }
+  if (isEggField(field)) return eggWrite(sheet, day, field, shown, value, opening);
   if (field === 'gas' && value === null) {
     if (shown.gas === null) return { kind: 'same' };
     return { kind: 'input', input: { fn: 'set_flock_gas', ...base, payload: { cylinders: null }, baseVersion: shown.gasVersion } };
@@ -432,14 +646,41 @@ function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Sho
     if (sum > liveBound) return { kind: 'error', error: t('sheet.dead.max', 'الهلاكات أكثر من الطيور الحيّة ({live}).', { live: fmtInt(Math.max(liveBound, 0)) }) };
     return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { dead: sum, dead_parts: parts, culled: shown.culled > 0 ? 0 : null }, baseVersion: shown.dayVersion } };
   }
-  if (field === 'dead') {
-    // الحيّ الذي يقبله الخادم لهلاكات هذا اليوم: الحيّ الآن مع هلاكات اليوم نفسه.
-    const liveBound = sheet.summary.live + day.dead;
-    if (n > MAX_BIRDS || n > liveBound) return { kind: 'error', error: t('sheet.dead.max', 'الهلاكات أكثر من الطيور الحيّة ({live}).', { live: fmtInt(Math.max(liveBound, 0)) }) };
-    return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { dead: n, culled: shown.culled > 0 ? 0 : null }, baseVersion: shown.dayVersion } };
+  // الهلاكات: الحيّ الذي يقبله الخادم لهلاكات هذا اليوم هو الحيّ الآن مع هلاكات اليوم نفسه.
+  const liveBound = sheet.summary.live + day.dead;
+  if (n > MAX_BIRDS || n > liveBound) return { kind: 'error', error: t('sheet.dead.max', 'الهلاكات أكثر من الطيور الحيّة ({live}).', { live: fmtInt(Math.max(liveBound, 0)) }) };
+  return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { dead: n, culled: shown.culled > 0 ? 0 : null }, baseVersion: shown.dayVersion } };
+}
+
+/**
+ * خانة جزءٍ من البيض إلى عمليتها (عقد 0042): البيض كلّه من الجزء المكتوب والجزء الآخر كما يُرى (eggsOf: الطبقات فوق 11 تُحمل كارتوناً، والمجموع حتى
+ * 10,000,000)، وما لا يكمل طبقة (يومٌ كُتب بيضه عدداً قبل 0042، «و14 بيضة» تحت الطبقات) يُشال حين يُكتب جزءٌ من ذلك اليوم: الخانتان بعدها هما البيض كلّه
+ * كما يُرى. الإنتاج save_flock_day بنسخة صفّ اليوم (الصفر يُسجَّل، ولا يقلّ عن المكسور والمشعور المسجّلين ولا يزيد على الحيّ أوّل اليوم، كما يفحص
+ * الخادم)، والتسويق set_flock_eggs_out بنسخة صفّه، والرصيد السابق (سطر «رصيد سابق») set_flock_eggs_opening بنسخته ويومه يوم التسكين؛ والصفر فيهما
+ * مسحٌ (الخانة فارغة كيومٍ بلا تسويق).
+ */
+function eggWrite(sheet: HallSheet, day: SheetDay, field: EggField, shown: Shown, value: CellValue, opening: Opening | null): CellWrite {
+  const n = typeof value === 'number' ? value : 0;
+  const kind = eggKind(field);
+  const parts = eggParts(eggsIn(field, shown, opening) ?? 0);
+  const eggs = cartonsPart(field) ? eggsOf(n, parts.trays) : eggsOf(parts.cartons, n);
+  if (eggs === null) return { kind: 'error', error: t('sheet.eggs.max', 'البيض حتى 10,000,000 بيضة.') };
+  const base = { flockId: sheet.flock.id, day: day.on };
+  if (kind === 'prod') {
+    const taken = (day.eggsCracked ?? 0) + (shown.broken ?? 0);
+    if (eggs < taken) return { kind: 'error', error: t('sheet.eggs.below_broken', 'الإنتاج أقلّ من المكسور المسجّل لهذا اليوم ({eggs}).', { eggs: eggCountText(taken) }) };
+    if (day.liveStart !== null && eggs > day.liveStart) return { kind: 'error', error: t('sheet.eggs.over_live', 'الإنتاج أكثر من الدجاج الحيّ أوّل اليوم ({live}).', { live: fmtInt(day.liveStart) }) };
+    if (eggs === shown.eggs) return { kind: 'same' };
+    return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { eggs_total: eggs }, baseVersion: shown.dayVersion } };
   }
-  if (n > MAX_BIRDS) return { kind: 'error', error: t('sheet.eggs.max', 'عدد البيض حتى 10,000,000.') };
-  return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { eggs_total: n }, baseVersion: shown.dayVersion } };
+  const written = eggs === 0 ? null : eggs;
+  if (kind === 'out') {
+    if (written === shown.eggsOut) return { kind: 'same' };
+    return { kind: 'input', input: { fn: 'set_flock_eggs_out', ...base, payload: { eggs_out: written }, baseVersion: shown.eggsOutVersion } };
+  }
+  if (!opening || opening.version === null) return { kind: 'error', error: t('sheet.eggs.need_server', 'التسويق والرصيد السابق يحتاجان تحديث الخادم.') };
+  if (written === opening.eggs) return { kind: 'same' };
+  return { kind: 'input', input: { fn: 'set_flock_eggs_opening', flockId: sheet.flock.id, day: sheet.flock.placedOn, payload: { eggs_opening: written }, baseVersion: opening.version } };
 }
 
 /**
@@ -447,10 +688,29 @@ function cellWrite(sheet: HallSheet, day: SheetDay, field: CellField, shown: Sho
  * (submit من SheetGrid): القيمة تظهر في خانتها «بانتظار الرفع» وتدخل التراجع والإعادة كالمكتوب بلوحة المفاتيح (المراجعة R13)، بالطابور والرافع الواحد،
  * والحدود قبل الحفظ بقواعد cellWrite نفسها (الهلاكات لا تتجاوز الحيّ، والقناني حتى 1,000).
  */
-function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: SheetDay; field: CellField; shown: Shown; submit: SheetSubmit; onClose: () => void; onSaved: () => void }) {
+function CellSheet({
+  day,
+  field,
+  shown,
+  opening,
+  submit,
+  onClose,
+  onSaved,
+}: {
+  day: SheetDay;
+  field: CellField;
+  shown: Shown;
+  /** الرصيد السابق كما يُرى (سطر «رصيد سابق»، 0042)، أو null. */
+  opening: Opening | null;
+  submit: SheetSubmit;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const id = useId();
   const online = useStore(onlineStore);
   const part = partIndex(field);
+  // خانة جزءٍ من البيض (0042): البيض كلّه كما يُرى مكتوباً فوق اللوحة، واللوحة تكتب جزءها (الكراتين أو الطبقات).
+  const eggs = isEggField(field) ? eggsIn(field, shown, opening) : null;
   const current =
     part !== null
       ? shown.recorded
@@ -464,8 +724,10 @@ function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: Sheet
           ? shown.gas
           : field === 'kerosene'
             ? shown.kerosene
-            : field === 'eggs'
-              ? shown.eggs
+            : isEggField(field) && eggs !== null
+              ? cartonsPart(field)
+                ? eggParts(eggs).cartons
+                : eggParts(eggs).trays
               : null;
   const [value, setValue] = useState('');
   // الكاز باللتر أو بالبرميل (جواب المالك 2026-11-26): ما يُكتب بالبرميل يُحفظ لتراً (× 200).
@@ -512,8 +774,10 @@ function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: Sheet
         ? barrels
           ? t('sheet.unit.barrel', 'برميل')
           : t('sheet.unit.liter', 'لتر')
-        : field === 'eggs'
-          ? t('sheet.unit.eggs', 'بيضة')
+        : isEggField(field)
+          ? cartonsPart(field)
+            ? t('sheet.unit.cartons', 'كارتون')
+            : t('sheet.unit.trays', 'طبقة')
           : t('sheet.unit.dead', 'طير');
   return (
     <Dialog
@@ -521,7 +785,11 @@ function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: Sheet
       onClose={onClose}
       locked={busy}
       dirty={typed}
-      title={t('sheet.cell.title', '{field} — يوم {day} (العمر {age})', { field: fieldLabel(field), day: fmtDay(day.on), age: fmtInt(day.age) })}
+      title={
+        isEggField(field) && eggKind(field) === 'opening'
+          ? t('sheet.cell.opening_title', '{field} — رصيد البيض قبل التسكين', { field: fieldLabel(field) })
+          : t('sheet.cell.title', '{field} — يوم {day} (العمر {age})', { field: fieldLabel(field), day: fmtDay(day.on), age: fmtInt(day.age) })
+      }
       footer={
         clearable ? (
           <div className="grid grid-cols-2 gap-2">
@@ -552,7 +820,9 @@ function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: Sheet
                 ? t('sheet.cell.empty', 'لم يُسجَّل شيء لهذا اليوم بعد.')
                 : field === 'kerosene'
                   ? t('sheet.cell.current_amount', 'المسجّل الآن: {amount}', { amount: litersText(current) })
-                  : t('sheet.cell.current', 'المسجّل الآن: {n}', { n: fmtInt(current) })}
+                  : isEggField(field) && eggs !== null
+                    ? t('sheet.cell.current_amount', 'المسجّل الآن: {amount}', { amount: eggsPhrase(eggs) })
+                    : t('sheet.cell.current', 'المسجّل الآن: {n}', { n: fmtInt(current) })}
               {field === 'dead' && shown.culled > 0 ? ` ${t('sheet.cell.culled', '(منها {n} مستبعد قديم يُحسب معها)', { n: fmtInt(shown.culled) })}` : ''}
             </p>
             {field === 'kerosene' ? (
@@ -574,6 +844,13 @@ function CellSheet({ day, field, shown, submit, onClose, onSaved }: { day: Sheet
                   </p>
                 ) : null}
               </>
+            ) : null}
+            {isEggField(field) ? (
+              <p className="text-sm text-ink-muted" data-action="cell-eggs-hint">
+                {cartonsPart(field)
+                  ? t('sheet.eggs.hint_cartons', 'يُكتب هنا عدد الكراتين، والطبقات كما هي.')
+                  : t('sheet.eggs.hint_trays', 'يُكتب هنا عدد الطبقات، والكراتين كما هي (والطبقات فوق 11 تصير كراتين).')}
+              </p>
             ) : null}
             <WeightPad value={value} onChange={setValue} unitLabel={unit} maxDecimals={0} onEnter={() => void save()} />
             {error ? (
@@ -915,7 +1192,16 @@ function rejectWhat(payload: Record<string, unknown>): string {
   const feed = typeof payload.feed_kg === 'string' ? parseDecimal(payload.feed_kg, 3) : null;
   if (feed) parts.push(t('sheet.reject.feed', 'العلف {kg} كغم', { kg: kgOf(toScale(feed, 3)) }));
   const eggs = num('eggs_total');
-  if (eggs !== null) parts.push(t('sheet.reject.eggs', 'البيض {n}', { n: fmtInt(eggs) }));
+  if (eggs !== null) parts.push(t('sheet.reject.eggs', 'الإنتاج {eggs}', { eggs: eggsPhrase(eggs) }));
+  // تسويق اليوم (0042): من الورقة قيمته أو مسحه، ومن الجولة إضافةٌ إليه؛ والرصيد السابق للوجبة.
+  const out = num('eggs_out');
+  if (out !== null) parts.push(t('sheet.reject.eggs_out', 'التسويق {eggs}', { eggs: eggsPhrase(out) }));
+  else if ('eggs_out' in payload && payload.eggs_out === null) parts.push(t('sheet.reject.eggs_out_clear', 'مسح التسويق'));
+  const outAdd = num('eggs_out_add');
+  if (outAdd !== null) parts.push(t('sheet.reject.eggs_out_add', 'إضافة تسويق {eggs}', { eggs: eggsPhrase(outAdd) }));
+  const opening = num('eggs_opening');
+  if (opening !== null) parts.push(t('sheet.reject.eggs_opening', 'رصيد البيض السابق {eggs}', { eggs: eggsPhrase(opening) }));
+  else if ('eggs_opening' in payload && payload.eggs_opening === null) parts.push(t('sheet.reject.eggs_opening_clear', 'مسح رصيد البيض السابق'));
   if (typeof payload.note === 'string' && payload.note !== '') parts.push(t('sheet.reject.note', 'ملاحظة'));
   return parts.length ? parts.join(t('list.separator', '، ')) : t('sheet.reject.nothing', 'تعديل');
 }
@@ -941,8 +1227,12 @@ export function sameParked(reject: SheetReject, entry: ReviewEntry): boolean {
   const op = entry.op;
   if (op.fn === 'set_flock_gas') return 'gas' in saved && sameValue(saved.gas, op.payload.cylinders);
   if (op.fn === 'set_flock_kerosene') return 'kerosene' in saved && sameValue(saved.kerosene, op.payload.liters);
+  // البيض (0042): المركون بخانات عمليته نفسها (التسويق وإضافته والرصيد السابق بيوم التسكين).
+  if (op.fn === 'set_flock_eggs_out') return 'eggs_out' in saved && sameValue(saved.eggs_out, op.payload.eggs_out);
+  if (op.fn === 'add_flock_eggs_out') return 'eggs_out_add' in saved && sameValue(saved.eggs_out_add, op.payload.eggs_out_add);
+  if (op.fn === 'set_flock_eggs_opening') return 'eggs_opening' in saved && sameValue(saved.eggs_opening, op.payload.eggs_opening);
   if (op.fn === 'save_flock_visit') return saved.visit === op.payload.visitId;
-  if ('gas' in saved || 'kerosene' in saved || 'visit' in saved) return false;
+  if ('gas' in saved || 'kerosene' in saved || 'visit' in saved || 'eggs_out' in saved || 'eggs_out_add' in saved || 'eggs_opening' in saved) return false;
   const p = op.payload;
   // وهلاكات الأقسام (0038): مركونان بالمجموع نفسه وأقسامٍ مختلفة ليسا واحداً.
   const partsKey = (value: unknown): string | null => (Array.isArray(value) ? value.join(',') : null);
@@ -1130,14 +1420,100 @@ function Cell({ children, pending, action }: { children: ReactNode; pending: boo
 /** عدد الخانة بقيمة حُفظت للتوّ (من الجدول) أو بقيمتها، والفارغ لا شيء. */
 const countNode = (value: CellValue): ReactNode => (typeof value === 'number' ? <Num>{fmtInt(value)}</Num> : '');
 
-/** أعمدة الورقة بترتيبها (مفاتيح أعمدة SheetTable نفسها): الجدول كإكسل يتنقّل بها. */
+/**
+ * أعمدة الورقة بترتيبها (مفاتيح أعمدة SheetTable نفسها): الجدول كإكسل يتنقّل بها. والبيّاض بترتيب ورقة الزبون (عقد 0042): العمر | التاريخ | العدد |
+ * الهلاكات | العلف | الغاز | الكاز | الإنتاج (كارتون | طبقة) | التسويق (كارتون | طبقة) | الرصيد (كارتون | طبقة) | الملاحظات؛ واللحم كما كان.
+ */
 const sheetFields = (layer: boolean, sections = 0): GridField[] => {
   // قاعة مقسومة (0038): خانة هلاكات لكلّ قسم بدل «الهلاكات».
   const dead: GridField[] = sections > 1 ? PART_FIELDS.slice(0, sections) : ['dead'];
-  return layer ? ['age', 'date', ...dead, 'gas', 'kerosene', 'feed', 'eggs', 'note'] : ['age', 'date', ...dead, 'gas', 'kerosene', 'feed', 'note'];
+  return layer
+    ? ['age', 'date', 'live', ...dead, 'feed', 'gas', 'kerosene', 'prodCartons', 'prodTrays', 'outCartons', 'outTrays', 'balCartons', 'balTrays', 'note']
+    : ['age', 'date', ...dead, 'gas', 'kerosene', 'feed', 'note'];
 };
 
-function SheetTable({ sheet, ops, saved, view }: { sheet: HallSheet; ops: readonly OutboxOp[]; saved: readonly SavedEdit[]; view: SheetGridView }) {
+/** اسم خانة جزء البيض في data-action (بلا حروف كبيرة: ui-guard يقرأ الأفعال). */
+const EGG_ACTION: Readonly<Record<EggField, string>> = {
+  prodCartons: 'cell-prod-cartons',
+  prodTrays: 'cell-prod-trays',
+  outCartons: 'cell-out-cartons',
+  outTrays: 'cell-out-trays',
+  balCartons: 'cell-bal-cartons',
+  balTrays: 'cell-bal-trays',
+};
+
+/**
+ * الشهر «2026-12» معزولاً LTR (LRI … PDI) في جملة عربية (0042): بلا عزل يصير الرقمان بعد الحرف العربيّ رقمين عربيّين لا يجمعهما «-» (قاعدة الاتّجاه
+ * W2)، فتنعرض «شهر 12-2026»، والمالك يكتب في ورقته «شهر 2026-12». المقيس في Chromium: «12-2026» قبل العزل.
+ */
+export const monthText = (month: string): string => `\u{2066}${month}\u{2069}`;
+
+/** عنوان الورقة: «هلاكات قاعة (7)» للحم، و«قاعة البيّاض (2) شهر 2026-12» للبيّاض كورقة الزبون (0042). */
+function tableTitle(sheet: HallSheet, month: SheetMonth | null): string {
+  if (sheet.flock.kind !== 'layer') return sheetTitle(sheet.flock.hallName);
+  const hall = sheetHallName(sheet.flock.hallName);
+  return month ? t('sheet.title_layer_month', 'قاعة البيّاض ({hall}) شهر {month}', { hall, month: monthText(month.month) }) : t('sheet.title_layer', 'قاعة البيّاض ({hall})', { hall });
+}
+
+/** مجاميع آخر الجدول: من شهر الورقة المختار (من months في القاعدة، لا جمعَ في الشاشة؛ والرصيد رصيد آخر الشهر)، وإلّا مجموع الوجبة كما كان. */
+interface ShownTotals {
+  label: string;
+  dead: number;
+  /** هلاكات كلّ قسم في الوجبة، أو null: غير مقسومة أو مجموع شهر (الأشهر بلا أقسام). */
+  deadParts: number[] | null;
+  gas: number;
+  kerosene: number;
+  feedKg: Milli;
+  eggsTotal: number | null;
+  eggsOut: number | null;
+  eggsBalance: number | null;
+}
+
+function shownTotals(sheet: HallSheet, month: SheetMonth | null): ShownTotals {
+  if (month) {
+    return {
+      label: t('sheet.month.total', 'مجموع الشهر'),
+      dead: month.dead,
+      deadParts: null,
+      gas: month.gas,
+      kerosene: month.kerosene,
+      feedKg: month.feedKg,
+      eggsTotal: month.eggsTotal,
+      eggsOut: month.eggsOut,
+      eggsBalance: month.eggsBalanceEnd,
+    };
+  }
+  const totals = sheet.totals;
+  return {
+    label: t('sheet.total', 'المجموع'),
+    dead: totals.dead,
+    deadParts: totals.deadParts,
+    gas: totals.gas,
+    kerosene: totals.kerosene,
+    feedKg: totals.feedKg,
+    eggsTotal: totals.eggsTotal,
+    eggsOut: totals.eggsOut,
+    eggsBalance: sheet.summary.eggsBalance,
+  };
+}
+
+function SheetTable({
+  sheet,
+  rows,
+  month,
+  balances,
+  ops,
+  saved,
+  view,
+}: {
+  sheet: HallSheet;
+  rows: readonly SheetDay[];
+  month: SheetMonth | null;
+  balances: Balances | null;
+  ops: readonly OutboxOp[];
+  saved: readonly SavedEdit[];
+  view: SheetGridView;
+}) {
   const layer = sheet.flock.kind === 'layer';
   const todayRef = useRef<HTMLSpanElement>(null);
   const scrolled = useRef(false);
@@ -1161,160 +1537,238 @@ function SheetTable({ sheet, ops, saved, view }: { sheet: HallSheet; ops: readon
     const frame = box.getBoundingClientRect();
     box.scrollTop += at.top - frame.top - (box.clientHeight - at.height) / 2;
   });
-  const feedDecimals = columnDecimals([sheet.totals.feedKg, ...sheet.days.flatMap((day) => (day.feedKg === null ? [] : [day.feedKg]))], 3) as 0 | 1 | 2 | 3;
-  const columns: Column<SheetDay>[] = [
-    { key: 'age', header: t('sheet.col.age', 'العمر'), kind: 'number', cell: (day) => <Num>{fmtInt(day.age)}</Num> },
-    {
-      key: 'date',
-      header: t('sheet.col.date', 'التاريخ'),
-      cell: (day) =>
-        day.on === sheet.today ? (
-          <span ref={todayRef} className="flex flex-col gap-0.5" data-action="sheet-today">
-            <Num>{rowDay(day.on)}</Num>
-            <span className="text-xs font-semibold text-brand-700 dark:text-brand-200">{t('sheet.today', 'اليوم')}</span>
-          </span>
-        ) : (
+  const totals = shownTotals(sheet, month);
+  // مراتب العلف واحدة في أوراق الأشهر كلّها (لا يتغيّر عرض العمود بين شهر وشهر).
+  const feedDecimals = columnDecimals(
+    [sheet.totals.feedKg, ...(sheet.months ?? []).map((entry) => entry.feedKg), ...sheet.days.flatMap((day) => (day.feedKg === null ? [] : [day.feedKg]))],
+    3,
+  ) as 0 | 1 | 2 | 3;
+  // سطر «رصيد سابق» (0042): خاناته فارغة إلّا العمر والتاريخ والعدد والرصيد.
+  const blank = (day: SheetDay, row: number, field: GridField): ReactNode => view.content(day, row, field, () => '');
+  /** بيض خانة جزءٍ في صفّ: الإنتاج والتسويق كما يُريان، والرصيد آخر اليوم كما يُرى (والرصيد السابق في سطره). */
+  const eggsAt = (day: SheetDay, kind: 'prod' | 'out' | 'bal'): { eggs: number | null; pending: boolean } => {
+    const carry = carryOf(day);
+    if (kind === 'bal') {
+      if (carry === 'opening') return { eggs: balances?.opening.eggs ?? day.eggsBalance, pending: balances?.opening.pending ?? false };
+      return { eggs: balances?.days.get(day.on) ?? (carry === 'month' ? day.eggsBalance : null), pending: false };
+    }
+    if (carry !== null) return { eggs: null, pending: false };
+    const shown = shownOf(day, ops, saved);
+    return kind === 'prod' ? { eggs: shown.eggs, pending: shown.pending.has('prodCartons') } : { eggs: shown.eggsOut, pending: shown.pending.has('outCartons') };
+  };
+  const eggColumn = (key: EggField, group: string, kind: 'prod' | 'out' | 'bal', total: number | null): Column<SheetDay> => {
+    const part = cartonsPart(key) ? 'cartons' : 'trays';
+    return {
+      key,
+      header: part === 'cartons' ? t('sheet.col.cartons', 'كارتون') : t('sheet.col.trays', 'طبقة'),
+      group,
+      kind: 'number',
+      cell: (day, row) => {
+        const { eggs, pending } = eggsAt(day, kind);
+        return view.content(day, row, key, (fresh) => (
+          <Cell pending={fresh ? fresh.pending : pending} action={EGG_ACTION[key]}>
+            {fresh ? countNode(fresh.value) : eggs === null ? '' : <EggPart eggs={eggs} part={part} />}
+          </Cell>
+        ));
+      },
+      total: total === null ? '' : <EggPart eggs={total} part={part} />,
+    };
+  };
+  const deadColumns: Column<SheetDay>[] = sheet.sections
+    ? // قاعة مقسومة (0038): عمود هلاكات لكلّ قسم بدل «الهلاكات»، ومجموع كلّ قسم في آخره (ومجموع الشهر بلا أقسام).
+      sheet.sections.map(
+        (section, index): Column<SheetDay> => ({
+          key: PART_FIELDS[index] ?? 'dead1',
+          header: t('sheet.col.dead_part', 'هلاكات ق{n}', { n: fmtInt(section.no) }),
+          kind: 'number',
+          cell: (day, row) => {
+            if (carryOf(day) !== null) return blank(day, row, PART_FIELDS[index] ?? 'dead1');
+            const shown = shownOf(day, ops, saved);
+            return view.content(day, row, PART_FIELDS[index] ?? 'dead1', (fresh) => (
+              <Cell pending={fresh ? fresh.pending : shown.pending.has('dead')} action="cell-dead-part">
+                {fresh ? countNode(fresh.value) : shown.recorded ? <Num>{fmtInt(shown.deadParts?.[index] ?? 0)}</Num> : ''}
+              </Cell>
+            ));
+          },
+          total: month ? '' : <Num>{fmtInt(totals.deadParts?.[index] ?? section.dead)}</Num>,
+        }),
+      )
+    : [
+        {
+          key: 'dead',
+          header: t('sheet.col.dead', 'الهلاكات'),
+          kind: 'number',
+          cell: (day, row) => {
+            if (carryOf(day) !== null) return blank(day, row, 'dead');
+            const shown = shownOf(day, ops, saved);
+            return view.content(day, row, 'dead', (fresh) => (
+              <Cell pending={fresh ? fresh.pending : shown.pending.has('dead')} action="cell-dead">
+                {fresh ? countNode(fresh.value) : shown.recorded ? <Num>{fmtInt(shown.dead)}</Num> : ''}
+              </Cell>
+            ));
+          },
+          total: <Num>{fmtInt(totals.dead)}</Num>,
+        },
+      ];
+  const byKey = new Map<string, Column<SheetDay>>();
+  const add = (column: Column<SheetDay>) => byKey.set(column.key, column);
+  add({ key: 'age', header: t('sheet.col.age', 'العمر'), kind: 'number', cell: (day) => (day.age >= 0 ? <Num>{fmtInt(day.age)}</Num> : '') });
+  add({
+    key: 'date',
+    header: t('sheet.col.date', 'التاريخ'),
+    cell: (day) =>
+      carryOf(day) !== null ? (
+        <span className="flex flex-col gap-0.5" data-action="sheet-carry">
           <Num>{rowDay(day.on)}</Num>
-        ),
+          <span className="text-xs font-semibold text-ink-muted">{t('sheet.carry.mark', 'رصيد سابق')}</span>
+        </span>
+      ) : day.on === sheet.today ? (
+        <span ref={todayRef} className="flex flex-col gap-0.5" data-action="sheet-today">
+          <Num>{rowDay(day.on)}</Num>
+          <span className="text-xs font-semibold text-brand-700 dark:text-brand-200">{t('sheet.today', 'اليوم')}</span>
+        </span>
+      ) : (
+        <Num>{rowDay(day.on)}</Num>
+      ),
+  });
+  // العدد (0042): الحيّ أوّل اليوم من الخادم، للقراءة.
+  add({ key: 'live', header: t('sheet.col.live', 'العدد'), kind: 'number', cell: (day) => (day.liveStart === null ? '' : <Num>{fmtInt(day.liveStart)}</Num>) });
+  for (const column of deadColumns) add(column);
+  add({
+    key: 'gas',
+    header: t('sheet.col.gas', 'الغاز'),
+    kind: 'number',
+    cell: (day, row) => {
+      if (carryOf(day) !== null) return blank(day, row, 'gas');
+      const shown = shownOf(day, ops, saved);
+      return view.content(day, row, 'gas', (fresh) => (
+        <Cell pending={fresh ? fresh.pending : shown.pending.has('gas')} action="cell-gas">
+          {fresh ? countNode(fresh.value) : shown.gas === null ? '' : <Num>{fmtInt(shown.gas)}</Num>}
+        </Cell>
+      ));
     },
-    // قاعة مقسومة (0038): عمود هلاكات لكلّ قسم بدل «الهلاكات»، ومجموع كلّ قسم في آخره.
-    ...(sheet.sections
-      ? sheet.sections.map(
-          (section, index): Column<SheetDay> => ({
-            key: PART_FIELDS[index] ?? 'dead1',
-            header: t('sheet.col.dead_part', 'هلاكات ق{n}', { n: fmtInt(section.no) }),
-            kind: 'number',
-            cell: (day, row) => {
-              const shown = shownOf(day, ops, saved);
-              return view.content(day, row, PART_FIELDS[index] ?? 'dead1', (fresh) => (
-                <Cell pending={fresh ? fresh.pending : shown.pending.has('dead')} action="cell-dead-part">
-                  {fresh ? countNode(fresh.value) : shown.recorded ? <Num>{fmtInt(shown.deadParts?.[index] ?? 0)}</Num> : ''}
-                </Cell>
-              ));
-            },
-            total: <Num>{fmtInt(sheet.totals.deadParts?.[index] ?? section.dead)}</Num>,
-          }),
-        )
-      : [
-          {
-            key: 'dead',
-            header: t('sheet.col.dead', 'الهلاكات'),
-            kind: 'number' as const,
-            cell: (day: SheetDay, row: number) => {
-              const shown = shownOf(day, ops, saved);
-              return view.content(day, row, 'dead', (fresh) => (
-                <Cell pending={fresh ? fresh.pending : shown.pending.has('dead')} action="cell-dead">
-                  {fresh ? countNode(fresh.value) : shown.recorded ? <Num>{fmtInt(shown.dead)}</Num> : ''}
-                </Cell>
-              ));
-            },
-            total: <Num>{fmtInt(sheet.totals.dead)}</Num>,
-          },
-        ]),
-    {
-      key: 'gas',
-      header: t('sheet.col.gas', 'الغاز'),
-      kind: 'number',
-      cell: (day, row) => {
-        const shown = shownOf(day, ops, saved);
-        return view.content(day, row, 'gas', (fresh) => (
-          <Cell pending={fresh ? fresh.pending : shown.pending.has('gas')} action="cell-gas">
-            {fresh ? countNode(fresh.value) : shown.gas === null ? '' : <Num>{fmtInt(shown.gas)}</Num>}
-          </Cell>
-        ));
-      },
-      total: <Num>{fmtInt(sheet.totals.gas)}</Num>,
+    total: <Num>{fmtInt(totals.gas)}</Num>,
+  });
+  add({
+    key: 'kerosene',
+    header: t('sheet.col.kerosene', 'الكاز (لتر)'),
+    kind: 'number',
+    cell: (day, row) => {
+      if (carryOf(day) !== null) return blank(day, row, 'kerosene');
+      const shown = shownOf(day, ops, saved);
+      return view.content(day, row, 'kerosene', (fresh) => (
+        <Cell pending={fresh ? fresh.pending : shown.pending.has('kerosene')} action="cell-kerosene">
+          {fresh ? countNode(fresh.value) : shown.kerosene === null ? '' : <Num>{fmtInt(shown.kerosene)}</Num>}
+        </Cell>
+      ));
     },
-    {
-      key: 'kerosene',
-      header: t('sheet.col.kerosene', 'الكاز (لتر)'),
-      kind: 'number',
-      cell: (day, row) => {
-        const shown = shownOf(day, ops, saved);
-        return view.content(day, row, 'kerosene', (fresh) => (
-          <Cell pending={fresh ? fresh.pending : shown.pending.has('kerosene')} action="cell-kerosene">
-            {fresh ? countNode(fresh.value) : shown.kerosene === null ? '' : <Num>{fmtInt(shown.kerosene)}</Num>}
-          </Cell>
-        ));
-      },
-      total: <Num>{fmtInt(sheet.totals.kerosene)}</Num>,
-    },
-    {
-      key: 'feed',
-      header: t('sheet.col.feed', 'العلف (كغم)'),
-      kind: 'number',
-      cell: (day, row) =>
-        view.content(day, row, 'feed', () => (
-          <Cell pending={false} action="cell-feed">
-            {day.feedKg === null ? '' : <Num>{fmtQtyCell(day.feedKg, feedDecimals)}</Num>}
-            {/* المنقول داخل علف يوم التسكين، والمرتجع يوم الإغلاق: كلمة تحت الرقم، وتفصيلهما في ورقة العلف. */}
-            {day.carryInKg !== null ? (
-              <span className="block text-xs text-ink-muted" data-action="cell-carry">
-                {t('sheet.feed.carry_mark', 'منقول')}
-              </span>
-            ) : null}
-            {day.feedBackKg !== null ? (
-              <span className="block text-xs text-ink-muted" data-action="cell-back">
-                {t('sheet.feed.back_mark', 'مرتجع')}
-              </span>
-            ) : null}
-          </Cell>
-        )),
-      total: <Num>{fmtQtyCell(sheet.totals.feedKg, feedDecimals)}</Num>,
-    },
-    ...(layer
-      ? [
-          {
-            key: 'eggs',
-            header: t('sheet.col.eggs', 'البيض'),
-            kind: 'number' as const,
-            cell: (day: SheetDay, row: number) => {
-              const shown = shownOf(day, ops, saved);
-              return view.content(day, row, 'eggs', (fresh) => (
-                <Cell pending={fresh ? fresh.pending : shown.pending.has('eggs')} action="cell-eggs">
-                  {fresh ? countNode(fresh.value) : shown.eggs === null ? '' : <Num>{fmtInt(shown.eggs)}</Num>}
-                </Cell>
-              ));
-            },
-            total: sheet.totals.eggsTotal === null ? '' : <Num>{fmtInt(sheet.totals.eggsTotal)}</Num>,
-          },
-        ]
-      : []),
-    {
-      key: 'note',
-      header: t('sheet.col.note', 'الملاحظات'),
-      wrap: true,
-      cell: (day, row) => {
-        const shown = shownOf(day, ops, saved);
-        return view.content(day, row, 'note', (fresh) => (
-          <span className="flex flex-col items-start gap-0.5" data-action="cell-note">
-            <span>
-              {fresh ? (typeof fresh.value === 'string' ? fresh.value : '') : (shown.note ?? '')}
-              {day.soldBirds > 0 ? <span className="block text-xs text-ink-muted">{t('sheet.sold', 'بيع {n}', { n: fmtInt(day.soldBirds) })}</span> : null}
-            </span>
-            {(fresh ? fresh.pending : shown.pending.has('note')) ? (
-              <span className={PENDING_CLASS} data-action="cell-pending">
-                {t('sheet.pending', 'بانتظار الرفع')}
-              </span>
-            ) : null}
+    total: <Num>{fmtInt(totals.kerosene)}</Num>,
+  });
+  add({
+    key: 'feed',
+    header: t('sheet.col.feed', 'العلف (كغم)'),
+    kind: 'number',
+    cell: (day, row) =>
+      carryOf(day) !== null
+        ? blank(day, row, 'feed')
+        : view.content(day, row, 'feed', () => (
+            <Cell pending={false} action="cell-feed">
+              {day.feedKg === null ? '' : <Num>{fmtQtyCell(day.feedKg, feedDecimals)}</Num>}
+              {/* المنقول داخل علف يوم التسكين، والمرتجع يوم الإغلاق: كلمة تحت الرقم، وتفصيلهما في ورقة العلف. */}
+              {day.carryInKg !== null ? (
+                <span className="block text-xs text-ink-muted" data-action="cell-carry">
+                  {t('sheet.feed.carry_mark', 'منقول')}
+                </span>
+              ) : null}
+              {day.feedBackKg !== null ? (
+                <span className="block text-xs text-ink-muted" data-action="cell-back">
+                  {t('sheet.feed.back_mark', 'مرتجع')}
+                </span>
+              ) : null}
+            </Cell>
+          )),
+    total: <Num>{fmtQtyCell(totals.feedKg, feedDecimals)}</Num>,
+  });
+  if (layer) {
+    // البيض بالكارتون والطبقة (0042)، والعنوان فوق «كارتون | طبقة» في رأسٍ من سطرين.
+    const prod = t('sheet.col.prod', 'الإنتاج');
+    const out = t('sheet.col.out', 'التسويق');
+    const bal = t('sheet.col.bal', 'الرصيد');
+    add(eggColumn('prodCartons', prod, 'prod', totals.eggsTotal));
+    add(eggColumn('prodTrays', prod, 'prod', totals.eggsTotal));
+    add(eggColumn('outCartons', out, 'out', totals.eggsOut));
+    add(eggColumn('outTrays', out, 'out', totals.eggsOut));
+    add(eggColumn('balCartons', bal, 'bal', totals.eggsBalance));
+    add(eggColumn('balTrays', bal, 'bal', totals.eggsBalance));
+  }
+  add({
+    key: 'note',
+    header: t('sheet.col.note', 'الملاحظات'),
+    wrap: true,
+    cell: (day, row) => {
+      if (carryOf(day) !== null) return blank(day, row, 'note');
+      const shown = shownOf(day, ops, saved);
+      return view.content(day, row, 'note', (fresh) => (
+        <span className="flex flex-col items-start gap-0.5" data-action="cell-note">
+          <span>
+            {fresh ? (typeof fresh.value === 'string' ? fresh.value : '') : (shown.note ?? '')}
+            {day.soldBirds > 0 ? <span className="block text-xs text-ink-muted">{t('sheet.sold', 'بيع {n}', { n: fmtInt(day.soldBirds) })}</span> : null}
           </span>
-        ));
-      },
+          {(fresh ? fresh.pending : shown.pending.has('note')) ? (
+            <span className={PENDING_CLASS} data-action="cell-pending">
+              {t('sheet.pending', 'بانتظار الرفع')}
+            </span>
+          ) : null}
+        </span>
+      ));
     },
-  ];
+  });
+  // الأعمدة بترتيب sheetFields نفسه (الجدول كإكسل يتنقّل به)، وأعمدة الأقسام مكان «الهلاكات».
+  const columns = sheetFields(layer, sheet.sections?.length ?? 0).flatMap((field) => {
+    const column = byKey.get(field);
+    return column ? [column] : [];
+  });
   return (
     <DataTable
       variant="official"
-      caption={sheetTitle(sheet.flock.hallName)}
+      caption={tableTitle(sheet, month)}
       columns={columns}
-      rows={sheet.days}
+      rows={rows}
       rowKey={(day) => day.on}
-      rowTone={(day) => (day.on === sheet.today ? 'mark' : null)}
+      rowTone={(day) => (day.on === sheet.today && carryOf(day) === null ? 'mark' : null)}
       size="sm"
       empty={t('sheet.empty', 'لا أيام بعد.')}
-      totalLabel={t('sheet.total', 'المجموع')}
+      totalLabel={totals.label}
       grid={view.table}
+      headRows={layer ? groupedHead : undefined}
     />
+  );
+}
+
+/**
+ * أوراق الأشهر (0042، «شهر 2026-12» كأوراق الإكسل، الأحدث أوّلاً): زرّ لكلّ شهر بدأ، والمختار ظاهر؛ ولا تمرير أفقيّ (تلتفّ في الهاتف).
+ */
+export function MonthTabs({ months, value, onChange, label }: { months: readonly SheetMonth[]; value: string; onChange: (month: string) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 rounded-2xl border border-line bg-surface-2 p-1" data-action="sheet-months">
+      {months.map((month) => {
+        const selected = month.month === value;
+        return (
+          <button
+            key={month.month}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(month.month)}
+            className={`flex h-10 items-center justify-center rounded-xl px-3 text-sm font-medium transition-colors ${selected ? 'bg-surface-1 text-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+            data-action="sheet-month"
+            data-month={month.month}
+          >
+            {t('sheet.month.tab', 'شهر {month}', { month: monthText(month.month) })}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1328,8 +1782,11 @@ function refusalText(result: SendResult): string {
     case 'stale_day':
     case 'stale_gas':
     case 'stale_kerosene':
+    case 'stale_eggs_out':
     case 'stale_visit':
       return t('sheet.stale', 'تغيّر هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.');
+    case 'stale_eggs_opening':
+      return t('sheet.stale_opening', 'تغيّر رصيد البيض السابق من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.');
     case 'rejected':
       return `${t('sheet.rejected', 'لم يُحفظ.')} ${result.hint ?? describeError(new Error(result.code)).detail}`;
     default:
@@ -1346,7 +1803,16 @@ const plainKg = (qty: Milli): string => decimalText(qty, 3).replace(/\.?0+$/u, '
  * ومجموع هلاكات اللصق لا يتجاوز الحيّ)، والكتابة: عمليات الطابور (save_flock_day بنسخة صفّ اليوم، يجمع خانات اليوم الواحد؛ وset_flock_gas) ثمّ الرافع الواحد،
  * والنسخة من الطابور ومن آخر رفع لحظة الكتابة (لا من لقطة الشاشة)، فتعديلان متتاليان على يوم واحد لا يُردّ ثانيهما stale_day.
  */
-function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly OutboxOp[], saved: readonly SavedEdit[], online: boolean, onWritten: () => void) {
+function useSheetCells(
+  sheet: HallSheet | null,
+  rows: readonly SheetDay[],
+  balances: Balances | null,
+  flockId: string,
+  ops: readonly OutboxOp[],
+  saved: readonly SavedEdit[],
+  online: boolean,
+  onWritten: () => void,
+) {
   const stamp = useStamp();
   const cell = useCallback(
     (day: SheetDay, field: GridField): GridCell => {
@@ -1362,11 +1828,51 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
         access,
         why: access === 'read' ? why : null,
       });
+      // جزءٌ من البيض (0042): عدد الكراتين أو الطبقات بإشارة الكلّ، وما لا يكمل طبقة في خانة الطبقات (extra: تُمسح ولو كانت صفراً).
+      const eggCell = (eggs: number | null, part: EggField, access: GridCell['access'], readWhy: string | null): GridCell => {
+        if (eggs === null) return { ...count(null, access), why: access === 'read' ? readWhy : null };
+        const parts = eggParts(eggs);
+        const trays = !cartonsPart(part);
+        const n = signedPart(parts, trays ? parts.trays : parts.cartons);
+        const rest = trays && parts.rest > 0;
+        return {
+          ...count(n, access),
+          spoken: rest ? t('sheet.grid.trays_rest', '{n} و{eggs}', { n: fmtInt(n), eggs: eggCountText(parts.rest) }) : fmtInt(n),
+          why: access === 'read' ? readWhy : null,
+          ...(rest ? { extra: true } : {}),
+        };
+      };
+      const ready = sheet ? eggsReady(sheet) : false;
+      const needServer = t('sheet.eggs.need_server', 'التسويق والرصيد السابق يحتاجان تحديث الخادم.');
+      const carry = carryOf(day);
+      if (carry !== null && field !== 'age' && field !== 'date' && field !== 'live') {
+        // سطر «رصيد سابق» (0042): الرصيد السابق للوجبة يُكتب في أوّل شهر، ورصيد آخر الشهر الذي قبله للقراءة؛ ولا شيء غيره في السطر.
+        const carryWhy =
+          carry === 'opening' ? t('sheet.carry.only', 'سطر «رصيد سابق»: يُكتب فيه رصيد البيض قبل التسكين وحده.') : t('sheet.carry.month', 'رصيد أوّل الشهر = رصيد آخر الشهر الذي قبله، للقراءة.');
+        if (field === 'balCartons' || field === 'balTrays') {
+          if (carry === 'month') return eggCell(balances?.days.get(day.on) ?? day.eggsBalance, field, 'read', carryWhy);
+          const canOpen = Boolean(sheet?.canWrite) && ready;
+          return eggCell(balances?.opening.eggs ?? null, field, canOpen ? 'write' : 'read', !sheet?.canWrite ? why : needServer);
+        }
+        return { value: field === 'note' ? '' : null, copy: '', milli: null, spoken: empty, access: 'read', why: carryWhy };
+      }
       switch (field) {
         case 'age':
-          return { ...count(day.age, 'read'), why: t('sheet.grid.fixed', 'العمر والتاريخ لا يُكتبان.') };
+          // سطر «رصيد سابق» لوجبة سُكّنت بعمر صفر: لا عمر قبلها.
+          return { ...count(day.age >= 0 ? day.age : null, 'read'), why: t('sheet.grid.fixed', 'العمر والتاريخ لا يُكتبان.') };
         case 'date':
           return { value: null, copy: fmtDay(day.on), milli: null, spoken: fmtDay(day.on), access: 'read', why: t('sheet.grid.fixed', 'العمر والتاريخ لا يُكتبان.') };
+        case 'live':
+          return { ...count(day.liveStart, 'read'), why: t('sheet.grid.live', 'العدد أوّل اليوم يُحسب من التسكين والهلاكات والبيع.') };
+        case 'prodCartons':
+        case 'prodTrays':
+          return eggCell(shown.eggs, field, writable ? 'write' : 'read', why);
+        case 'outCartons':
+        case 'outTrays':
+          return eggCell(shown.eggsOut, field, writable && ready ? 'write' : 'read', !writable ? why : needServer);
+        case 'balCartons':
+        case 'balTrays':
+          return eggCell(balances?.days.get(day.on) ?? null, field, 'read', t('sheet.grid.balance', 'الرصيد يُحسب: الرصيد السابق والإنتاج ناقص المكسور والتسويق.'));
         case 'dead':
           return count(shown.recorded ? shown.dead : null, writable ? 'write' : 'read');
         case 'dead1':
@@ -1378,8 +1884,6 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
           return count(shown.gas, writable ? 'write' : 'read');
         case 'kerosene':
           return count(shown.kerosene, writable ? 'write' : 'read');
-        case 'eggs':
-          return count(shown.eggs, writable ? 'write' : 'read');
         case 'feed': {
           const opens = day.feed.length > 0 || day.carryInKg !== null || day.feedBackKg !== null || writable;
           return {
@@ -1395,8 +1899,10 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
           return { value: shown.note, copy: shown.note ?? '', milli: null, spoken: shown.note ?? empty, access: writable ? 'write' : 'read', why: writable ? null : why };
       }
     },
-    [sheet, ops, saved],
+    [sheet, balances, ops, saved],
   );
+  /** صفّ تغييرٍ: من الصفوف المعروضة (وفيها سطر «رصيد سابق») ثمّ من أيّام الورقة. */
+  const rowOf = useCallback((on: Day): SheetDay | null => rows.find((row) => row.on === on) ?? sheet?.days.find((day) => day.on === on) ?? null, [rows, sheet]);
 
   const check = useCallback(
     (changes: readonly CellChange[]): ChangeCheck[] => {
@@ -1409,12 +1915,21 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
       // هلاكات كلّ قسم في اللصق معاً (مراجعة 2026-11-27): كلّ يوم يُقبل وحده حتى باقي قسمه، ومعاً لا تتجاوز باقيه (الخادم يردّ live_negative باسم القسم).
       // المفتاح «اليوم|القسم»، والقيمة زيادته على هلاكات ذلك اليوم في الخادم.
       const partTaken = new Map<string, { part: number; delta: number }>();
+      // والرصيد السابق بعد خانة منه في الدفعة نفسها (0042: الكراتين ثمّ الطبقات تُبنى إحداهما على الأخرى).
+      let opening = balances?.opening ?? null;
       return changes.map((change): ChangeCheck => {
-        const day = sheet.days.find((entry) => entry.on === change.on);
+        const day = rowOf(change.on);
         if (!day) return { kind: 'error', error: t('sheet.grid.no_day', 'هذا اليوم ليس في الورقة.') };
         const shown = after.get(day.on) ?? shownOf(day, ops, saved);
-        const outcome = cellWrite(sheet, day, change.field, shown, change.value);
+        const outcome = cellWrite(sheet, day, change.field, shown, change.value, carryOf(day) === 'opening' ? opening : null);
         if (outcome.kind === 'error') return outcome;
+        if (outcome.kind === 'input') {
+          // جزءا البيض في يوم واحد: الثاني يُفحص على البيض بعد الأوّل.
+          const input = outcome.input;
+          if (input.fn === 'save_flock_day' && input.payload.eggs_total !== undefined && input.payload.eggs_total !== null) after.set(day.on, { ...shown, eggs: input.payload.eggs_total });
+          if (input.fn === 'set_flock_eggs_out') after.set(day.on, { ...shown, eggsOut: input.payload.eggs_out });
+          if (input.fn === 'set_flock_eggs_opening' && opening) opening = { ...opening, eggs: input.payload.eggs_opening };
+        }
         const part = partIndex(change.field);
         const section = part === null ? undefined : sheet.sections?.[part];
         if (part !== null && section && typeof change.value === 'number') {
@@ -1436,7 +1951,7 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
         return { kind: 'ok', shown: afterText(change.value) };
       });
     },
-    [sheet, ops, saved],
+    [sheet, balances, rowOf, ops, saved],
   );
 
   // قراءة الطابور ثمّ الكتابة فيه بالترتيب (مراجعة 2026-11-27): حفظٌ يبدأ قبل أن ينتهي سابقه (خانتا قسمين متتاليتان بسرعة، أو Ctrl+Z مضغوطاً) كان يقرأ
@@ -1455,9 +1970,12 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
           const latest = savedEdits(roundQueueStore.get().runs, stampKey(stamp), flockId);
           const dayInputs = new Map<string, { input: EnqueueInput; at: number[] }>();
           const gasInputs: { input: EnqueueInput; at: number[] }[] = [];
+          // التسويق والرصيد السابق (0042): خانتا الكراتين والطبقات في دفعة واحدة عملية واحدة، الثانية مبنيّة على الأولى فتحلّ محلّها.
+          const eggInputs = new Map<string, { input: EnqueueInput; at: number[] }>();
           const written = new Map<string, Shown>();
+          let opening = balances ? openingOf(sheet, fresh, latest) : null;
           changes.forEach((change, index) => {
-            const day = sheet.days.find((entry) => entry.on === change.on);
+            const day = rowOf(change.on);
             if (!day) {
               results[index] = { kind: 'error', error: t('sheet.grid.no_day', 'هذا اليوم ليس في الورقة.') };
               return;
@@ -1465,7 +1983,7 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
             // أقسام يومٍ كُتب فيه قسمٌ قبل هذا في الدفعة نفسها (0038): يُبنى عليها، فلا يمحو القسم الثاني الأوّل في العملية المدموجة.
             const shown = written.get(day.on) ?? shownOf(day, fresh, latest);
             if (sameShown(change, shown)) return;
-            const outcome = cellWrite(sheet, day, change.field, shown, change.value);
+            const outcome = cellWrite(sheet, day, change.field, shown, change.value, carryOf(day) === 'opening' ? opening : null);
             if (outcome.kind !== 'input') {
               results[index] = outcome;
               return;
@@ -1474,16 +1992,23 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
             if (partIndex(change.field) !== null && input.fn === 'save_flock_day') {
               written.set(day.on, { ...shown, dead: input.payload.dead ?? shown.dead, deadParts: input.payload.dead_parts ?? shown.deadParts, recorded: true });
             }
+            if (input.fn === 'save_flock_day' && input.payload.eggs_total !== undefined && input.payload.eggs_total !== null) written.set(day.on, { ...(written.get(day.on) ?? shown), eggs: input.payload.eggs_total });
+            if (input.fn === 'set_flock_eggs_out') written.set(day.on, { ...shown, eggsOut: input.payload.eggs_out });
+            if (input.fn === 'set_flock_eggs_opening' && opening) opening = { ...opening, eggs: input.payload.eggs_opening };
             const open = dayInputs.get(change.on);
             if (input.fn === 'save_flock_day' && open && open.input.fn === 'save_flock_day') {
-              // خانات اليوم الواحد (الهلاكات والبيض والملاحظة) عملية واحدة بنسخة صفّه.
+              // خانات اليوم الواحد (الهلاكات والإنتاج والملاحظة) عملية واحدة بنسخة صفّه.
               open.input = { ...open.input, payload: { ...open.input.payload, ...input.payload } };
               open.at.push(index);
             } else if (input.fn === 'save_flock_day') dayInputs.set(change.on, { input, at: [index] });
-            else gasInputs.push({ input, at: [index] });
+            else if (input.fn === 'set_flock_eggs_out' || input.fn === 'set_flock_eggs_opening') {
+              const key = input.fn + ':' + input.day;
+              const same = eggInputs.get(key);
+              eggInputs.set(key, { input, at: [...(same?.at ?? []), index] });
+            } else gasInputs.push({ input, at: [index] });
           });
           const queued: { op: OutboxOp | null; at: number[] }[] = [];
-          for (const entry of [...dayInputs.values(), ...gasInputs]) queued.push({ op: await saveRound(db, stamp, entry.input), at: entry.at });
+          for (const entry of [...dayInputs.values(), ...gasInputs, ...eggInputs.values()]) queued.push({ op: await saveRound(db, stamp, entry.input), at: entry.at });
           return queued;
         });
         enqueueLock.current = step.catch(() => undefined); /* swallow-ok: القفل للترتيب وحده؛ خطأ الكتابة في الطابور يصل من step إلى هذا الحفظ */
@@ -1515,20 +2040,22 @@ function useSheetCells(sheet: HallSheet | null, flockId: string, ops: readonly O
         onWritten();
       }
     },
-    [stamp, sheet, flockId, online, onWritten],
+    [stamp, sheet, balances, rowOf, flockId, online, onWritten],
   );
 
   return { cell, check, commit, label: gridLabel };
 }
 
-/** تغيير يساوي ما تعرضه الخانة: لا يُكتب (الهلاكات والبيض الفارغة ليست صفراً: الصفر يُسجَّل). */
+/**
+ * تغيير يساوي ما تعرضه الخانة: لا يُكتب (الهلاكات الفارغة ليست صفراً: الصفر يُسجَّل). وأجزاء البيض يقرّرها cellWrite بالبيض كلّه (same)، لا بالجزء:
+ * مسح خانة الطبقات بصفرها يشيل ما لا يكمل طبقة.
+ */
 function sameShown(change: CellChange, shown: Shown): boolean {
   if (change.field === 'dead') return shown.recorded && change.value === shown.dead;
   const part = partIndex(change.field);
   if (part !== null) return shown.recorded && change.value === (shown.deadParts?.[part] ?? 0);
   if (change.field === 'gas') return change.value === shown.gas;
   if (change.field === 'kerosene') return change.value === shown.kerosene;
-  if (change.field === 'eggs') return change.value === shown.eggs;
   return false;
 }
 
@@ -1542,6 +2069,7 @@ function afterText(value: CellValue): string {
 function gridLabel(field: GridField): string {
   if (field === 'age') return t('sheet.col.age', 'العمر');
   if (field === 'date') return t('sheet.col.date', 'التاريخ');
+  if (field === 'live') return t('sheet.col.live', 'العدد');
   if (field === 'feed') return t('sheet.col.feed', 'العلف (كغم)');
   return fieldLabel(field);
 }
@@ -1560,6 +2088,12 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
   const [tick, setTick] = useState(0);
   const device = useDeviceOps(flockId, tick);
   const saved = useSavedEdits(flockId);
+  // أوراق الأشهر للبيّاض (0042): الشهر المختار، وإلّا شهر يوم الخادم؛ والصفوف المعروضة أيّامه وقبلها سطر «رصيد سابق». والرصيد كما يُرى مرّة للورقة.
+  const [monthPick, setMonthPick] = useState<string | null>(null);
+  const months = useMemo(() => (sheet ? sheetMonths(sheet) : null), [sheet]);
+  const month = sheet && months ? pickMonth(months, monthPick, sheet.today) : null;
+  const rows = useMemo(() => (sheet ? sheetRows(sheet, month) : []), [sheet, month]);
+  const balances = useMemo(() => (sheet && eggsReady(sheet) ? balancesOf(sheet, device.ops, saved) : null), [sheet, device.ops, saved]);
   const [editing, setEditing] = useState<{ on: Day; field: CellField; submit: SheetSubmit } | null>(null);
   const [feeding, setFeeding] = useState<Day | null>(null);
   const [weighing, setWeighing] = useState(false);
@@ -1573,8 +2107,9 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
   };
   // الجدول كإكسل: ما كتبه يُقرأ من الطابور بعده (والورقة تُقرأ من جديد مع نتيجة الرفع، useUploadMark).
   const written = useCallback(() => setTick((n) => n + 1), []);
-  const cells = useSheetCells(sheet, flockId, device.ops, saved, online, written);
-  const editDay = editing && sheet ? (sheet.days.find((day) => day.on === editing.on) ?? null) : null;
+  const cells = useSheetCells(sheet, rows, balances, flockId, device.ops, saved, online, written);
+  // خانة في سطر «رصيد سابق» يومها قبل التسكين: من الصفوف المعروضة أوّلاً.
+  const editDay = editing && sheet ? (rows.find((day) => day.on === editing.on) ?? sheet.days.find((day) => day.on === editing.on) ?? null) : null;
   const feedDay = feeding && sheet ? (sheet.days.find((day) => day.on === feeding) ?? null) : null;
   const todayRow = sheet ? (sheet.days.find((day) => day.on === sheet.today) ?? null) : null;
   const active = sheet?.flock.status === 'active';
@@ -1655,9 +2190,27 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
               {t('sheet.attention', 'لم يُحفظ من الأجهزة: {n}، وتفصيله تحت الجدول.', { n: fmtInt(parked.rejects.length + parked.deviceOnly.length) })}
             </p>
           ) : null}
+          {months && month ? (
+            <div className="flex flex-col gap-2" data-action="sheet-month-bar">
+              <MonthTabs months={months} value={month.month} onChange={setMonthPick} label={t('sheet.months', 'أشهر الورقة')} />
+              <Link
+                to={`/halls/month/${sheet.flock.id}?${new URLSearchParams({ month: month.month, back: here }).toString()}`}
+                className={`${LINK_CLASS} inline-flex h-11 items-center`}
+                data-action="sheet-month-report"
+              >
+                {t('sheet.month.report', 'تقرير شهر {month}', { month: monthText(month.month) })}
+              </Link>
+            </div>
+          ) : null}
+          {/* الرصيد السالب (0042) جملةٌ تقول ما يُراجَع، لا رقمٌ أحمر وحده. */}
+          {balances?.firstNegative ? (
+            <p className="text-sm font-semibold text-danger-700 dark:text-danger-300" data-action="sheet-eggs-negative">
+              {t('sheet.eggs.negative', 'رصيد البيض سالب من يوم {day}: راجع الرصيد السابق أو التسويق حتى ذلك اليوم.', { day: fmtDay(balances.firstNegative) })}
+            </p>
+          ) : null}
           <SheetGrid
-            title={sheetTitle(sheet.flock.hallName)}
-            days={sheet.days}
+            title={tableTitle(sheet, month)}
+            days={rows}
             fields={sheetFields(sheet.flock.kind === 'layer', sheet.sections?.length ?? 0)}
             today={sheet.today}
             canEdit={sheet.canWrite}
@@ -1669,7 +2222,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
             openSheet={(day, field, submit) => setEditing({ on: day.on, field, submit })}
             openFeed={(day) => setFeeding(day.on)}
           >
-            {(view) => <SheetTable sheet={sheet} ops={device.ops} saved={saved} view={view} />}
+            {(view) => <SheetTable sheet={sheet} rows={rows} month={month} balances={balances} ops={device.ops} saved={saved} view={view} />}
           </SheetGrid>
           <RejectsBanner rejects={parked?.rejects ?? []} canWrite={sheet.canWrite} onChanged={changed} />
           {parked && parked.deviceOnly.length > 0 ? (
@@ -1708,6 +2261,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
           day={editDay}
           field={editing.field}
           shown={shownOf(editDay, device.ops, saved)}
+          opening={carryOf(editDay) === 'opening' ? (balances?.opening ?? null) : null}
           submit={editing.submit}
           onClose={() => setEditing(null)}
           // الورقة تُقرأ من جديد مع نتيجة الرفع (useUploadMark)، وعمليات الجهاز الآن؛ وبلا اتصال لا شيء يُقرأ.

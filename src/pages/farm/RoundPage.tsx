@@ -1,5 +1,5 @@
 import { CloudOff, Send } from 'lucide-react';
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -10,6 +10,7 @@ import { Notice } from '../../components/ui/Notice';
 import { localDay } from '../../domain/dates';
 import { parseDecimal, toScale } from '../../domain/decimal';
 import type { Milli } from '../../domain/money';
+import { MAX_EGGS, readEggs, type EggsTextError } from '../../domain/eggs';
 import { readGasAdd, readVisit, type FlockKind, type GasAddError } from '../../domain/flocks';
 import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
@@ -27,7 +28,23 @@ import { useStore } from '../../lib/store';
 import { useQueue } from './deviceQueue';
 import { CARD_CLASS, givePath, LINK_CLASS } from './feed';
 import './round.css';
-import { cylindersText, errorText, feedAmount, gasSoFar, loadTransport, parkText, soFar, soFarText, staleVisitText, type GasSoFar, type SoFar } from './roundText';
+import { eggsPhrase } from './eggsText';
+import {
+  cylindersText,
+  eggsBalanceNow,
+  eggsOutSoFar,
+  errorText,
+  feedAmount,
+  gasSoFar,
+  loadTransport,
+  parkText,
+  soFar,
+  soFarText,
+  staleVisitText,
+  type EggsOutSoFar,
+  type GasSoFar,
+  type SoFar,
+} from './roundText';
 import { farmPath, farmTitle, hallLabel, hallPath, roundLazies, useOverview, useStamp, type RoundFeedProps } from './shared';
 
 // الجولة اليومية (FOUNDATION ٧٨٢–٧٨٣ و٨١٦؛ وعقد 0036 الجزء R، كلمة المالك 2026-11-24 بصورة الجولة): بطاقة لكلّ قاعة فيها فوج قائم، أقسامها جنباً إلى
@@ -36,7 +53,8 @@ import { farmPath, farmTitle, hallLabel, hallPath, roundLazies, useOverview, use
 //   التصحيح (صفحة القاعة ← ✎ تعديل)؛ تُحفظ بالطابور (set_flock_dead) ولا تُضاف إلى ما سُجّل أبداً.
 // - العلف: بطاقات أعلاف «رصيد العلف» بـ«عندك» وإرسال فوريّ لليوم (RoundFeed، يحتاج اتصالاً)، وفوقها «أُرسل اليوم».
 // - الغاز (اختياريّ): «قناني أُرسلت الآن» تُضاف إلى مجموع اليوم (add_flock_gas، بالطابور بلا نت)، وتحتها مجموع اليوم.
-// - وللبيّاض البيض كما كان: زيارة تُضاف (save_flock_visit بالبيض وحده).
+// - وللبيّاض البيض (عقد 0042، رسالة المالك 2026-12-05): «الإنتاج» كارتوناً وطبقة يُضاف زيارةً (save_flock_visit بالبيض وحده، eggs_total بالبيض)، و«المكسور»
+//   بيضاً معه، و«التسويق» كارتوناً وطبقة يُضاف إلى تسويق اليوم (add_flock_eggs_out بالطابور)؛ وتحت كلّ خانة «اليوم حتى الآن» بالكارتون والطبقة، والرصيد الآن.
 // زرّ «احفظ الجولة» واحد ثابت أسفل الشاشة يسمّي عدد القاعات، يحفظ ما كُتب لكلّ قاعة بالطابور ثمّ يرفعه بالرافع الواحد (roundUploads)؛ والعلف ليس منه (زرّه
 // في بطاقته). Enter في خانة ينقل إلى الخانة نفسها في القاعة التالية (لا حفظ). وفوقها تذكير لقاحات النوع، وتحتها رفّ «جولات تحتاج مراجعة». وخرجت من
 // الجولة «كلّ القاعات» (الخانة الواحدة والاختيار والصرف للمختارة) و«زيارات اليوم» (التصحيح من ورقة القاعة)، والدواء من «أضف للقاعة» في كلّ بطاقة.
@@ -51,8 +69,13 @@ interface RoundEntry {
   dead3: string;
   dead4: string;
   gas: string;
-  eggsTotal: string;
+  /** إنتاج البيض (0042): كراتين وطبقات تُرسل بيضاً (eggs_total) في زيارة. */
+  prodCartons: string;
+  prodTrays: string;
   eggsBroken: string;
+  /** تسويق البيض (0042): كراتين وطبقات تُضاف بيضاً إلى تسويق اليوم. */
+  outCartons: string;
+  outTrays: string;
 }
 
 type EntryField = keyof RoundEntry;
@@ -70,8 +93,10 @@ interface SentToday {
   lines: FlockSummary['feedToday'];
 }
 
-const EMPTY_ENTRY: RoundEntry = { dead: '', dead1: '', dead2: '', dead3: '', dead4: '', gas: '', eggsTotal: '', eggsBroken: '' };
-const ENTRY_FIELDS: EntryField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'eggsTotal', 'eggsBroken'];
+const EMPTY_ENTRY: RoundEntry = { dead: '', dead1: '', dead2: '', dead3: '', dead4: '', gas: '', prodCartons: '', prodTrays: '', eggsBroken: '', outCartons: '', outTrays: '' };
+const ENTRY_FIELDS: EntryField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'prodCartons', 'prodTrays', 'eggsBroken', 'outCartons', 'outTrays'];
+/** خانات بيض البيّاض في الجولة (0042). */
+const EGG_FIELDS: EntryField[] = ['prodCartons', 'prodTrays', 'eggsBroken', 'outCartons', 'outTrays'];
 const typed = (value: string): boolean => value.trim() !== '';
 /** كُتبت هلاكات القاعة: خانتها، أو خانة قسم من أقسامها في قاعة مقسومة. */
 const deadTyped = (flock: FlockSummary, entry: RoundEntry): boolean => {
@@ -123,6 +148,10 @@ interface RoundRow {
   total: SoFar;
   /** غاز اليوم حتى الآن: المحفوظ وعمليات هذا الجهاز. */
   gas: GasSoFar;
+  /** تسويق البيض اليوم حتى الآن (0042): المحفوظ وعمليات هذا الجهاز. */
+  eggsOut: EggsOutSoFar;
+  /** رصيد البيض الآن (0042) بما على هذا الجهاز، أو null: لم يرسله الخادم. */
+  balance: { eggs: number; other: boolean } | null;
   /** علف اليوم كما قرأته الجولة، أو null: القراءة ليست ليوم الجولة. */
   sent: SentToday | null;
 }
@@ -157,6 +186,8 @@ function roundRows(overview: FlocksOverview, kind: FlockKind, today: string, pen
         sectionDead,
         total: soFar(fresh ? flock.today : null, ops),
         gas: gasSoFar(fresh ? flock.gasToday : null, ops),
+        eggsOut: eggsOutSoFar(fresh ? flock.eggsOutToday : null, ops),
+        balance: kind === 'layer' ? eggsBalanceNow(flock, overview.today, today, pending) : null,
         sent: fresh ? { kg: flock.feedTodayKg, lines: flock.feedToday } : null,
       });
     }
@@ -171,8 +202,8 @@ const statusOf = (result: SendResult | undefined | null): RowStatus => {
   if (!result) return 'device';
   if (result.kind === 'saved') return 'saved';
   if (result.kind === 'parked') return 'parked';
-  if (result.kind === 'stale_day' || result.kind === 'stale_visit' || result.kind === 'stale_gas' || result.kind === 'stale_kerosene' || result.kind === 'dead_recorded' || result.kind === 'rejected')
-    return 'review';
+  // كلّ stale_* (اليوم والزيارة والغاز والكاز، والتسويق والرصيد السابق 0042) وdead_recorded والمرفوض: رفّ المراجعة.
+  if (result.kind.startsWith('stale_') || result.kind === 'dead_recorded' || result.kind === 'rejected') return 'review';
   return 'held';
 };
 
@@ -207,7 +238,9 @@ function statusText(status: RowStatus): string {
   }
 }
 
-type ShelfField = 'dead' | 'culled' | 'feed_kg' | 'eggs_total' | 'eggs_broken' | 'cylinders' | 'add' | 'liters' | 'note' | PartKey;
+type ShelfField = 'dead' | 'culled' | 'feed_kg' | 'eggs_total' | 'eggs_broken' | 'cylinders' | 'add' | 'liters' | 'eggs_out' | 'eggs_out_add' | 'eggs_opening' | 'note' | PartKey;
+/** خانات الرفّ بالبيض تُعرض بالكارتون والطبقة (0042)؛ والمكسور بيضاً كما يُكتب. */
+const EGG_SHELF: readonly ShelfField[] = ['eggs_total', 'eggs_out', 'eggs_out_add', 'eggs_opening'];
 /** هلاكات قسم في رفّ المراجعة (0038): ق1 إلى ق4. */
 type PartKey = 'part1' | 'part2' | 'part3' | 'part4';
 const PART_KEYS: readonly PartKey[] = ['part1', 'part2', 'part3', 'part4'];
@@ -242,12 +275,16 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
     { key: 'dead', label: t('round.dead', 'النافق') },
     { key: 'culled', label: t('round.culled', 'المستبعد') },
     { key: 'feed_kg', label: t('round.feed', 'العلف (كغم)'), amount: true },
-    { key: 'eggs_total', label: t('round.eggs_total', 'البيض (المجموع)') },
-    { key: 'eggs_broken', label: t('round.eggs_broken', 'المكسور') },
+    { key: 'eggs_total', label: t('round.eggs.prod', 'الإنتاج') },
+    { key: 'eggs_broken', label: t('round.eggs.broken_eggs', 'المكسور (بيض)') },
     { key: 'cylinders', label: t('round.review.gas', 'الغاز (قناني)') },
     { key: 'add', label: t('round.review.gas_add', 'الغاز المضاف (قناني)') },
     // 0037: كاز اليوم من ورقة القاعة (لا من الجولة) يصل الرفّ إن رُدّ أو رُكن.
     { key: 'liters', label: t('round.review.kerosene', 'الكاز (لتر)') },
+    // 0042: تسويق اليوم من الورقة، والتسويق المضاف من الجولة، والرصيد السابق من الورقة.
+    { key: 'eggs_out', label: t('round.review.eggs_out', 'التسويق') },
+    { key: 'eggs_out_add', label: t('round.review.eggs_out_add', 'التسويق المضاف') },
+    { key: 'eggs_opening', label: t('round.review.eggs_opening', 'الرصيد السابق') },
     { key: 'note', label: t('round.review.note', 'الملاحظة') },
   ];
   const shown = (value: unknown, amount?: boolean): string => {
@@ -259,6 +296,9 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
     if (typeof value === 'string') return value === '' ? '—' : value;
     return typeof value === 'number' && Number.isInteger(value) ? fmtInt(value) : '—';
   };
+  // البيض بالكارتون والطبقة جملةً (0042): نصّ عربيّ لا يُعزل رقماً.
+  const shelfCell = (key: ShelfField, value: unknown, amount?: boolean) =>
+    EGG_SHELF.includes(key) && typeof value === 'number' && Number.isSafeInteger(value) ? <span data-action="review-eggs">{eggsPhrase(value)}</span> : <Num>{shown(value, amount)}</Num>;
   const remove = async () => {
     if (!removing || removing.busy) return;
     setRemoving({ ...removing, busy: true });
@@ -283,11 +323,14 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
           const at = partOf(field);
           return at === null ? payload[field] : myParts?.[at];
         };
+        // خانة العملية الواحدة: هلاكات اليوم، والغاز المضاف، والتسويق المضاف، وتسويق اليوم، والرصيد السابق (0042).
+        const single: Partial<Record<OutboxOp['fn'], ShelfField>> = { add_flock_gas: 'add', add_flock_eggs_out: 'eggs_out_add', set_flock_eggs_out: 'eggs_out', set_flock_eggs_opening: 'eggs_opening' };
+        const only = single[op.fn];
         const rows =
           op.fn === 'set_flock_dead'
             ? [...fields.filter((field) => field.key === 'dead'), ...partRows]
-            : op.fn === 'add_flock_gas'
-              ? fields.filter((field) => field.key === 'add')
+            : only
+              ? fields.filter((field) => field.key === only)
               : fields.filter((field) =>
                   visit
                     ? field.amount || field.key === 'dead' || field.key === 'culled' || present(payload[field.key]) || present(server?.[field.key])
@@ -295,30 +338,17 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
                       ? op.fn === 'set_flock_gas'
                       : field.key === 'liters'
                         ? op.fn === 'set_flock_kerosene'
-                        : field.key !== 'add' && present(payload[field.key]),
+                        : !Object.values(single).includes(field.key) && present(payload[field.key]),
                 );
         const serverOf = (field: ShelfField): unknown => {
           const at = partOf(field);
           if (at !== null) return dayParts(entry.server)?.[at];
-          return op.fn === 'set_flock_dead' ? dayDeaths(entry.server) : op.fn === 'add_flock_gas' ? null : server?.[field];
+          if (op.fn === 'set_flock_dead') return dayDeaths(entry.server);
+          if (op.fn === 'add_flock_gas' || op.fn === 'add_flock_eggs_out') return null;
+          // التسويق ({on, eggs, version}) والرصيد السابق ({eggs, version}) كما يرجعهما الخادم مع stale.
+          if (op.fn === 'set_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') return server?.eggs;
+          return server?.[field];
         };
-        const reason =
-          entry.reason === 'stale_day'
-            ? t('round.review.stale', 'حُفظ هذا اليوم من جهاز آخر قبل أن تصل جولتك، فلم تُكتب فوقه.')
-            : entry.reason === 'stale_gas'
-              ? t('round.review.stale_gas', 'تغيّر غاز هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.')
-              : entry.reason === 'stale_kerosene'
-                ? t('round.review.stale_kerosene', 'تغيّر كاز هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.')
-                : entry.reason === 'stale_visit'
-                  ? staleVisitText(entry.server)
-                  : entry.reason === 'dead_recorded'
-                    ? t('round.review.dead_recorded', 'سُجّلت هلاكات هذا اليوم من جهاز آخر: {n}', { n: fmtInt(dayDeaths(entry.server) ?? 0) })
-                    : entry.reason === 'parked'
-                      ? // قاعة محذوفة (0039) لا صفحة لها يصل إليها المركون.
-                        entry.hint === 'flock_void'
-                        ? t('round.review.parked_void', 'لم يُحفظ: {why}.', { why: parkText(entry.hint) })
-                        : t('round.review.parked', 'لم يُحفظ: {why}. ووصل إلى صفحة القاعة أيضاً.', { why: parkText(entry.hint) })
-                      : describeError(new RejectedError(entry.reason, entry.hint)).detail;
         const what =
           op.fn === 'save_flock_visit'
             ? visit?.void
@@ -332,7 +362,33 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
                 ? t('round.review.gas_added', 'غاز أُضيف')
                 : op.fn === 'set_flock_kerosene'
                   ? t('round.review.kerosene_set', 'كاز اليوم')
-                  : null;
+                  : op.fn === 'set_flock_eggs_out'
+                    ? t('round.review.eggs_out_set', 'تسويق اليوم')
+                    : op.fn === 'add_flock_eggs_out'
+                      ? t('round.review.eggs_out_added', 'تسويق أُضيف')
+                      : op.fn === 'set_flock_eggs_opening'
+                        ? t('round.review.eggs_opening_set', 'رصيد البيض السابق')
+                        : null;
+        const reason =
+          entry.reason === 'stale_day'
+            ? t('round.review.stale', 'حُفظ هذا اليوم من جهاز آخر قبل أن تصل جولتك، فلم تُكتب فوقه.')
+            : entry.reason === 'stale_gas'
+              ? t('round.review.stale_gas', 'تغيّر غاز هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.')
+              : entry.reason === 'stale_kerosene'
+                ? t('round.review.stale_kerosene', 'تغيّر كاز هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.')
+                : entry.reason === 'stale_eggs_out' || entry.reason === 'stale_eggs_opening'
+                  ? // تسويق اليوم والرصيد السابق (0042) باسم العملية: «تسويق اليوم» و«رصيد البيض السابق».
+                    t('round.review.stale_value', 'تغيّر «{what}» من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.', { what: what ?? '' })
+                  : entry.reason === 'stale_visit'
+                  ? staleVisitText(entry.server)
+                  : entry.reason === 'dead_recorded'
+                    ? t('round.review.dead_recorded', 'سُجّلت هلاكات هذا اليوم من جهاز آخر: {n}', { n: fmtInt(dayDeaths(entry.server) ?? 0) })
+                    : entry.reason === 'parked'
+                      ? // قاعة محذوفة (0039) لا صفحة لها يصل إليها المركون.
+                        entry.hint === 'flock_void'
+                        ? t('round.review.parked_void', 'لم يُحفظ: {why}.', { why: parkText(entry.hint) })
+                        : t('round.review.parked', 'لم يُحفظ: {why}. ووصل إلى صفحة القاعة أيضاً.', { why: parkText(entry.hint) })
+                      : describeError(new RejectedError(entry.reason, entry.hint)).detail;
         return (
           <div key={entry.id} className={CARD_CLASS} data-review={entry.id}>
             <p className="font-semibold">
@@ -343,16 +399,16 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
             <p className="text-sm">{reason}</p>
             {/* الهلاكات المسجّلة مقفولة في الجولة: تصحيحها من صفحة القاعة بالقلم (مراجعة 0036 R9). */}
             {entry.reason === 'dead_recorded' && halls.has(op.flockId) ? <DeadFix to={hallPath(kind, halls.get(op.flockId) ?? '')} action="review-dead-fix" /> : null}
-            {/* غاز الورقة وكازها (0035 و0037) لا خانة لهما في الجولة: تصحيحهما من صفحة القاعة (مراجعة 2026-11-27). */}
-            {(op.fn === 'set_flock_gas' || op.fn === 'set_flock_kerosene') && halls.has(op.flockId) ? (
+            {/* غاز الورقة وكازها (0035 و0037) وتسويقها ورصيدها السابق (0042) لا خانة لها في الجولة: تصحيحها من صفحة القاعة (مراجعة 2026-11-27). */}
+            {(op.fn === 'set_flock_gas' || op.fn === 'set_flock_kerosene' || op.fn === 'set_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') && halls.has(op.flockId) ? (
               <DeadFix to={hallPath(kind, halls.get(op.flockId) ?? '')} action="review-sheet-fix" />
             ) : null}
             <DataTable
               caption={visit ? t('round.review.visit_table', 'زيارتك والمحفوظة') : t('round.review.table', 'جولتك والمحفوظ في الخادم')}
               columns={[
                 { key: 'field', header: t('round.review.field', 'الخانة'), cell: (field) => (op.fn === 'set_flock_dead' && partOf(field.key) === null ? t('round.dead.title', 'الهلاكات') : field.label) },
-                { key: 'mine', header: visit ? t('round.review.visit_mine', 'زيارتك') : t('round.review.mine', 'جولتك'), kind: 'number', cell: (field) => <Num>{shown(mineOf(field.key), field.amount)}</Num> },
-                { key: 'server', header: visit ? t('round.review.visit_server', 'المحفوظة') : t('round.review.server', 'المحفوظ في الخادم'), kind: 'number', cell: (field) => <Num>{shown(serverOf(field.key), field.amount)}</Num> },
+                { key: 'mine', header: visit ? t('round.review.visit_mine', 'زيارتك') : t('round.review.mine', 'جولتك'), kind: 'number', cell: (field) => shelfCell(field.key, mineOf(field.key), field.amount) },
+                { key: 'server', header: visit ? t('round.review.visit_server', 'المحفوظة') : t('round.review.server', 'المحفوظ في الخادم'), kind: 'number', cell: (field) => shelfCell(field.key, serverOf(field.key), field.amount) },
               ]}
               rows={rows}
               rowKey={(field) => field.key}
@@ -476,6 +532,26 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
         {error.message}
       </p>
     ) : null;
+  // الإنتاج والتسويق (0042) كارتوناً وطبقة: عنوان المجموعة وخانتاها، وتحتهما «اليوم حتى الآن» بالكارتون والطبقة.
+  const eggPair = (part: 'prod' | 'out', title: string, eggs: number | null, note?: ReactNode) => (
+    <div className="flex min-w-0 flex-col gap-1" role="group" aria-labelledby={`${id}-${part}`} data-action={`round-${part}`}>
+      <p id={`${id}-${part}`} className="text-sm font-semibold">
+        {title}
+      </p>
+      {entry ? (
+        <div className="grid grid-cols-2 gap-3">
+          {input(`${part}Cartons`, t('round.eggs.cartons', 'كارتون'))}
+          {input(`${part}Trays`, t('round.eggs.trays', 'طبقة'))}
+        </div>
+      ) : null}
+      <p className={entry ? 'text-xs text-ink-muted' : 'text-sm'} data-action="round-so-far" data-field={part}>
+        {t('round.so_far', 'اليوم حتى الآن: {n}', { n: eggs === null ? '—' : eggsPhrase(eggs) })}
+      </p>
+      {note}
+      {errorFor(`${part}Cartons`)}
+      {errorFor(`${part}Trays`)}
+    </div>
+  );
   const late = entry !== null && entered && deadTyped(row.flock, entry);
   const parts = partFields(row.flock);
   const gasToday = gas.cylinders === null ? t('round.gas.today_none', 'اليوم: لم يُسجَّل غاز') : t('round.gas.today', 'اليوم: {n}', { n: cylindersText(gas.cylinders) });
@@ -574,28 +650,42 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
           {kind === 'layer' ? (
             <section className={SECTION_CLASS} data-action="round-eggs">
               <h3 className="font-semibold">{t('round.eggs.title', 'البيض')}</h3>
-              {entry ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    {input('eggsTotal', t('round.eggs_total', 'البيض (المجموع)'))}
-                    <p className="text-xs text-ink-muted" data-action="round-so-far" data-field="eggsTotal">
-                      {t('round.so_far', 'اليوم حتى الآن: {n}', { n: soFarText(total, 'eggsTotal') })}
-                    </p>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-1">
-                    {input('eggsBroken', t('round.eggs_broken', 'المكسور'))}
-                    <p className="text-xs text-ink-muted" data-action="round-so-far" data-field="eggsBroken">
-                      {t('round.so_far', 'اليوم حتى الآن: {n}', { n: soFarText(total, 'eggsBroken') })}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm" data-action="round-so-far" data-field="eggsTotal">
-                  {t('round.so_far', 'اليوم حتى الآن: {n}', { n: soFarText(total, 'eggsTotal') })}
+              {/* الإنتاج كارتوناً وطبقة (0042): يُرسل بيضاً في زيارة تُضاف إلى إنتاج اليوم. */}
+              {eggPair('prod', t('round.eggs.prod', 'الإنتاج'), total.eggsTotal)}
+              {/* المكسور بيضاً كما كان. */}
+              <div className="flex min-w-0 flex-col gap-1" data-action="round-broken">
+                {entry ? input('eggsBroken', t('round.eggs.broken_eggs', 'المكسور (بيض)')) : <p className="text-sm font-semibold">{t('round.eggs.broken_eggs', 'المكسور (بيض)')}</p>}
+                <p className={entry ? 'text-xs text-ink-muted' : 'text-sm'} data-action="round-so-far" data-field="eggsBroken">
+                  {t('round.so_far', 'اليوم حتى الآن: {n}', { n: soFarText(total, 'eggsBroken') })}
                 </p>
+                {errorFor('eggsBroken')}
+              </div>
+              {/* التسويق كارتوناً وطبقة (0042): يُضاف إلى تسويق اليوم (add_flock_eggs_out) بالطابور. */}
+              {eggPair(
+                'out',
+                t('round.eggs.out', 'التسويق'),
+                row.eggsOut.eggs,
+                row.eggsOut.unsure > 0 ? (
+                  <p className="text-xs text-ink-muted" data-action="round-out-unsure">
+                    {t('round.eggs.out_unsure', 'ولم يُعرف بعد مصير تسويق أُرسل من هذا الجهاز: {eggs}.', { eggs: eggsPhrase(row.eggsOut.unsure) })}
+                  </p>
+                ) : null,
               )}
-              {errorFor('eggsTotal')}
-              {errorFor('eggsBroken')}
+              {row.balance ? (
+                <div className="flex flex-col gap-1" data-action="round-eggs-balance">
+                  <p className="font-semibold">{t('round.eggs.balance', 'الرصيد الآن: {eggs}', { eggs: eggsPhrase(row.balance.eggs) })}</p>
+                  {row.balance.eggs < 0 ? (
+                    <p className="text-sm text-warn-800 dark:text-warn-200" data-action="round-eggs-negative">
+                      {t('round.eggs.negative', 'الرصيد سالب: راجع رصيد البيض السابق أو التسويق في صفحة القاعة.')}
+                    </p>
+                  ) : null}
+                  {row.balance.other ? (
+                    <p className="text-xs text-ink-muted" data-action="round-eggs-other">
+                      {t('round.eggs.balance_other', 'ولم يُحسب فيه ما على هذا الجهاز لأيّام أخرى حتى يُرفع.')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
           ) : null}
         </div>
@@ -658,9 +748,14 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
   );
 }
 
-/** ما يُرسل من خانات القاعة: الهلاكات قبل تسجيلها، والغاز، وبيض البيّاض. */
+/** ما يُرسل من خانات القاعة: الهلاكات قبل تسجيلها، والغاز، وبيض البيّاض (الإنتاج والمكسور والتسويق). */
 function sendable(row: RoundRow, entry: RoundEntry, kind: FlockKind): boolean {
-  return (!row.total.deadEntered && deadTyped(row.flock, entry)) || typed(entry.gas) || (kind === 'layer' && (typed(entry.eggsTotal) || typed(entry.eggsBroken)));
+  return (!row.total.deadEntered && deadTyped(row.flock, entry)) || typed(entry.gas) || (kind === 'layer' && EGG_FIELDS.some((field) => typed(entry[field])));
+}
+
+/** خطأ خانتي الكارتون والطبقة (0042): بيض فوق حدّ اليوم، أو خانة ليست عدداً صحيحاً (والخانة نفسها معلَّمة). */
+function eggsTextError(error: EggsTextError): string {
+  return error === 'over_max' ? t('round.error.eggs_over_max', 'البيض في اليوم لا يتجاوز 10,000,000 بيضة.') : errorText('bad_count', 0);
 }
 
 /**
@@ -791,13 +886,25 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
           continue;
         }
         const deadText = row.total.deadEntered ? '' : split ? String(split.parts.reduce((sum, part) => sum + part, 0)) : partFields(row.flock).length > 0 ? '' : entry.dead; // number-ok: مجموع هلاكات الأقسام نصّاً لفحص الجولة نفسه، لا عرض
+        // الإنتاج (0042) كارتوناً وطبقة ← بيض، يُفحص في الزيارة كما كان مجموع البيض (0032).
+        const prod = kind === 'layer' ? readEggs(entry.prodCartons, entry.prodTrays) : { eggs: null };
+        if ('error' in prod) {
+          nextErrors[row.flock.id] = { field: prod.part === 'cartons' ? 'prodCartons' : 'prodTrays', message: eggsTextError(prod.error) };
+          continue;
+        }
         // الهلاكات قبل تسجيلها وحدها، والفحص على اليوم بعدها كما يفحصه الخادم (لا تتجاوز الحيّ بداية اليوم)، والبيض كما كان (0032).
         const read = readVisit(
-          { dead: deadText, culled: '', feedKg: '', eggsTotal: kind === 'layer' ? entry.eggsTotal : '', eggsBroken: kind === 'layer' ? entry.eggsBroken : '' },
+          {
+            dead: deadText,
+            culled: '',
+            feedKg: '',
+            eggsTotal: prod.eggs === null ? '' : String(prod.eggs), // number-ok: بيض الإنتاج نصّاً لفحص الزيارة نفسه، لا عرض
+            eggsBroken: kind === 'layer' ? entry.eggsBroken : '',
+          },
           { kind, liveStart: row.liveStart, totals: { dead: row.total.dead, culled: row.total.culled, eggsTotal: row.total.eggsTotal } },
         );
         if ('error' in read) {
-          const field: EntryField = read.field === 'eggsTotal' || read.field === 'eggsBroken' ? read.field : 'dead';
+          const field: EntryField = read.field === 'eggsTotal' ? 'prodCartons' : read.field === 'eggsBroken' ? 'eggsBroken' : 'dead';
           nextErrors[row.flock.id] = {
             field,
             message: read.error === 'live_negative' ? t('round.error.dead_over_live', 'الهلاكات أكثر من الطيور الحيّة بداية اليوم ({live}).', { live: fmtInt(row.liveStart) }) : errorText(read.error, row.liveStart),
@@ -807,6 +914,23 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
         const gasRead = readGasAdd(entry.gas, row.gas.cylinders);
         if ('error' in gasRead) {
           nextErrors[row.flock.id] = { field: 'gas', message: gasErrorText(gasRead.error, row.gas.cylinders) };
+          continue;
+        }
+        // التسويق (0042): يُضاف إلى تسويق اليوم، من بيضة إلى 10,000,000 (الخادم يرفض الصفر bad_value)، ومجموع اليوم بعده لا يتجاوز الحدّ (eggs_out_over).
+        const out = kind === 'layer' ? readEggs(entry.outCartons, entry.outTrays) : { eggs: null };
+        if ('error' in out) {
+          nextErrors[row.flock.id] = { field: out.part === 'cartons' ? 'outCartons' : 'outTrays', message: eggsTextError(out.error) };
+          continue;
+        }
+        if (out.eggs === 0) {
+          nextErrors[row.flock.id] = { field: typed(entry.outCartons) ? 'outCartons' : 'outTrays', message: t('round.error.out_zero', 'اكتب التسويق كارتوناً أو طبقة على الأقلّ، أو اترك الخانتين فارغتين.') };
+          continue;
+        }
+        if (out.eggs !== null && (row.eggsOut.eggs ?? 0) + out.eggs > MAX_EGGS) {
+          nextErrors[row.flock.id] = {
+            field: typed(entry.outCartons) ? 'outCartons' : 'outTrays',
+            message: t('round.error.eggs_out_over', 'مجموع تسويق اليوم لا يتجاوز 10,000,000 بيضة، والمسجّل الآن {eggs}.', { eggs: eggsPhrase(row.eggsOut.eggs ?? 0) }),
+          };
           continue;
         }
         sent.push({ row, from: inputs.length });
@@ -821,6 +945,7 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
             payload: { visitId: crypto.randomUUID(), recordedAt, dead: null, culled: null, feed_kg: null, eggs_total: read.values.eggs_total, eggs_cracked: null, eggs_broken: read.values.eggs_broken, note: null, void: false },
           });
         }
+        if (out.eggs !== null) inputs.push({ ...base, fn: 'add_flock_eggs_out', payload: { eggs_out_add: out.eggs } });
       }
       setErrors(nextErrors);
       // كلّها أو لا شيء: فشل كتابة في منتصفها (التخزين ممتلئ) لا يُبقي قاعات في الطابور وخاناتها مكتوبة، فلا تُرسل ثانيةً بالضغطة التالية.

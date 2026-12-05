@@ -292,6 +292,8 @@ export default async function (t) {
     // وحاشية أعلى الشاشة)، والخانة المنتقلة إليها لا تختبئ تحتهما، وفي الصورة (data-capture) بلا شريط علويّ؛ والورق بقواعده كما كان.
     const pageCss = readFileSync(path.join(ROOT, 'src', 'components', 'ui', 'datatable.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
     const screenBlock = pageCss.split('@media screen {')[1] ?? '';
+    const groupedCss = readFileSync(path.join(ROOT, 'src', 'components', 'ui', 'groupedHead.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+    const groupedScreen = groupedCss.split('@media screen {')[1] ?? '';
     t.same(
       [
         /data-wide|100rem/u.test(css),
@@ -303,11 +305,17 @@ export default async function (t) {
         /\[data-capture\] \[data-page\] > table > thead > tr > th\s*\{\s*top: 0;\s*\}/u.test(screenBlock),
         // والنسخة بعرض الصورة لا تُقصّ (أخصّ من div[data-page]): ورقة الفاتورة 560 قد تضيق عن جدولٍ وسعته الشاشة.
         /\[data-capture\] div\[data-page\]\s*\{\s*overflow: visible;\s*\}/u.test(screenBlock),
+        // والرأس بسطرين (0042: أعمدة بمجموعة، groupedHead.css الكسول مع حزمة القاعات) ثابتٌ كلّه تحت الشريط، وفي الصورة أعلاها، والخانة تحته تترك له
+        // سطرين؛ على الشاشة وحدها.
+        /\[data-page\] > table > thead\[data-grouped\]\s*\{\s*top: var\(--dt-top\);\s*\}/u.test(groupedScreen) &&
+          /\[data-capture\] \[data-page\] > table > thead\[data-grouped\]\s*\{\s*top: 0;\s*\}/u.test(groupedScreen) &&
+          /\[data-page\] > table > thead\[data-grouped\] ~ tbody > tr > td\s*\{\s*scroll-margin-top: calc\(var\(--dt-top\) \+ 7rem\);\s*\}/u.test(groupedScreen) &&
+          !groupedCss.split('@media screen {')[0].includes('data-'),
         // كلّ قاعدة data-page داخل @media screen (لا شيء منها على الورق).
         pageCss.split('@media screen {')[0].includes('data-page'),
         /@media print|@tailwind|@apply/u.test(pageCss),
       ],
-      [false, [], true, true, true, true, true, true, false, false],
+      [false, [], true, true, true, true, true, true, true, false, false],
       'C3 لا «صفحة عريضة» (لا data-wide ولا 100rem ولا wideStore في الشفرة)، والجدول جزءٌ من الصفحة على الشاشة وحدها: data-page بلا حدّ ولا تمرير، ورأسه تحت الشريط العلويّ، والخانة لا تختبئ، وفي الصورة أعلاها ولا تُقصّ',
     );
     // C3s شريطٌ ثابت أعلى الصفحة غير الشريط العلويّ يغطّي رأس جدولٍ هو جزءٌ من الصفحة (مقيس في Chromium 2026-12-03: رأس جدول الفواتير اختبأ تحت
@@ -324,7 +332,8 @@ export default async function (t) {
           ),
       ),
     ].sort();
-    // وبأصناف Tailwind في الشفرة (sticky مع top-): الشريط العلويّ وحده.
+    // وبأصناف Tailwind في الشفرة (sticky مع top-): الشريط العلويّ، ورأس الجدول بسطرين (0042) وهو رأس الجدول نفسه لا شريطٌ فوقه: ثابتٌ كلّه
+    // (thead[data-grouped]) بقمّة --dt-top على الصفحة (C3) كرؤوس الخانات في الرأس بسطر واحد (أصنافها بقالب فلا يعدّها هذا الفحص).
     const stickyClasses = sourceFiles(path.join(ROOT, 'src'))
       .filter((file) => file.endsWith('.tsx'))
       .filter((file) => [...readFileSync(file, 'utf8').matchAll(/className="([^"]*)"/gu)].some(([, value]) => value.split(/\s+/u).includes('sticky') && value.split(/\s+/u).some((cls) => /(^|:)top-/u.test(cls))))
@@ -340,7 +349,7 @@ export default async function (t) {
         /\.sale-list-title\s*\{[^}]*white-space: nowrap;/u.test(salesCss),
         /className="sale-ui sale-list-page /u.test(readFileSync(path.join(ROOT, 'src', 'pages', 'sales', 'SalesPage.tsx'), 'utf8')),
       ],
-      [[path.join('src', 'pages', 'sales', 'doc.css') + ' .sale-list-head', path.join('src', 'pages', 'sales', 'sell.css') + ' .sl-tools'], [path.join('src', 'components', 'shell', 'TopBar.tsx')], true, true, true, true],
+      [[path.join('src', 'pages', 'sales', 'doc.css') + ' .sale-list-head', path.join('src', 'pages', 'sales', 'sell.css') + ' .sl-tools'], [path.join('src', 'components', 'shell', 'TopBar.tsx'), path.join('src', 'components', 'ui', 'groupedHead.tsx')], true, true, true, true],
       'C3s كلّ شريط ثابت أعلى الصفحة معدود، ورأس جدول قائمة المبيعات يثبت تحت عنوانها الثابت (ارتفاعه ثابت والعنوان سطرٌ واحد) لا وراءه',
     );
     t.ok(!/@tailwind|@apply|theme\(/u.test(css), 'C4 لا @tailwind ولا @apply ولا theme(): الملفّ لا يولّد أصناف Tailwind');
@@ -407,8 +416,8 @@ export default async function (t) {
     );
     t.same(
       users.sort(),
-      ['src/pages/farm/FlockPage.tsx', 'src/pages/halls/DailyPage.tsx', 'src/pages/halls/ReportPage.tsx', 'src/pages/halls/dailyHistory.tsx', 'src/pages/inventory/DayBalanceView.tsx'],
-      'G4 الجداول الرسمية: ورقة القاعة وتقرير الوجبة والتقرير اليوميّ و«منذ أن بدأنا» و«الرصيد اليوميّ»',
+      ['src/pages/farm/FlockPage.tsx', 'src/pages/halls/DailyPage.tsx', 'src/pages/halls/MonthReportPage.tsx', 'src/pages/halls/ReportPage.tsx', 'src/pages/halls/dailyHistory.tsx', 'src/pages/inventory/DayBalanceView.tsx'],
+      'G4 الجداول الرسمية: ورقة القاعة وتقرير الوجبة وتقرير الشهر (0042) والتقرير اليوميّ و«منذ أن بدأنا» و«الرصيد اليوميّ»',
     );
   }
 

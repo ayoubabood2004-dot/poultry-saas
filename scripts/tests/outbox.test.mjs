@@ -307,13 +307,13 @@ export default async function (t) {
     t.same(server.calls, [op.id, edit.id], 'المسك الميّت انحسم بمرجعه بلا إعادة إرسال');
   }
 
-  // ١١) نسخة أحدث تفتح نفس القاعدة بنسخة 6 والطابور (نسخة 5 منذ 0037) مفتوح هنا: اتصالنا يتسكّر لحاله وما يسدّها.
+  // ١١) نسخة أحدث تفتح نفس القاعدة بنسخة 7 والطابور (نسخة 6 منذ 0042) مفتوح هنا: اتصالنا يتسكّر لحاله وما يسدّها.
   {
     const name = nextName();
     const db = await q.openOutbox(name);
     const newer = await within(
       new Promise((resolve) => {
-        const request = globalThis.indexedDB.open(name, 6);
+        const request = globalThis.indexedDB.open(name, 7);
         request.onsuccess = () => {
           request.result.close();
           resolve('opened');
@@ -379,7 +379,7 @@ export default async function (t) {
     const kept = await q.saveRound(old, ALI, day('f30', '2026-11-16', { dead: 2 }));
     await putOp(old, { ...kept, id: 'old-visit-op', fn: 'save_flock_visit', payload: { visitId: 'v-old', recordedAt: '2026-11-16T09:40:00.000Z', dead: 1, culled: 0, feed_kg: null, eggs_total: null, eggs_cracked: null, eggs_broken: null, note: null, void: false }, createdAt: kept.createdAt + 1 });
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 5, 'M1 الطابور ينفتح بنسخته (5) والنافذة القديمة مفتوحة (لا انسداد)');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'M1 الطابور ينفتح بنسخته (6) والنافذة القديمة مفتوحة (لا انسداد)');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -391,7 +391,7 @@ export default async function (t) {
     t.eq(reopen, 'rejected:VersionError', 'M1 فتح الحزمة القديمة بنسخة 1 بعد الترقية يرفض بصوت (لا ترفع ولا تدمج الزيارات)');
     if (current !== 'blocked') {
       const ops = await readOps(current);
-      t.same([Array.from(current.objectStoreNames).sort(), ops.map((op) => [op.fn, op.payload.visitId ?? op.payload.dead]).sort()], [['ops', 'review'], [['save_flock_day', 2], ['save_flock_visit', 'v-old']]], 'M1 الترقية من 1 إلى 5 تُبقي المخزنين وكلّ العمليات كما هي');
+      t.same([Array.from(current.objectStoreNames).sort(), ops.map((op) => [op.fn, op.payload.visitId ?? op.payload.dead]).sort()], [['ops', 'review'], [['save_flock_day', 2], ['save_flock_visit', 'v-old']]], 'M1 الترقية من 1 إلى 6 تُبقي المخزنين وكلّ العمليات كما هي');
       current.close();
     }
   }
@@ -403,7 +403,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 2, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('f31', '2026-11-20', { dead: 4 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 5, 'S2 الطابور ينفتح بنسخة 5 والنافذة بنسخة 2 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S2 الطابور ينفتح بنسخة 6 والنافذة بنسخة 2 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -414,7 +414,7 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 2, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S2 فتح حزمة قبل 0035 بنسخة 2 بعد الترقية يرفض بصوت (لا ترسل الغاز بغير دالّته)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S2 الترقية من 2 إلى 5 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S2 الترقية من 2 إلى 6 تُبقي العمليات');
       current.close();
     }
   }
@@ -484,7 +484,7 @@ export default async function (t) {
   // ١٦) زيارتان لنفس (الفوج، اليوم) عمليتان منفصلتان (تُجمعان بالخادم)، وتعديل زيارة لم تُرفع يحلّ محلّ محتواها كاملاً، وإلغاؤها يحذف عمليتها.
   {
     const db = await open();
-    t.eq(db.version, 5, 'V16 قاعدة الطابور بنسختها (5 منذ 0037)، والحقول داخل payload بلا مخزن جديد');
+    t.eq(db.version, 6, 'V16 قاعدة الطابور بنسختها (6 منذ 0042)، والحقول داخل payload بلا مخزن جديد');
     const a = await q.saveRound(db, ALI, visit('f20', '2026-11-17', visitContent('va', { dead: 3, feed_kg: '50.000' })));
     const b = await q.saveRound(db, ALI, visit('f20', '2026-11-17', visitContent('vb', { dead: 2 })));
     t.same([a.fn, b.fn, a.id !== b.id, (await readOps(db)).length], ['save_flock_visit', 'save_flock_visit', true, 2], 'V16 زيارتان مختلفتان لليوم نفسه: عمليتان (لا دمج بين زيارتين)');
@@ -847,7 +847,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 3, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('s3', '2026-11-24', { dead: 4 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 5, 'S3 الطابور ينفتح بنسخة 5 والنافذة بنسخة 3 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S3 الطابور ينفتح بنسخة 6 والنافذة بنسخة 3 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -858,7 +858,7 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 3, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S3 فتح حزمة 0035 بنسخة 3 بعد الترقية يرفض بصوت (لا ترسل الهلاكات ولا الغاز بغير دالّتيهما)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S3 الترقية من 3 إلى 5 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S3 الترقية من 3 إلى 6 تُبقي العمليات');
       current.close();
     }
   }
@@ -870,7 +870,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 4, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('s4', '2026-11-26', { dead: 2 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 5, 'S4 الطابور ينفتح بنسخة 5 والنافذة بنسخة 4 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S4 الطابور ينفتح بنسخة 6 والنافذة بنسخة 4 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -881,7 +881,30 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 4, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S4 فتح حزمة 0036 بنسخة 4 بعد الترقية يرفض بصوت (لا ترسل الكاز بغير دالّته)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 2]], 'S4 الترقية من 4 إلى 5 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 2]], 'S4 الترقية من 4 إلى 6 تُبقي العمليات');
+      current.close();
+    }
+  }
+
+  // ١٣و) S5 (0042): الطابور بنسخة 6، فنافذة بحزمة 0041 (نسخة 5: كانت ترسل set_flock_eggs_out وadd_flock_eggs_out وset_flock_eggs_opening بـsave_flock_day
+  // بلا خانات فيضيع التسويق والرصيد السابق، وتدمجها في مجموع اليوم) لا تشاركه: اتصالها يتسكّر، وفتحها بعده بنسخة 5 يرفض بصوت؛ والعمليات تبقى.
+  {
+    const name = nextName();
+    const old = await idb.openDatabase(name, 5, queue.upgradeOutbox);
+    await q.saveRound(old, ALI, day('s5', '2026-12-05', { dead: 3 }));
+    const current = await within(q.openOutbox(name), 1000, 'blocked');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S5 الطابور ينفتح بنسخة 6 والنافذة بنسخة 5 مفتوحة');
+    let oldClosed = false;
+    try {
+      old.transaction('ops', 'readonly');
+    } catch (error) {
+      oldClosed = error?.name === 'InvalidStateError';
+    }
+    t.ok(oldClosed, 'S5 اتصال النسخة 5 يصله versionchange فيتسكّر');
+    const reopen = await within(idb.openDatabase(name, 5, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
+    t.eq(reopen, 'rejected:VersionError', 'S5 فتح حزمة 0041 بنسخة 5 بعد الترقية يرفض بصوت (لا ترسل التسويق ولا الرصيد السابق بغير دالّتيهما)');
+    if (current !== 'blocked') {
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 3]], 'S5 الترقية من 5 إلى 6 تُبقي العمليات');
       current.close();
     }
   }

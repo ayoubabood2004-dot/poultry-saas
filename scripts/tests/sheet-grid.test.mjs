@@ -1015,20 +1015,36 @@ export default async function (t) {
       const real = REAL.hall_sheet_layer;
       const { sent } = await open(real);
       await pencil();
-      const table = tableBy(`هلاكات قاعة (${real.flock.hall_name.replace(/^قاعة\s+/u, '')})`);
+      // ورقة البيّاض (عقد 0042): «قاعة البيّاض (…)» بترتيب ورقة الزبون، والإنتاج كارتوناً وطبقة. والعيّنة من قارئ قبل 0042: التسويق والرصيد لا يُكتبان
+      // فيتخطّاهما Tab، والإنتاج يُكتب بـsave_flock_day {eggs_total} كما كان.
+      const table = tableBy(`قاعة البيّاض (${real.flock.hall_name.replace(/^قاعة\s+/u, '')})`);
       const heads = descendants(section(table, 'thead') ?? body()).filter((n) => n.localName === 'th').map((n) => n.textContent);
       const ei = real.days.findIndex((day) => day.eggs_total !== null);
       await press('Home', { ctrl: true });
       for (let i = 0; i < ei; i += 1) await press('ArrowDown', {}, 3);
       for (const k of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await press(k);
       const at = cursorAt();
-      await press('1');
-      await typeIn('1600');
+      await press('2');
+      await typeIn('25');
       await press('Enter', {}, 120);
+      await moveTo(ei, 8);
+      const trays = cursorAt();
+      await press('4');
+      await press('Enter', {}, 120);
+      // بيض يوم العيّنة 1,500 = 4 كراتين وطبقتان: «25» في الكارتون تُبقي الطبقتين (9,060)، ثمّ «4» في الطبقة تُبقي الـ25 كارتوناً (9,120) بنسخة ما حُفظ.
       t.same(
-        [heads[6], at, ops(sent)],
-        ['البيض', `${ei}:6`, [['save_flock_day', real.days[ei].on, { eggs_total: 1600 }, real.days[ei].day_version]]],
-        'G17 البيّاض (عيّنة القاعدة): عمود البيض في Tab بعد العلف، ويُكتب بنسخة صفّ يومه',
+        [heads.slice(0, 11), real.days[ei].eggs_total, at, trays, ops(sent)],
+        [
+          ['العمر', 'التاريخ', 'العدد', 'الهلاكات', 'العلف (كغم)', 'الغاز', 'الكاز (لتر)', 'الإنتاج', 'التسويق', 'الرصيد', 'الملاحظات'],
+          1500,
+          `${ei}:7`,
+          `${ei}:8`,
+          [
+            ['save_flock_day', real.days[ei].on, { eggs_total: 9060 }, real.days[ei].day_version],
+            ['save_flock_day', real.days[ei].on, { eggs_total: 9120 }, 99],
+          ],
+        ],
+        'G17 البيّاض (عيّنة القاعدة): الإنتاج (كارتون ثمّ طبقة) في Tab بعد الهلاكات والعلف والغاز والكاز، وكلّ جزء يُكتب ومعه الآخر كما يُرى بنسخة صفّ يومه',
       );
     });
     // ── G21: ما حُفظ للتوّ (ورفعه في الطريق) هو ما يعدّله F2 وما يُنسخ ─────────────────────────────────────────────────

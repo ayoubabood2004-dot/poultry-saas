@@ -410,7 +410,7 @@ export default async function (t) {
 
     // ── R2e: بيض البيّاض: زيارة حُفظت والقراءة بعدها بطيئة، فـ«اليوم حتى الآن» بالبيض من صفّ اليوم بعدها، لا قبله (فلا يُكتب ثانيةً) ────────────────
     await step('R2e', async () => {
-      let day = { version: 1, eggs: 400 };
+      let day = { version: 1, eggs: 360 };
       let slow = false;
       const layers = () => clone({ today: TODAY, sites: [site('s-2', 'layer', [hall('h-9', 'قاعة البيّاض', flock('f-l', 'layer', { live: 1000, live_start_today: 1000, today: dayRow({ version: day.version, eggs_total: day.eggs, dead_entered: false }) }))])], feed_items: [] });
       fresh(owner('u-r36-2e'), { loadOverviewJson: () => (slow ? new Promise(() => {}) : layers()) }, async (op) => {
@@ -418,13 +418,14 @@ export default async function (t) {
         return { kind: 'saved', version: 1, visit: null, day: dayRow({ version: day.version, eggs_total: day.eggs, dead_entered: false }) };
       });
       await mount('/layers/round');
-      const soFarText = () => descendants(card('f-l') ?? body()).find((n) => n.getAttribute('data-field') === 'eggsTotal')?.textContent ?? null;
-      t.eq(soFarText(), 'اليوم حتى الآن: 400', 'R2e ضابط: 400 قبل الحفظ');
-      type(inCard('f-l', '-eggsTotal'), '100');
+      // 0042: الإنتاج كارتوناً وطبقة («اليوم حتى الآن» بهما)، ويُرسل بيضاً كما كان.
+      const soFarText = () => descendants(card('f-l') ?? body()).find((n) => n.getAttribute('data-field') === 'prod')?.textContent ?? null;
+      t.eq(soFarText(), 'اليوم حتى الآن: كارتون واحد', 'R2e ضابط: كارتون واحد (360) قبل الحفظ');
+      type(inCard('f-l', '-prodCartons'), '1');
       await settle();
       slow = true;
       await save(150);
-      t.same([day.eggs, soFarText(), Boolean(inCard('f-l', '-dead'))], [500, 'اليوم حتى الآن: 500', true], 'R2e بعد زيارة بيض حُفظت والقراءة بعدها لم تصل: «اليوم حتى الآن: 500» (والهلاكات خانة: البيض لا يقفلها)');
+      t.same([day.eggs, soFarText(), Boolean(inCard('f-l', '-dead'))], [720, 'اليوم حتى الآن: كارتونان', true], 'R2e بعد زيارة بيض حُفظت والقراءة بعدها لم تصل: «اليوم حتى الآن: كارتونان» (والهلاكات خانة: البيض لا يقفلها)');
     });
 
     // ── R3: فشل كتابة في منتصف «احفظ الجولة» (QuotaExceededError على عملية القاعة الثانية): لا شيء يُكتب، والخانات باقية، والضغطة الثانية ترسل مرّة ──────
@@ -754,10 +755,10 @@ export default async function (t) {
       await mount('/layers/round');
       m.onlineStore.set(false);
       await settle();
-      type(inCard('f-l', '-eggsTotal'), '300');
+      type(inCard('f-l', '-prodTrays'), '10');
       await settle();
       await save(80);
-      t.same([(await queueOf('u-r36-m49')).pending.map((op) => [op.fn, op.payload.dead]), Boolean(inCard('f-l', '-dead'))], [[['save_flock_visit', null]], true], 'M49 زيارة البيض وحده على الجهاز: الهلاكات ما زالت خانة');
+      t.same([(await queueOf('u-r36-m49')).pending.map((op) => [op.fn, op.payload.dead, op.payload.eggs_total]), Boolean(inCard('f-l', '-dead'))], [[['save_flock_visit', null, 300]], true], 'M49 زيارة البيض وحده على الجهاز (10 طبقات = 300 بيضة): الهلاكات ما زالت خانة');
     });
 
     // ── M51: حدّ 1,000 قنينة لليوم يعدّ ما على الجهاز لم يُرفع ─────────────────────────────────────────────────────────────────────────────────────

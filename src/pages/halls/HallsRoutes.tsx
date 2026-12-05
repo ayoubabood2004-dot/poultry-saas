@@ -7,6 +7,7 @@ import CycleReportPage from './CycleReportPage';
 import CyclesPage from './CyclesPage';
 import DailyPage from './DailyPage';
 import GivePage from './GivePage';
+import MonthReportPage from './MonthReportPage';
 import ReportPage from './ReportPage';
 import TicketPage from './TicketPage';
 import TicketsPage from './TicketsPage';
@@ -39,6 +40,7 @@ export default function HallsRoutes() {
       <Route path="give/:flockId" element={<GivePage />} />
       <Route path="calendar/:flockId" element={<CalendarPage />} />
       <Route path="report/:flockId" element={<ReportPage />} />
+      <Route path="month/:flockId" element={<MonthReportPage />} />
       <Route path="cycle/:flockId" element={<CycleReportPage />} />
       <Route path="vaccines" element={<VaccinesPage />} />
       <Route path="day" element={<DailyPage />} />

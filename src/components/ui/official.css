@@ -102,6 +102,15 @@
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+/* الرأس بسطرين (أعمدة بمجموعة، عقد 0042: «الإنتاج» فوق «كارتون | طبقة»): عنوان المجموعة بخطّ أسفل عاديّ فوق أعمدتها، وخلية السطر الثاني الأخيرة في
+   سطرها ولها عمود بعدها (data-mid) تحتفظ بخطّ نهايتها. */
+.ofc-grid > thead > tr > th[data-group-head] {
+  border-bottom-width: 1px;
+  vertical-align: middle;
+}
+.ofc-grid > thead > tr > th[data-mid] {
+  border-inline-end-width: 1px;
+}
 /* النصّ يلتفّ عند المسافات بعرض أدنى فلا ينعصر، والبيان (الملاحظات) بعرض أدنى أوسع وتنكسر فيه الكلمة الطويلة وحدها؛ والرقم والتاريخ (Num) سطر واحد
    لا ينكسر أبداً ولو التفّت خليّته («13/11/2026» لا «13/11/202» ثمّ «6»)، والخلية الرقمية سطر واحد على خانة الآحاد كالعاديّ. */
 .ofc-grid bdi {
@@ -305,6 +314,7 @@
   .ofc-grid > thead {
     display: table-header-group;
   }
+  .ofc-grid > thead,
   .ofc-grid > thead > tr > th {
     position: static;
   }
@@ -354,6 +364,9 @@
 [data-capture] .ofc-grid > * > tr > th,
 [data-capture] .ofc-grid > * > tr > td {
   padding: 0.1875rem 0.375rem;
+}
+[data-capture] .ofc-grid > thead {
+  position: static;
 }
 [data-capture] .ofc-grid > thead > tr > th {
   position: static;

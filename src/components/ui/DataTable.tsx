@@ -31,6 +31,20 @@ export interface Column<Row> {
    * اللحم كلّها). والخلايا كما هي؛ وبلاه الرأس كما كان.
    */
   headWrap?: boolean;
+  /**
+   * عنوان مجموعة فوق رأس العمود (عقد 0042: ورقة البيّاض «الإنتاج» فوق «كارتون | طبقة»): يرسمه رأسٌ بسطرين تمرّره الصفحة (headRows = groupedHead):
+   * الأعمدة المتجاورة بالعنوان نفسه تحت خلية واحدة، والعمود بلا مجموعة خليته بارتفاع السطرين. وبلا headRows الرأس سطر واحد كما كان حرفاً.
+   */
+  group?: string;
+}
+
+/** ما يحتاجه رأسٌ بسطرين (headRows) من الجدول: الأعمدة، والنوع، والحجم وحشوة الرأس، وسمات الشبكة. */
+export interface HeadParts<Row> {
+  columns: readonly Column<Row>[];
+  official: boolean;
+  size: TableSize;
+  head: string;
+  grid?: DataGrid<Row>;
 }
 
 /**
@@ -52,7 +66,7 @@ const STICKY_WARN = 'sticky start-0 z-[1] bg-warn-50 dark:bg-[rgb(50,44,35)]';
 /** الصفّ المختار (يوم التقرير في جدول الأيّام، 0031): خلفية سطح أعمق معتمة بالسمتين، فتغطّي الخلية الثابتة ما يمرّ تحتها كغيرها. */
 const MARK = 'bg-surface-3';
 const STICKY_MARK = 'sticky start-0 z-[1] bg-surface-3';
-const BORDER = 'border-b border-e border-line last:border-e-0';
+export const BORDER = 'border-b border-e border-line last:border-e-0';
 const TOTAL_TOP = 'border-t-[3px] border-double border-t-line-strong';
 
 /** سمات data-* على خلية الشبكة (موضعها وتحديدها). */
@@ -86,7 +100,7 @@ function cellClass(column: Pick<Column<unknown>, 'kind' | 'wrap'>, size: TableSi
   return 'whitespace-nowrap text-start';
 }
 
-const headClass = (column: Pick<Column<unknown>, 'kind' | 'wrap' | 'headWrap'>, size: TableSize): string =>
+export const headClass = (column: Pick<Column<unknown>, 'kind' | 'wrap' | 'headWrap'>, size: TableSize): string =>
   (size === 'sm' || column.headWrap) && column.kind === 'number' ? NUMBER_HEAD_WRAP : column.headWrap ? 'text-start' : cellClass(column, size);
 
 /** خلية تذييل ترسم شي (مثل hasTotal). */
@@ -105,9 +119,11 @@ const SIZES: Record<TableSize, { table: string; head: string; cell: string; foot
 };
 /**
  * الحجم الكبير بحشوة أفقية أضيق (tight): جدول حقول البيض (مراجعة 0041) فيه «بيض اليوم» و«نسبة الإنتاج» مكان «معامل التحويل»، فبحشوة lg يتمرّر أفقيّاً
- * على الحاسوب المحمول (1366 و1349 والشريط الجانبيّ مفتوح)؛ والخطّ وارتفاع الصفوف كما هما، بأصناف موجودة (px-3 من md).
+ * على الحاسوب المحمول (1366 و1349 والشريط الجانبيّ مفتوح)؛ والخطّ وارتفاع الصفوف كما هما، بأصناف موجودة. وصار البيض كارتوناً وطبقة (عقد 0042 «ج»:
+ * «إنتاج اليوم» و«الرصيد الآن» بعمودين لكلٍّ، أربعة أعمدة مكان واحد): بحشوة px-3 يتمرّر الجدول على 1366 حين يطول اسم قاعة، فالحشوة px-2 (من sm):
+ * 1,016 بكسلاً في 1,045 بـ«قاعه سيد صفاء».
  */
-const LG_TIGHT = { table: 'text-base', head: 'px-3 py-2.5 text-sm', cell: 'px-3 py-3', foot: 'px-3 py-3' };
+const LG_TIGHT = { table: 'text-base', head: 'px-2 py-2.5 text-sm', cell: 'px-2 py-3', foot: 'px-2 py-3' };
 
 /**
  * الجدول الرسميّ (عقد 0036 S1، كلمة المالك 2026-11-24: «مرتّبة بشكل رسمي… لدون ما تنحذف او تختفي منها كلمات… واسماء الجداول يكون بيها لون بالخلفية
@@ -120,7 +136,7 @@ const OFC_GRID: Record<TableSize, string> = { sm: 'ofc-grid ofc-sm', md: 'ofc-gr
 /** خلية الجدول الرسميّ: الرقم كالعاديّ (سطر واحد على خانة الآحاد)، والنصّ يلتفّ بعرض أدنى، والبيان بعرض أدنى أوسع. */
 const ofcCell = (column: Pick<Column<unknown>, 'kind' | 'wrap'>): string => (column.kind === 'number' ? NUMBER_CELL : column.wrap ? 'text-start ofc-wrap' : 'text-start ofc-text');
 /** رأس الجدول الرسميّ يلتفّ دائماً: رأسٌ طويل لا يعرّض عموده أكثر من قيمه. */
-const ofcHead = (column: Pick<Column<unknown>, 'kind'>): string => (column.kind === 'number' ? NUMBER_HEAD_WRAP : 'text-start');
+export const ofcHead = (column: Pick<Column<unknown>, 'kind'>): string => (column.kind === 'number' ? NUMBER_HEAD_WRAP : 'text-start');
 
 /**
  * الجدول جزءٌ من الصفحة لا صندوقٌ فيها (كلمة المالك 2026-12-03: «خلي عرض الشاشات يكون على كل حجم الشاشة بحيث ما يخلي فراغات او مساطرة نضطر نحركها»):
@@ -188,6 +204,7 @@ export function DataTable<Row>({
   title,
   titleLevel = 2,
   grid,
+  headRows,
 }: {
   /** وصف الجدول لقارئ الشاشة. */
   caption: string;
@@ -229,6 +246,11 @@ export function DataTable<Row>({
   titleLevel?: 2 | 3;
   /** شبكة كإكسل: سمات الجدول والخلايا والرؤوس (DataGrid)؛ بلاها لا يتغيّر شيء. */
   grid?: DataGrid<Row>;
+  /**
+   * رأسٌ بسطرين لأعمدة بمجموعة (groupedHead، عقد 0042): ملفّه وحده تمرّره ورقة البيّاض وتقرير الشهر من حزمة القاعات، فلا يدخل حزمة الجدول المحفوظة
+   * للعمل بلا نت (حجم التثبيت المسبق، درس 2026-11-24). وبلاه الرأس سطر واحد كما كان.
+   */
+  headRows?: (parts: HeadParts<Row>) => ReactNode;
 }) {
   const official = variant === 'official';
   const sized = tight && size === 'lg' ? LG_TIGHT : SIZES[size];
@@ -254,24 +276,28 @@ export function DataTable<Row>({
   const table = (
       <table className={official ? `w-full border-separate border-spacing-0 ${OFC_GRID[size]}` : `w-full border-separate border-spacing-0 ${sized.table} ${edges}`} {...grid?.table}>
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={
-                  official
-                    ? `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${ofcHead(column)}`
-                    : `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${BORDER} bg-surface-2 ${sized.head} font-semibold ${headClass(column, size)}`
-                }
-                {...grid?.head?.(column)}
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {headRows ? (
+          headRows({ columns, official, size, head: sized.head, grid })
+        ) : (
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={
+                    official
+                      ? `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${ofcHead(column)}`
+                      : `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${BORDER} bg-surface-2 ${sized.head} font-semibold ${headClass(column, size)}`
+                  }
+                  {...grid?.head?.(column)}
+                >
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {rows.length === 0 ? (
             <tr>
