@@ -376,7 +376,8 @@ export function AlertsCard({ alerts }: { alerts: MoneyOverview['alerts'] }) {
 /** روابط صفحات الحسابات (آخر الخلاصة، §9.9): «سند قبض» (عقد 0042 هـ) و«قبضنا» و«دفعنا» و«مصروف» لمن يسجّلها، ثمّ الصفحات وأوّلها «سجلّ العملاء» (عقد 0042 د). */
 export function HubLinks({ role }: { role: Role }) {
   const links: { to: string; label: string; action: string; show: boolean }[] = [
-    { to: '/accounts/receipt/new', label: t('voucher.receipt', 'سند قبض'), action: 'hub-receipt', show: can(role, 'payment.post') },
+    // «رجوع» من السند إلى الخلاصة لا إلى السجلّ (مراجعة 0042): طريق receiptPath(null, '/accounts') مكتوباً، فاستيراده يسحب صفحة السجلّ إلى حزمة الخلاصة.
+    { to: '/accounts/receipt/new?back=%2Faccounts', label: t('voucher.receipt', 'سند قبض'), action: 'hub-receipt', show: can(role, 'payment.post') },
     { to: '/accounts/parties?new=payment', label: t('home.do.payment', 'قبضت من جهة'), action: 'hub-new-payment', show: can(role, 'payment.post') },
     { to: '/accounts/parties?new=payout', label: t('home.do.payout', 'دفعت لجهة'), action: 'hub-new-payout', show: can(role, 'payment.post') },
     { to: '/accounts/expenses?new=1', label: t('home.do.expense', 'مصروف'), action: 'hub-new-expense', show: can(role, 'expense.post') },

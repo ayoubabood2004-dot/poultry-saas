@@ -14,7 +14,7 @@ import { localDay, type Day } from '../../domain/dates';
 import type { DivisionKind } from '../../domain/divisions';
 import type { Fils } from '../../domain/money';
 import { parseDayText } from '../../lib/dayText';
-import { describeError, RejectedError, UnknownOutcomeError } from '../../lib/errors';
+import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError, ZeroRowsError } from '../../lib/errors';
 import { ownEnter } from '../../lib/formKeys';
 import { fmtDay, fmtInt, fmtMoney } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -274,13 +274,14 @@ export interface Attempt<I> {
 export const freshAttempt = <I,>(): Attempt<I> => ({ ref: parties.newRef(), frozen: null });
 
 /**
- * المحاولة بعد فشل الإرسال: الرفض الأكيد (المعاملة رجعت ويّا المرجع) مرجع جديد والنموذج حرّ؛ «ما نعرف» تجمّد المعطيات ويّا
- * مرجعها؛ ref_reused = سُجّلت من قبل؛ وغيره (ما طلع، أو رجع لتزاحم، أو الهويّة) نفس المحاولة كما هي.
+ * المحاولة بعد فشل الإرسال: الرفض الأكيد (المعاملة رجعت ويّا المرجع) مرجع جديد والنموذج حرّ؛ ref_reused = سُجّلت من قبل؛ وما لم يحفظ شيئاً أكيداً (ما طلع،
+ * أو رجع لتزاحم، أو الهويّة، أو بلا قاعدة، أو صفر صفوف) نفس المحاولة كما هي؛ وغيره كلّه يجمّد المعطيات ويّا مرجعها كـ«ما نعرف»: جوابٌ لا يُقرأ بعد أن ثبت
+ * (المحلّل يرمي) أو خطأ بعد الإرسال قد يكون بعد الحفظ، وكان «كما هي» فتُنسى المحاولة بإغلاق النافذة وتُفتح بمرجع جديد فيتكرّر المبلغ (مراجعة 0042).
  */
 export function afterFailure<I>(attempt: Attempt<I>, sent: Sent<I>, caught: unknown): Attempt<I> | 'recorded' {
   if (caught instanceof RejectedError) return caught.code === 'ref_reused' ? 'recorded' : freshAttempt<I>();
-  if (caught instanceof UnknownOutcomeError) return { ref: attempt.ref, frozen: sent };
-  return attempt;
+  if (caught instanceof NetworkError || caught instanceof RetryableError || caught instanceof IdentityError || caught instanceof NotConnectedError || caught instanceof ZeroRowsError) return attempt;
+  return { ref: attempt.ref, frozen: sent };
 }
 
 export type AttemptOutcome<R> = { kind: 'posted'; result: R } | { kind: 'recorded' } | { kind: 'failed'; error: unknown };

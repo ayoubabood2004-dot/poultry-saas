@@ -102,7 +102,11 @@ export default function VoucherPage() {
   const data = voucher.data;
   const search = new URLSearchParams(location.search);
   const back = backTarget(search.get('back'), data ? `/accounts/parties/${data.party.id}` : '/accounts/debts');
-  const here = `${location.pathname}${location.search}`;
+  // طريق الرجوع إلى هذا السند بلا ?done=1: الموجّه ما زال يحمله (يُمحى من سجلّ المتصفّح وحده)، فرجوعٌ من مستند سدّده السند كان يعيد «حُفظ» (مراجعة 0042).
+  const hereSearch = new URLSearchParams(location.search);
+  hereSearch.delete('done');
+  const hereQuery = hereSearch.toString();
+  const here = `${location.pathname}${hereQuery ? `?${hereQuery}` : ''}`;
   const title = data ? (data.type === 'receipt' ? t('voucher.receipt', 'سند قبض') : t('voucher.payment', 'سند صرف')) : t('voucher.title', 'السند');
   // حالة النجاح بعد «احفظ» في «سند قبض» لهذه الزيارة وحدها، ولا تُعرض لسند ملغى.
   const done = data !== null && search.get('done') === '1' && data.void === null;
