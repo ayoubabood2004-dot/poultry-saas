@@ -20,6 +20,9 @@ import path from 'node:path';
 import { Comment, Text } from './dom.mjs';
 import { byAction, click, clone, createEnv, descendants, Element, FIXTURE, fils, fire, first, installDom, money, ROOT, SESSION, settle, tableOf, tablesIn, text, typeIn } from './money-b-dom.mjs';
 
+// عيّنات القاعدة الحقيقية (supabase/tests/register.test.mjs بـREGISTER_SAMPLES_OUT=scripts/tests/fixtures/register-0042.json، اليوم المثبَّت
+// 2026-12-03): تمرّ بالمحلّل الحقيقيّ وتُرسم بها الصفحة (تكامل 0042، القسم I). ملفّ غائب يُفشل الفحص لا يتخطّاه.
+const REAL = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'register-0042.json'), 'utf8'));
 const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
 const STUBS = {
   session: 'export const useSession = () => globalThis.__mb.session; export const sessionStore = { get: () => globalThis.__mb?.session ?? { status: "loading" } };',
@@ -426,6 +429,50 @@ export default async function (t) {
       fresh({ session: SESSION('accountant'), rpc: { parties_register: registerRpc(ROWS) } });
       await env.mount(`/accounts/register?q=${encodeURIComponent('زبون')}`, ROUTES);
       t.same([first('register-search')?.value, env.calls('parties_register')[0]?.p_search, tableOf(tablesIn(body())[0]).body.map((row) => row[0])], ['زبون', 'زبون', [HAJI.name]], 'G7 العودة إلى السجلّ ببحثه من الرابط');
+    });
+
+    // ── I: عيّنات القاعدة الحقيقية بالمحلّل الحقيقيّ وعلى الصفحة (تكامل 0042) ─────────────────────────────────────────
+    await step('I real samples', async () => {
+      const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0n);
+      const page = m.parseRegister(clone(REAL.parties_register_page));
+      const paged = m.parseRegister(clone(REAL.parties_register_paged));
+      const search = m.parseRegister(clone(REAL.parties_register_search));
+      const empty = m.parseRegister(clone(REAL.parties_register_empty));
+      t.same(
+        [page.rows.length > 3, page.next, page.rows.every((row) => row.balance === row.debit - row.credit), page.rows.some((row) => row.balance < 0n), page.rows.some((row) => row.phone === null)],
+        [true, null, true, true, true],
+        'I1 السجلّ كلّه بالمحلّل الحقيقيّ: صفوف كثيرة في صفحة واحدة بلا مؤشّر، وما تبقى = لنا − له لكلّ جهة، ومورّد «علينا» وجهة بلا هاتف',
+      );
+      t.same(
+        page.totals,
+        {
+          parties: page.rows.length,
+          debit: sum(page.rows, 'debit'),
+          credit: sum(page.rows, 'credit'),
+          receivable: sum(page.rows.filter((row) => row.balance > 0n), 'balance'),
+          payable: -sum(page.rows.filter((row) => row.balance < 0n), 'balance'),
+        },
+        'I1 المجموع كما أرسله الخادم = مجموع صفوف السجلّ كلّه',
+      );
+      t.same(
+        [paged.rows.length, paged.next && Object.keys(paged.next).sort(), paged.rows.map((row) => row.partyId), paged.totals],
+        [3, ['id', 'key'], page.rows.slice(0, 3).map((row) => row.partyId), page.totals],
+        'I2 الصفحة الأولى بحدّ 3: مؤشّر { key, id } كما هو، وأوّل ثلاث جهات بترتيب السجلّ، والمجموع لكلّ المطابق لا للصفحة',
+      );
+      t.same(
+        [search.rows.length, search.totals.parties, empty.rows.length, empty.next, empty.totals],
+        [1, 1, 0, null, { parties: 0, debit: 0n, credit: 0n, receivable: 0n, payable: 0n }],
+        'I3 البحث، وبحثٌ بلا مطابق، بالمحلّل الحقيقيّ',
+      );
+
+      fresh({ session: SESSION('accountant'), rpc: { parties_register: () => clone(REAL.parties_register_page) } });
+      await env.mount('/accounts/register', ROUTES);
+      const table = tableOf(tablesIn(body())[0]);
+      t.same(
+        [table.body.map((row) => row[0]), table.foot[0].slice(0, 3), text(first('register-count'))],
+        [page.rows.map((row) => row.name), [`المجموع (${page.rows.length} جهات)`, money(page.totals.debit), money(page.totals.credit)], `${page.rows.length} من المجموع ${page.rows.length}`],
+        'I4 الصفحة بجواب القاعدة الحقيقيّ: كلّ جهة بترتيب الخادم، والمجموع من totals',
+      );
     });
 
     // ── M: الدالّة غير موجودة ─────────────────────────────────────────────────────────────────────────────────────

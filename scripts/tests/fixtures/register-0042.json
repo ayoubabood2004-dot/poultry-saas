@@ -1,0 +1,200 @@
+{
+ "_note": "عيّنات القاعدة الحقيقية (supabase/tests/register.test.mjs بـREGISTER_SAMPLES_OUT، اليوم المثبَّت 2026-12-03). المبالغ نصوص دينار كـdebts_overview. parties_register_page السجلّ كلّه (9 جهات، بلا بحث، بحدّ 100)؛ parties_register_paged أوّل صفحة بحدّ 3 بمؤشّرها؛ parties_register_search بحث «احمد» بحدّ 20؛ parties_register_empty بحث بلا مطابق.",
+ "parties_register_page": {
+  "next": null,
+  "rows": [
+   {
+    "name": "إبراهيم",
+    "debit": "60000",
+    "phone": null,
+    "credit": "25000",
+    "balance": "35000",
+    "last_on": "2026-11-29",
+    "party_id": "5d7e2549-c1a6-4a07-9994-7bb9574e7c74",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "توأم",
+    "debit": "1000",
+    "phone": null,
+    "credit": "0",
+    "balance": "1000",
+    "last_on": "2026-12-02",
+    "party_id": "4afe3357-a9b4-42da-bde7-b7949421abf0",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "توأم",
+    "debit": "1000",
+    "phone": null,
+    "credit": "0",
+    "balance": "1000",
+    "last_on": "2026-12-02",
+    "party_id": "94bd5903-ddfa-48ee-aff7-f0e4e4feabce",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "جهة الدفتر العامّ",
+    "debit": "70000",
+    "phone": null,
+    "credit": "0",
+    "balance": "70000",
+    "last_on": "2026-11-24",
+    "party_id": "66f4f2f3-87c5-44c4-83d8-852ecde16b79",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "جهة مؤرشفة",
+    "debit": "10000",
+    "phone": null,
+    "credit": "10000",
+    "balance": "0",
+    "last_on": "2026-11-26",
+    "party_id": "b5e5c13f-6315-4748-a69e-57bb9890eeea",
+    "is_customer": true,
+    "is_supplier": true
+   },
+   {
+    "name": "زبون 2",
+    "debit": "100000",
+    "phone": null,
+    "credit": "0",
+    "balance": "100000",
+    "last_on": "2026-12-03",
+    "party_id": "2934b6ce-fa32-4617-a967-655c9c4d2e08",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "زبون 10",
+    "debit": "30000",
+    "phone": "07809876543",
+    "credit": "0",
+    "balance": "30000",
+    "last_on": "2026-12-01",
+    "party_id": "5c39da5e-90e3-4f64-8196-5ac8af64678a",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "زبون أحمد",
+    "debit": "600000",
+    "phone": "07701234567",
+    "credit": "200000",
+    "balance": "400000",
+    "last_on": "2026-11-23",
+    "party_id": "f6034ded-2b95-4dfe-912e-21112a3278b4",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "مورّد العلف",
+    "debit": "300000",
+    "phone": null,
+    "credit": "800000",
+    "balance": "-500000",
+    "last_on": "2026-11-28",
+    "party_id": "68d4690b-0947-4626-a8dd-ddba70b4315c",
+    "is_customer": false,
+    "is_supplier": true
+   }
+  ],
+  "today": "2026-12-03",
+  "totals": {
+   "debit": "1172000",
+   "credit": "1035000",
+   "parties": 9,
+   "payable": "500000",
+   "receivable": "637000"
+  }
+ },
+ "parties_register_search": {
+  "next": null,
+  "rows": [
+   {
+    "name": "زبون أحمد",
+    "debit": "600000",
+    "phone": "07701234567",
+    "credit": "200000",
+    "balance": "400000",
+    "last_on": "2026-11-23",
+    "party_id": "f6034ded-2b95-4dfe-912e-21112a3278b4",
+    "is_customer": true,
+    "is_supplier": false
+   }
+  ],
+  "today": "2026-12-03",
+  "totals": {
+   "debit": "600000",
+   "credit": "200000",
+   "parties": 1,
+   "payable": "0",
+   "receivable": "400000"
+  }
+ },
+ "parties_register_empty": {
+  "next": null,
+  "rows": [],
+  "today": "2026-12-03",
+  "totals": {
+   "debit": "0",
+   "credit": "0",
+   "parties": 0,
+   "payable": "0",
+   "receivable": "0"
+  }
+ },
+ "parties_register_paged": {
+  "next": {
+   "id": "94bd5903-ddfa-48ee-aff7-f0e4e4feabce",
+   "key": "توام"
+  },
+  "rows": [
+   {
+    "name": "إبراهيم",
+    "debit": "60000",
+    "phone": null,
+    "credit": "25000",
+    "balance": "35000",
+    "last_on": "2026-11-29",
+    "party_id": "5d7e2549-c1a6-4a07-9994-7bb9574e7c74",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "توأم",
+    "debit": "1000",
+    "phone": null,
+    "credit": "0",
+    "balance": "1000",
+    "last_on": "2026-12-02",
+    "party_id": "4afe3357-a9b4-42da-bde7-b7949421abf0",
+    "is_customer": true,
+    "is_supplier": false
+   },
+   {
+    "name": "توأم",
+    "debit": "1000",
+    "phone": null,
+    "credit": "0",
+    "balance": "1000",
+    "last_on": "2026-12-02",
+    "party_id": "94bd5903-ddfa-48ee-aff7-f0e4e4feabce",
+    "is_customer": true,
+    "is_supplier": false
+   }
+  ],
+  "today": "2026-12-03",
+  "totals": {
+   "debit": "1172000",
+   "credit": "1035000",
+   "parties": 9,
+   "payable": "500000",
+   "receivable": "637000"
+  }
+ }
+}
