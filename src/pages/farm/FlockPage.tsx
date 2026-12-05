@@ -1835,9 +1835,14 @@ function useSheetCells(
         const trays = !cartonsPart(part);
         const n = signedPart(parts, trays ? parts.trays : parts.cartons);
         const rest = trays && parts.rest > 0;
+        // وما لا يكمل طبقة في رصيدٍ سالب سالبٌ مثل الخانة (EggPart): −200 = «-6 وسالب 20 بيضة» لا «-6 و20 بيضة» (= −160).
+        const restText = (): string =>
+          parts.negative
+            ? t('sheet.grid.trays_rest_negative', '{n} وسالب {eggs}', { n: fmtInt(n), eggs: eggCountText(parts.rest) })
+            : t('sheet.grid.trays_rest', '{n} و{eggs}', { n: fmtInt(n), eggs: eggCountText(parts.rest) });
         return {
           ...count(n, access),
-          spoken: rest ? t('sheet.grid.trays_rest', '{n} و{eggs}', { n: fmtInt(n), eggs: eggCountText(parts.rest) }) : fmtInt(n),
+          spoken: rest ? restText() : fmtInt(n),
           why: access === 'read' ? readWhy : null,
           ...(rest ? { extra: true } : {}),
         };

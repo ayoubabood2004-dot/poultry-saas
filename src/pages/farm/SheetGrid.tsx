@@ -1252,7 +1252,10 @@ export function SheetGrid(props: SheetGridProps) {
         ? `${base} · ${t('sheet.grid.sum', 'المجموع {sum} · المتوسّط {avg} · الأعداد {count}', { sum: fmtMilli(total), avg: fmtMilli(roundHalfAway(total, BigInt(numbers.length))), count: fmtInt(numbers.length) })}`
         : base;
     }
-    return t('sheet.grid.name', '{field} · يوم {day} (العمر {age})', { field: props.label(cursorField), day: fmtDay(cursorDay.on), age: fmtInt(cursorDay.age) });
+    // سطر «رصيد سابق» قبل وجبةٍ سُكّنت بعمر 0 (0042) يومُه قبل التسكين بلا عمر.
+    return cursorDay.age >= 0
+      ? t('sheet.grid.name', '{field} · يوم {day} (العمر {age})', { field: props.label(cursorField), day: fmtDay(cursorDay.on), age: fmtInt(cursorDay.age) })
+      : t('sheet.grid.name_no_age', '{field} · يوم {day}', { field: props.label(cursorField), day: fmtDay(cursorDay.on) });
   };
 
   /**
@@ -1319,7 +1322,10 @@ export function SheetGrid(props: SheetGridProps) {
   const spokenOf = (day: SheetDay, field: GridField, info: GridCell): string => {
     const key = cellKey(day.on, field);
     const entry = overlay[key];
-    if (field === 'date') return t('sheet.grid.row', 'يوم {day} (العمر {age}){today}', { day: fmtDay(day.on), age: fmtInt(day.age), today: day.on === props.today ? ` ${t('sheet.today', 'اليوم')}` : '' });
+    if (field === 'date') {
+      const today = day.on === props.today ? ` ${t('sheet.today', 'اليوم')}` : '';
+      return day.age >= 0 ? t('sheet.grid.row', 'يوم {day} (العمر {age}){today}', { day: fmtDay(day.on), age: fmtInt(day.age), today }) : t('sheet.grid.row_no_age', 'يوم {day}{today}', { day: fmtDay(day.on), today });
+    }
     const value = entry && (entry.sending || entry.model === props.cell) ? (entry.value === null || entry.value === '' ? t('sheet.grid.empty', 'فارغة') : typeof entry.value === 'number' ? fmtInt(entry.value) : entry.value) : info.spoken;
     const pending = entry?.sending ? ` ${t('sheet.pending', 'بانتظار الرفع')}` : '';
     const issue = issues[key] ? ` ${issues[key]}` : '';

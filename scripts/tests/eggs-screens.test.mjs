@@ -1,7 +1,7 @@
 // «قاعة البيض كورقة الإكسل» (عقد 0042 المرحلة ١، الشاشات أ وب وج؛ رسالة المالك 2026-12-05 بصورتي ورقته «قاعة البياض (2) شهر 2026-12»، وأجوبته):
 // الشاشات الحقيقية (FarmRoutes: ورقة القاعة وجدول الحقل والجولة، وتقرير الشهر MonthReportPage) بـreact-dom/client الحقيقي على DOM صغير (dom.mjs)، والطابور
 // الحقيقي على fake-indexeddb، والمحلّلات الحقيقية على العيّنة اليدوية للعقد (fixtures/eggs-0042.hand.json: ورقة المالك كما في صورته، ووجبة بشهرين يصير
-// رصيدها سالباً؛ الجلسة الرئيسية تبدّلها بعيّنات القاعدة الحقيقية)، والناقل الحقيقي على خادم PostgREST مزيّف. كلّ حالة تفشل على الشفرة قبلها (لا كارتون
+// رصيدها سالباً؛ وعيّنات القاعدة الحقيقية معها في X)، والناقل الحقيقي على خادم PostgREST مزيّف. كلّ حالة تفشل على الشفرة قبلها (لا كارتون
 // ولا تسويق ولا رصيد).
 // D الوحدات (src/domain/eggs.ts): الخاصّية eggsOf(eggParts(n)) + rest = |n|، والحمل (20 كارتوناً و12 طبقة = 21 كارتوناً)، والحدّ، وقراءة الخانتين، والجملة.
 // P المحلّلات: hall_sheet بمفاتيح 0042 وبلاها (قارئ قبلها: null وبلا أشهر)، والصرامة لكلّ مفتاح جديد، وملخّص الفوج، وأجوبة الكتّاب الثلاثة.
@@ -12,6 +12,9 @@
 //   وكلّ خانة إلى عمليتها ونسختها، والرصيد للقراءة ويتبع ما على الجهاز، والسالب جملة، وقارئ قبل 0042.
 // M تقرير الشهر. F جدول الحقل بالكارتون والطبقة (عمود لكلٍّ والوحدة في رأسه). R الجولة: التسويق add_flock_eggs_out، و«اليوم حتى الآن» والرصيد الآن،
 //   ورفّ المراجعة لتسويقٍ ردّه الخادم (stale_eggs_out).
+// X عيّنات القاعدة الحقيقية (fixtures/eggs-0042.json من supabase/tests/eggs.test.mjs بـEGGS_SAMPLES_OUT على هجرة 0042؛ غيابها يُفشل الملفّ لا يتخطّاه):
+//   كلّ عيّنة بالمحلّلات الحقيقية وبالناقل الحقيقي، وورقة البيّاض منها بأوراق أشهرها وسطر مجموع كلّ شهر وسطر «رصيد سابق» (وجبة بعمر 0)، والجملة السالبة،
+//   وورقة اللحم كما كانت، وتقرير الشهر، وجدول الحقل والجولة من ملخّص الفوج؛ والمركون بمفاتيحه الثلاثة (eggs_out وeggs_out_add وeggs_opening).
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -21,6 +24,8 @@ import { descendants, Element, fire, installDom, settle } from './dom.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIX = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'eggs-0042.hand.json'), 'utf8'));
+// عيّنات القاعدة الحقيقية (0042): تُقرأ عند تحميل الملفّ، فغيابها يُسقطه كلّه (لا تخطّي).
+const REAL = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'eggs-0042.json'), 'utf8'));
 const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks.ts'));
 const REAL_SHEET = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'hallSheet.ts'));
 const STUBS = {
@@ -51,14 +56,14 @@ async function screens() {
     "export { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';",
     "export { default as FarmRoutes } from './src/pages/farm/FarmRoutes.tsx';",
     "export { default as MonthReportPage, monthSummaryRows, monthEggRows, monthMortality } from './src/pages/halls/MonthReportPage.tsx';",
-    "export { sheetRows, sheetMonths, pickMonth } from './src/pages/farm/FlockPage.tsx';",
+    "export { sheetRows, sheetMonths, pickMonth, parkedOnce } from './src/pages/farm/FlockPage.tsx';",
     "export { eggsOf, eggParts, readEggs, signedPart, TRAY_EGGS, CARTON_TRAYS, CARTON_EGGS, MAX_EGGS } from './src/domain/eggs.ts';",
     "export { eggsPhrase } from './src/pages/farm/eggsText.tsx';",
     "export { eggsBalanceNow, eggsOutSoFar } from './src/pages/farm/roundText.ts';",
     "export { onlineStore } from './src/lib/online.ts';",
     "export { openOutbox, pendingOps, reviewEntries, saveRound, flush } from './src/lib/outbox/index.ts';",
     "export { parseHallSheet } from './src/lib/repo/hallSheet.ts';",
-    "export { parseOverview, eggsOutAnswer, eggsOpeningAnswer } from './src/lib/repo/flocks.ts';",
+    "export { parseOverview, parseFlock, eggsOutAnswer, eggsOpeningAnswer } from './src/lib/repo/flocks.ts';",
     "export { fmtDay } from './src/lib/format.ts';",
   ].join('\n');
   const result = await build({
@@ -402,6 +407,98 @@ export default async function (t) {
       );
     }
 
+    // ── X1: عيّنات القاعدة الحقيقية بالمحلّلات الحقيقية ───────────────────────────────────────────────────────────────────────
+    {
+      const raw = REAL.hall_sheet_layer;
+      const layer = m.parseHallSheet(clone(raw));
+      // الرصيد آخر كلّ يوم = الرصيد السابق + Σ(الإنتاج − المكسور) − Σ التسويق من يوم التسكين (العقد «ج»): المكسور فاقد، والمشعور لا يُطرح (14/11 فيه 10).
+      let running = raw.summary.eggs_opening ?? 0;
+      const identity = raw.days.map((day) => {
+        running += (day.eggs_total ?? 0) - (day.eggs_broken ?? 0) - (day.eggs_out ?? 0);
+        return running;
+      });
+      t.same(
+        [
+          layer.days.map((day) => day.eggsBalance),
+          identity,
+          [layer.days[0].on, layer.days[0].age, layer.days[0].liveStart, layer.days[0].eggsBalance],
+          layer.days.filter((day) => day.eggsOutVersion !== null).map((day) => [day.on, day.eggsOut, day.eggsOutVersion]),
+          [layer.summary.eggsOpening, layer.summary.eggsOpeningVersion, layer.summary.eggsBalance, layer.totals.eggsOut, layer.totals.eggsBroken, layer.totals.eggsTotal],
+        ],
+        [
+          raw.days.map((day) => day.eggs_balance),
+          raw.days.map((day) => day.eggs_balance),
+          ['2026-11-13', 0, 1000, 2400],
+          [['2026-11-15', 650, 2], ['2026-11-27', null, 2], ['2026-11-30', 700, 2], ['2026-12-02', 1000, 1], ['2026-12-03', 500, 1]],
+          [2400, 4, 4193, 2850, 42, 4685],
+        ],
+        'X1 ورقة البيّاض الحقيقية بالمحلّل الحقيقي: رصيد كلّ يوم كما أرسله الخادم = الرصيد السابق + Σ(الإنتاج − المكسور) − Σ التسويق، ويوم 0 رصيده الرصيد السابق وعدده المسكَّن، والتسويق بنسخة صفّه والممسوح (27/11) بنسخته بلا بيض، والخلاصة والمجاميع',
+      );
+      t.same(
+        layer.months,
+        [
+          { month: '2026-11', from: '2026-11-13', to: '2026-11-30', days: 18, dead: 4, gas: 2, kerosene: 40, feedKg: 200500n, liveStart: 1000, liveEnd: 996, eggsTotal: 2250, eggsBroken: 33, eggsOut: 1350, eggsBalanceStart: 2400, eggsBalanceEnd: 3267 },
+          { month: '2026-12', from: '2026-12-01', to: '2026-12-03', days: 3, dead: 1, gas: 0, kerosene: 0, feedKg: 0n, liveStart: 996, liveEnd: 995, eggsTotal: 2435, eggsBroken: 9, eggsOut: 1500, eggsBalanceStart: 3267, eggsBalanceEnd: 4193 },
+        ],
+        'X1 months الحقيقية: شهرا الورقة بمجاميعهما (العلف نصّاً بثلاث مراتب ← بالآلاف)، ورصيد أوّل الشهر الثاني رصيد آخر الأوّل',
+      );
+      const negative = m.parseHallSheet(clone(REAL.hall_sheet_negative));
+      t.same(
+        [
+          [negative.summary.eggsOpening, negative.summary.eggsOpeningVersion, negative.summary.eggsBalance],
+          negative.months.map((entry) => [entry.month, entry.eggsBalanceStart, entry.eggsBalanceEnd]),
+          negative.days.find((day) => (day.eggsBalance ?? 0) < 0)?.on ?? null,
+        ],
+        [[null, 0, -200], [['2026-11', 0, -300], ['2026-12', -300, -200]], '2026-11-30'],
+        'X1 الرصيد السالب الحقيقي كما هو (لا حصر بصفر)، والرصيد السابق لم يُكتب قطّ: فارغ بنسخة 0',
+      );
+      const broiler = m.parseHallSheet(clone(REAL.hall_sheet_broiler));
+      t.same(
+        [
+          [broiler.days.length, broiler.days[0].on, broiler.days.at(-1).on],
+          broiler.days.every((day) => day.eggsTotal === null && day.eggsOut === null && day.eggsOutVersion === null && day.eggsBalance === null),
+          broiler.months.map((entry) => [entry.month, entry.eggsTotal, entry.eggsOut, entry.eggsBalanceStart, entry.eggsBalanceEnd]),
+          [broiler.summary.eggsOpening, broiler.summary.eggsOpeningVersion, broiler.summary.eggsBalance, broiler.totals.eggsOut, broiler.totals.eggsBroken],
+          m.sheetMonths(broiler),
+        ],
+        [
+          [46, '2026-11-23', '2027-01-07'],
+          true,
+          [['2026-11', null, null, null, null], ['2026-12', null, null, null, null], ['2027-01', null, null, null, null]],
+          [null, null, null, null, null],
+          null,
+        ],
+        'X1 ورقة اللحم الحقيقية: حتى التسكين + 45 يوماً (شهرٌ قادم في months)، ومفاتيح البيض كلّها فارغة، ولا أوراق أشهر للّاحم',
+      );
+      const flock = m.parseFlock(clone(REAL.flock_summary_layer));
+      t.same(
+        [flock.today?.eggsTotal ?? null, flock.eggsBrokenToday, flock.eggsOutToday, flock.eggsOutTodayVersion, flock.eggsBalance],
+        [805, 3, 500, 1, 4193],
+        'X1 ملخّص الفوج الحقيقي: إنتاج اليوم ومكسوره، وتسويقه بنسخة صفّه، والرصيد الآن',
+      );
+      t.same(
+        [
+          m.eggsOutAnswer(clone(REAL.set_flock_eggs_out_saved), 'set_flock_eggs_out'),
+          m.eggsOutAnswer(clone(REAL.set_flock_eggs_out_stale), 'set_flock_eggs_out'),
+          m.eggsOutAnswer(clone(REAL.set_flock_eggs_out_parked), 'set_flock_eggs_out'),
+          m.eggsOutAnswer(clone(REAL.add_flock_eggs_out_saved), 'add_flock_eggs_out'),
+          m.eggsOpeningAnswer(clone(REAL.set_flock_eggs_opening_saved)),
+          m.eggsOpeningAnswer(clone(REAL.set_flock_eggs_opening_stale)),
+          m.eggsOpeningAnswer(clone(REAL.set_flock_eggs_opening_parked)),
+        ],
+        [
+          { kind: 'saved', version: 1, eggsOut: { on: '2026-11-15', eggs: 600, version: 1 } },
+          { kind: 'stale_eggs_out', server: { on: '2026-11-15', eggs: 650, version: 2 } },
+          { kind: 'parked', reason: 'period_locked' },
+          { kind: 'saved', version: 2, eggsOut: { on: '2026-11-30', eggs: 700, version: 2 } },
+          { kind: 'saved', version: 1, eggsOpening: { eggs: 2000, version: 1 } },
+          { kind: 'stale_eggs_opening', server: { eggs: 2000, version: 1 } },
+          { kind: 'parked', reason: 'period_locked' },
+        ],
+        'X1 أجوبة الكتّاب الثلاثة الحقيقية ← نتيجة الطابور: saved بالتسويق أو الرصيد السابق كما حُفظ، وstale بقيمة الخادم، وparked بسببه',
+      );
+    }
+
     // ── T: الناقل الحقيقي على خادم PostgREST مزيّف ────────────────────────────────────────────────────────────────────────
     {
       const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -410,10 +507,11 @@ export default async function (t) {
         const { repo: tr } = await transport();
         const server = (globalThis.__egServer = {
           answer: null,
+          status: 200,
           bodies: [],
           async fetch(url, init) {
             server.bodies.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
-            return new Response(JSON.stringify(server.answer), { status: 200, headers: { 'content-type': 'application/json' } });
+            return new Response(JSON.stringify(server.answer), { status: server.status, headers: { 'content-type': 'application/json' } });
           },
         });
         const base = { userId: 'u-eg', orgId: 'org-eg', displayName: 'علي', flockId: OF, day: '2026-12-04', state: 'pending', attempts: 0, claimToken: null, claimedAt: null, createdAt: 1, updatedAt: 1, lastError: null };
@@ -438,6 +536,24 @@ export default async function (t) {
           ['set_flock_eggs_opening', { p_flock: OF, p_eggs: null, p_expected_version: 1, p_client_ref: 'op-op', p_queued: true }, { kind: 'saved', version: 2, eggsOpening: FIX.set_flock_eggs_opening.saved.eggs_opening }],
           'T set_flock_eggs_opening بمعاملات العقد (بلا يوم: يوم التسكين في الخادم، والفارغ يمسح)',
         );
+        // أجوبة القاعدة الحقيقية بالناقل الحقيقي: الرصيد السابق المكتوب من جهاز آخر (stale_eggs_opening)، وإضافة تسويق فوق حدّ اليوم ترميها القاعدة
+        // eggs_out_over بتلميحها العربيّ (لا تُركن) فتصل الطابور رفضاً برمزه وتلميحه.
+        const RF = REAL.hall_sheet_layer.flock.id;
+        t.same(
+          await send({ ...base, id: 'op-xo', flockId: RF, fn: 'set_flock_eggs_opening', day: REAL.hall_sheet_layer.flock.placed_on, payload: { eggs_opening: 1800 }, baseVersion: 0 }, REAL.set_flock_eggs_opening_stale),
+          ['set_flock_eggs_opening', { p_flock: RF, p_eggs: 1800, p_expected_version: 0, p_client_ref: 'op-xo', p_queued: true }, { kind: 'stale_eggs_opening', server: { eggs: 2000, version: 1 } }],
+          'X2 الرصيد السابق لم يُكتب قطّ يُرسل بنسخة 0، وجواب القاعدة stale_eggs_opening بقيمتها',
+        );
+        server.status = 400;
+        t.same(
+          await send(
+            { ...base, id: 'op-xv', flockId: RF, fn: 'add_flock_eggs_out', day: '2026-11-24', payload: { eggs_out_add: 2000 }, baseVersion: null },
+            { code: 'P0001', message: REAL.add_flock_eggs_out_over.code, details: null, hint: REAL.add_flock_eggs_out_over.hint },
+          ),
+          ['add_flock_eggs_out', { p_flock: RF, p_on: '2026-11-24', p_add: 2000, p_client_ref: 'op-xv', p_queued: true }, { kind: 'rejected', code: 'eggs_out_over', hint: REAL.add_flock_eggs_out_over.hint }],
+          'X2 إضافة فوق حدّ اليوم: رفض القاعدة eggs_out_over بتلميحه الحقيقيّ يصل الطابور rejected برمزه وتلميحه',
+        );
+        server.status = 200;
       } finally {
         delete globalThis.__egServer;
         if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav);
@@ -572,6 +688,7 @@ export default async function (t) {
             m.Routes,
             null,
             m.h(m.Route, { path: '/layers/*', element: m.h(m.FarmRoutes, { kind: 'layer' }) }),
+            m.h(m.Route, { path: '/broiler/*', element: m.h(m.FarmRoutes, { kind: 'broiler' }) }),
             m.h(m.Route, { path: '/halls/month/:flockId', element: m.h(m.MonthReportPage) }),
           )
         );
@@ -599,6 +716,20 @@ export default async function (t) {
     };
     const sheets = { [OF]: OWNER, [TF]: TWO };
     const setup = (extra = {}) => ({ loadOverviewJson: () => clone(FIX.overview), hall_sheet: (id) => clone(sheets[id]), ...extra });
+    // العيّنات الحقيقية: «قاعة البيض 1» بملخّص فوجها الحقيقي (flock_summary_layer) في نظرة الحقول، وكلّ ورقة بقراءتها الحقيقية لفوجها.
+    const RL = REAL.hall_sheet_layer;
+    const RN = REAL.hall_sheet_negative;
+    const RB = REAL.hall_sheet_broiler;
+    const realOverview = () => {
+      const overview = clone(FIX.overview);
+      overview.today = RL.today;
+      overview.sites[0].halls = [{ id: RL.flock.hall_id, name: RL.flock.hall_name, capacity: 1000, version: 1, flock: clone(REAL.flock_summary_layer) }];
+      return overview;
+    };
+    const realSheets = { [RL.flock.id]: RL, [RN.flock.id]: RN, [RB.flock.id]: RB };
+    const realSetup = (extra = {}) => ({ loadOverviewJson: () => realOverview(), hall_sheet: (id) => clone(realSheets[id]), ...extra });
+    const tabsOf = () => byAction('sheet-month').map((n) => [n.textContent, n.getAttribute('aria-selected')]);
+    const tabTo = (month) => click(byAction('sheet-month').find((n) => n.getAttribute('data-month') === month));
     const rowOn = (table, on) => bodyRows(table).find((tr) => cells(tr)[1]?.startsWith(m.fmtDay(on).slice(0, 5))) ?? null;
     const cellIn = (table, on, action) => (rowOn(table, on) ? byAction(action, rowOn(table, on))[0] ?? null : null);
     /** ما يُقرأ للخانة (aria-label خليّة الجدول، من نموذج الشبكة: spoken)؛ والنسخ بالقيمة نفسها. */
@@ -857,6 +988,230 @@ export default async function (t) {
       t.same(ops(sent), [['save_flock_day', '2026-12-03', { eggs_total: 9630 }, 2]], 'S5 والإنتاج يُكتب كما كان: 26 كارتوناً مع الطبقات التسع = 9,630');
     });
 
+    // ── X: الورقة من عيّنات القاعدة الحقيقية ────────────────────────────────────────────────────────────────────────────────
+    await step('X3 ورقة البيّاض الحقيقية', async () => {
+      const { calls, sent } = fresh(realSetup());
+      await mount(`/layers/hall/${RL.flock.hall_id}`);
+      const caption = (month) => `قاعة البيّاض (البيض 1) شهر ${ISO(month)}`;
+      const dec = tableBy(caption('2026-12'));
+      t.same(
+        [named(calls, 'hall_sheet'), Boolean(dec), headers(dec), tabsOf()],
+        [[[RL.flock.id]], true, HEADS, [[`شهر ${ISO('2026-12')}`, 'true'], [`شهر ${ISO('2026-11')}`, 'false']]],
+        'X3 «قاعة البيض 1» من hall_sheet الحقيقية: الأعمدة برأسها ذي السطرين، وأوراق الأشهر من months والحاليّ (2026-12، يوم الخادم 03/12) أوّلاً ومختاراً',
+      );
+      t.same(
+        [bodyRows(dec).map(cells), cells(footRow(dec))],
+        [
+          [
+            ['17', '30/11رصيد سابق', '996', '', '', '', '', '', '', '', '', '9', '0و27 بيضة', ''],
+            ['18', '01/12', '996', '1', '', '', '', '2', '3و10 بيضات', '', '', '11', '4وبيضة واحدة', ''],
+            ['19', '02/12', '995', '0', '', '', '', '2', '3', '2', '9و10 بيضات', '10', '9و21 بيضة', ''],
+            ['20', '03/12اليوم', '995', '0', '', '', '', '2', '2و25 بيضة', '1', '4و20 بيضة', '11', '7و23 بيضة', ''],
+          ],
+          ['مجموع الشهر', '1', '0.0', '0', '0', '6', '9و5 بيضات', '4', '2', '11', '7و23 بيضة', ''],
+        ],
+        'X3 ديسمبر: «رصيد سابق» 30/11 رصيد آخر نوفمبر (3,267 = 9 كراتين و27 بيضة) والعدد أوّل الشهر، وكلّ يوم بعدده أوّله وإنتاجه وتسويقه ورصيده كما أرسله الخادم، وسطر مجموع الشهر من months (والعلف "0.000" بمراتب العمود في الأشهر كلّها: 0.0)',
+      );
+      await tabTo('2026-11');
+      const nov = tableBy(caption('2026-11'));
+      const rows = bodyRows(nov).map(cells);
+      const on = (date) => rows.find((row) => row[1].startsWith(date)) ?? null;
+      t.same(
+        [rows.length, rows[0], on('13/11'), on('14/11'), on('15/11'), on('21/11'), on('27/11'), on('30/11'), cells(footRow(nov)), hrefOf('sheet-month-report')?.split('?')[1]?.split('&')[0]],
+        [
+          19,
+          ['', '12/11رصيد سابق', '1,000', '', '', '', '', '', '', '', '', '6', '8', ''],
+          ['0', '13/11', '1,000', '', '200.5', '', '', '', '', '', '', '6', '8', ''],
+          ['1', '14/11', '1,000', '2', '', '', '', '1', '11و10 بيضات', '', '', '8', '7و5 بيضات', ''],
+          ['2', '15/11', '998', '', '', '', '', '', '', '1', '9و20 بيضة', '6', '9و15 بيضة', ''],
+          ['8', '21/11', '998', '1', '', '2', '40', '2', '1', '', '', '8', '9و25 بيضة', ''],
+          ['14', '27/11', '997', '', '', '', '', '', '', '', '', '8', '9و25 بيضة', ''],
+          ['17', '30/11', '996', '', '', '', '', '', '', '1', '11و10 بيضات', '9', '0و27 بيضة', ''],
+          ['مجموع الشهر', '4', '200.5', '2', '40', '6', '3', '3', '9', '9', '0و27 بيضة', ''],
+          'month=2026-11',
+        ],
+        'X3 نوفمبر (أوّل الوجبة، سُكّنت بعمر 0): «رصيد سابق» قبل يوم التسكين بلا عمر بالرصيد السابق (2,400) والعدد المسكَّن، ويوم 0 رصيده الرصيد السابق، والمشعور لا يُطرح (14/11)، والتسويق الممسوح (27/11) فارغ، ومجموعه من months',
+      );
+      // كلّ خانة إلى عمليتها بنسخ العيّنة: الرصيد السابق بنسخته 4، والتسويق على يومٍ مُسح بنسخة صفّه (2)، والإنتاج بنسخة اليوم.
+      await pencil();
+      const write = async (table, date, action, title, digits) => {
+        await tap(cellIn(table, date, action));
+        const dialog = dialogTitled(title);
+        const current = textOf('cell-current', dialog ?? body());
+        for (const digit of digits) await click(key(dialog, digit), 5);
+        await click(byAction('cell-done', dialog ?? body())[0], 120);
+        return current;
+      };
+      const opened = [
+        await write(tableBy(caption('2026-11')), '2026-11-12', 'cell-bal-trays', 'الرصيد (طبقة) — رصيد البيض قبل التسكين', ['9']),
+        await write(tableBy(caption('2026-11')), '2026-11-27', 'cell-out-cartons', 'التسويق (كارتون) — يوم 27/11/2026', ['1']),
+      ];
+      await tabTo('2026-12');
+      opened.push(await write(tableBy(caption('2026-12')), '2026-12-02', 'cell-out-cartons', 'التسويق (كارتون) — يوم 02/12/2026', ['3']));
+      opened.push(await write(tableBy(caption('2026-12')), '2026-12-03', 'cell-prod-trays', 'الإنتاج (طبقة) — يوم 03/12/2026', ['3']));
+      t.same(
+        [opened, ops(sent)],
+        [
+          ['المسجّل الآن: 6 كراتين و8 طبقات', 'لم يُسجَّل شيء لهذا اليوم بعد.', 'المسجّل الآن: كارتونان و9 طبقات و10 بيضات', 'المسجّل الآن: كارتونان وطبقتان و25 بيضة'],
+          [
+            ['set_flock_eggs_opening', '2026-11-13', { eggs_opening: 2430 }, 4],
+            ['set_flock_eggs_out', '2026-11-27', { eggs_out: 360 }, 2],
+            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1350 }, 1],
+            ['save_flock_day', '2026-12-03', { eggs_total: 810 }, 1],
+          ],
+        ],
+        'X3 الرصيد السابق 6 كراتين و9 طبقات (2,430) يوم التسكين بنسخته 4، والتسويق على يوم مُسح بنسخة صفّه 2 (لا null)، وكارتونات التسويق مع طبقاته كما تُرى (3 و9 = 1,350، وما لا يكمل طبقة يُشال)، والإنتاج بنسخة اليوم (2 و3 = 810)',
+      );
+    });
+
+    await step('X4 الرصيد السالب الحقيقي', async () => {
+      const { sent } = fresh(realSetup());
+      await mount(`/layers/flock/${RN.flock.id}`);
+      const caption = (month) => `قاعة البيّاض (البيض 2) شهر ${ISO(month)}`;
+      const dec = tableBy(caption('2026-12'));
+      t.same(
+        [tabsOf(), bodyRows(dec).map((tr) => [cells(tr)[1], ...cells(tr).slice(7, 13)]), cells(footRow(dec)), textOf('sheet-eggs-negative')],
+        [
+          [[`شهر ${ISO('2026-12')}`, 'true'], [`شهر ${ISO('2026-11')}`, 'false']],
+          [
+            ['30/11رصيد سابق', '', '', '', '', '0', '-10'],
+            ['01/12', '0', '3و10 بيضات', '', '', '0', '-6وسالب 20 بيضة'],
+            ['02/12', '', '', '', '', '0', '-6وسالب 20 بيضة'],
+            ['03/12اليوم', '', '', '', '', '0', '-6وسالب 20 بيضة'],
+          ],
+          ['مجموع الشهر', '0', '0', '0', '0', '0', '3و10 بيضات', '0', '0', '0', '-6وسالب 20 بيضة', ''],
+          'رصيد البيض سالب من يوم 30/11/2026: راجع الرصيد السابق أو التسويق حتى ذلك اليوم.',
+        ],
+        'X4 «قاعة البيض 2»: الرصيد السالب كما أرسله الخادم بإشارته (−300 = −10 طبقات، و−200 = −6 طبقات وسالب 20 بيضة: كلّ جزء بإشارة الكلّ)، والجملة من أوّل يوم سالب (30/11، تسويقٌ بلا إنتاج)',
+      );
+      await pencil();
+      const spokenDec = [spokenIn(tableBy(caption('2026-12')), '2026-12-01', 'cell-bal-cartons'), spokenIn(tableBy(caption('2026-12')), '2026-12-01', 'cell-bal-trays')];
+      await tabTo('2026-11');
+      const nov = tableBy(caption('2026-11'));
+      const carry = rowOn(nov, '2026-11-22');
+      t.same(
+        [spokenDec, carry ? descendants(carry).find((n) => n.getAttribute('role') === 'rowheader')?.getAttribute('aria-label') ?? null : null],
+        [['الرصيد (كارتون)، يوم 01/12/2026: 0', 'الرصيد (طبقة)، يوم 01/12/2026: -6 وسالب 20 بيضة'], 'يوم 22/11/2026'],
+        'X4 نموذج الشبكة: ما لا يكمل طبقة في الرصيد السالب سالبٌ مثل خانته (−200 = «-6 وسالب 20 بيضة» لا «-6 و20 بيضة» = −160)، وسطر «رصيد سابق» قبل وجبةٍ سُكّنت بعمر 0 بلا عمر (لا «العمر -1»)',
+      );
+      await tap(cellIn(nov, '2026-11-22', 'cell-bal-cartons'));
+      const name = textOf('grid-name');
+      const dialog = dialogTitled('الرصيد (كارتون) — رصيد البيض قبل التسكين');
+      const current = textOf('cell-current', dialog ?? body());
+      await click(key(dialog, '1'), 5);
+      await click(byAction('cell-done', dialog ?? body())[0], 120);
+      t.same(
+        [name, current, ops(sent)],
+        ['الرصيد (كارتون) · يوم 22/11/2026', 'لم يُسجَّل شيء لهذا اليوم بعد.', [['set_flock_eggs_opening', RN.flock.placed_on, { eggs_opening: 360 }, 0]]],
+        'X4 اسم الخانة في سطر «رصيد سابق» بلا عمر؛ والرصيد السابق لم يُكتب قطّ (نسخة 0 في الخلاصة): يُكتب يوم التسكين بنسخة 0',
+      );
+    });
+
+    await step('X5 ورقة اللحم الحقيقية كما هي', async () => {
+      fresh(realSetup());
+      await mount(`/broiler/flock/${RB.flock.id}`);
+      const table = tableBy('هلاكات قاعة (اللحم)');
+      const rows = bodyRows(table);
+      t.same(
+        [
+          Boolean(table),
+          headers(table),
+          [rows.length, cells(rows[0]).slice(0, 2), cells(rows.at(-1)).slice(0, 2)],
+          cells(footRow(table)),
+          [byAction('sheet-months').length, byAction('sheet-month').length, byAction('sheet-month-report').length, byAction('sheet-carry').length, byAction('sheet-eggs-negative').length],
+          table ? descendants(table).filter((n) => n.localName === 'thead').map((n) => n.getAttribute('data-grouped')) : null,
+        ],
+        [
+          true,
+          ['العمر', 'التاريخ', 'الهلاكات', 'الغاز', 'الكاز (لتر)', 'العلف (كغم)', 'الملاحظات'],
+          [46, ['0', '23/11'], ['45', '07/01']],
+          ['المجموع', '0', '0', '0', '0', ''],
+          [0, 0, 0, 0, 0],
+          [null],
+        ],
+        'X5 ورقة اللحم من hall_sheet الحقيقية كما كانت: «هلاكات قاعة (اللحم)» بأعمدتها، وكلّ أيامها حتى التسكين + 45 (ولو مرّ شهر قادم في months)، ومجموعها؛ بلا أوراق أشهر ولا تقرير شهر ولا «رصيد سابق» ولا رأس بسطرين',
+      );
+    });
+
+    await step('S8 المركون بالبيض', async () => {
+      // مركون الأجهزة بمفاتيح عملياته (0042): set_flock_eggs_out {eggs_out} (والمسح null)، وadd_flock_eggs_out {eggs_out_add}، وset_flock_eggs_opening
+      // {eggs_opening} يوم التسكين؛ كلٌّ بجملته، والقرار بنسخته كما عُرض.
+      const parked = clone(RL);
+      const reject = (n, on, payload, version) => ({ id: `0042ec00-0000-4000-8000-00000000070${n}`, on, reason: 'period_locked', created_at: '2026-12-02T09:00:00+03:00', payload, version });
+      parked.rejects = [
+        reject(1, '2026-11-15', { eggs_out: 650 }, 1),
+        reject(2, '2026-11-24', { eggs_out_add: 2000 }, 1),
+        reject(3, RL.flock.placed_on, { eggs_opening: 2000 }, 2),
+        reject(4, '2026-11-27', { eggs_out: null }, 1),
+      ];
+      const { calls } = fresh(realSetup({ hall_sheet: () => clone(parked), decide_flock_reject: () => ({ status: 'saved' }) }));
+      await mount(`/layers/hall/${RL.flock.hall_id}`);
+      const lines = byAction('sheet-reject').map((n) => descendants(n).find((c) => c.localName === 'span')?.textContent ?? null);
+      t.same(
+        lines,
+        [
+          'يوم 15/11/2026: التسويق كارتون واحد و9 طبقات و20 بيضة — كان اليوم في فترة حسابات مقفلة.',
+          'يوم 24/11/2026: إضافة تسويق 5 كراتين و6 طبقات و20 بيضة — كان اليوم في فترة حسابات مقفلة.',
+          'يوم 13/11/2026: رصيد البيض السابق 5 كراتين و6 طبقات و20 بيضة — كان اليوم في فترة حسابات مقفلة.',
+          'يوم 27/11/2026: مسح التسويق — كان اليوم في فترة حسابات مقفلة.',
+        ],
+        'S8 كلّ مركون بيض بجملته: التسويق، وإضافة التسويق (eggs_out_add لا eggs_out)، والرصيد السابق يوم التسكين، ومسح التسويق',
+      );
+      await click(byAction('reject-handled')[1]);
+      await click(byAction('reject-refused')[2]);
+      t.same(
+        named(calls, 'decide_flock_reject'),
+        [[parked.rejects[1].id, 'handled', 1], [parked.rejects[2].id, 'refused', 2]],
+        'S8 «أُدخلت» و«تجاهل» لمركون البيض بنسخته كما عُرض',
+      );
+    });
+
+    {
+      // X9 المركون عند الخادم ونسخته في رفّ هذا الجهاز شيءٌ واحد (parkedOnce/sameParked): الجهاز يركن بجواب الكاتب الحقيقيّ (parked بسببه)، والورقة
+      // تقرأ المركون بمحلّلها الحقيقيّ بلا client_ref، فيُعدّ كلّ مركون بيض مرّة بمفاتيح عمليته؛ وإضافةٌ بعدد تسويقٍ مركون في يومه ليست هو.
+      const db = await m.openOutbox('eggs-outbox-x9');
+      const ali = owner('u-eg-x9');
+      const RF = RL.flock.id;
+      const queued = [
+        ['set_flock_eggs_out', '2026-11-15', { eggs_out: 650 }, 1],
+        ['add_flock_eggs_out', '2026-11-24', { eggs_out_add: 2000 }, null],
+        ['set_flock_eggs_opening', RL.flock.placed_on, { eggs_opening: 2000 }, 4],
+        ['set_flock_eggs_out', '2026-11-27', { eggs_out: null }, 2],
+        ['add_flock_eggs_out', '2026-11-15', { eggs_out_add: 650 }, null],
+      ];
+      for (const [fn, day, payload, baseVersion] of queued) await m.saveRound(db, ali, { fn, flockId: RF, day, payload, baseVersion });
+      await m.flush(db, ali, {
+        currentUserId: async () => 'u-eg-x9',
+        lookup: async () => null,
+        send: async (op) => (op.fn === 'set_flock_eggs_opening' ? m.eggsOpeningAnswer(clone(REAL.set_flock_eggs_opening_parked)) : m.eggsOutAnswer(clone(REAL.set_flock_eggs_out_parked), op.fn)),
+      });
+      const review = await m.reviewEntries(db, ali);
+      db.close();
+      const server = clone(RL);
+      const reject = (n, on, payload) => ({ id: `0042ec00-0000-4000-8000-00000000090${n}`, on, reason: 'period_locked', created_at: '2026-12-02T09:00:00+03:00', payload, version: 1 });
+      server.rejects = [
+        reject(1, '2026-11-15', { eggs_out: 650 }),
+        reject(2, '2026-11-24', { eggs_out_add: 2000 }),
+        reject(3, RL.flock.placed_on, { eggs_opening: 2000 }),
+        reject(4, '2026-11-27', { eggs_out: null }),
+      ];
+      const paired = m.parkedOnce(m.parseHallSheet(server).rejects, review);
+      const shape = (entry) => [entry.op.fn, entry.op.day, entry.op.payload, entry.reason, entry.hint];
+      t.same(
+        [paired.rejects.map((pair) => pair.copies.map(shape)), paired.deviceOnly.map(shape)],
+        [
+          [
+            [['set_flock_eggs_out', '2026-11-15', { eggs_out: 650 }, 'parked', 'period_locked']],
+            [['add_flock_eggs_out', '2026-11-24', { eggs_out_add: 2000 }, 'parked', 'period_locked']],
+            [['set_flock_eggs_opening', RL.flock.placed_on, { eggs_opening: 2000 }, 'parked', 'period_locked']],
+            [['set_flock_eggs_out', '2026-11-27', { eggs_out: null }, 'parked', 'period_locked']],
+          ],
+          [['add_flock_eggs_out', '2026-11-15', { eggs_out_add: 650 }, 'parked', 'period_locked']],
+        ],
+        'X9 كلّ مركون بيض عند الخادم ونسخته على الجهاز (من جواب الكاتب الحقيقيّ) يُعدّان مرّة: التسويق ومسحه بـeggs_out، والإضافة بـeggs_out_add، والرصيد السابق بـeggs_opening يوم التسكين؛ وإضافة 650 يوم تسويقٍ مركون بـ650 تبقى على الجهاز وحدها',
+      );
+    }
+
     // ── M: تقرير الشهر ─────────────────────────────────────────────────────────────────────────────────────────────────────
     await step('M تقرير الشهر', async () => {
       fresh(setup());
@@ -912,6 +1267,46 @@ export default async function (t) {
       );
     });
 
+    await step('X6 تقرير الشهر الحقيقي', async () => {
+      fresh(realSetup());
+      await mount(`/halls/month/${RL.flock.id}?month=2026-11`);
+      const read = () => [textOf('month-title'), bodyRows(tableBy('خلاصة الشهر')).map(cells), bodyRows(tableBy('البيض')).map(cells), tabsOf(), textOf('month-negative')];
+      t.same(
+        read(),
+        [
+          `تقرير شهر ${ISO('2026-11')} — قاعة البيض 1 — حقل البيض`,
+          [['العدد أوّل الشهر', '1,000'], ['العدد آخر الشهر', '996'], ['الهلاكات', '4'], ['نسبة الهلاكات (من العدد أوّل الشهر)', '0.40%'], ['العلف المرسل (كغم)', '200.5'], ['الغاز (قناني)', '2'], ['الكاز (لتر)', '40']],
+          [['رصيد أوّل الشهر', '6', '8'], ['الإنتاج', '6', '3'], ['المكسور', '0', '1و3 بيضات'], ['التسويق', '3', '9'], ['رصيد آخر الشهر', '9', '0و27 بيضة']],
+          [[`شهر ${ISO('2026-12')}`, 'false'], [`شهر ${ISO('2026-11')}`, 'true']],
+          null,
+        ],
+        'X6 تقرير نوفمبر من months الحقيقية: العدد أوّله (المسكَّن) وآخره، والهلاكات 4 من 1,000، والعلف والغاز والكاز، والبيض من الرصيد السابق (2,400) إلى رصيد آخره (3,267)',
+      );
+      await tabTo('2026-12');
+      t.same(
+        [globalThis.__eg.location, read().slice(1, 3)],
+        [
+          `/halls/month/${RL.flock.id}?month=2026-12`,
+          [
+            [['العدد أوّل الشهر', '996'], ['العدد آخر الشهر', '995'], ['الهلاكات', '1'], ['نسبة الهلاكات (من العدد أوّل الشهر)', '0.10%'], ['العلف المرسل (كغم)', '0'], ['الغاز (قناني)', '0'], ['الكاز (لتر)', '0']],
+            [['رصيد أوّل الشهر', '9', '0و27 بيضة'], ['الإنتاج', '6', '9و5 بيضات'], ['المكسور', '0', '0و9 بيضات'], ['التسويق', '4', '2'], ['رصيد آخر الشهر', '11', '7و23 بيضة']],
+          ],
+        ],
+        'X6 تقرير ديسمبر: رصيد أوّله رصيد آخر نوفمبر، ونسبة الهلاكات 1 ÷ 996',
+      );
+      await unmount();
+      fresh(realSetup());
+      await mount(`/halls/month/${RN.flock.id}`);
+      t.same(
+        [bodyRows(tableBy('البيض')).map(cells), textOf('month-negative')],
+        [
+          [['رصيد أوّل الشهر', '0', '-10'], ['الإنتاج', '0', '3و10 بيضات'], ['المكسور', '0', '0'], ['التسويق', '0', '0'], ['رصيد آخر الشهر', '0', '-6وسالب 20 بيضة']],
+          'رصيد آخر الشهر سالب: راجع الرصيد السابق أو التسويق في ورقة القاعة.',
+        ],
+        'X6 تقرير «قاعة البيض 2» (الشهر الحاليّ بلا ?month=): رصيد أوّله وآخره سالبان كما أرسلهما الخادم، وجملته',
+      );
+    });
+
     // ── F: جدول الحقل ──────────────────────────────────────────────────────────────────────────────────────────────────────
     await step('F جدول الحقل', async () => {
       const { userId } = fresh(setup());
@@ -943,6 +1338,18 @@ export default async function (t) {
           ['—', '—', '—', '—', '—'],
         ],
         'F إنتاج اليوم 9,060 = 25 كارتوناً وطبقتان، والرصيد الآن 10,080 ناقص تسويق كارتونين على الجهاز = 26 كارتوناً؛ وقاعة 5 بزيارة على الجهاز (900 بيضة = كارتونان و6 طبقات) ورصيدها 5,580 + 900 = 18 كارتوناً؛ والفارغة «—»',
+      );
+    });
+
+    await step('X7 جدول الحقل من ملخّص الفوج الحقيقي', async () => {
+      fresh(realSetup());
+      await mount('/layers');
+      const table = all().find((n) => n.localName === 'table' && headers(n).includes('نسبة الإنتاج')) ?? null;
+      const row = bodyRows(table).find((tr) => cells(tr)[0] === 'قاعة البيض 1') ?? null;
+      t.same(
+        cells(row).slice(7, 12),
+        ['2', '2و25 بيضة', '80.90%', '11', '7و23 بيضة'],
+        'X7 «قاعة البيض 1» من flock_summary الحقيقيّ: إنتاج اليوم 805 = كارتونان وطبقتان و25 بيضة، ونسبة الإنتاج 80.90%، والرصيد الآن 4,193 = 11 كارتوناً و7 طبقات و23 بيضة',
       );
     });
 
@@ -1047,6 +1454,25 @@ export default async function (t) {
         ],
         `R رفّ المراجعة: الرفع يقول «تحتاج مراجعة» (${notice})، و«تسويق اليوم» بجملته، وجولتك 3,600 بيضة والمحفوظ 1,830 بالكارتون والطبقة، وطريق التصحيح صفحة القاعة (${JSON.stringify(lines)})`,
       );
+    });
+
+    await step('X8 الجولة من ملخّص الفوج الحقيقي', async () => {
+      // يوم الجهاز = يوم الخادم في العيّنة (2026-12-03)، فـ«اليوم حتى الآن» من today الحقيقيّ و«الرصيد الآن» من eggs_balance الحقيقيّ.
+      clock = new RealDate(2026, 11, 3, 9, 0).getTime();
+      globalThis.Date = FixedDate;
+      const RF = REAL.flock_summary_layer.id;
+      const { sent } = fresh(realSetup(), { send: async (op) => (op.fn === 'add_flock_eggs_out' ? { kind: 'saved', version: 2, eggsOut: { on: RL.today, eggs: 500 + op.payload.eggs_out_add, version: 2 } } : { kind: 'saved', version: 1 }) });
+      await mount('/layers/round');
+      t.same(
+        [soFarIn(RF, 'prod'), soFarIn(RF, 'out'), balanceIn(RF)],
+        ['اليوم حتى الآن: كارتونان وطبقتان و25 بيضة', 'اليوم حتى الآن: كارتون واحد و4 طبقات و20 بيضة', 'الرصيد الآن: 11 كارتوناً و7 طبقات و23 بيضة'],
+        'X8 الجولة: إنتاج اليوم 805 = كارتونان وطبقتان و25 بيضة، وتسويقه 500 = كارتون و4 طبقات و20 بيضة، والرصيد الآن 4,193 = 11 كارتوناً و7 طبقات و23 بيضة',
+      );
+      type(inCard(RF, '-outCartons'), '1');
+      await settle();
+      fire(byAction('round-save')[0] ?? body(), 'click');
+      await settle(150);
+      t.same(ops(sent), [['add_flock_eggs_out', RL.today, { eggs_out_add: 360 }, null]], 'X8 كارتون في الجولة = 360 بيضة تُضاف إلى تسويق يوم العيّنة (add_flock_eggs_out بلا نسخة)');
     });
   } finally {
     globalThis.Date = RealDate;

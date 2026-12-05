@@ -58,6 +58,12 @@ export const FLOCK_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   // 0037: الفوج الملغى بحذف قاعته (يكتبه delete_hall وحده).
   flocks_void_check: () => t('constraint.flocks_void_check', 'الفوج الملغى له وقت إلغاء، وغير الملغى بلا وقت إلغاء.'),
   flocks_void_reason_check: () => t('constraint.flocks_void_reason_check', 'سبب إلغاء الفوج لا يزيد على 500 حرف.'),
+  // 0042: تسويق البيض لكلّ يوم (تكتبه set_flock_eggs_out وadd_flock_eggs_out وحدهما)، والرصيد السابق على الوجبة (set_flock_eggs_opening).
+  flock_day_eggs_out_eggs_check: () => t('constraint.flock_day_eggs_out_eggs_check', 'التسويق بالبيض عدد صحيح من صفر إلى 10,000,000، أو فارغ.'),
+  flock_day_eggs_out_version_check: () => t('constraint.flock_day_eggs_out_version_check', 'نسخة خانة التسويق يكتبها الخادم.'),
+  flock_day_eggs_out_on_date_check: () => t('constraint.flock_day_eggs_out_on_date_check', 'يوم التسويق من التقويم.'),
+  flocks_eggs_opening_check: () => t('constraint.flocks_eggs_opening_check', 'رصيد البيض السابق عدد صحيح من صفر إلى 10,000,000، أو فارغ.'),
+  flocks_eggs_opening_version_check: () => t('constraint.flocks_eggs_opening_version_check', 'نسخة رصيد البيض السابق يكتبها الخادم.'),
 };
 
 registerConstraintHints(FLOCK_CONSTRAINT_HINTS);
