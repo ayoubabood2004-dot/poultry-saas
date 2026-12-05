@@ -132,6 +132,8 @@ const OPTIONAL = [
   /^\.weeks\.feed_given_(kg|unweighed)$/u, /^\.kpis\.feed_close_left_(kg|unweighed)$/u,
   // 0038 (القاعة المقسومة): مفاتيح تضيفها لقرّاء قائمين، وغيابها (خادم قبلها) «غير مقسومة».
   /(^|\.)(section_counts|section_dead|dead_parts|sections)$/u,
+  // 0042 (البيض): مفاتيح تضيفها لملخّص الفوج، وغيابها (خادم قبلها) «لا مكسور ولا تسويق ولا رصيد» (null).
+  /(^|\.)(eggs_broken_today|eggs_out_today|eggs_out_today_version|eggs_balance)$/u,
 ];
 
 const camel = (key) => key.replace(/_([a-z0-9])/gu, (_, c) => c.toUpperCase());

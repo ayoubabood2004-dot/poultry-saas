@@ -944,13 +944,13 @@ export default async function (t) {
       );
     });
 
-    // R8: جدول البيّاض (11 عموداً) يتمرّر أفقيّاً على 1366 و1349 بحشوة اللحم: حشوته أضيق، واللحم كما كان.
+    // R8: جدول البيّاض (11 عموداً، و14 بالكارتون والطبقة في 0042) يتمرّر أفقيّاً على 1366 و1349 بحشوة اللحم: حشوته أضيق (px-2 في 0042)، واللحم كما كان.
     const tdClasses = () => descendants(byAction('farm-site')[0] ?? body()).filter((n) => n.localName === 'td').map((n) => n.getAttribute('class') ?? '');
     await step('R8', async () => {
       fresh({ loadOverviewJson: () => overview() });
       await mount('/layers');
       const cells = tdClasses();
-      t.same([cells.length > 0, cells.every((c) => c.includes('px-3 py-3')), cells.some((c) => c.includes('px-4'))], [true, true, false], 'R8 خلايا جدول البيّاض بحشوة px-3 لا px-4');
+      t.same([cells.length > 0, cells.every((c) => c.includes('px-2 py-3')), cells.some((c) => c.includes('px-4'))], [true, true, false], 'R8 خلايا جدول البيّاض بحشوة px-2 لا px-4');
     });
     await step('R8 اللحم', async () => {
       fresh({ loadOverviewJson: () => overview() });

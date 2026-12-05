@@ -1,0 +1,15 @@
+/* الرأس بسطرين (groupedHead، عقد 0042) والجدول جزءٌ من الصفحة (datatable.css): الرأس ثابتٌ كلّه (thead[data-grouped]) لا خليةً خلية تحت الشريط
+   العلويّ، والخانة المنتقلة إليها بلوحة المفاتيح تترك له سطرين، وفي الصورة (data-capture) أعلاها. على الشاشة وحدها كقواعد datatable.css. ملفّ كسول مع
+   حزمة القاعات (ورقة البيّاض وتقرير الشهر)، لا في حزمة الجدول المحفوظة. */
+
+@media screen {
+  [data-page] > table > thead[data-grouped] {
+    top: var(--dt-top);
+  }
+  [data-page] > table > thead[data-grouped] ~ tbody > tr > td {
+    scroll-margin-top: calc(var(--dt-top) + 7rem);
+  }
+  [data-capture] [data-page] > table > thead[data-grouped] {
+    top: 0;
+  }
+}

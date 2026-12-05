@@ -47,10 +47,20 @@ import {
 
 /** هلاكات قسم في قاعة مقسومة (0038): ق1 … ق4 بدل «الهلاكات». */
 export type DeadPartField = 'dead1' | 'dead2' | 'dead3' | 'dead4';
-export type GridField = 'age' | 'date' | 'dead' | DeadPartField | 'gas' | 'kerosene' | 'feed' | 'eggs' | 'note';
-export type WriteField = 'dead' | DeadPartField | 'gas' | 'kerosene' | 'eggs' | 'note';
+/**
+ * خانات البيض في ورقة البيّاض (عقد 0042): الإنتاج والتسويق كارتوناً وطبقة، والرصيد (يُكتب في سطر «رصيد سابق» وحده: الرصيد السابق للوجبة). قيمة الخانة
+ * عدد جزئها (الكراتين أو الطبقات) والبيض كلّه تكتبه الصفحة من الجزأين.
+ */
+export type EggField = 'prodCartons' | 'prodTrays' | 'outCartons' | 'outTrays' | 'balCartons' | 'balTrays';
+export type GridField = 'age' | 'date' | 'live' | 'dead' | DeadPartField | 'gas' | 'kerosene' | 'feed' | EggField | 'note';
+export type WriteField = 'dead' | DeadPartField | 'gas' | 'kerosene' | EggField | 'note';
 /** خانة هلاكات: اليوم كلّه أو قسم منه. */
 export const isDeadField = (field: GridField): field is 'dead' | DeadPartField => field === 'dead' || field === 'dead1' || field === 'dead2' || field === 'dead3' || field === 'dead4';
+const EGG_FIELDS: readonly GridField[] = ['prodCartons', 'prodTrays', 'outCartons', 'outTrays', 'balCartons', 'balTrays'];
+/** خانة جزءٍ من البيض (كارتون أو طبقة). */
+export const isEggField = (field: GridField): field is EggField => EGG_FIELDS.includes(field);
+/** خانة إفراغها صفرٌ بعد تأكيد يسمّي اليوم (الهلاكات وأجزاء البيض)، والخانة بصفرها فارغة لا شيء يُمسح منها. */
+const zeroClears = (field: GridField): boolean => isDeadField(field) || isEggField(field);
 /** قيمة خانة: عدد (الهلاكات والغاز والبيض)، أو نصّ (الملاحظة)، أو null: فارغة (الغاز بلا قنانٍ، والملاحظة بلا نصّ). */
 export type CellValue = number | string | null;
 
@@ -67,6 +77,11 @@ export interface GridCell {
   access: 'write' | 'feed' | 'read';
   /** لماذا لا تُكتب: رسالة الشريط حين يُكتب فيها. */
   why: string | null;
+  /**
+   * في الخانة غير قيمتها (0042: بيضٌ لا يكمل طبقة تحت خانة الطبقات، «و14 بيضة»): ليست فارغة ولو كانت قيمتها صفراً، فيُمسح ما فيها (والكتابة فيها
+   * بالقيمة نفسها بلا تغيير).
+   */
+  extra?: boolean;
 }
 
 export interface CellChange {
@@ -120,8 +135,9 @@ export interface SheetGridProps {
   children(view: SheetGridView): ReactNode;
 }
 
-const WRITE_FIELDS: readonly GridField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'kerosene', 'eggs', 'note'];
-const STOP_FIELDS: readonly GridField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'kerosene', 'feed', 'eggs', 'note'];
+const WRITE_FIELDS: readonly GridField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'kerosene', ...EGG_FIELDS, 'note'];
+// أعمدة يقف عندها Tab: ما يُكتب في كلّ يوم (والرصيد لا يُكتب إلّا في سطر «رصيد سابق»، فلا يقف عنده Tab في كلّ صفّ).
+const STOP_FIELDS: readonly GridField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'kerosene', 'feed', 'prodCartons', 'prodTrays', 'outCartons', 'outTrays', 'note'];
 const isWrite = (field: GridField): field is WriteField => WRITE_FIELDS.includes(field);
 
 /**
@@ -288,12 +304,12 @@ const sameValue = (a: CellValue, b: CellValue): boolean => (typeof a === 'string
 const sameShownValue = (field: WriteField, value: CellValue, shown: CellValue): boolean =>
   field === 'note' ? (typeof value === 'string' ? value.trim() : '') === (typeof shown === 'string' ? shown.trim() : '') : value === shown;
 
-/** قيمة «امسح» لكلّ خانة: الغاز بلا قنانٍ، والملاحظة بلا نصّ، والهلاكات والبيض صفر. */
+/** قيمة «امسح» لكلّ خانة: الغاز بلا قنانٍ، والملاحظة بلا نصّ، والهلاكات وأجزاء البيض صفر. */
 const clearValue = (field: WriteField): CellValue => (field === 'gas' || field === 'kerosene' ? null : field === 'note' ? '' : 0);
 /** عدد الخانة من نصّه: الكاز باللتر أو بالبرميل («2ب» = 400 لتر، 0037)، والباقي عدد صحيح. */
 const countOf = (field: WriteField, text: string): number | null => (field === 'kerosene' ? parseLiters(text) : parseCount(text));
 
-/** ما يعيده التراجع: القيمة السابقة؛ والهلاكات والبيض الفارغة تعود صفراً (لا يُمحى صفّ يوم)، والغاز الفارغ بلا قنانٍ، والملاحظة الفارغة بلا نصّ. */
+/** ما يعيده التراجع: القيمة السابقة؛ والهلاكات وأجزاء البيض الفارغة تعود صفراً (لا يُمحى صفّ يوم)، والغاز الفارغ بلا قنانٍ، والملاحظة الفارغة بلا نصّ. */
 const restoreValue = (field: WriteField, value: CellValue): CellValue => (value === null || value === '' ? clearValue(field) : value);
 
 /** زرّ في شريط وضع التعديل لا يأخذ التركيز بالفأرة: المحرّر والخانة النشطة يبقيان كما كانا (المراجعة R1). */
@@ -427,6 +443,8 @@ export function SheetGrid(props: SheetGridProps) {
     const entry = overlayRef.current[cellKey(cell.on, cell.field)];
     return entry && (entry.sending || entry.model === propsRef.current.cell) ? entry : null;
   };
+  /** في الخانة غير قيمتها (بيضٌ لا يكمل طبقة، 0042) كما تُرى الآن: ما حُفظ للتوّ فيها قيمته وحدها. */
+  const extraOf = (cell: CellAt): boolean => !freshOf(cell) && Boolean(infoOf(cell)?.extra);
   /** القيمة كما تُرى الآن: ما حُفظ للتوّ (إن بقي معروضاً) وإلّا قراءة الورقة. */
   const valueOf = (cell: CellAt): CellValue => {
     const fresh = freshOf(cell);
@@ -623,7 +641,9 @@ export function SheetGrid(props: SheetGridProps) {
       if (then) writeSel(then, reveal);
       else setFocusTick((n) => n + 1);
     };
-    if ('same' in parsed || sameShownValue(field, parsed.value, shown)) {
+    // والإفراغ في خانةٍ فيها غير قيمتها (بيضٌ لا يكمل طبقة) يمسحه ولو كانت قيمتها صفراً.
+    const emptied = current.text.trim() === '' && extraOf(current.at);
+    if ('same' in parsed || (sameShownValue(field, parsed.value, shown) && !emptied)) {
       finish();
       return true;
     }
@@ -633,8 +653,8 @@ export function SheetGrid(props: SheetGridProps) {
       writeEdit({ ...current, error: check.error });
       return false;
     }
-    // إفراغ الهلاكات أو البيض صفرٌ بعد تأكيد يسمّي اليوم (العقد)؛ والصفر المكتوب صفرٌ بلا سؤال.
-    if ((isDeadField(field) || field === 'eggs') && current.text.trim() === '') {
+    // إفراغ الهلاكات أو أجزاء البيض صفرٌ بعد تأكيد يسمّي اليوم (العقد)؛ والصفر المكتوب صفرٌ بلا سؤال.
+    if (zeroClears(field) && current.text.trim() === '') {
       finish();
       setClearing({ change, before: spokenAt(current.at) });
       return true;
@@ -682,12 +702,12 @@ export function SheetGrid(props: SheetGridProps) {
         }
         value = n;
       }
-      if (value === 0 && shown === null && (isDeadField(field) || field === 'eggs') && (raw === null || raw.trim() === '')) {
+      if (value === 0 && shown === null && zeroClears(field) && (raw === null || raw.trim() === '')) {
         entries.push({ ...base, status: 'same', reason: null });
         continue;
       }
-      // «بلا تغيير» بما تعرضه الخانة الآن (ورفعٌ في الطريق معها)، لا بلقطة الرسم (المراجعة R11).
-      if (sameShownValue(field, value, shown)) {
+      // «بلا تغيير» بما تعرضه الخانة الآن (ورفعٌ في الطريق معها)، لا بلقطة الرسم (المراجعة R11)؛ ومسح خانةٍ فيها غير قيمتها تغيير.
+      if (sameShownValue(field, value, shown) && !((raw === null || raw.trim() === '') && extraOf(cell))) {
         entries.push({ ...base, status: 'same', reason: null });
         continue;
       }
@@ -735,12 +755,12 @@ export function SheetGrid(props: SheetGridProps) {
       say(readHint(info));
       return;
     }
-    if (copyOf(cell) === '' || ((isDeadField(field) || field === 'eggs') && valueOf(cell) === 0)) {
+    if (copyOf(cell) === '' || (zeroClears(field) && valueOf(cell) === 0 && !extraOf(cell))) {
       say(t('sheet.grid.empty_cell', 'الخانة فارغة.'));
       return;
     }
     const change: CellChange = { on: cell.on, field, value: clearValue(field) };
-    if (isDeadField(field) || field === 'eggs') {
+    if (zeroClears(field)) {
       setClearing({ change, before: spokenAt(cell) });
       return;
     }
@@ -1232,7 +1252,10 @@ export function SheetGrid(props: SheetGridProps) {
         ? `${base} · ${t('sheet.grid.sum', 'المجموع {sum} · المتوسّط {avg} · الأعداد {count}', { sum: fmtMilli(total), avg: fmtMilli(roundHalfAway(total, BigInt(numbers.length))), count: fmtInt(numbers.length) })}`
         : base;
     }
-    return t('sheet.grid.name', '{field} · يوم {day} (العمر {age})', { field: props.label(cursorField), day: fmtDay(cursorDay.on), age: fmtInt(cursorDay.age) });
+    // سطر «رصيد سابق» قبل وجبةٍ سُكّنت بعمر 0 (0042) يومُه قبل التسكين بلا عمر.
+    return cursorDay.age >= 0
+      ? t('sheet.grid.name', '{field} · يوم {day} (العمر {age})', { field: props.label(cursorField), day: fmtDay(cursorDay.on), age: fmtInt(cursorDay.age) })
+      : t('sheet.grid.name_no_age', '{field} · يوم {day}', { field: props.label(cursorField), day: fmtDay(cursorDay.on) });
   };
 
   /**
@@ -1299,7 +1322,10 @@ export function SheetGrid(props: SheetGridProps) {
   const spokenOf = (day: SheetDay, field: GridField, info: GridCell): string => {
     const key = cellKey(day.on, field);
     const entry = overlay[key];
-    if (field === 'date') return t('sheet.grid.row', 'يوم {day} (العمر {age}){today}', { day: fmtDay(day.on), age: fmtInt(day.age), today: day.on === props.today ? ` ${t('sheet.today', 'اليوم')}` : '' });
+    if (field === 'date') {
+      const today = day.on === props.today ? ` ${t('sheet.today', 'اليوم')}` : '';
+      return day.age >= 0 ? t('sheet.grid.row', 'يوم {day} (العمر {age}){today}', { day: fmtDay(day.on), age: fmtInt(day.age), today }) : t('sheet.grid.row_no_age', 'يوم {day}{today}', { day: fmtDay(day.on), today });
+    }
     const value = entry && (entry.sending || entry.model === props.cell) ? (entry.value === null || entry.value === '' ? t('sheet.grid.empty', 'فارغة') : typeof entry.value === 'number' ? fmtInt(entry.value) : entry.value) : info.spoken;
     const pending = entry?.sending ? ` ${t('sheet.pending', 'بانتظار الرفع')}` : '';
     const issue = issues[key] ? ` ${issues[key]}` : '';
@@ -1430,7 +1456,10 @@ export function SheetGrid(props: SheetGridProps) {
           title={t('sheet.grid.clear_one.title', 'امسح {field} يوم {day}؟', { field: clearField, day: fmtDay(clearing.change.on) })}
           consequence={
             <span data-action="grid-clear-text">
-              {t('sheet.grid.clear_one.body', 'تصير {field} يوم {day} صفراً بدل {before}.', { field: clearField, day: fmtDay(clearing.change.on), before: clearing.before })}
+              {/* أسماء خانات البيض مذكّرة («الإنتاج (كارتون)»، «التسويق (طبقة)»). */}
+              {isEggField(clearing.change.field)
+                ? t('sheet.grid.clear_one.body_m', 'يصير {field} يوم {day} صفراً بدل {before}.', { field: clearField, day: fmtDay(clearing.change.on), before: clearing.before })
+                : t('sheet.grid.clear_one.body', 'تصير {field} يوم {day} صفراً بدل {before}.', { field: clearField, day: fmtDay(clearing.change.on), before: clearing.before })}
             </span>
           }
           confirmLabel={t('sheet.grid.clear_one.go', 'امسح {field}', { field: clearField })}

@@ -189,6 +189,14 @@ export interface FlockSummary {
   feedToday: FeedTodayLine[];
   /** مادّة آخر علف حيّ أُرسل لهذه القاعة (تُختار مسبقاً في الجولة)، أو null. */
   lastFeedItemId: string | null;
+  /** 0042 (البيّاض): مكسور اليوم بالبيض، أو null: لم يُسجَّل (أو لحم، أو خادم قبل 0042). */
+  eggsBrokenToday: number | null;
+  /** 0042: تسويق اليوم بالبيض، أو null: لم يُسجَّل (أو مُسح). */
+  eggsOutToday: number | null;
+  /** 0042: نسخة صفّ تسويق اليوم، أو null: لا صفّ. */
+  eggsOutTodayVersion: number | null;
+  /** 0042: رصيد البيض الآن (رصيد سابق + الإنتاج − المكسور − التسويق حتى اليوم)، وقد يكون سالباً؛ أو null (لحم، أو خادم قبل 0042). */
+  eggsBalance: number | null;
 }
 
 /**
@@ -204,6 +212,26 @@ export interface FeedTodayLine {
 }
 
 const STATUSES = ['preparing', 'active', 'closed'] as const;
+
+/** حدّ الخادم لبيض يوم وللرصيد السابق (0042). */
+const MAX_EGGS = 10_000_000;
+
+/**
+ * مفاتيح البيض في ملخّص الفوج (0042، عقد «د»): الغياب null (لحمٌ، أو خادم قبلها، أو نسخة جهاز منه)، والموجود بشكله: المكسور والتسويق من صفر إلى
+ * 10,000,000، والتسويق بنسخة صفّه (الممسوح صفّه باقٍ بنسخة وعدد null، درس ABA)، والرصيد عدد صحيح بإشارته.
+ */
+function eggKeys(row: Row): Pick<FlockSummary, 'eggsBrokenToday' | 'eggsOutToday' | 'eggsOutTodayVersion' | 'eggsBalance'> {
+  const count = (field: string): number | null => {
+    const value = since0036(row, field, optInt) ?? null;
+    if (value !== null && (value < 0 || value > MAX_EGGS)) throw new FlockShapeError(field);
+    return value;
+  };
+  const eggsOutToday = count('eggs_out_today');
+  const eggsOutTodayVersion = since0036(row, 'eggs_out_today_version', optInt) ?? null;
+  if (eggsOutTodayVersion !== null && eggsOutTodayVersion < 1) throw new FlockShapeError('eggs_out_today_version');
+  if (eggsOutToday !== null && eggsOutTodayVersion === null) throw new FlockShapeError('eggs_out_today_version');
+  return { eggsBrokenToday: count('eggs_broken_today'), eggsOutToday, eggsOutTodayVersion, eggsBalance: since0036(row, 'eggs_balance', optInt) ?? null };
+}
 
 /** مفاتيح الجولة في ملخّص الفوج (0036): الغياب كلّه null و[] (خادم قبلها)، والموجود بشكله. */
 function roundKeys(row: Row): Pick<FlockSummary, 'gasToday' | 'gasTodayVersion' | 'feedTodayKg' | 'feedToday' | 'lastFeedItemId'> {
@@ -259,6 +287,7 @@ export function parseFlock(value: unknown): FlockSummary {
     sectionCounts: partsOf(row, 'section_counts'),
     sectionDead: partsOf(row, 'section_dead'),
     ...roundKeys(row),
+    ...eggKeys(row),
   };
 }
 
@@ -634,55 +663,71 @@ export function dayAnswer(value: unknown): SendResult {
   throw new FlockShapeError('status');
 }
 
-/** غاز اليوم كما في جواب set_flock_gas: {on, cylinders, version}؛ شكل غريب يرمي. */
-export function parseGas(value: unknown): { on: Day; cylinders: number | null; version: number | null } {
-  const row = record(value, 'gas');
+/**
+ * خانة يومٍ بنسخة صفّها كما في أجوبة كتّابها بالطابور (الغاز {on, cylinders, version}، 0035؛ والكاز {on, liters, version}، 0037؛ والتسويق
+ * {on, eggs, version}، 0042، flock_eggs_out_json): العدد صحيح من صفر إلى حدّه، وبلا صفّ (مسحٌ لما لم يُكتب) العدد والنسخة فارغان معاً، وصفٌّ نسخته 1
+ * فأكثر (مراجعة 2026-11-27: كان يرمي فيعلق الطابور كلّه)؛ شكل غريب يرمي.
+ */
+function dayAmount<K extends string>(value: unknown, what: string, key: K, max: number): { on: Day; version: number | null } & Record<K, number | null> {
+  const row = record(value, what);
   const on = str(row, 'on');
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(on)) throw new FlockShapeError('on');
-  const cylinders = optInt(row, 'cylinders');
-  if (cylinders !== null && (cylinders < 0 || cylinders > 1000)) throw new FlockShapeError('cylinders');
-  // بلا صفّ (مسحٌ لما لم يُكتب، flock_gas_json): القناني والنسخة فارغتان معاً؛ وصفٌّ نسخته 1 فأكثر (مراجعة 2026-11-27: كان يرمي فيعلق الطابور كلّه).
+  if (!DAY_TEXT.test(on)) throw new FlockShapeError('on');
+  const amount = optInt(row, key);
+  if (amount !== null && (amount < 0 || amount > max)) throw new FlockShapeError(key);
   const version = optInt(row, 'version');
-  if (version === null ? cylinders !== null : version < 1) throw new FlockShapeError('version');
-  return { on, cylinders, version };
+  if (version === null ? amount !== null : version < 1) throw new FlockShapeError('version');
+  return { on, [key]: amount, version } as { on: Day; version: number | null } & Record<K, number | null>;
 }
 
-/** جواب set_flock_gas (0035) ← نتيجة الطابور: saved بنسخة صفّ الغاز، وstale_gas بقيمة الخادم، وparked بسببه؛ شكل غريب يرمي فتبقى العملية بالطابور. */
-export function gasAnswer(value: unknown): SendResult {
-  const answer = record(value, 'set_flock_gas');
-  if (answer.status === 'saved') return { kind: 'saved', version: parseGas(answer.gas).version };
-  if (answer.status === 'stale_gas') {
-    parseGas(answer.server);
-    return { kind: 'stale_gas', server: answer.server };
-  }
-  if (answer.status === 'parked') return { kind: 'parked', reason: parkReason(answer) };
-  throw new FlockShapeError('status');
-}
+/** غاز اليوم كما في جواب set_flock_gas: {on, cylinders, version}؛ شكل غريب يرمي. */
+export const parseGas = (value: unknown) => dayAmount(value, 'gas', 'cylinders', 1000);
 
 /** كاز اليوم كما في جواب set_flock_kerosene (0037): {on, liters, version}؛ شكل غريب يرمي. */
-export function parseKerosene(value: unknown): { on: Day; liters: number | null; version: number | null } {
-  const row = record(value, 'kerosene');
-  const on = str(row, 'on');
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(on)) throw new FlockShapeError('on');
-  const liters = optInt(row, 'liters');
-  if (liters !== null && (liters < 0 || liters > 20000)) throw new FlockShapeError('liters');
-  // بلا صفّ (مسحٌ لما لم يُكتب، flock_kerosene_json): اللترات والنسخة فارغتان معاً؛ وصفٌّ نسخته 1 فأكثر.
-  const version = optInt(row, 'version');
-  if (version === null ? liters !== null : version < 1) throw new FlockShapeError('version');
-  return { on, liters, version };
+export const parseKerosene = (value: unknown) => dayAmount(value, 'kerosene', 'liters', 20000);
+
+/** تسويق اليوم كما في جواب set_flock_eggs_out وadd_flock_eggs_out (0042): {on, eggs, version}؛ شكل غريب يرمي. */
+export const parseEggsOut = (value: unknown) => dayAmount(value, 'eggs_out', 'eggs', MAX_EGGS);
+
+/** الرصيد السابق كما في جواب set_flock_eggs_opening (0042): {eggs, version}، ولم يُكتب قطّ: بيض فارغ ونسخة 0؛ شكل غريب يرمي. */
+export function parseEggsOpening(value: unknown): { eggs: number | null; version: number } {
+  const row = record(value, 'eggs_opening');
+  const eggs = optInt(row, 'eggs');
+  if (eggs !== null && (eggs < 0 || eggs > MAX_EGGS)) throw new FlockShapeError('eggs');
+  const version = int(row, 'version');
+  if (version < 0 || (eggs !== null && version < 1)) throw new FlockShapeError('version');
+  return { eggs, version };
 }
 
-/** جواب set_flock_kerosene (0037) ← نتيجة الطابور: saved بنسخة صفّ الكاز (ومعه الكاز كما حُفظ)، وstale_kerosene بقيمة الخادم، وparked بسببه؛ شكل غريب يرمي. */
-export function keroseneAnswer(value: unknown): SendResult {
-  const answer = record(value, 'set_flock_kerosene');
-  if (answer.status === 'saved') return { kind: 'saved', version: parseKerosene(answer.kerosene).version, kerosene: answer.kerosene };
-  if (answer.status === 'stale_kerosene') {
-    parseKerosene(answer.server);
-    return { kind: 'stale_kerosene', server: answer.server };
+/**
+ * جواب كاتب خانةٍ بنسخة صفّها بالطابور ← نتيجته: saved بنسخة الصفّ (ومعه الخانة كما حُفظت في النتيجة باسم keep: الكاز والتسويق والرصيد السابق، وغاز
+ * الإضافة)، وstale بقيمة الخادم (للكاتب الذي يُشرط بالنسخة وحده)، وparked بسببه؛ شكل غريب يرمي فتبقى العملية بالطابور.
+ */
+function rowAnswer(
+  value: unknown,
+  fn: string,
+  field: string,
+  parse: (value: unknown) => { version: number | null },
+  stale: 'stale_gas' | 'stale_kerosene' | 'stale_eggs_out' | 'stale_eggs_opening' | null,
+  keep: 'gas' | 'kerosene' | 'eggsOut' | 'eggsOpening' | null,
+): SendResult {
+  const answer = record(value, fn);
+  if (answer.status === 'saved') {
+    const version = parse(answer[field]).version;
+    return keep ? ({ kind: 'saved', version, [keep]: answer[field] } as SendResult) : { kind: 'saved', version };
+  }
+  if (stale && answer.status === stale) {
+    parse(answer.server);
+    return { kind: stale, server: answer.server };
   }
   if (answer.status === 'parked') return { kind: 'parked', reason: parkReason(answer) };
   throw new FlockShapeError('status');
 }
+
+/** جواب set_flock_gas (0035) ← نتيجة الطابور: saved بنسخة صفّ الغاز، وstale_gas بقيمة الخادم، وparked بسببه. */
+export const gasAnswer = (value: unknown): SendResult => rowAnswer(value, 'set_flock_gas', 'gas', parseGas, 'stale_gas', null);
+
+/** جواب set_flock_kerosene (0037) ← نتيجة الطابور: saved بنسخة صفّ الكاز (ومعه الكاز كما حُفظ)، وstale_kerosene بقيمة الخادم، وparked بسببه. */
+export const keroseneAnswer = (value: unknown): SendResult => rowAnswer(value, 'set_flock_kerosene', 'kerosene', parseKerosene, 'stale_kerosene', 'kerosene');
 
 /**
  * جواب set_flock_dead (0036، عقد D2) ← نتيجة الطابور: saved بصفّ اليوم بعدها (نسخته لمجموع اليوم بعدها، كالزيارة)، وdead_recorded بصفّ اليوم كما هو
@@ -699,20 +744,32 @@ export function deadAnswer(value: unknown): SendResult {
   throw new FlockShapeError('status');
 }
 
+/** ما بعد إضافةٍ (add_flock_gas وadd_flock_eggs_out) يُحفظ صفّه بواحد على الأقلّ: إضافةٌ لا تترك عدداً شكلٌ غريب. */
+const added =
+  <T extends { version: number | null }>(parse: (value: unknown) => T, key: keyof T & string) =>
+  (value: unknown): T => {
+    const row = parse(value);
+    const amount = row[key];
+    if (typeof amount !== 'number' || amount < 1) throw new FlockShapeError(key);
+    return row;
+  };
+
 /**
  * جواب add_flock_gas (0036، عقد D3) ← نتيجة الطابور: saved بغاز اليوم بعد الإضافة (نسخته لتصحيح الورقة بعدها، وعدده قنينة على الأقلّ)، وparked بسببه؛ شكل
  * غريب يرمي فتبقى العملية بالطابور.
  */
-export function gasAddAnswer(value: unknown): SendResult {
-  const answer = record(value, 'add_flock_gas');
-  if (answer.status === 'saved') {
-    const gas = parseGas(answer.gas);
-    if (gas.cylinders === null || gas.cylinders < 1) throw new FlockShapeError('cylinders');
-    return { kind: 'saved', version: gas.version, gas: answer.gas };
-  }
-  if (answer.status === 'parked') return { kind: 'parked', reason: parkReason(answer) };
-  throw new FlockShapeError('status');
-}
+export const gasAddAnswer = (value: unknown): SendResult => rowAnswer(value, 'add_flock_gas', 'gas', added(parseGas, 'cylinders'), null, 'gas');
+
+/**
+ * جواب set_flock_eggs_out وadd_flock_eggs_out (0042) ← نتيجة الطابور: saved بنسخة صفّ التسويق ومعه التسويق كما حُفظ (eggs_out، كالكاز وغاز الإضافة؛
+ * والإضافة تترك بيضة على الأقلّ)، وstale_eggs_out بقيمة الخادم للتصحيح وحده، وparked بسببه.
+ */
+export const eggsOutAnswer = (value: unknown, fn: 'set_flock_eggs_out' | 'add_flock_eggs_out'): SendResult =>
+  fn === 'set_flock_eggs_out' ? rowAnswer(value, fn, 'eggs_out', parseEggsOut, 'stale_eggs_out', 'eggsOut') : rowAnswer(value, fn, 'eggs_out', added(parseEggsOut, 'eggs'), null, 'eggsOut');
+
+/** جواب set_flock_eggs_opening (0042) ← نتيجة الطابور: saved ومعه الرصيد السابق كما حُفظ (eggs_opening)، وstale_eggs_opening بقيمة الخادم، وparked. */
+export const eggsOpeningAnswer = (value: unknown): SendResult =>
+  rowAnswer(value, 'set_flock_eggs_opening', 'eggs_opening', parseEggsOpening, 'stale_eggs_opening', 'eggsOpening');
 
 /**
  * يرفع عملية جولة (p_queued = true: فوج انقفل أو قاعة طلعت من النطاق أو تاريخ صار قديماً ← parked بـflock_day_rejects بدل
@@ -737,6 +794,28 @@ export async function sendFlockDay(op: OutboxOp): Promise<SendResult> {
         p_flock: op.flockId,
         p_on: op.day,
         p_liters: op.payload.liters,
+        p_expected_version: op.baseVersion,
+        p_client_ref: op.id,
+        p_queued: true,
+      });
+    } else if (op.fn === 'set_flock_eggs_out') {
+      // تسويق اليوم بالبيض (0042) بنسخة صفّه كالكاز.
+      answer = await call<unknown>('set_flock_eggs_out', {
+        p_flock: op.flockId,
+        p_on: op.day,
+        p_eggs: op.payload.eggs_out,
+        p_expected_version: op.baseVersion,
+        p_client_ref: op.id,
+        p_queued: true,
+      });
+    } else if (op.fn === 'add_flock_eggs_out') {
+      // بيض سُوّق الآن يُضاف إلى تسويق اليوم (0042) كقناني الغاز: كلّ إضافة بمرجعها.
+      answer = await call<unknown>('add_flock_eggs_out', { p_flock: op.flockId, p_on: op.day, p_add: op.payload.eggs_out_add, p_client_ref: op.id, p_queued: true });
+    } else if (op.fn === 'set_flock_eggs_opening') {
+      // رصيد البيض السابق للوجبة (0042) بنسخته على الوجبة؛ يوم العملية يوم التسكين ولا يُرسل.
+      answer = await call<unknown>('set_flock_eggs_opening', {
+        p_flock: op.flockId,
+        p_eggs: op.payload.eggs_opening,
         p_expected_version: op.baseVersion,
         p_client_ref: op.id,
         p_queued: true,
@@ -807,6 +886,11 @@ export async function sendFlockDay(op: OutboxOp): Promise<SendResult> {
       return gasAnswer(answer);
     case 'set_flock_kerosene':
       return keroseneAnswer(answer);
+    case 'set_flock_eggs_out':
+    case 'add_flock_eggs_out':
+      return eggsOutAnswer(answer, op.fn);
+    case 'set_flock_eggs_opening':
+      return eggsOpeningAnswer(answer);
     case 'set_flock_dead':
       return deadAnswer(answer);
     case 'add_flock_gas':

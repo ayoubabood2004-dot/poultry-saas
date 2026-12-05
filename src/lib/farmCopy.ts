@@ -72,13 +72,24 @@ export function withSaved(json: unknown, key: string, read: number, runs: readon
       if (!flock || result.kind !== 'saved') continue;
       const row = result.day as Json | null | undefined;
       const gas = result.gas as Json | null | undefined;
+      const eggsOut = result.eggsOut as Json | null | undefined;
       const old = (flock.today ?? {}) as Json;
+      // رصيد البيض (0042) بفرق ما حُفظ: الإنتاج والمكسور من صفّ اليوم، والتسويق من صفّه؛ وحين لا يرسله الخادم (لحم، أو قبل 0042) لا شيء.
+      const balance = (delta: number) => {
+        if (typeof flock.eggs_balance === 'number') flock.eggs_balance = flock.eggs_balance + delta;
+      };
       if (row && num(row.version) > num(old.version)) {
         const dead = num(row.dead) - num(old.dead);
         const culled = num(row.culled) - num(old.culled);
+        balance(num(row.eggs_total) - num(old.eggs_total) - (num(row.eggs_broken) - num(old.eggs_broken)));
         Object.assign(flock, { today: row, live: num(flock.live) - dead - culled, dead_total: num(flock.dead_total) + dead, culled_total: num(flock.culled_total) + culled });
       }
       if (gas && num(gas.version) > num(flock.gas_today_version)) Object.assign(flock, { gas_today: gas.cylinders, gas_today_version: gas.version });
+      // تسويق اليوم (0042) بعد التصحيح أو الإضافة: كالغاز بنسخة صفّه.
+      if (eggsOut && num(eggsOut.version) > num(flock.eggs_out_today_version)) {
+        balance(-(num(eggsOut.eggs) - num(flock.eggs_out_today)));
+        Object.assign(flock, { eggs_out_today: eggsOut.eggs ?? null, eggs_out_today_version: eggsOut.version });
+      }
     }
   }
   const items = (out.feed_items ?? []) as Json[];

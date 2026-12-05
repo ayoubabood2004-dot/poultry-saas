@@ -5,12 +5,12 @@ import {
   type DeadOp,
   type FlockDayPayload,
   type FlockDeadPayload,
+  type FlockEggsOpeningPayload,
+  type FlockEggsOutAddPayload,
+  type FlockEggsOutPayload,
   type FlockGasAddPayload,
   type FlockGasPayload,
   type FlockKerosenePayload,
-  type GasAddOp,
-  type GasOp,
-  type KeroseneOp,
   type FlockVisitPayload,
   type OpState,
   type OutboxOp,
@@ -39,9 +39,12 @@ import {
 //   الطريق أو مجهول النتيجة لا يُمسّ: الإضافة التالية عملية بمرجعها، فلا يضيع شيء ولا يُرسل مرّتين؛ وغاز اليوم بعد الإضافة يرفع نسخته لتصحيح الورقة بعدها.
 // - كاز اليوم (set_flock_kerosene، 0037) كالغاز تماماً بصفّه هو: يندمج بأحدث عملية كاز منتظرة لليوم وحدها، ونسخته ترتفع لعمليات الكاز بعده وحدها؛ ولا يقطع
 //   دمج مجموع اليوم ولا الغاز ولا يدخلهما.
+// - البيض (0042): تسويق اليوم من الورقة (set_flock_eggs_out) كالكاز بصفّه هو، وما سُوّق من الجولة (add_flock_eggs_out) يُجمع في أحدث إضافة منتظرة لليوم
+//   كقناني الغاز، وتسويق اليوم بعد أيٍّ منهما يرفع نسخته لتصحيح الورقة بعده؛ والرصيد السابق (set_flock_eggs_opening) بيوم التسكين بنسخته على الوجبة (0 =
+//   لم يُكتب قطّ). والثلاث لا تقطع دمج مجموع اليوم ولا تدخله.
 
 const DB_NAME = 'poultry-outbox';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 const OPS = 'ops';
 const REVIEW = 'review';
 const OPS_BY_OWNER = 'by_owner_created';
@@ -87,6 +90,10 @@ export function upgradeOutbox(db: IDBDatabase, oldVersion: number) {
     // 0037 (الكاز): لا مخزن ولا فهرس جديد. الرفع يفصل نافذة الحزمة القديمة: كانت ترسل set_flock_kerosene بـsave_flock_day بلا خانات (فتُرفض «اكتب رقماً»
     // أو تُعدّ «حُفظت» ويضيع الكاز)، وتدمجه في مجموع اليوم.
   }
+  if (oldVersion < 6) {
+    // 0042 (البيض): لا مخزن ولا فهرس جديد. الرفع يفصل نافذة الحزمة القديمة: كانت ترسل set_flock_eggs_out وadd_flock_eggs_out وset_flock_eggs_opening
+    // بـsave_flock_day بلا خانات (فتُعدّ «حُفظت» ويضيع التسويق والرصيد السابق)، وتدمجها في مجموع اليوم.
+  }
 }
 
 export function openOutbox(name: string = DB_NAME): Promise<IDBDatabase> {
@@ -97,14 +104,28 @@ function isQueueable(fn: string): fn is QueueableFunction {
   return (QUEUEABLE_FUNCTIONS as readonly string[]).includes(fn);
 }
 
-/** عملية تعدّ «مجموع اليوم» في الدمج والنسخة: مجموع اليوم والزيارة وهلاكات اليوم (لا الغاز بنوعيه ولا الكاز: صفّاهما ونسختاهما غير صفّ اليوم). */
-const dayLike = (op: OutboxOp): boolean => op.fn !== 'set_flock_gas' && op.fn !== 'add_flock_gas' && op.fn !== 'set_flock_kerosene';
-
-/** حدود الخادم: الطيور حتى عشرة ملايين، والقناني حتى 1,000 لليوم، والكاز حتى 20,000 لتر لليوم (0037). */
+/** حدود الخادم: الطيور حتى عشرة ملايين، والقناني حتى 1,000 لليوم، والكاز حتى 20,000 لتر لليوم (0037)، والبيض حتى عشرة ملايين (0042). */
 const MAX_BIRDS = 10_000_000;
 const MAX_CYLINDERS = 1000;
 export const MAX_KEROSENE_LITERS = 20_000;
+const MAX_EGGS = 10_000_000;
 const whole = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+/**
+ * عمليات خانةٍ واحدة بصفّها (0035 فما بعده): اسم خانتها في الحمولة، وحدّ الخادم لها، و«تُضاف» (true: تُجمع في الخادم إلى ما سُجّل، بلا نسخة) أو تُوضع
+ * (بنسخة صفّها، وnull يمسح). الغاز بنوعيه، والكاز (0037)، والتسويق بنوعيه والرصيد السابق (0042).
+ */
+const ONE: Partial<Record<OutboxOp['fn'], readonly [field: string, max: number, add: boolean]>> = {
+  set_flock_gas: ['cylinders', MAX_CYLINDERS, false],
+  add_flock_gas: ['add', MAX_CYLINDERS, true],
+  set_flock_kerosene: ['liters', MAX_KEROSENE_LITERS, false],
+  set_flock_eggs_out: ['eggs_out', MAX_EGGS, false],
+  add_flock_eggs_out: ['eggs_out_add', MAX_EGGS, true],
+  set_flock_eggs_opening: ['eggs_opening', MAX_EGGS, false],
+};
+/** قيمة خانة العملية الواحدة في حمولة فُحصت (عدد أو null). */
+const amountOf = (payload: unknown, field: string): number | null => (payload as Readonly<Record<string, number | null>>)[field] ?? null;
+/** عملية تعدّ «مجموع اليوم» في الدمج والنسخة: مجموع اليوم والزيارة وهلاكات اليوم (لا عمليات الخانة الواحدة ONE: صفوفها ونسخها غير صفّ اليوم). */
+const dayLike = (op: OutboxOp): boolean => !ONE[op.fn];
 /** هلاكات الأقسام (0038): من قسمين إلى أربعة، كلّ قسم عدد صحيح بحدود الخادم، ومجموعها الهلاكات المكتوبة معها. */
 const partsOf = (parts: unknown, dead: unknown): boolean =>
   Array.isArray(parts) && parts.length >= 2 && parts.length <= 4 && parts.every((part) => whole(part, 0, MAX_BIRDS)) && typeof dead === 'number' && parts.reduce((sum: number, part: number) => sum + part, 0) === dead;
@@ -146,7 +167,13 @@ export type EnqueueInput =
   /** 0036: قناني أُرسلت الآن تُضاف إلى مجموع اليوم، بلا نسخة. */
   | { fn: 'add_flock_gas'; flockId: string; day: string; payload: FlockGasAddPayload; baseVersion: null }
   /** 0037: كاز اليوم باللتر بنسخة صفّه (null يمسحه). */
-  | { fn: 'set_flock_kerosene'; flockId: string; day: string; payload: FlockKerosenePayload; baseVersion: number | null };
+  | { fn: 'set_flock_kerosene'; flockId: string; day: string; payload: FlockKerosenePayload; baseVersion: number | null }
+  /** 0042: تسويق اليوم بالبيض بنسخة صفّه (null يمسحه). */
+  | { fn: 'set_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutPayload; baseVersion: number | null }
+  /** 0042: بيض سُوّق الآن يُضاف إلى تسويق اليوم، بلا نسخة. */
+  | { fn: 'add_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutAddPayload; baseVersion: null }
+  /** 0042: رصيد البيض السابق بنسخته على الوجبة (0 = لم يُكتب)؛ واليوم يوم التسكين. */
+  | { fn: 'set_flock_eggs_opening'; flockId: string; day: string; payload: FlockEggsOpeningPayload; baseVersion: number | null };
 
 /** معرّف الزيارة لعملية زيارة، وإلا null. */
 export const visitIdOf = (op: OutboxOp): string | null => (op.fn === 'save_flock_visit' ? op.payload.visitId : null);
@@ -168,20 +195,20 @@ export async function enqueueAll(db: IDBDatabase, stamp: Stamp, inputs: readonly
     const fn: string = input.fn;
     if (!isQueueable(fn)) throw new OutboxError('not_queueable');
     if (input.fn === 'save_flock_visit' && (typeof input.payload?.visitId !== 'string' || input.payload.visitId === '')) throw new OutboxError('not_queueable');
-    if (input.fn === 'set_flock_gas') {
-      const cylinders = input.payload?.cylinders;
-      if (cylinders !== null && !whole(cylinders, 0, MAX_CYLINDERS)) throw new OutboxError('not_queueable');
+    // خانة واحدة بصفّها (ONE): الإضافة واحد على الأقلّ حتى حدّ الخادم ليوم وبلا نسخة، والوضع من صفر إلى حدّه أو null (يمسح) ونسخته صفر فأكثر أو null.
+    const one = ONE[input.fn];
+    if (one) {
+      const [field, max, add] = one;
+      const value = (input.payload as Readonly<Record<string, unknown>> | undefined)?.[field];
+      const base = input.baseVersion;
+      if (add ? !whole(value, 1, max) || base !== null : (value !== null && !whole(value, 0, max)) || (base !== null && !whole(base, 0, Number.MAX_SAFE_INTEGER)))
+        throw new OutboxError('not_queueable');
     }
-    if (input.fn === 'set_flock_kerosene') {
-      const liters = input.payload?.liters;
-      if (liters !== null && !whole(liters, 0, MAX_KEROSENE_LITERS)) throw new OutboxError('not_queueable');
-    }
-    // 0036: الهلاكات عدد صحيح بحدود الخادم، والإضافة قنينة على الأقلّ وحتى 1,000؛ ولا نسخة لأيّهما.
+    // 0036: الهلاكات عدد صحيح بحدود الخادم بلا نسخة.
     if (input.fn === 'set_flock_dead' && (!whole(input.payload?.dead, 0, MAX_BIRDS) || input.baseVersion !== null)) throw new OutboxError('not_queueable');
     // 0038: هلاكات الأقسام صالحة ومجموعها الهلاكات، ولا تُكتب بلاها في مجموع اليوم.
     if (input.fn === 'set_flock_dead' && input.payload.parts !== undefined && !partsOf(input.payload.parts, input.payload.dead)) throw new OutboxError('not_queueable');
     if (input.fn === 'save_flock_day' && input.payload?.dead_parts !== undefined && input.payload.dead_parts !== null && !partsOf(input.payload.dead_parts, input.payload.dead)) throw new OutboxError('not_queueable');
-    if (input.fn === 'add_flock_gas' && (!whole(input.payload?.add, 1, MAX_CYLINDERS) || input.baseVersion !== null)) throw new OutboxError('not_queueable');
   }
   if (!stamp.userId || !stamp.orgId) throw new OutboxError('no_identity');
   return transact(db, OPS, 'readwrite', async (tx) => {
@@ -197,6 +224,7 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
   const key = { userId: stamp.userId, orgId: stamp.orgId, flockId: input.flockId, day: input.day };
   const existing = await sameKey(store, key);
   let baseVersion = input.baseVersion;
+  const one = ONE[input.fn];
   if (input.fn === 'set_flock_dead') {
     // أحدث عملية هلاكات لليوم وحدها، وبس إذا بعدها منتظرة: القيمة الأحدث تحلّ محلّ القديمة (لم تُرسل، فلا شيء يُضاف).
     const open = newestOf(existing.filter((op) => op.fn === 'set_flock_dead'));
@@ -205,39 +233,25 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
       await requestResult(store.put(merged));
       return merged;
     }
-  } else if (input.fn === 'add_flock_gas') {
-    // أحدث إضافة لليوم وحدها، وبس إذا بعدها منتظرة (لم تُرسل قطّ): تُجمع فيها. والمجموع لا يتجاوز 1,000 (حدّ الخادم ليوم)، وإلّا عملية بجنبها.
-    const open = newestOf(existing.filter((op) => op.fn === 'add_flock_gas'));
-    if (open?.fn === 'add_flock_gas' && open.state === 'pending' && open.payload.add + input.payload.add <= MAX_CYLINDERS) {
-      const merged: GasAddOp = { ...open, payload: { add: open.payload.add + input.payload.add }, updatedAt: now };
-      await requestResult(store.put(merged));
-      return merged;
-    }
-  } else if (input.fn === 'set_flock_gas') {
-    // أحدث عملية غاز لليوم وحدها، وبس إذا بعدها منتظرة: القيمة الأحدث تحلّ محلّ القديمة، ونسختها كما هي.
-    const own = existing.filter((op) => op.fn === 'set_flock_gas');
+  } else if (one) {
+    // خانة واحدة بصفّها (ONE): أحدث عملية من نوعها للمفتاح وحدها، وبس إذا بعدها منتظرة (لم تُرسل قطّ). الإضافة (قناني الغاز، والتسويق من الجولة) تُجمع
+    // فيها ما دام المجموع في حدّ الخادم ليوم، وإلّا عملية بجنبها؛ والوضع (الغاز والكاز والتسويق من الورقة، والرصيد السابق) يحلّ محلّ قيمتها ونسختها كما
+    // هي، ومسحُ ما لم يُرسل وحده ولم يرَ قيمةً في الخادم يحذفها (unsentAlone).
+    const [field, max, add] = one;
+    const own = existing.filter((op) => op.fn === input.fn);
     const open = newestOf(own);
-    if (open?.fn === 'set_flock_gas' && open.state === 'pending') {
-      if (input.payload.cylinders === null && unsentAlone(open, own)) {
+    if (open?.state === 'pending') {
+      const value = amountOf(input.payload, field);
+      const sum = (amountOf(open.payload, field) ?? 0) + (value ?? 0);
+      if (!add && value === null && unsentAlone(open, own)) {
         await requestResult(store.delete(open.id));
         return null;
       }
-      const merged: GasOp = { ...open, payload: { cylinders: input.payload.cylinders }, updatedAt: now };
-      await requestResult(store.put(merged));
-      return merged;
-    }
-  } else if (input.fn === 'set_flock_kerosene') {
-    // أحدث عملية كاز لليوم وحدها (0037، كالغاز)، وبس إذا بعدها منتظرة: القيمة الأحدث تحلّ محلّ القديمة، ونسختها كما هي.
-    const own = existing.filter((op) => op.fn === 'set_flock_kerosene');
-    const open = newestOf(own);
-    if (open?.fn === 'set_flock_kerosene' && open.state === 'pending') {
-      if (input.payload.liters === null && unsentAlone(open, own)) {
-        await requestResult(store.delete(open.id));
-        return null;
+      if (!add || sum <= max) {
+        const merged = { ...open, payload: { [field]: add ? sum : value }, updatedAt: now } as OutboxOp;
+        await requestResult(store.put(merged));
+        return merged;
       }
-      const merged: KeroseneOp = { ...open, payload: { liters: input.payload.liters }, updatedAt: now };
-      await requestResult(store.put(merged));
-      return merged;
     }
   } else if (input.fn === 'save_flock_visit') {
     const visitId = input.payload.visitId;
@@ -258,7 +272,7 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
     // تُعدَّل من جهاز آخر (والخادم يجيب حينها stale_visit). كان الإلغاء يرجّع null فيُقال «أُلغيت قبل أن تُرسل» وهي بالخادم، والتعديل يصير إضافة
     // لمعرّف موجود (stale_visit). وعمليتها في الطريق (ممسوكة أو مجهولة): نسخة null، وحفظها يرفعها (removeSaved).
     if ((input.amend || input.payload.void) && input.baseVersion === null && own.length === 0) baseVersion = 1;
-  } else {
+  } else if (input.fn === 'save_flock_day') {
     // الدمج بأحدث عملية للمفتاح بس، وبس إذا بعدها منتظرة ومن نوعها: عمليتان منتظرتان لنفس اليوم ممكنة (عملية رجعت للانتظار بلا ما
     // تنبعث)، والدمج بالأقدم كان يرفع القيمة الجديدة أوّل وتدوسها القديمة؛ وزيارة بعدها تقطع الدمج فيبقى الترتيب كما كُتب.
     const open = newestOf(existing.filter(dayLike));
@@ -367,7 +381,8 @@ export function visitDayVersion(day: unknown): number | null {
  * نتيجتها مجهولة) تُبقي الدمج: نسختها تأتي من جواب تلك (removeSaved)، ولو حُذفت المنتظرة لبقيت قيمة تلك في الخادم والمطلوب مسحها.
  */
 function unsentAlone(open: OutboxOp, own: readonly OutboxOp[]): boolean {
-  return open.baseVersion === null && own.length === 1;
+  // والرصيد السابق (0042) نسخته على الوجبة 0 حين لم يُكتب قطّ: لم يرَ قيمة في الخادم كالنسخة null للصفّ الغائب.
+  return (open.baseVersion === null || (open.fn === 'set_flock_eggs_opening' && open.baseVersion === 0)) && own.length === 1;
 }
 
 function versionFor(op: OutboxOp, saved: Extract<SendResult, { kind: 'saved' }>, next: OutboxOp): number | null {
@@ -376,11 +391,15 @@ function versionFor(op: OutboxOp, saved: Extract<SendResult, { kind: 'saved' }>,
     case 'add_flock_gas':
       // غاز اليوم بعد التصحيح أو الإضافة: نسخة صفّه لتصحيح الغاز بعده (الإضافة لا نسخة لها).
       return next.fn === 'set_flock_gas' ? saved.version : null;
+    case 'set_flock_eggs_out':
+    case 'add_flock_eggs_out':
+      // تسويق اليوم بعد التصحيح أو الإضافة (0042): نسخة صفّه لتصحيح الورقة بعده (الإضافة لا نسخة لها).
+      return next.fn === 'set_flock_eggs_out' ? saved.version : null;
     case 'set_flock_kerosene':
-      // كاز اليوم (0037): نسخة صفّه لتصحيح الكاز بعده وحده.
-      return next.fn === 'set_flock_kerosene' ? saved.version : null;
+    case 'set_flock_eggs_opening':
     case 'save_flock_day':
-      return next.fn === 'save_flock_day' ? saved.version : null;
+      // كاز اليوم (0037) والرصيد السابق (0042) ومجموع اليوم: نسخة صفّه لعملية من نوعها بعده وحدها.
+      return next.fn === op.fn ? saved.version : null;
     case 'set_flock_dead':
       // هلاكات اليوم تغيّر صفّه: نسخته بعدها (من جوابها) لمجموع اليوم بعدها، كالزيارة.
       return next.fn === 'save_flock_day' ? visitDayVersion(saved.day) : null;
@@ -416,7 +435,7 @@ function removeSaved(db: IDBDatabase, op: OutboxOp, saved: Extract<SendResult, {
 function moveToReview(
   db: IDBDatabase,
   op: OutboxOp,
-  result: Extract<SendResult, { kind: 'stale_day' | 'stale_visit' | 'stale_gas' | 'stale_kerosene' | 'dead_recorded' | 'rejected' | 'parked' }>,
+  result: Extract<SendResult, { kind: 'stale_day' | 'stale_visit' | 'stale_gas' | 'stale_kerosene' | 'stale_eggs_out' | 'stale_eggs_opening' | 'dead_recorded' | 'rejected' | 'parked' }>,
   now: number,
 ) {
   const entry: ReviewEntry = {
@@ -506,6 +525,8 @@ export async function flush(
       case 'stale_visit':
       case 'stale_gas':
       case 'stale_kerosene':
+      case 'stale_eggs_out':
+      case 'stale_eggs_opening':
       case 'dead_recorded':
       case 'rejected':
         await moveToReview(db, op, result, clock());

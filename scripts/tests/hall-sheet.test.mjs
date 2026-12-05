@@ -264,10 +264,10 @@ export default async function (t) {
       t.same(
         [sheet.totals, sheet.summary],
         [
-          { dead: 32, deadParts: null, gas: 17, kerosene: 400, feedKg: 1000000n, feedBackKg: null, soldBirds: 1000, soldNetKg: 2350500n, eggsTotal: null },
-          { placed: 5000, dead: 32, mortalityPct: 64n, live: 3968, feedKg: 1000000n, feedBags: 20000n, feedBackKg: null, feedNetKg: 1000000n, gas: 17, kerosene: 400, soldBirds: 1000, soldNetKg: 2350500n, avgWeightKg: 2351n, fcr: 425n },
+          { dead: 32, deadParts: null, gas: 17, kerosene: 400, feedKg: 1000000n, feedBackKg: null, soldBirds: 1000, soldNetKg: 2350500n, eggsTotal: null, eggsOut: null, eggsBroken: null },
+          { placed: 5000, dead: 32, mortalityPct: 64n, live: 3968, feedKg: 1000000n, feedBags: 20000n, feedBackKg: null, feedNetKg: 1000000n, gas: 17, kerosene: 400, soldBirds: 1000, soldNetKg: 2350500n, avgWeightKg: 2351n, fcr: 425n, eggsOpening: null, eggsOpeningVersion: null, eggsTotal: null, eggsBroken: null, eggsOut: null, eggsBalance: null },
         ],
-        'P المجاميع والخلاصة من الخادم كما هي (بالآلاف والمئات)، والكاز (0037)',
+        'P المجاميع والخلاصة من الخادم كما هي (بالآلاف والمئات)، والكاز (0037)، ومفاتيح البيض (0042) null للّاحم ومن قارئ قبلها',
       );
       // الكاز (0037): اليوم بلتراته ونسخته، والممسوح نسخة بلا لترات، وقارئ قبل 0037 (البيّاض بلا المفاتيح) null وصفر.
       const kero = (on) => sheet.days.find((day) => day.on === on);
@@ -540,8 +540,18 @@ export default async function (t) {
     await step('S3 البيّاض', async () => {
       fresh('manager', sheetSetup(LAYER));
       await mount(`/layers/hall/${LAYER.flock.hall_id}`);
-      const table = tableBy('هلاكات قاعة (3)');
-      t.same([headers(table), cells(footRow(table))], [['العمر', 'التاريخ', 'الهلاكات', 'الغاز', 'الكاز (لتر)', 'العلف (كغم)', 'البيض', 'الملاحظات'], ['المجموع', '4', '3', '0', '100', '11,240', '']], 'S3 البيّاض بعمود البيض ومجموعه، وكاز صفر بلا مفاتيحه');
+      // ورقة البيّاض بترتيب ورقة الزبون (عقد 0042): الرأس سطران («الإنتاج» و«التسويق» و«الرصيد» فوق «كارتون | طبقة»، وغيرها بارتفاع السطرين)، والعنوان
+      // «قاعة البيّاض (3)». والعيّنة من قارئ قبل 0042: لا أشهر ولا تسويق ولا رصيد (خاناتها فارغة)، ومجموع الإنتاج 11,240 = 31 كارتوناً وطبقتان و20 بيضة.
+      const table = tableBy('قاعة البيّاض (3)');
+      t.same(
+        [headers(table), cells(footRow(table))],
+        [
+          ['العمر', 'التاريخ', 'العدد', 'الهلاكات', 'العلف (كغم)', 'الغاز', 'الكاز (لتر)', 'الإنتاج', 'التسويق', 'الرصيد', 'الملاحظات', 'كارتون', 'طبقة', 'كارتون', 'طبقة', 'كارتون', 'طبقة'],
+          ['المجموع', '4', '100', '3', '0', '31', '2و20 بيضة', '', '', '', '', ''],
+        ],
+        'S3 البيّاض: العمر | التاريخ | العدد | الهلاكات | العلف | الغاز | الكاز | الإنتاج | التسويق | الرصيد | الملاحظات، والبيض كارتوناً وطبقة ومجموعه، وكاز صفر بلا مفاتيحه',
+      );
+      t.same([byAction('sheet-months').length, byAction('sheet-month-report').length], [0, 0], 'S3 قارئ قبل 0042: لا أوراق أشهر ولا «تقرير الشهر» (الورقة كلّها كما كانت)');
     });
 
     // ── E: الخانات ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -894,8 +904,8 @@ export default async function (t) {
       m.onlineStore.set(false);
       await m.saveRound(await m.openOutbox(), owner('u-i36b'), { fn: 'set_flock_dead', flockId: LAYER.flock.id, day: '2026-12-01', payload: { dead: 1 }, baseVersion: null });
       await mount(`/layers/hall/${LAYER.flock.hall_id}`);
-      const row = bodyRows(tableBy('هلاكات قاعة (3)')).find((tr) => cells(tr)[1]?.startsWith('01/12')) ?? null;
-      t.same([cells(row)[2], cells(row)[5]], ['1بانتظار الرفع', ''], 'I1 البيّاض: هلاكات الجولة لا تعلّم خانة البيض «بانتظار الرفع»');
+      const row = bodyRows(tableBy('قاعة البيّاض (3)')).find((tr) => cells(tr)[1]?.startsWith('01/12')) ?? null;
+      t.same([cells(row)[3], cells(row).slice(7, 9)], ['1بانتظار الرفع', ['', '']], 'I1 البيّاض: هلاكات الجولة لا تعلّم خانتي الإنتاج (كارتون | طبقة) «بانتظار الرفع»');
     });
 
     await step('I2 قناني الجولة بعد رفعها: الخانة بمجموع الخادم بعد الإضافة', async () => {

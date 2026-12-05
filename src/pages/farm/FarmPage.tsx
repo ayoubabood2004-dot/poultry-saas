@@ -25,7 +25,8 @@ import {
   HallDialogLazy as HallDialog,
   OpenFlockDialogLazy as OpenFlockDialog,
 } from './flockEditLazy';
-import { deathsIn, soFar } from './roundText';
+import { EggPart } from './eggsText';
+import { deathsIn, eggsBalanceNow, soFar } from './roundText';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { farmPath, farmTitle, fmtPct, hallLabel, hallPath, TodayChip, useOverview, useStamp } from './shared';
 
@@ -42,6 +43,9 @@ import { farmPath, farmTitle, fmtPct, hallLabel, hallPath, TodayChip, useOvervie
 // خلاصة بالأرقام، و«اصرف» وحده زرّاً في الصفّ والأفعال النادرة في «المزيد» (⋯) فلا يتمرّر الجدول أفقيّاً على الحاسوب المحمول، وصفّ مجموع لحقل فيه
 // قاعتان بفوج فأكثر. وجدول حقول البيض بحشوة أضيق (DataTable tight، مراجعة 0041): عمودا البيض مكان «معامل التحويل» جعلاه يحتاج 1,083 بكسلاً فيتمرّر
 // أفقيّاً 23 بكسلاً على 1366 و40 على 1349 والشريط الجانبيّ مفتوح؛ المقيس في Chromium بعدها: يحتاج 995 فلا يتمرّر (يفضل 65 و48)، واللحم كما كان (969).
+// وعقد 0042 «ج» (كلمة المالك 2026-12-05): إنتاج اليوم والرصيد الآن بالكارتون والطبقة، عمود لكلٍّ والوحدة في رأسه (أربعة مكان «بيض اليوم»؛ والرأس
+// بسطرين في ورقة القاعة وحدها، لا في هذه الحزمة المحفوظة)، فالحشوة px-2 (وبـpx-3 يتمرّر)؛ المقيس في Chromium على 1366 (مكانه 1,045): 956 بأسماء
+// العيّنة، و1,016 بـ«قاعه سيد صفاء» (أطول أسماء الزبون)، واسمٌ أطول منه («قاعه سيد صفاء الكبيرة»: 1,063) يتمرّر 18 بكسلاً.
 
 type Editing =
   | { kind: 'add'; site: SiteView }
@@ -111,6 +115,20 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
     setEditing(null);
     state.retry();
   };
+  /** إنتاج اليوم بالبيض: المسجّل في الخادم وما على هذا الجهاز ولم يُرفع (soFar، كنافق اليوم)، أو null: لم يُسجَّل. */
+  const eggsToday = (flock: FlockSummary): number | null => soFar(flock.today, queue.pending.filter((op) => op.flockId === flock.id && op.day === today)).eggsTotal;
+  /** عمودا بيضٍ (كارتون | طبقة) والوحدة في رأس كلٍّ (كـ«العلف (كغم)»)، وما لا يكمل طبقة تحت الطبقات؛ والفارغ «—». */
+  const eggColumns = (key: string, cartons: string, trays: string, eggsOf: (flock: FlockSummary) => number | null): Column<HallView>[] =>
+    (['cartons', 'trays'] as const).map((part) => ({
+      key: `${key}_${part}`,
+      header: part === 'cartons' ? cartons : trays,
+      kind: 'number' as const,
+      headWrap: true,
+      cell: (hall: HallView) => {
+        const eggs = hall.flock ? eggsOf(hall.flock) : null;
+        return eggs === null ? '—' : <EggPart eggs={eggs} part={part} />;
+      },
+    }));
 
   const sumsOf = (site: SiteView): SiteSums => {
     const sums: SiteSums = { flocks: 0, live: 0, deadToday: null, losses: 0, feed: 0n, active: 0, done: 0 };
@@ -179,8 +197,11 @@ export default function FarmPage({ kind }: { kind: FlockKind }) {
       ...(kind === 'broiler'
         ? [{ key: 'fcr', header: t('farm.col.fcr', 'معامل التحويل'), kind: 'number' as const, headWrap: true, cell: (hall: HallView) => (hall.flock?.fcr != null ? <Num>{fmtScaledCell(hall.flock.fcr, 3, 3)}</Num> : '—') }]
         : [
-            { key: 'eggs', header: t('farm.col.eggs_today', 'بيض اليوم'), kind: 'number' as const, headWrap: true, cell: (hall: HallView) => (hall.flock?.eggsToday != null ? <Num>{fmtInt(hall.flock.eggsToday)}</Num> : '—') },
+            // البيض بالكارتون والطبقة (عقد 0042 «ج»): إنتاج اليوم ورصيد البيض الآن بما على هذا الجهاز ولم يُرفع (كالجولة)، عمودان لكلٍّ والوحدة في رأسه
+            // (الرأس بسطرين في ورقة القاعة وحدها: groupedHead في حزمة القاعات، لا في حزمة الجدول المحفوظة).
+            ...eggColumns('prod', t('farm.col.prod_cartons', 'إنتاج اليوم (كارتون)'), t('farm.col.prod_trays', 'إنتاج اليوم (طبقة)'), (flock) => eggsToday(flock)),
             { key: 'hdep', header: t('farm.col.hdep', 'نسبة الإنتاج'), kind: 'number' as const, headWrap: true, cell: (hall: HallView) => (hall.flock?.hdepToday != null ? <Num>{fmtPct(hall.flock.hdepToday)}</Num> : '—') },
+            ...eggColumns('bal', t('farm.col.bal_cartons', 'الرصيد الآن (كارتون)'), t('farm.col.bal_trays', 'الرصيد الآن (طبقة)'), (flock) => eggsBalanceNow(flock, today, today, queue.pending)?.eggs ?? null),
           ]),
       // الكمية بعمود الجدول بمراتب العمود الثابتة والوحدة برأسه (قانون المالك للأرقام والجداول).
       { key: 'feed', header: t('round.feed', 'العلف (كغم)'), kind: 'number', headWrap: true, cell: (hall) => (hall.flock ? <Num>{fmtQtyCell(hall.flock.feedKgTotal, feedDecimals)}</Num> : '—'), ...total(<Num>{fmtQtyCell(sums.feed, feedDecimals)}</Num>) },

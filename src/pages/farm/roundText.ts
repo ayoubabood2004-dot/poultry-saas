@@ -64,8 +64,8 @@ export function soFar(
     total.deadPending = true;
   };
   for (const op of [...ops].sort((a, b) => a.createdAt - b.createdAt)) {
-    // الغاز بنوعيه والكاز (0037) خارج مجموع اليوم.
-    if (op.fn === 'set_flock_gas' || op.fn === 'add_flock_gas' || op.fn === 'set_flock_kerosene') continue;
+    // مجموع اليوم من الهلاكات والزيارة ومجموع اليوم القديم وحدها: الغاز بنوعيه والكاز (0037) والتسويق بنوعيه والرصيد السابق (0042) خارجه.
+    if (op.fn !== 'set_flock_dead' && op.fn !== 'save_flock_visit' && op.fn !== 'save_flock_day') continue;
     if (op.fn === 'set_flock_dead') {
       if (!total.deadEntered) {
         total.dead += op.payload.dead;
@@ -126,6 +126,65 @@ export function gasSoFar(saved: number | null, ops: readonly OutboxOp[]): GasSoF
     }
   }
   return total;
+}
+
+/** تسويق اليوم حتى الآن بالبيض (0042): المحفوظ، أو null، ثمّ عمليات هذا الجهاز لليوم بترتيبها. */
+export interface EggsOutSoFar {
+  /** البيض كما يجب أن يُرى، أو null: لم يُسجَّل تسويق اليوم (أو مُسح). */
+  eggs: number | null;
+  /** على هذا الجهاز عملية تسويق لم تُرفع. */
+  pending: boolean;
+  /** بيض إضافات في الطريق أو مجهولة النتيجة: لا يُعدّ في eggs (ربّما صار في المحفوظ)، ويُقال وحده كالغاز. */
+  unsure: number;
+}
+
+/**
+ * كالغاز (gasSoFar): التصحيح من الورقة (set_flock_eggs_out) يحلّ محلّ المجموع، والإضافة من الجولة (add_flock_eggs_out) تُضاف إليه، والإضافة في الطريق أو
+ * المجهولة لا تُضاف (ربّما صارت في المحفوظ بقراءة بعدها).
+ */
+export function eggsOutSoFar(saved: number | null, ops: readonly OutboxOp[]): EggsOutSoFar {
+  const total: EggsOutSoFar = { eggs: saved, pending: false, unsure: 0 };
+  for (const op of [...ops].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (op.fn === 'set_flock_eggs_out') {
+      total.eggs = op.payload.eggs_out;
+      total.pending = true;
+    } else if (op.fn === 'add_flock_eggs_out') {
+      total.pending = true;
+      if (op.state === 'sending' || op.state === 'unknown') total.unsure += op.payload.eggs_out_add;
+      else total.eggs = (total.eggs ?? 0) + op.payload.eggs_out_add;
+    }
+  }
+  return total;
+}
+
+/** عملية على هذا الجهاز تغيّر رصيد البيض: إنتاج اليوم أو مكسوره (مجموع اليوم أو زيارة)، أو التسويق، أو الرصيد السابق. */
+function touchesEggs(op: OutboxOp): boolean {
+  if (op.fn === 'set_flock_eggs_out' || op.fn === 'add_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') return true;
+  if (op.fn === 'save_flock_day' || op.fn === 'save_flock_visit') return (op.payload.eggs_total ?? null) !== null || (op.payload.eggs_broken ?? null) !== null || (op.fn === 'save_flock_visit' && op.payload.void);
+  return false;
+}
+
+/** إضافةٌ تُعدّ على أيّ يوم بلا معرفة المحفوظ فيه: زيارة جديدة، أو بيض سُوّق الآن. */
+const additive = (op: OutboxOp): boolean => (op.fn === 'save_flock_visit' && op.baseVersion === null && !op.payload.void) || op.fn === 'add_flock_eggs_out';
+
+/**
+ * رصيد البيض الآن كما يُرى في الجولة وجدول الحقل (0042): رصيد الخادم في القراءة (flock_summary.eggs_balance، حتى يوم القراءة) وفوقه فرق ما على هذا الجهاز
+ * ولم يُرفع (الإنتاج − المكسور − التسويق كما يعدّها soFar وeggsOutSoFar): ليوم القراءة على ما حُفظ فيه، وليوم الجولة إن كان بعده إضافاتُه وحدها؛ أو null: لم
+ * يرسله الخادم (لحم، أو خادم قبل 0042). وما لا يُعرف فرقه هنا (تصحيح الورقة ليوم آخر، والرصيد السابق، وتعديل زيارة) يُقال: other.
+ */
+export function eggsBalanceNow(flock: FlockSummary, readDay: string, today: string, ops: readonly OutboxOp[]): { eggs: number; other: boolean } | null {
+  if (flock.eggsBalance === null) return null;
+  const own = ops.filter((op) => op.flockId === flock.id && touchesEggs(op));
+  let eggs = flock.eggsBalance;
+  const read = own.filter((op) => op.day === readDay);
+  const day = soFar(flock.today, read);
+  const out = eggsOutSoFar(flock.eggsOutToday, read);
+  eggs += (day.eggsTotal ?? 0) - (flock.today?.eggsTotal ?? 0) - ((day.eggsBroken ?? 0) - (flock.today?.eggsBroken ?? 0)) - ((out.eggs ?? 0) - (flock.eggsOutToday ?? 0));
+  const later = today > readDay ? own.filter((op) => op.day === today && additive(op)) : [];
+  const more = soFar(null, later);
+  eggs += (more.eggsTotal ?? 0) - (more.eggsBroken ?? 0) - (eggsOutSoFar(null, later).eggs ?? 0);
+  const other = own.some((op) => op.fn === 'set_flock_eggs_opening' || (op.day !== readDay && !later.includes(op)) || (op.day === readDay && op.fn === 'save_flock_visit' && (op.baseVersion !== null || op.payload.void)));
+  return { eggs, other };
 }
 
 /**
@@ -203,10 +262,11 @@ export function errorText(error: RoundError, liveStart: number): string {
       return t('round.error.bad_amount', 'اكتب كمية صحيحة بثلاث مراتب عشرية على الأكثر، مثل 1250.5.');
     case 'live_negative':
       return t('round.error.live_negative', 'النافق والمستبعد أكثر من الطيور الحيّة بداية اليوم ({live}).', { live: fmtInt(liveStart) });
+    // الجولة تكتب الإنتاج كارتوناً وطبقة (0042)، وهي قارئ هذه الرسائل الوحيد.
     case 'eggs_need_total':
-      return t('round.error.eggs_need_total', 'اكتب مجموع البيض قبل المكسور.');
+      return t('round.error.eggs_need_total', 'اكتب الإنتاج (كارتوناً أو طبقة) قبل المكسور.');
     case 'eggs_over_total':
-      return t('round.error.eggs_over_total', 'المكسور أكثر من مجموع البيض.');
+      return t('round.error.eggs_over_total', 'المكسور أكثر من الإنتاج المكتوب في هذه الجولة.');
     case 'cracked_need_total':
       return t('round.error.cracked_need_total', 'في هذه الزيارة بيض مشعور يبقى كما هو، فاكتب مجموع البيض.');
     case 'cracked_over_total':

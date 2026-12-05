@@ -730,19 +730,28 @@ export default async function (t) {
       const layers = () => ({ today: TODAY, sites: [site('s-2', 'layer', [hall('h-9', 'قاعة البيّاض', flock('f-l', 'layer', { live: 1000, live_start_today: 1000, fcr: null, today: dayRow({ eggs_total: 400, dead_entered: false }) }))])], feed_items: [] });
       const { sent } = fresh(owner('u-n10'), { loadOverviewJson: layers });
       await mount('/layers/round');
-      t.same([Boolean(inCard('f-l', '-eggsTotal')), Boolean(inCard('f-l', '-eggsBroken')), descendants(card('f-l') ?? body()).filter((n) => n.getAttribute('data-action') === 'round-so-far').map((n) => n.textContent)], [true, true, ['اليوم حتى الآن: 400', 'اليوم حتى الآن: —']], 'N10 خانتا البيض و«اليوم حتى الآن»');
-      type(inCard('f-l', '-eggsTotal'), '700');
+      // 0042: الإنتاج والتسويق كارتوناً وطبقة، والمكسور بيضاً؛ و«اليوم حتى الآن» بالكارتون والطبقة (400 = كارتون وطبقة و10 بيضات).
+      t.same(
+        [
+          ['-prodCartons', '-prodTrays', '-eggsBroken', '-outCartons', '-outTrays'].map((suffix) => Boolean(inCard('f-l', suffix))),
+          descendants(card('f-l') ?? body()).filter((n) => n.getAttribute('data-action') === 'round-so-far').map((n) => n.textContent),
+        ],
+        [[true, true, true, true, true], ['اليوم حتى الآن: كارتون واحد وطبقة واحدة و10 بيضات', 'اليوم حتى الآن: —', 'اليوم حتى الآن: —']],
+        'N10 خانات البيض الخمس و«اليوم حتى الآن» للإنتاج والمكسور والتسويق',
+      );
+      type(inCard('f-l', '-prodTrays'), '24');
       await settle();
       await save(60);
-      t.same([sent.length, textIn('f-l', 'round-error')], [0, 'البيض أكثر من الدجاج الحيّ بداية اليوم (1,000)، والنسبة فوق 100% غلط إدخال.'], 'N10 400 + 700 فوق الحيّ (1,000): يُمنع');
-      type(inCard('f-l', '-eggsTotal'), '550');
+      t.same([sent.length, textIn('f-l', 'round-error')], [0, 'البيض أكثر من الدجاج الحيّ بداية اليوم (1,000)، والنسبة فوق 100% غلط إدخال.'], 'N10 400 + 24 طبقة (720) فوق الحيّ (1,000): يُمنع');
+      type(inCard('f-l', '-prodCartons'), '1');
+      type(inCard('f-l', '-prodTrays'), '6');
       type(inCard('f-l', '-eggsBroken'), '20');
       type(inCard('f-l', '-dead'), '3');
       await settle();
       await save(120);
       const visit = sent.find((op) => op.fn === 'save_flock_visit');
       t.same(sent.map((op) => op.fn), ['set_flock_dead', 'save_flock_visit'], 'N10 الهلاكات عمليتها، والبيض زيارة بعدها');
-      t.same([visit?.payload.dead, visit?.payload.culled, visit?.payload.feed_kg, visit?.payload.eggs_total, visit?.payload.eggs_broken, visit?.baseVersion], [null, null, null, 550, 20, null], 'N10 زيارة البيض بلا هلاكات ولا علف، بالبيض والمكسور، بلا نسخة');
+      t.same([visit?.payload.dead, visit?.payload.culled, visit?.payload.feed_kg, visit?.payload.eggs_total, visit?.payload.eggs_broken, visit?.baseVersion], [null, null, null, 540, 20, null], 'N10 زيارة البيض بلا هلاكات ولا علف: كارتون و6 طبقات = 540 بيضة والمكسور 20، بلا نسخة');
     });
 
     // ── N11: Enter في خانة ينقل إلى الخانة نفسها في القاعة التالية (التي فيها الخانة)، ولا يحفظ ─────────────────────────────────────
@@ -892,7 +901,7 @@ export default async function (t) {
       await mount('/layers/round');
       await settle(60);
       const LF = '0036a000-0000-4000-8000-0000000000f9';
-      t.same([Boolean(inCard(LF, '-dead')), Boolean(inCard(LF, '-eggsTotal')), actionIn(LF, 'round-feed-item').map((n) => n.textContent), actionIn(LF, 'round-feed-unit').length], [true, true, ['علف بيّاضعندك 700.5 كغم'], 0], 'H البيّاض: الهلاكات والبيض، وعلف بلا وحدات (لا رقائق)');
+      t.same([Boolean(inCard(LF, '-dead')), Boolean(inCard(LF, '-prodCartons')), actionIn(LF, 'round-feed-item').map((n) => n.textContent), actionIn(LF, 'round-feed-unit').length], [true, true, ['علف بيّاضعندك 700.5 كغم'], 0], 'H البيّاض: الهلاكات والبيض، وعلف بلا وحدات (لا رقائق)');
     });
 
     // ── P: المحلّلات بالعيّنة اليدوية: مفاتيح 0036، والغائب (خادم قبلها) null و[]، والشكل الغريب يرمي باسم خانته ─────────────────────────
@@ -998,7 +1007,7 @@ export default async function (t) {
       await mount('/layers/round');
       await settle(60);
       const LF = 'c672387c-e2e1-43ed-8aa6-f008dbbcde48';
-      t.same([Boolean(inCard(LF, '-dead')), Boolean(inCard(LF, '-eggsTotal'))], [true, true], 'Q36 البيّاض الحقيقيّ: بيض اليوم لا يقفل الهلاكات (dead_entered false)، وخانة البيض قائمة');
+      t.same([Boolean(inCard(LF, '-dead')), Boolean(inCard(LF, '-prodCartons'))], [true, true], 'Q36 البيّاض الحقيقيّ: بيض اليوم لا يقفل الهلاكات (dead_entered false)، وخانة البيض قائمة');
     });
 
     // ── Q36F: «أُرسل اليوم» يوم التسكين بالمنقول من الوجبة السابقة (0036، جواب المالك «عوف سالفة العلف الماكول»): سطر المنقول بعلامته أوّلاً ثمّ المرسل،
@@ -1046,7 +1055,7 @@ export default async function (t) {
       const layers = () => ({ today: TODAY, sites: [site('s-2', 'layer', [hall('h-9', 'قاعة البيّاض', flock('f-l', 'layer', { live: 1000, live_start_today: 1000, fcr: null }))])] });
       fresh(owner('u-r3'), { loadOverviewJson: layers }, async () => ({ kind: 'stale_visit', server: stored }));
       await mount('/layers/round');
-      type(inCard('f-l', '-eggsTotal'), '350');
+      type(inCard('f-l', '-prodTrays'), '12');
       await settle();
       await save(80);
       const { pending, review } = await queueOf('u-r3');
@@ -1054,7 +1063,8 @@ export default async function (t) {
       t.ok(text().includes('جولات تحتاج مراجعة') && text().includes('تغيّرت هذه الزيارة من جهاز آخر قبل أن يصل طلبك') && text().includes('زيارة جديدة'), 'R3: الرفّ بسببه ونوعها');
       const heads = all().filter((n) => n.localName === 'th').map((n) => n.textContent);
       const cells = all().filter((n) => n.localName === 'td').map((n) => n.textContent);
-      t.ok(heads.includes('زيارتك') && heads.includes('المحفوظة') && cells.includes('350') && cells.includes('300'), 'R3: «زيارتك» 350 و«المحفوظة» 300 جنب بعض');
+      // 0042: البيض في الرفّ بالكارتون والطبقة (12 طبقة = 360 = كارتون واحد، و300 = 10 طبقات).
+      t.ok(heads.includes('زيارتك') && heads.includes('المحفوظة') && cells.includes('كارتون واحد') && cells.includes('10 طبقات'), `R3: «زيارتك» كارتون واحد و«المحفوظة» 10 طبقات جنب بعض (${cells.join(' | ')})`);
     });
 
     // ── R3b: عملية مجموع يوم قديمة (save_flock_day قبل 0032) بالطابور ترتفع كما كانت، وstale_day لرفّها ───────────────────────────────

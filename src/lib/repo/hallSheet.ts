@@ -142,6 +142,36 @@ export interface SheetDay {
   soldBirds: number;
   soldNetKg: Milli | null;
   liveEnd: number;
+  /** 0042: الحيّ أوّل اليوم (عمود «العدد» في ورقة البيّاض)، أو null: قارئ قبل 0042. */
+  liveStart: number | null;
+  /** 0042 (البيّاض): تسويق اليوم بالبيض، أو null: لم يُسجَّل (أو مُسح)؛ ونسخة صفّه (الممسوح نسخة بلا بيض). */
+  eggsOut: number | null;
+  eggsOutVersion: number | null;
+  /** 0042 (البيّاض): رصيد البيض آخر اليوم بإشارته (السالب يُقال جملةً)، أو null: لحم أو قارئ قبل 0042. */
+  eggsBalance: number | null;
+}
+
+/**
+ * شهر تقويميّ في أيّام الورقة (0042، مفتاح months): مجاميعه من القاعدة لا من الشاشة (DECISIONS 2026-12-05). الحيّ أوّل أوّل يوم فيه وآخر آخر يوم، ورصيد
+ * البيض أوّله (آخر اليوم الذي قبله، أو الرصيد السابق للشهر الأوّل) وآخره؛ والبيض null للحم.
+ */
+export interface SheetMonth {
+  /** «2026-12». */
+  month: string;
+  from: Day;
+  to: Day;
+  days: number;
+  dead: number;
+  gas: number;
+  kerosene: number;
+  feedKg: Milli;
+  liveStart: number;
+  liveEnd: number;
+  eggsTotal: number | null;
+  eggsBroken: number | null;
+  eggsOut: number | null;
+  eggsBalanceStart: number | null;
+  eggsBalanceEnd: number | null;
 }
 
 export interface SheetTotals {
@@ -157,6 +187,9 @@ export interface SheetTotals {
   soldBirds: number;
   soldNetKg: Milli | null;
   eggsTotal: number | null;
+  /** 0042 (البيّاض): مجموع التسويق والمكسور في الورقة، أو null: لحم أو قارئ قبل 0042. */
+  eggsOut: number | null;
+  eggsBroken: number | null;
 }
 
 export interface SheetSummary {
@@ -181,6 +214,14 @@ export interface SheetSummary {
   avgWeightKg: Milli | null;
   /** معامل التحويل على صافي العلف (صافي العلف ÷ صافي المباع)، بالآلاف. */
   fcr: bigint | null;
+  /** 0042 (البيّاض): الرصيد السابق بالبيض (null: لم يُكتب) ونسخته على الوجبة (0: لم يُكتب قطّ)؛ وnull كلاهما للحم أو من قارئ قبل 0042. */
+  eggsOpening: number | null;
+  eggsOpeningVersion: number | null;
+  /** 0042 (البيّاض): الإنتاج والمكسور والتسويق في الوجبة، ورصيد آخر يوم في الورقة؛ أو null. */
+  eggsTotal: number | null;
+  eggsBroken: number | null;
+  eggsOut: number | null;
+  eggsBalance: number | null;
 }
 
 export interface SheetUnit {
@@ -250,6 +291,42 @@ export interface HallSheet {
   summary: SheetSummary;
   feedItems: SheetFeedItem[];
   rejects: SheetReject[];
+  /** 0042: أشهر الورقة التقويمية بترتيبها، أو null: قارئ قبل 0042 (الورقة كلّها بلا أوراق أشهر). */
+  months: SheetMonth[] | null;
+}
+
+/** حدّ الخادم لبيض يوم (0042). */
+const MAX_EGGS = 10_000_000;
+const MONTH = /^\d{4}-\d{2}$/u;
+
+/** شهر من months (0042) بشكله: أيّامه داخل الورقة متّصلة، والبيض فارغ للحم كلّه وللبيّاض بأعداده (الرصيد بإشارته). */
+function monthOf(row: Row, kind: FlockKind): SheetMonth {
+  const month = str(row, 'month');
+  if (!MONTH.test(month)) throw new HallSheetShapeError('month');
+  const eggs = (field: string, signed = false): number | null => {
+    const value = row[field] === null || row[field] === undefined ? null : signed ? int(row, field) : count(row, field);
+    if (kind === 'broiler' && value !== null) throw new HallSheetShapeError(field);
+    return value;
+  };
+  const parsed: SheetMonth = {
+    month,
+    from: day(row, 'from'),
+    to: day(row, 'to'),
+    days: count(row, 'days'),
+    dead: count(row, 'dead'),
+    gas: count(row, 'gas'),
+    kerosene: count(row, 'kerosene'),
+    feedKg: row.feed_kg === null ? 0n : scaled(row, 'feed_kg', 3),
+    liveStart: int(row, 'live_start'),
+    liveEnd: int(row, 'live_end'),
+    eggsTotal: eggs('eggs_total'),
+    eggsBroken: eggs('eggs_broken'),
+    eggsOut: eggs('eggs_out'),
+    eggsBalanceStart: eggs('eggs_balance_start', true),
+    eggsBalanceEnd: eggs('eggs_balance_end', true),
+  };
+  if (!parsed.from.startsWith(month) || !parsed.to.startsWith(month) || parsed.from > parsed.to) throw new HallSheetShapeError('month');
+  return parsed;
 }
 
 function feedLineOf(row: Row): SheetFeedLine {
@@ -300,8 +377,16 @@ function dayOf(row: Row, kind: FlockKind): SheetDay {
     soldBirds: count(row, 'sold_birds'),
     soldNetKg: optScaled(row, 'sold_net_kg', 3),
     liveEnd: int(row, 'live_end'),
+    liveStart: added(row, 'live_start', int),
+    eggsOut: added(row, 'eggs_out', optCount),
+    eggsOutVersion: added(row, 'eggs_out_version', optCount),
+    eggsBalance: added(row, 'eggs_balance', (r, f) => (r[f] === null ? null : int(r, f))),
   };
   if (parsed.culled > parsed.dead) throw new HallSheetShapeError('culled');
+  // التسويق (0042) كالكاز: العدد بنسخة صفّه (والممسوح نسخة بلا بيض)، وحدّه حدّ الخادم، والنسخة من 1.
+  if (parsed.eggsOut !== null && (parsed.eggsOutVersion === null || parsed.eggsOut > MAX_EGGS)) throw new HallSheetShapeError('eggs_out');
+  if (parsed.eggsOutVersion !== null && parsed.eggsOutVersion < 1) throw new HallSheetShapeError('eggs_out_version');
+  if (kind === 'broiler' && (parsed.eggsOut !== null || parsed.eggsOutVersion !== null || parsed.eggsBalance !== null)) throw new HallSheetShapeError('eggs_out');
   // المنقول داخل علف يومه.
   if (parsed.carryInKg !== null && (parsed.feedKg === null || parsed.carryInKg > parsed.feedKg)) throw new HallSheetShapeError('carry_in_kg');
   // الغاز الممسوح يبقى صفّه بنسخة أكبر وعدد null (لا حذف، درس ABA 2026-11-16)، فالنسخة بلا عدد صالحة؛ والعدد بلا نسخة لا.
@@ -346,6 +431,22 @@ export function parseHallSheet(value: unknown): HallSheet {
   if (days.some((entry) => entry.feedBackKg !== null && entry.on !== flock.closedOn)) throw new HallSheetShapeError('feed_back_kg');
   const totalsRow = record(json.totals, 'totals');
   const summaryRow = record(json.summary, 'summary');
+  const signed = (row: Row, field: string): number | null => added(row, field, (r, f) => (r[f] === null ? null : int(r, f)));
+  const eggsOpeningVersion = added(summaryRow, 'eggs_opening_version', optCount);
+  const eggsOpening = added(summaryRow, 'eggs_opening', optCount);
+  // الرصيد السابق كالتسويق: العدد بنسخته (المكتوب نسخته من 1)، وحدّه حدّ الخادم؛ واللحم بلاه.
+  if (eggsOpening !== null && (eggsOpeningVersion === null || eggsOpeningVersion < 1 || eggsOpening > MAX_EGGS)) throw new HallSheetShapeError('eggs_opening');
+  if (flock.kind === 'broiler' && eggsOpening !== null) throw new HallSheetShapeError('eggs_opening');
+  // أوراق الأشهر (0042): بترتيبها، متّصلة من أوّل يوم في الورقة إلى آخر يوم فيها.
+  const months = json.months === undefined || json.months === null ? null : list(json.months, 'months').map((row) => monthOf(row, flock.kind));
+  if (months) {
+    let from = days[0]?.on ?? '';
+    for (const entry of months) {
+      if (entry.from !== from) throw new HallSheetShapeError('months');
+      from = addDays(entry.to, 1);
+    }
+    if (months.length === 0 || months[months.length - 1]?.to !== through) throw new HallSheetShapeError('months');
+  }
   return {
     today: day(json, 'today'),
     flock,
@@ -362,6 +463,8 @@ export function parseHallSheet(value: unknown): HallSheet {
       soldBirds: count(totalsRow, 'sold_birds'),
       soldNetKg: optScaled(totalsRow, 'sold_net_kg', 3),
       eggsTotal: optCount(totalsRow, 'eggs_total'),
+      eggsOut: added(totalsRow, 'eggs_out', optCount),
+      eggsBroken: added(totalsRow, 'eggs_broken', optCount),
     },
     summary: {
       placed: count(summaryRow, 'placed'),
@@ -378,6 +481,12 @@ export function parseHallSheet(value: unknown): HallSheet {
       soldNetKg: optScaled(summaryRow, 'sold_net_kg', 3),
       avgWeightKg: optScaled(summaryRow, 'avg_weight_kg', 3),
       fcr: optScaled(summaryRow, 'fcr', 3),
+      eggsOpening,
+      eggsOpeningVersion,
+      eggsTotal: added(summaryRow, 'eggs_total', optCount),
+      eggsBroken: added(summaryRow, 'eggs_broken', optCount),
+      eggsOut: added(summaryRow, 'eggs_out', optCount),
+      eggsBalance: signed(summaryRow, 'eggs_balance'),
     },
     feedItems: list(json.feed_items, 'feed_items').map((row) => ({
       itemId: str(row, 'item_id'),
@@ -393,6 +502,7 @@ export function parseHallSheet(value: unknown): HallSheet {
     })),
     rejects: list(json.rejects, 'rejects').map(rejectOf),
     sections: sectionsOf(json, days),
+    months,
   };
 }
 
