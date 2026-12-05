@@ -12,6 +12,8 @@ import MoneyMovesPage from './money/MoneyMovesPage';
 import MonthSummaryPage from './money/MonthSummaryPage';
 import OpeningBalancesPage from './OpeningBalancesPage';
 import PartyStatementPage from './PartyStatementPage';
+import ReceiptPage from './register/ReceiptPage';
+import RegisterPage from './register/RegisterPage';
 import TransferVoucherPage from './vouchers/TransferVoucherPage';
 import VoucherPage from './vouchers/VoucherPage';
 import './papers.css';
@@ -22,6 +24,7 @@ import './print.css';
 // فهي برّا التثبيت المسبق بالاسم (AccountsRoutes وaccounts-office)، وتنطبع بـprint.css. و«المال بين يديك» (0024): أوّل التبويب «خلاصة المال»،
 // وجدول الجهات انتقل إلى /accounts/parties كما هو، وحركة الأموال ويومية الصندوق وخلاصة الشهر بمساراتها (صفحات pages/accounts/money).
 // «المال بين يديك» (0024، الوكيل ب): قائمة الذمم، والكشف الاحترافي (المسار نفسه)، وسندا القبض والصرف وسند التحويل.
+// عقد 0042 (د وهـ): «سجلّ العملاء» بلنا وله وما تبقى، و«سند قبض» مباشر ببحث باسم الزبون يفتح السند بإرسال واتساب.
 
 export default function AccountsRoutes() {
   return (
@@ -32,6 +35,8 @@ export default function AccountsRoutes() {
       <Route path="moves" element={<MoneyMovesPage />} />
       <Route path="month" element={<MonthSummaryPage />} />
       <Route path="debts" element={<DebtsPage />} />
+      <Route path="register" element={<RegisterPage />} />
+      <Route path="receipt/new" element={<ReceiptPage />} />
       <Route path="voucher/:id" element={<VoucherPage />} />
       <Route path="transfer/:id" element={<TransferVoucherPage />} />
       <Route path="openings" element={<OpeningBalancesPage />} />

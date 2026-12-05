@@ -319,7 +319,7 @@ export default async function (t) {
       t.same(keys('storekeeper').slice(0, m.HOME_ACTIONS_SHOWN), ['purchase', 'sale', 'use', 'transfer'], 'D8: أمين المخزن: الشراء ثمّ «بِع» ثمّ الصرف والنقل');
       t.same(keys('accountant').slice(0, m.HOME_ACTIONS_SHOWN), ['payout', 'sale', 'payment', 'expense'], 'D8: المحاسب: الدفع ثمّ «بِع» ثمّ القبض والمصروف');
       t.same(m.homeActions(null).find((action) => action.key === 'purchase')?.to, '/inventory', 'D8: «سجّل شراء» يفتح بطاقات المواد (لا ورقة الاستلام)');
-      t.same(keys('hall_worker', { divisions: ['broiler'] }), ['round_broiler', 'purchase', 'sale', 'use', 'transfer', 'payout', 'payment', 'expense', 'count', 'produce'], 'D8: عامل القاعة: جولته أوّلاً ثمّ كلّ الأزرار (0034: الدور يرتّب فقط)');
+      t.same(keys('hall_worker', { divisions: ['broiler'] }), ['round_broiler', 'purchase', 'sale', 'use', 'transfer', 'payout', 'payment', 'expense', 'count', 'produce', 'register'], 'D8: عامل القاعة: جولته أوّلاً ثمّ كلّ الأزرار (0034: الدور يرتّب فقط؛ و«سجلّ العملاء» آخراً، عقد 0042)');
       fresh({ status: 'ready', workspace: ws({ role: 'owner' }), offline: false }, {});
       await mount(m.h(m.HomeActions, { actions: m.homeActions({ role: 'owner', canSeeAccounts: true }) }));
       const links = all().filter((node) => node.localName === 'a');
@@ -329,7 +329,7 @@ export default async function (t) {
         return false;
       };
       t.eq(links.filter((node) => !inDetails(node)).length, m.HOME_ACTIONS_SHOWN, 'D8: أربعة أزرار ظاهرة');
-      t.eq(links.filter(inDetails).length, 7, 'D8: السبعة الباقية جوّا «أعمال أخرى»');
+      t.eq(links.filter(inDetails).length, 8, 'D8: الثمانية الباقية جوّا «أعمال أخرى» (و«سجلّ العملاء» منها، عقد 0042)');
       t.ok(details && !details.hasAttribute('open') && text().includes('أعمال أخرى'), 'D8: «أعمال أخرى» مطوية افتراضياً');
       t.ok((links[0]?.getAttribute('class') ?? '').includes('col-span-2'), 'D8: الزرّ الأوّل عريض بالهاتف (عمودان)');
       t.ok(!(links[1]?.getAttribute('class') ?? '').includes('col-span-2'), 'D8: ضابط: الثاني بعمود واحد');

@@ -367,7 +367,7 @@ export function cardSpecs(summary: HomeSummary | null, farms: FarmCards | null =
   ];
 }
 
-export type HomeActionKey = 'round_broiler' | 'round_layer' | 'produce' | 'purchase' | 'sale' | 'use' | 'transfer' | 'payout' | 'payment' | 'expense' | 'count';
+export type HomeActionKey = 'round_broiler' | 'round_layer' | 'produce' | 'purchase' | 'sale' | 'use' | 'transfer' | 'payout' | 'payment' | 'expense' | 'count' | 'register';
 
 export interface HomeAction {
   key: HomeActionKey;
@@ -419,6 +419,8 @@ export function homeActions(workspace: (Pick<Workspace, 'role' | 'canSeeAccounts
     [{ key: 'count', to: '/inventory/counts', label: t('home.do.count', 'جرد'), icon: ClipboardCheck }, allowed('count.enter')],
     // إنتاج العلف (0015): لمن يسوّد الدفعة (production.draft: كلّ عضو منذ 0034، «الكلّ مثل المالك بكلّ شيء»).
     [{ key: 'produce', to: '/mill', label: t('home.do.produce', 'أنتج علفاً'), icon: Factory }, allowed('production.draft')],
+    // «سجلّ العملاء» (عقد 0042 د): لنا وله وما تبقى لكلّ جهة، ومنه «سند قبض»؛ آخراً فلا يغيّر ترتيب دور، وبأيقونة مستوردة هنا (لا وزن جديد).
+    [{ key: 'register', to: '/accounts/register', label: t('register.title', 'سجلّ العملاء'), icon: ClipboardList }, allowed('accounts.view', true)],
   ];
   const shown = all.filter(([, show]) => show).map(([action]) => action);
   const order = workspace ? PRIORITY[workspace.role] : undefined;

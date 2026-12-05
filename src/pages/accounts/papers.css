@@ -82,3 +82,106 @@
   font-size: 0.75rem;
   color: rgb(var(--ink-muted));
 }
+
+/* السند بخطّ أكبر وأوضح (عقد 0042 هـ، كلمة المالك 2026-12-05): على الشاشة وفي صورة واتساب وملفّ PDF وفي الطباعة. العناوين بلون النصّ لا الخافت،
+   والقيم أغمق، والمبلغ أكبر من الكلّ. أحجام ثابتة (rem) لا تتبع عرض الجهاز: صورة الهاتف وصورة الحاسوب سواء. وبخصوصيّة صنفين فتعلو أصناف Tailwind
+   في VoucherPaper (text-sm وtext-ink-muted). */
+[data-voucher] {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+[data-voucher] [data-voucher-label] {
+  font-size: 1rem;
+  line-height: 1.6;
+  font-weight: 600;
+  color: rgb(var(--ink));
+}
+[data-voucher] [data-voucher-value] {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+[data-voucher] [data-action='voucher-amount'] [data-voucher-value] {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+[data-voucher] [data-action='voucher-words'] {
+  font-size: 1.125rem;
+}
+[data-voucher] [data-action='voucher-title'] {
+  font-size: 1.875rem;
+}
+[data-voucher] [data-action='org-name'] {
+  font-size: 1.25rem;
+}
+[data-voucher] [data-action='voucher-no'],
+[data-voucher] [data-action='voucher-date'] {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+[data-voucher] [data-action='voucher-posted'] {
+  font-size: 0.875rem;
+}
+[data-voucher] .paper-sign {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* نسخة الصورة وملفّ PDF (reportImage يضع data-capture على نسخة الورقة بعرض ثابت): ورقة بلا إطار البطاقة وظلّها، بحاشية واحدة من كلّ جهاز. */
+[data-capture][data-voucher] {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 1.75rem;
+}
+
+/* علامة «حُفظ» في بطاقة النجاح بعد سند القبض: دائرة خضراء بعلامة بيضاء (الكلمة مكتوبة بجانبها دائماً). */
+.voucher-done-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  color: rgb(255 255 255);
+  background-color: rgb(5 150 105);
+}
+
+/* الطباعة على A5 (الحاشية 9 مم): أكبر من خطّ الورق 10pt الذي في print.css، ويسع السند بسطوره وتواقيعه صفحةً واحدة. */
+@media print {
+  [data-paper][data-voucher] {
+    font-size: 12.5pt;
+    line-height: 1.5;
+  }
+  [data-voucher] [data-voucher-label] {
+    font-size: 11.5pt;
+    line-height: 1.5;
+  }
+  [data-voucher] [data-voucher-value] {
+    font-size: 12.5pt;
+  }
+  [data-voucher] [data-action='voucher-amount'] [data-voucher-value] {
+    font-size: 16pt;
+  }
+  [data-voucher] [data-action='voucher-words'] {
+    font-size: 12.5pt;
+  }
+  [data-voucher] [data-action='voucher-title'] {
+    font-size: 20pt;
+  }
+  [data-voucher] [data-action='org-name'] {
+    font-size: 14pt;
+  }
+  [data-voucher] [data-action='voucher-no'],
+  [data-voucher] [data-action='voucher-date'] {
+    font-size: 12pt;
+  }
+  [data-voucher] [data-action='voucher-posted'] {
+    font-size: 9.5pt;
+  }
+  [data-voucher] .paper-sign {
+    font-size: 11pt;
+  }
+}

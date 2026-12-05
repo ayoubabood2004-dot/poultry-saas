@@ -570,8 +570,8 @@ export default async function (t) {
       // الروابط للمدير
       t.same(
         links(descendants(body()).find((n) => n.localName === 'nav' && n.getAttribute('aria-label') === 'صفحات الحسابات')).map(hrefOf),
-        ['/accounts/parties?new=payment', '/accounts/parties?new=payout', '/accounts/expenses?new=1', '/accounts/moves', '/accounts/cash', '/accounts/expenses', '/accounts/parties', '/accounts/openings', '/accounts/month'],
-        'H30 روابط الحسابات للمدير: القبض والدفع والمصروف ثمّ حركة الأموال والصناديق والمصاريف وكلّ الجهات والأرصدة عند البداية وخلاصة الشهر',
+        ['/accounts/receipt/new', '/accounts/parties?new=payment', '/accounts/parties?new=payout', '/accounts/expenses?new=1', '/accounts/register', '/accounts/moves', '/accounts/cash', '/accounts/expenses', '/accounts/parties', '/accounts/openings', '/accounts/month'],
+        'H30 روابط الحسابات للمدير: «سند قبض» (عقد 0042 هـ) والقبض والدفع والمصروف ثمّ «سجلّ العملاء» (عقد 0042 د) وحركة الأموال والصناديق والمصاريف وكلّ الجهات والأرصدة عند البداية وخلاصة الشهر',
       );
     });
 

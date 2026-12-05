@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Num } from '../../../components/ui/DataTable';
 import { amountInWords } from '../../../domain/amountWords';
 import type { Day } from '../../../domain/dates';
@@ -10,13 +10,19 @@ import { moneyText, postedDay, Signatures, VoidStamp } from '../papers';
 
 // ورقة السند (عقد 0024 F5، الخطّة §9.2): A5 برأس المنشأة واسم السند ورقمه وتاريخه، والمبلغ بالأرقام والكلمات، وما بين ذلك سطور
 // «العنوان: القيمة» يملؤها السند، والتواقيع أسفلها؛ والملغى بختم «ملغى» وتاريخه وسببه. بطاقة على الشاشة، وبالطباعة بلا إطار.
+// وخطّها أكبر وأوضح على الشاشة وفي الطباعة والصورة (عقد 0042 هـ): بقواعد [data-voucher] في papers.css الكسول (العناوين بلون النصّ لا الخافت، والمبلغ
+// أكبر)، لا بأصناف Tailwind جديدة تكبّر CSS الإقلاع؛ والأصناف هنا أساسٌ تعلوه قواعد papers.css.
 
 /** سطر «العنوان: القيمة» في السند. */
 export function VoucherLine({ label, action, children }: { label: string; action: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-line py-2" data-action={action}>
-      <span className="text-sm text-ink-muted">{label}</span>
-      <span className="min-w-0 flex-1 font-medium">{children}</span>
+      <span className="text-sm text-ink-muted" data-voucher-label>
+        {label}
+      </span>
+      <span className="min-w-0 flex-1 font-medium" data-voucher-value>
+        {children}
+      </span>
     </div>
   );
 }
@@ -32,6 +38,7 @@ export function VoucherPaper({
   postedAt,
   lead,
   children,
+  paperRef,
 }: {
   orgName: string;
   title: string;
@@ -46,9 +53,11 @@ export function VoucherPaper({
   lead: ReactNode;
   /** السطور بعد المبلغ كتابةً («وذلك عن»، وطريقة الدفع، والحساب). */
   children: ReactNode;
+  /** الورقة نفسها لصورة واتساب وملفّ PDF (نسخة منها خارج الشاشة، reportImage). */
+  paperRef?: Ref<HTMLElement>;
 }) {
   return (
-    <article className="card mx-auto flex w-full max-w-xl flex-col gap-3 p-4 sm:p-6" data-paper data-action="voucher-paper">
+    <article ref={paperRef} className="card mx-auto flex w-full max-w-xl flex-col gap-3 p-4 sm:p-6" data-paper data-voucher data-action="voucher-paper">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4" data-keep>
         <p className="text-lg font-semibold" data-action="org-name">
           {orgName}
