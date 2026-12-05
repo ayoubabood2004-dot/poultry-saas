@@ -373,12 +373,14 @@ export function AlertsCard({ alerts }: { alerts: MoneyOverview['alerts'] }) {
   );
 }
 
-/** روابط صفحات الحسابات (آخر الخلاصة، §9.9): «قبضنا» و«دفعنا» و«مصروف» لمن يسجّلها، ثمّ الصفحات. */
+/** روابط صفحات الحسابات (آخر الخلاصة، §9.9): «سند قبض» (عقد 0042 هـ) و«قبضنا» و«دفعنا» و«مصروف» لمن يسجّلها، ثمّ الصفحات وأوّلها «سجلّ العملاء» (عقد 0042 د). */
 export function HubLinks({ role }: { role: Role }) {
   const links: { to: string; label: string; action: string; show: boolean }[] = [
+    { to: '/accounts/receipt/new', label: t('voucher.receipt', 'سند قبض'), action: 'hub-receipt', show: can(role, 'payment.post') },
     { to: '/accounts/parties?new=payment', label: t('home.do.payment', 'قبضت من جهة'), action: 'hub-new-payment', show: can(role, 'payment.post') },
     { to: '/accounts/parties?new=payout', label: t('home.do.payout', 'دفعت لجهة'), action: 'hub-new-payout', show: can(role, 'payment.post') },
     { to: '/accounts/expenses?new=1', label: t('home.do.expense', 'مصروف'), action: 'hub-new-expense', show: can(role, 'expense.post') },
+    { to: '/accounts/register', label: t('register.title', 'سجلّ العملاء'), action: 'hub-register', show: true },
     { to: '/accounts/moves', label: t('moves.title', 'حركة الأموال'), action: 'hub-moves', show: true },
     { to: '/accounts/cash', label: t('cash.title', 'الصناديق'), action: 'hub-boxes', show: true },
     { to: '/accounts/expenses', label: t('expense.title', 'المصاريف'), action: 'hub-expenses-page', show: true },

@@ -444,14 +444,15 @@ export default async function (t) {
     // (2026-11-06): «وصلتني بضاعة» (ورقة الاستلام) صار «سجّل شراء» إلى بطاقات المواد، لمن يسجّل الشراء (purchase.record، والمحاسب منهم).
     const acts = (role, canSeeAccounts = true) => m.homeActions({ role, canSeeAccounts }).map((action) => action.key);
     // و«بِع» (0021، كلمة المالك 2026-11-08) بعد الشراء لأدوار الشراء نفسها: رابعاً للمالك والمدير، وبعد أزرار الأمين والمحاسب.
-    const ALL = ['round_broiler', 'round_layer', 'purchase', 'sale', 'use', 'transfer', 'payout', 'payment', 'expense', 'count', 'produce'];
-    const OWNER = ['round_broiler', 'round_layer', 'purchase', 'sale', 'payout', 'payment', 'use', 'transfer', 'expense', 'count', 'produce'];
-    t.same(acts('owner'), OWNER, 'المالك: الأزرار الأحد عشر بأولوية يومه (والإنتاج بالترتيب الافتراضي بعدها)');
-    t.same(acts('manager'), OWNER, 'المدير: الأزرار الأحد عشر بأولوية يومه');
+    // و«سجلّ العملاء» (عقد 0042 د) آخراً لمن يرى الحسابات: لا يغيّر أولوية دور.
+    const ALL = ['round_broiler', 'round_layer', 'purchase', 'sale', 'use', 'transfer', 'payout', 'payment', 'expense', 'count', 'produce', 'register'];
+    const OWNER = ['round_broiler', 'round_layer', 'purchase', 'sale', 'payout', 'payment', 'use', 'transfer', 'expense', 'count', 'produce', 'register'];
+    t.same(acts('owner'), OWNER, 'المالك: الأزرار الاثنا عشر بأولوية يومه (والإنتاج وسجلّ العملاء بالترتيب الافتراضي بعدها)');
+    t.same(acts('manager'), OWNER, 'المدير: الأزرار الاثنا عشر بأولوية يومه');
     // «الكلّ مثل المالك بكلّ شيء» (كلمة المالك 2026-11-21، 0034): كلّ دور يرى الأزرار كلّها، والدور يرتّبها فقط (PRIORITY)؛ وأزرار الحسابات
     // بعلامة الخادم (can_see_accounts)، وجولة الوحدة بوحداته.
-    const NO_ACCOUNTS = ALL.filter((key) => !['payout', 'payment', 'expense'].includes(key));
-    for (const role of ['storekeeper', 'accountant', 'mill_operator', 'hatchery_operator', 'hall_worker', 'viewer']) t.same([...acts(role)].sort(), [...ALL].sort(), `${role}: الأزرار الأحد عشر كلّها`);
+    const NO_ACCOUNTS = ALL.filter((key) => !['payout', 'payment', 'expense', 'register'].includes(key));
+    for (const role of ['storekeeper', 'accountant', 'mill_operator', 'hatchery_operator', 'hall_worker', 'viewer']) t.same([...acts(role)].sort(), [...ALL].sort(), `${role}: الأزرار الاثنا عشر كلّها`);
     t.same(m.homeActions({ role: 'hall_worker', canSeeAccounts: false, divisions: ['broiler'] }).map((action) => action.key), ['round_broiler', 'purchase', 'sale', 'use', 'transfer', 'count', 'produce'], 'عامل قاعة بحقول اللحم: جولة اللحم أوّلاً، وبلا جولة البيض، وبلا أزرار الحسابات حين لا يراها الخادم');
     // تصميم المبيعات ٨ (كلمة المالك 2026-11-18): «بِع» ثاني أفعال الأمين والمحاسب، لا خلف «أعمال أخرى».
     t.same(acts('storekeeper', false).slice(0, 5), ['purchase', 'sale', 'use', 'transfer', 'count'], 'أمين المخزن: الشراء ثمّ «بِع» ثمّ أزرار المخزن أوّلاً');
@@ -466,7 +467,7 @@ export default async function (t) {
     const byKey = new Map(m.homeActions(null).map((action) => [action.key, action.to]));
     t.same(
       ALL.map((key) => byKey.get(key)),
-      ['/broiler/round', '/layers/round', '/inventory', '/sales/new', '/inventory/uses', '/inventory/transfers', '/accounts/parties?new=payout', '/accounts/parties?new=payment', '/accounts/expenses?new=1', '/inventory/counts', '/mill'],
+      ['/broiler/round', '/layers/round', '/inventory', '/sales/new', '/inventory/uses', '/inventory/transfers', '/accounts/parties?new=payout', '/accounts/parties?new=payment', '/accounts/expenses?new=1', '/inventory/counts', '/mill', '/accounts/register'],
       'كل زرّ يفتح نموذجه',
     );
     const buttons = m.renderToStaticMarkup(m.h(m.MemoryRouter, null, m.h(m.HomeActions, { actions: m.homeActions({ role: 'storekeeper', canSeeAccounts: false }) })));
