@@ -500,19 +500,35 @@ async function scenario(t, db) {
   // ── ٨) الحجم بلا إحصاءات (مراجعة 0042 #2): «الملغى» عدٌّ بفرز واحد على مفتاح الزوج (coalesce(reverses_entry_id, id)) لا مسبار لكلّ قيد (exists مترابطان،
   // وربطان يساريّان أيضاً كما قيس): جدول القيود بلا إحصاءات (reltuples = -1، قاعدة جديدة) كان يمرّ لكلّ قيد على قيود دفتره كلّها (3,000 جهة و12,300 قيد:
   // 25–29 ثانية للصفحة و417 للثابت). منشأة ثالثة بأربعة آلاف جهة لكلّ منها افتتاحيّ في دفتر واحد (record_opening_balance)، والإحصاءات تُعاد بـanalyze في finally.
+  // الحدّ على العمل لا على الزمن (2026-12-06): قراءات جدول القيود في معاملة النداء (المسح المتتابع وكلّ فهرس من عدّادات المعاملة pg_stat_get_xact_*)
+  // على قدر القيود؛ فالزمن يتقلّب بحمل الجهاز (3,065 م.ث في الحزمة الكاملة والبناءان يعملان على الأنوية الأربع، و292 للملفّ وحده، والخطّة نفسها حتى
+  // بحلقات متداخلة مفروضة). والصيغة القديمة (مسباران لكلّ قيد) طفرةٌ يمسكها الحدّ نفسه، فهو ليس أعمى.
+  const READS = "select (pg_stat_get_xact_tuples_returned('public.party_entries'::regclass) + coalesce((select sum(pg_stat_get_xact_tuples_returned(i.indexrelid)) from pg_index i where i.indrelid = 'public.party_entries'::regclass), 0))::bigint as n";
+  const OLD_VOIDED = '(e.reverses_entry_id is not null and exists (select 1 from public.party_entries o where o.org_id = e.org_id and o.party_id = e.party_id and o.book_id = e.book_id'
+    + ' and o.id = e.reverses_entry_id and o.on_date <= v_today)) or exists (select 1 from public.party_entries r where r.org_id = e.org_id and r.party_id = e.party_id'
+    + ' and r.book_id = e.book_id and r.reverses_entry_id = e.id and r.on_date <= v_today) as voided';
+  const measured = async (q) => {
+    const before = Number((await q(READS)).rows[0].n);
+    const started = performance.now();
+    const v = (await q(REG, [null, null, 100])).rows[0].v;
+    const ms = Math.round(performance.now() - started);
+    return { totals: v.totals, reads: Number((await q(READS)).rows[0].n) - before, ms };
+  };
   await section('الحجم بلا إحصاءات', async () => {
     const G3 = await makeOrg(db, { name: 'منشأة الحجم', id: id3, phone: phone3, roles: [['owner', 'owner']] });
     await one(G3.users.owner, "insert into public.parties (name, is_customer) select 'زبون ' || g, true from generate_series(1, 4000) as g returning 1");
     // أربعة آلاف نداء في جملة واحدة تتجاوز مهلة طلب المستخدم (statement_timeout): بصاحب الهجرات ومطالبات المالك (asOwner)، والدالّة كما هي.
     await at(-10, () => db.asOwner((q) => q('select count(public.record_opening_balance(gen_random_uuid(), p.id, $1, 5000, $2, gen_random_uuid())) from public.parties p where p.org_id = $3',
       [G3.books.feed_mill, day(-10), G3.org]), G3.users.owner, { commit: true }));
+    const TOTALS4000 = { parties: 4000, debit: '20000000', credit: '0', receivable: '20000000', payable: '0' };
     try {
       await db.admin("update pg_class set reltuples = -1 where oid = 'public.party_entries'::regclass");
-      const started = performance.now();
-      const read = await call(db, G3.users.owner, REG, [null, null, 100], { commit: false });
-      const ms = performance.now() - started;
-      t.ok(read.ok && read.value.totals.parties === 4000 && read.value.totals.debit === '20000000', `السجلّ بأربعة آلاف جهة: المجاميع لكلّ الجهات (${read.ok ? JSON.stringify(read.value.totals) : read.code})`);
-      t.ok(ms < 2000, `صفحة السجلّ بأربعة آلاف قيد بلا إحصاءات أقلّ من ثانيتين (${Math.round(ms)} م.ث)`);
+      const real = await db.asUser(G3.users.owner, measured);
+      same(real.totals, TOTALS4000, 'السجلّ بأربعة آلاف جهة: المجاميع لكلّ الجهات');
+      t.ok(real.reads >= 4000 && real.reads <= 8000, `صفحة السجلّ بأربعة آلاف قيد بلا إحصاءات تقرأ كلّ قيد مرّة: ${real.reads} قراءة لجدول القيود (4,000–8,000)، ${real.ms} م.ث`);
+      const old = await mutant(db, G3.users.owner, [[SIG, [[ANCHOR.reversalDay, OLD_VOIDED]]]], async ({ attempt }) => attempt(G3.users.owner, measured));
+      t.ok(old.ok && JSON.stringify(sorted(old.value.totals)) === JSON.stringify(sorted(TOTALS4000)) && old.value.reads > 8000,
+        `والصيغة القديمة (مسباران لكلّ قيد) يمسكها الحدّ نفسه: ${old.ok ? `${old.value.reads} قراءة، ${old.value.ms} م.ث` : old.code}`);
     } finally {
       await db.admin('analyze public.party_entries, public.parties');
     }
