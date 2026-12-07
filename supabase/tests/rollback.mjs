@@ -108,15 +108,30 @@ export async function verifyAll(db) {
   return db.asService(async (q) => {
     const fns = (await q("select p.proname as name from pg_proc p where p.pronamespace = 'public'::regnamespace and left(p.proname, 7) = 'verify_' order by 1")).rows.map((r) => r.name);
     const bad = [];
+    // زمن كلّ دالّة بالمللي ثانية: الحزمة تطبع البطيء منها (CI 2026-12-07: «الثوابت رمت: canceling statement due to statement timeout» بلا اسم
+    // الدالّة التي تجاوزت مهلة الطلب)، وكلّ دالّة بنقطة حفظ: التي ترمي تُسمّى بزمنها ولا تُسقط ما بعدها بمعاملة مُلغاة.
+    const times = new Map();
     for (const fn of fns) {
-      const rows = (await q(`select check_name, violations::text as violations from public.${fn}()`)).rows;
+      const started = performance.now();
+      await q('savepoint verify_one');
+      let rows;
+      try {
+        rows = (await q(`select check_name, violations::text as violations from public.${fn}()`)).rows;
+        await q('release savepoint verify_one');
+      } catch (error) {
+        await q('rollback to savepoint verify_one');
+        times.set(fn, performance.now() - started);
+        bad.push(`${fn}: رمت بعد ${Math.round(performance.now() - started)} م.ث: ${error.message}`);
+        continue;
+      }
+      times.set(fn, performance.now() - started);
       if (rows.length === 0) bad.push(`${fn}: صفر صفوف — فحص على صفر قيم مو نجاح`);
       for (const row of rows) {
         if (row.violations !== '0') bad.push(`${fn}.${row.check_name} = ${row.violations ?? 'NULL'}`);
       }
     }
     if (fns.length === 0) bad.push('ماكو ولا دالّة verify_* — فحص على صفر دوالّ مو نجاح');
-    return { fns, bad };
+    return { fns, bad, times };
   });
 }
 

@@ -514,25 +514,56 @@ async function scenario(t, db) {
     const ms = Math.round(performance.now() - started);
     return { totals: v.totals, reads: Number((await q(READS)).rows[0].n) - before, ms };
   };
+  // والبيانات كلّها في معاملة واحدة ترجع (db.asOwner بلا commit)، فلا تبقى أربعة آلاف جهة للملفّات بعده: كانت تبقى (commit)، وثابت السجلّ يقرأ
+  // كلّ منشأة صفحةً صفحة بمئتين ومجاميعُ الكلّ في كلّ صفحة، فصار 5.0–6.5 ثانية بعد هذا الملفّ (و`verify_money` 4.6)، وفي CI تجاوز مهلة الطلب
+  // (8 ثوانٍ) من role-matrix إلى آخر الحزمة على `main` = 34ddd72 (2026-12-07) بعد أن مرّ على 6edb806 بالشفرة نفسها.
   await section('الحجم بلا إحصاءات', async () => {
     const G3 = await makeOrg(db, { name: 'منشأة الحجم', id: id3, phone: phone3, roles: [['owner', 'owner']] });
-    await one(G3.users.owner, "insert into public.parties (name, is_customer) select 'زبون ' || g, true from generate_series(1, 4000) as g returning 1");
-    // أربعة آلاف نداء في جملة واحدة تتجاوز مهلة طلب المستخدم (statement_timeout): بصاحب الهجرات ومطالبات المالك (asOwner)، والدالّة كما هي.
-    await at(-10, () => db.asOwner((q) => q('select count(public.record_opening_balance(gen_random_uuid(), p.id, $1, 5000, $2, gen_random_uuid())) from public.parties p where p.org_id = $3',
-      [G3.books.feed_mill, day(-10), G3.org]), G3.users.owner, { commit: true }));
     const TOTALS4000 = { parties: 4000, debit: '20000000', credit: '0', receivable: '20000000', payable: '0' };
     try {
       await db.admin("update pg_class set reltuples = -1 where oid = 'public.party_entries'::regclass");
-      const real = await db.asUser(G3.users.owner, measured);
-      same(real.totals, TOTALS4000, 'السجلّ بأربعة آلاف جهة: المجاميع لكلّ الجهات');
-      t.ok(real.reads >= 4000 && real.reads <= 8000, `صفحة السجلّ بأربعة آلاف قيد بلا إحصاءات تقرأ كلّ قيد مرّة: ${real.reads} قراءة لجدول القيود (4,000–8,000)، ${real.ms} م.ث`);
-      const old = await mutant(db, G3.users.owner, [[SIG, [[ANCHOR.reversalDay, OLD_VOIDED]]]], async ({ attempt }) => attempt(G3.users.owner, measured));
-      t.ok(old.ok && JSON.stringify(sorted(old.value.totals)) === JSON.stringify(sorted(TOTALS4000)) && old.value.reads > 8000,
-        `والصيغة القديمة (مسباران لكلّ قيد) يمسكها الحدّ نفسه: ${old.ok ? `${old.value.reads} قراءة، ${old.value.ms} م.ث` : old.code}`);
+      await at(-10, () => db.asOwner(async (oq) => {
+        // بدور المستخدم داخل المعاملة نفسها كـattempt في purchase-kit: مطالبات المالك من asOwner، ثمّ set local role والرجوع بعده.
+        const asOwnerUser = async (fn) => {
+          await oq('set local role authenticated');
+          try {
+            return await fn(oq);
+          } finally {
+            await oq('set local role postgres');
+          }
+        };
+        await asOwnerUser((q) => q("insert into public.parties (name, is_customer) select 'زبون ' || g, true from generate_series(1, 4000) as g"));
+        // أربعة آلاف نداء في جملة واحدة تتجاوز مهلة طلب المستخدم (statement_timeout): بصاحب الهجرات ومطالبات المالك، والدالّة كما هي.
+        await oq('select count(public.record_opening_balance(gen_random_uuid(), p.id, $1, 5000, $2, gen_random_uuid())) from public.parties p where p.org_id = $3',
+          [G3.books.feed_mill, day(-10), G3.org]);
+        const real = await asOwnerUser(measured);
+        same(real.totals, TOTALS4000, 'السجلّ بأربعة آلاف جهة: المجاميع لكلّ الجهات');
+        t.ok(real.reads >= 4000 && real.reads <= 8000, `صفحة السجلّ بأربعة آلاف قيد بلا إحصاءات تقرأ كلّ قيد مرّة: ${real.reads} قراءة لجدول القيود (4,000–8,000)، ${real.ms} م.ث`);
+        // الطفرة على البيانات نفسها بنقطة حفظ (المرساة مرّة واحدة بالضبط كـmutant في purchase-kit).
+        await oq('savepoint old_voided');
+        const def = (await oq('select pg_get_functiondef($1::regprocedure) as d', [SIG])).rows[0].d;
+        if (def.split(ANCHOR.reversalDay).length !== 2) throw new Error(`طفرة ${SIG}: المرساة ليست مرّة واحدة: ${ANCHOR.reversalDay}`);
+        await oq(def.split(ANCHOR.reversalDay).join(OLD_VOIDED));
+        const old = await asOwnerUser(measured);
+        await oq('rollback to savepoint old_voided');
+        t.ok(JSON.stringify(sorted(old.totals)) === JSON.stringify(sorted(TOTALS4000)) && old.reads > 8000,
+          `والصيغة القديمة (مسباران لكلّ قيد) يمسكها الحدّ نفسه: ${old.reads} قراءة، ${old.ms} م.ث`);
+        // والثابت على البيانات نفسها صفر، كما كان يقرؤها في نهاية الملفّ حين بقيت: عشرون صفحة بمئتين ومجاميع الكلّ في كلّ صفحة، وهو وحده يمرّ
+        // على طريق الصفحات في الثابت (البذرة الصغيرة صفحة واحدة). بإحصاءات كما كان (بلاها 18.5 ثانية): analyze في المعاملة يعدّ صفوفها، وما يكتبه
+        // في pg_class بلا معاملة تعيده analyze في finally بعد الرجوع.
+        await oq('analyze public.party_entries, public.parties');
+        const started = performance.now();
+        const verify = await verifyOf(oq);
+        const verifyMs = Math.round(performance.now() - started);
+        same(verify, VERIFY_ZERO, `والثابت صفر بأربعة آلاف جهة في عشرين صفحة (${verifyMs} م.ث)`);
+        console.log(`    · الحجم بأربعة آلاف جهة بلا إحصاءات: الصفحة ${real.reads} قراءة في ${real.ms} م.ث، والصيغة القديمة ${old.reads} في ${old.ms} م.ث، والثابت ${verifyMs} م.ث`);
+      }, G3.users.owner));
     } finally {
       await db.admin('analyze public.party_entries, public.parties');
     }
   });
+  const left = (await db.admin('select (select count(*) from public.parties p where p.org_id = m.org_id and p.system_kind is null)::int as parties, (select count(*) from public.party_entries e where e.org_id = m.org_id)::int as entries from public.members m where m.user_id = $1', [id3(1)])).rows[0] ?? null;
+  same(left, { parties: 0, entries: 0 }, 'ولا يبقى من منشأة الحجم جهة ولا قيد للملفّات بعده: ثوابتها تقرأ كلّ جهة بكلّ منشأة');
 
   same(await db.asService(verifyOf), VERIFY_ZERO, 'الثابت صفر في نهاية الملفّ');
   if (process.env.REGISTER_SAMPLES_OUT) {

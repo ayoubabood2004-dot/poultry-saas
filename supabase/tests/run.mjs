@@ -25,6 +25,8 @@ export { makeDb } from './db.mjs';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = path.join(DIR, '..', 'migrations');
 const ALLOWLIST = JSON.parse(readFileSync(path.join(DIR, 'allowlist.json'), 'utf8'));
+// ثابتٌ بطيء يُطبع زمنه بعد كلّ ملف (CI 2026-12-07): مهلة طلب مفتاح الخادم 8 ثوانٍ، وما فوق الثانيتين اقترابٌ يُرى قبل أن يصير فشلاً.
+const SLOW_VERIFY_MS = 2000;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -224,10 +226,13 @@ async function main() {
       }
       const ok = !crashed && failures.length === 0 && passed > 0 && verify.bad.length === 0;
       const lines = [...failures, ...verify.bad.map((bad) => `ثابت بعد الملف: ${bad}`), ...(crashed ? [`رمى: ${crashed.stack ?? crashed}`] : [])];
+      // الثوابت التي قاربت مهلة الطلب (8 ثوانٍ لمفتاح الخادم) تُطبع بأزمانها بعد كلّ ملف، ولو نجح: الاقتراب يُرى قبل أن يصير فشلاً في CI.
+      const slow = [...(verify.times ?? new Map())].filter(([, ms]) => ms >= SLOW_VERIFY_MS).sort((a, b) => b[1] - a[1]);
+      const slowLine = slow.length ? `    · أبطأ الثوابت بعد الملف: ${slow.map(([fn, ms]) => `${fn} ${Math.round(ms).toLocaleString('en-US')} م.ث`).join('، ')}` : null;
       const head = ok
         ? `✓ ${label}: ${passed} فحص`
         : `✗ ${label}: ${passed} ناجح، ${failures.length} فاشل${verify.bad.length ? `، ${verify.bad.length} ثابت غير صفر` : ''}${passed === 0 && !crashed && failures.length === 0 ? ' — صفر فحوص' : ''}`;
-      return { ok, head, lines, verify };
+      return { ok, head, lines, verify, slowLine };
     };
 
     for (const file of readdirSync(DIR)
@@ -240,6 +245,7 @@ async function main() {
       });
       if (outcome.ok) console.log(outcome.head);
       else fail(outcome.head.slice(2), outcome.lines);
+      if (outcome.slowLine) console.log(outcome.slowLine);
     }
 
     // ضابط خطوة الثوابت: خرق مثبَّت بمنشأة تجربة لازم يفشّل الملف اللي ثبّته، وبعد التصليح ترجع صفر.

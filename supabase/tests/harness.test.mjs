@@ -273,21 +273,26 @@ export default async function (t, db) {
   );
 
   // ── verifyAll: NULL ودالّة بلا صفوف ما يعبرون (NULL <> 0 مو صحّ، فـwhere violations <> 0 كان يشيل الصفّ) ─────────────
+  // ودالّة ترمي تُسمّى بزمنها والتي بعدها تُفحص (CI 2026-12-07: «الثوابت رمت: canceling statement due to statement timeout» بلا اسم، وتوقّف الباقي):
+  // اسمها قبل الاثنتين بالترتيب، فلو أوقف رميُها الحلقة لما ظهرتا.
   await db.asOwner(
     (q) =>
-      q(`create function public.verify_probe_null() returns table (check_name text, violations bigint) language sql stable as $$ select 'null_count'::text, null::bigint $$;
+      q(`create function public.verify_probe_a_throws() returns table (check_name text, violations bigint) language plpgsql stable as $$ begin raise exception 'probe throws'; end $$;
+         create function public.verify_probe_null() returns table (check_name text, violations bigint) language sql stable as $$ select 'null_count'::text, null::bigint $$;
          create function public.verify_probe_empty() returns table (check_name text, violations bigint) language sql stable as $$ select 'never'::text, 0::bigint where false $$;
-         grant execute on function public.verify_probe_null(), public.verify_probe_empty() to service_role;`),
+         grant execute on function public.verify_probe_a_throws(), public.verify_probe_null(), public.verify_probe_empty() to service_role;`),
     null,
     { commit: true },
   );
   try {
-    const { bad } = await verifyAll(db);
+    const { bad, times } = await verifyAll(db);
+    t.ok(bad.some((line) => line.startsWith('verify_probe_a_throws: رمت بعد ') && line.endsWith('probe throws')), `verifyAll: دالّة ترمي تُسمّى بزمنها (${bad.join(' | ')})`);
+    t.same(['verify_probe_a_throws', 'verify_probe_empty', 'verify_probe_null'].map((fn) => times.has(fn)), [true, true, true], 'verifyAll: زمن كلّ دالّة، والتي بعد الرامية تُفحص');
     t.ok(bad.some((line) => line.startsWith('verify_probe_null.null_count')), `verifyAll: violations = NULL مخالفة (${bad.join(' | ')})`);
     t.ok(bad.some((line) => line.startsWith('verify_probe_empty')), `verifyAll: دالّة verify_* بلا صفوف مخالفة (${bad.join(' | ')})`);
     t.same(bad.filter((line) => !line.startsWith('verify_probe_')), [], 'verifyAll: الباقي صفر (الضابط ما خرّب غيره)');
   } finally {
-    await db.asOwner((q) => q('drop function public.verify_probe_null(); drop function public.verify_probe_empty();'), null, { commit: true });
+    await db.asOwner((q) => q('drop function public.verify_probe_a_throws(); drop function public.verify_probe_null(); drop function public.verify_probe_empty();'), null, { commit: true });
   }
 
   // verifyAll بلا ولا دالّة verify_*: فحص على صفر دوالّ مخالفة (عميل مزيّف، فالقاعدة الحقيقية ما تتغيّر).
