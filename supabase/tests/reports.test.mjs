@@ -14,8 +14,10 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { call, canon, makeOrg, uid } from './ledger-kit.mjs';
+import { applyRequestLimits } from './db.mjs';
 import { mutant } from './purchase-kit.mjs';
 import { postedOpening } from './stock-kit.mjs';
+import { verifyAllWith } from './rollback.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TODAY = '2026-11-12';
@@ -833,39 +835,80 @@ async function scenario(t, db) {
     '0028: الدورتان المغلقتان بفرق عدّهما ولا مباع، فلا معامل تحويل نهائيّ ولا مؤشّر إنتاج نهائيّ');
   t.same((await one(U.hallWorker, CYCLES, [])).cycles.map((c) => c.id), cycles.cycles.map((c) => c.id), 'عامل القاعة يرى دورات المنشأة كلّها كالمدير (0034)');
 
+  // منشأة الدورات الكثيرة في معاملة واحدة ترجع (db.asOwner بلا commit): خمسمئة دورة ودورة كانت تبقى (db.admin) لكلّ ملفّ بعده، فيحملها
+  // verify_hall_sheet (ورقةٌ لكلّ دورة) وverify_halls_history بعد كلّ ملفّ: أبطأ الثوابت 5.5 ثانية محلّياً من مهلة طلب 8 (CI 2026-12-07). والقرّاء
+  // بحدود طلب المستخدم (8 ثوانٍ) كما كانت بنداء لكلّ منها، والثوابت كلّها عليها مرّة هنا بمفتاح الخادم وحدود طلبه كما بعد كلّ ملفّ (درس 0034:
+  // ثابتٌ فتح تقريراً لكلّ دورة مغلقة فتجاوز المهلة بها).
   const M = await makeOrg(db, { name: 'مزرعة الدورات الكثيرة', id: (n) => id(50 + n), phone: (n) => phone(50 + n), roles: [['owner', 'owner']] });
-  const many = await one(M.users.owner, "insert into public.sites (division_id, name, kind) values ($1, 'حقل الدورات', 'farm') returning id", [M.divisions.broiler]);
-  const addCycles = async (from, to) => {
-    await db.admin("insert into public.halls (org_id, division_id, site_id, name) select $1, $2, $3, 'قاعة ' || n from generate_series($4::int, $5::int) as n",
-      [M.org, M.divisions.broiler, many, from, to]);
-    await db.admin(`insert into public.flocks (org_id, hall_id, site_id, division_id, kind, opened_on, placed_on, placed_count, age_days_at_placement, status, closed_on)
-      select h.org_id, h.id, h.site_id, h.division_id, 'broiler', date '2026-09-01', date '2026-09-01', 100, 0, 'closed',
-        date '2026-09-01' + (row_number() over (order by h.id))::int % 40
-      from public.halls h where h.org_id = $1 and not exists (select 1 from public.flocks f where f.hall_id = h.id)`, [M.org]);
-    // 0028: المغلق له إغلاقه بيومه وفرق عدّه (−الحيّ)، كما تكتبهما دالّة الإغلاق، فثوابت الإغلاق صفر.
-    await db.admin(`insert into public.flock_closes (org_id, flock_id, hall_id, site_id, division_id, closed_on, live_before, count_diff, count_reason, sold_birds,
-        sold_net_kg, client_ref)
-      select f.org_id, f.id, f.hall_id, f.site_id, f.division_id, f.closed_on, 100, -100, 'دورة الحدّ', 0, 0, gen_random_uuid()
-      from public.flocks f where f.org_id = $1 and not exists (select 1 from public.flock_closes c where c.flock_id = f.id)`, [M.org]);
-    await db.admin(`insert into public.flock_counts (org_id, flock_id, hall_id, site_id, division_id, on_date, kind, birds, doc_kind, doc_id, reason)
-      select c.org_id, c.flock_id, c.hall_id, c.site_id, c.division_id, c.closed_on, 'count_adjust', -100, 'flock_close', c.id, 'دورة الحدّ'
-      from public.flock_closes c where c.org_id = $1 and not exists (select 1 from public.flock_counts k where k.doc_id = c.id)`, [M.org]);
-    // ولقطة مال الإغلاق كما يكتبها (مراجعة 0028 M7: لكلّ إغلاق لقطته، والفحص close_values): بلا كلفة ولا راجع ولا منقول ولا إيراد.
-    await db.admin(`insert into public.flock_close_values (org_id, close_id, flock_id, site_id, cost_total, returned_value, carried_value, revenue)
-      select c.org_id, c.id, c.flock_id, c.site_id, 0, 0, 0, 0
-      from public.flock_closes c where c.org_id = $1 and not exists (select 1 from public.flock_close_values v where v.close_id = c.id)`, [M.org]);
-  };
-  await addCycles(1, 500);
-  const at500 = await one(M.users.owner, CYCLES, []);
-  await mutant(db, M.users.owner, [[FN.cycles, [["'more', v_count > 500", "'more', v_count >= 500"]]]], async ({ attempt }) => {
-    const r = await attempt(M.users.owner, async (q) => (await q(CYCLES)).rows[0].v.more);
-    t.eq(r.value, true, 'طفرة: «more» بـ≥ 500 يقول إنّ وراء الخمسمئة دورات وهي خمسمئة بالضبط');
-  });
-  await addCycles(501, 501);
-  const at501 = await one(M.users.owner, CYCLES, []);
-  const closedDesc = (list) => list.every((c, i) => i === 0 || list[i - 1].closed_on >= c.closed_on);
-  t.same([at500.more, at500.cycles.length, at501.more, at501.cycles.length, closedDesc(at501.cycles), (await one(U.manager, CYCLES, [])).cycles.length],
-    [false, 500, true, 500, true, 6], 'الحدّ: 500 دورة بالضبط بلا more، والـ501 تُقصّ إلى 500 بـmore؛ والمنشأة الثانية لا تختلط بالأولى');
+  const CYCLE_TABLES = 'public.sites, public.halls, public.flocks, public.flock_closes, public.flock_counts, public.flock_close_values';
+  try {
+    await db.asOwner(async (oq) => {
+      // بهويّة مستخدم داخل المعاملة نفسها كـattempt في purchase-kit: مطالباته ثمّ set local role، والرجوع لصاحب الهجرات بعده.
+      const as = async (user, fn) => {
+        await oq("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user, role: 'authenticated' })]);
+        await oq('set local role authenticated');
+        try {
+          return await fn();
+        } finally {
+          await oq('set local role postgres');
+        }
+      };
+      const cyclesOf = (user) => as(user, async () => (await oq(CYCLES)).rows[0].v);
+      const many = await as(M.users.owner, async () => (await oq("insert into public.sites (division_id, name, kind) values ($1, 'حقل الدورات', 'farm') returning id", [M.divisions.broiler])).rows[0].id);
+      const addCycles = async (from, to) => {
+        await oq("insert into public.halls (org_id, division_id, site_id, name) select $1, $2, $3, 'قاعة ' || n from generate_series($4::int, $5::int) as n",
+          [M.org, M.divisions.broiler, many, from, to]);
+        await oq(`insert into public.flocks (org_id, hall_id, site_id, division_id, kind, opened_on, placed_on, placed_count, age_days_at_placement, status, closed_on)
+          select h.org_id, h.id, h.site_id, h.division_id, 'broiler', date '2026-09-01', date '2026-09-01', 100, 0, 'closed',
+            date '2026-09-01' + (row_number() over (order by h.id))::int % 40
+          from public.halls h where h.org_id = $1 and not exists (select 1 from public.flocks f where f.hall_id = h.id)`, [M.org]);
+        // 0028: المغلق له إغلاقه بيومه وفرق عدّه (−الحيّ)، كما تكتبهما دالّة الإغلاق، فثوابت الإغلاق صفر.
+        await oq(`insert into public.flock_closes (org_id, flock_id, hall_id, site_id, division_id, closed_on, live_before, count_diff, count_reason, sold_birds,
+            sold_net_kg, client_ref)
+          select f.org_id, f.id, f.hall_id, f.site_id, f.division_id, f.closed_on, 100, -100, 'دورة الحدّ', 0, 0, gen_random_uuid()
+          from public.flocks f where f.org_id = $1 and not exists (select 1 from public.flock_closes c where c.flock_id = f.id)`, [M.org]);
+        await oq(`insert into public.flock_counts (org_id, flock_id, hall_id, site_id, division_id, on_date, kind, birds, doc_kind, doc_id, reason)
+          select c.org_id, c.flock_id, c.hall_id, c.site_id, c.division_id, c.closed_on, 'count_adjust', -100, 'flock_close', c.id, 'دورة الحدّ'
+          from public.flock_closes c where c.org_id = $1 and not exists (select 1 from public.flock_counts k where k.doc_id = c.id)`, [M.org]);
+        // ولقطة مال الإغلاق كما يكتبها (مراجعة 0028 M7: لكلّ إغلاق لقطته، والفحص close_values): بلا كلفة ولا راجع ولا منقول ولا إيراد.
+        await oq(`insert into public.flock_close_values (org_id, close_id, flock_id, site_id, cost_total, returned_value, carried_value, revenue)
+          select c.org_id, c.id, c.flock_id, c.site_id, 0, 0, 0, 0
+          from public.flock_closes c where c.org_id = $1 and not exists (select 1 from public.flock_close_values v where v.close_id = c.id)`, [M.org]);
+      };
+      await addCycles(1, 500);
+      await applyRequestLimits(oq, 'authenticated');
+      const at500 = await cyclesOf(M.users.owner);
+      // الطفرة على البيانات نفسها بنقطة حفظ (المرساة مرّة واحدة بالضبط كـmutant في purchase-kit).
+      await oq('savepoint more_mutant');
+      const def = (await oq('select pg_get_functiondef($1::regprocedure) as d', [FN.cycles])).rows[0].d;
+      const anchor = "'more', v_count > 500";
+      if (def.split(anchor).length !== 2) throw new Error(`طفرة ${FN.cycles}: المرساة ليست مرّة واحدة: ${anchor}`);
+      await oq(def.split(anchor).join("'more', v_count >= 500"));
+      t.eq((await cyclesOf(M.users.owner)).more, true, 'طفرة: «more» بـ≥ 500 يقول إنّ وراء الخمسمئة دورات وهي خمسمئة بالضبط');
+      await oq('rollback to savepoint more_mutant');
+      await addCycles(501, 501);
+      const at501 = await cyclesOf(M.users.owner);
+      const closedDesc = (list) => list.every((c, i) => i === 0 || list[i - 1].closed_on >= c.closed_on);
+      t.same([at500.more, at500.cycles.length, at501.more, at501.cycles.length, closedDesc(at501.cycles), (await cyclesOf(U.manager)).cycles.length],
+        [false, 500, true, 500, true, 6], 'الحدّ: 500 دورة بالضبط بلا more، والـ501 تُقصّ إلى 500 بـmore؛ والمنشأة الثانية لا تختلط بالأولى');
+      // إحصاءات الدورات المدرجة قبل الثوابت: بلاها يخطّط verify_halls_history على جداول يحسبها صغيرة فتجاوز المهلة (8 ثوانٍ، والملفّ وحده؛
+      // وكذلك بعد الملفّ القديم حين لا يسبق التحليلُ التلقائيّ ثوابتَه، وفي الحزمة الكاملة 2.6–3.5 حين يسبقها). وما يكتبه analyze في pg_class
+      // بلا معاملة تعيده analyze بعد الرجوع.
+      await oq(`analyze ${CYCLE_TABLES}`);
+      await oq("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: 'service_role' })]);
+      await applyRequestLimits(oq, 'service_role');
+      await oq('set local role service_role');
+      const verify = await verifyAllWith(oq);
+      await oq('set local role postgres');
+      const [slowFn, slowMs] = [...verify.times].sort((x, y) => y[1] - x[1])[0] ?? ['-', 0];
+      t.same(verify.bad, [], `والثوابت كلّها صفر على خمسمئة دورة ودورة في مهلة طلب مفتاح الخادم (أبطؤها ${slowFn} ${Math.round(slowMs)} م.ث)`);
+      console.log(`    · الدورات الكثيرة (501): ${verify.fns.length} ثابتاً صفر، وأبطؤها ${slowFn} ${Math.round(slowMs)} م.ث`);
+    }, M.users.owner);
+  } finally {
+    await db.admin(`analyze ${CYCLE_TABLES}`);
+  }
+  const left = (await db.admin('select count(*)::int as n from public.flocks f join public.members m on m.org_id = f.org_id where m.user_id = $1', [M.users.owner])).rows[0].n;
+  t.eq(left, 0, 'ولا يبقى من منشأة الدورات الكثيرة فوجٌ للملفّات بعده: ثوابتها تقرأ ورقة كلّ فوج بكلّ منشأة');
 
   t.same(scaleIssues.slice(0, 5), [], 'كلّ رقم عشريّ نصّ بمراتب لا تزيد على مرتبة مفتاحه (الشاشات تقرؤه بها)');
 

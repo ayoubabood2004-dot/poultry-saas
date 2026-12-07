@@ -105,34 +105,40 @@ export async function applySql(client, sql, label) {
  * فـ«where violations <> 0» كان يشيل الصفّ: sum فارغ يخبّي فرقاً)، ودالّة بلا صفوف ما فحصت شي (FOUNDATION ٨٣٦).
  */
 export async function verifyAll(db) {
-  return db.asService(async (q) => {
-    const fns = (await q("select p.proname as name from pg_proc p where p.pronamespace = 'public'::regnamespace and left(p.proname, 7) = 'verify_' order by 1")).rows.map((r) => r.name);
-    const bad = [];
-    // زمن كلّ دالّة بالمللي ثانية: الحزمة تطبع البطيء منها (CI 2026-12-07: «الثوابت رمت: canceling statement due to statement timeout» بلا اسم
-    // الدالّة التي تجاوزت مهلة الطلب)، وكلّ دالّة بنقطة حفظ: التي ترمي تُسمّى بزمنها ولا تُسقط ما بعدها بمعاملة مُلغاة.
-    const times = new Map();
-    for (const fn of fns) {
-      const started = performance.now();
-      await q('savepoint verify_one');
-      let rows;
-      try {
-        rows = (await q(`select check_name, violations::text as violations from public.${fn}()`)).rows;
-        await q('release savepoint verify_one');
-      } catch (error) {
-        await q('rollback to savepoint verify_one');
-        times.set(fn, performance.now() - started);
-        bad.push(`${fn}: رمت بعد ${Math.round(performance.now() - started)} م.ث: ${error.message}`);
-        continue;
-      }
+  return db.asService(verifyAllWith);
+}
+
+/**
+ * جسم verifyAll على استعلام معاملة قائمة: ملفّ يُبقي بيانات حجمه في معاملة ترجع يشغّل الثوابت عليها مرّة بداخلها (بدور service_role
+ * وحدود طلبه)، بدل أن تحملها ثوابت كلّ ملفّ بعده (CI 2026-12-07).
+ */
+export async function verifyAllWith(q) {
+  const fns = (await q("select p.proname as name from pg_proc p where p.pronamespace = 'public'::regnamespace and left(p.proname, 7) = 'verify_' order by 1")).rows.map((r) => r.name);
+  const bad = [];
+  // زمن كلّ دالّة بالمللي ثانية: الحزمة تطبع البطيء منها (CI 2026-12-07: «الثوابت رمت: canceling statement due to statement timeout» بلا اسم
+  // الدالّة التي تجاوزت مهلة الطلب)، وكلّ دالّة بنقطة حفظ: التي ترمي تُسمّى بزمنها ولا تُسقط ما بعدها بمعاملة مُلغاة.
+  const times = new Map();
+  for (const fn of fns) {
+    const started = performance.now();
+    await q('savepoint verify_one');
+    let rows;
+    try {
+      rows = (await q(`select check_name, violations::text as violations from public.${fn}()`)).rows;
+      await q('release savepoint verify_one');
+    } catch (error) {
+      await q('rollback to savepoint verify_one');
       times.set(fn, performance.now() - started);
-      if (rows.length === 0) bad.push(`${fn}: صفر صفوف — فحص على صفر قيم مو نجاح`);
-      for (const row of rows) {
-        if (row.violations !== '0') bad.push(`${fn}.${row.check_name} = ${row.violations ?? 'NULL'}`);
-      }
+      bad.push(`${fn}: رمت بعد ${Math.round(performance.now() - started)} م.ث: ${error.message}`);
+      continue;
     }
-    if (fns.length === 0) bad.push('ماكو ولا دالّة verify_* — فحص على صفر دوالّ مو نجاح');
-    return { fns, bad, times };
-  });
+    times.set(fn, performance.now() - started);
+    if (rows.length === 0) bad.push(`${fn}: صفر صفوف — فحص على صفر قيم مو نجاح`);
+    for (const row of rows) {
+      if (row.violations !== '0') bad.push(`${fn}.${row.check_name} = ${row.violations ?? 'NULL'}`);
+    }
+  }
+  if (fns.length === 0) bad.push('ماكو ولا دالّة verify_* — فحص على صفر دوالّ مو نجاح');
+  return { fns, bad, times };
 }
 
 /**
