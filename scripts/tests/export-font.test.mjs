@@ -841,6 +841,9 @@ function printSources() {
     month: read('src/pages/halls/MonthReportPage.tsx'),
     dayBalance: read('src/pages/inventory/DayBalanceView.tsx'),
     story: read('src/pages/reports/story/StoryPage.tsx'),
+    accountsPrint: read('src/pages/accounts/print.css'),
+    cashStatement: read('src/pages/accounts/CashStatementPage.tsx'),
+    cycle: read('src/pages/halls/CycleReportPage.tsx'),
     captureAll: files.filter((rel) => rel.endsWith('.tsx')).flatMap((rel) => unscopedCapture(rel, read(rel))),
     zooms: files.filter((rel) => rel !== 'src/index.css' && /\bzoom\s*:/u.test(read(rel))),
     imports: files.filter((rel) => /from 'html-to-image'/u.test(read(rel))),
@@ -993,6 +996,29 @@ function printSuite(src, m, t) {
     /white-space: nowrap;/u.test(printed ?? '') && /<div className="ofc-foot-line">(?:(?!<\/div>)[\s\S])*<p data-action="report-printed">/u.test(src.officialParts),
     'L12 «طُبع في 08/12/2026 الساعة 09:00» في تذييل التقرير سطرٌ واحد (في الصورة وملفّ PDF التفّ الوقت وحده إلى سطرٍ ثانٍ، مراجعة المرحلة ٢ F6)',
   );
+  // فحص Chromium الحقيقيّ بعد مراجعات المرحلة ٢ (طباعة A4 كنافذة الطباعة، وكلمات الورق مقارنةً بـmain): جدول الصندوق بالخطّ الأكبر أعرض من ورقته.
+  const accountsInside = splitPrint(src.accountsPrint).inside;
+  const cellPad = ruleBody(src.accountsPrint, '[data-print-area] td', { print: true });
+  const wrapMin = ruleBody(src.accountsPrint, '[data-print-area] td.min-w-48', { print: true });
+  const padAt = accountsInside.indexOf('[data-print-area] td');
+  t.ok(
+    /padding-left: 8px;[\s\S]*padding-right: 8px;/u.test(cellPad ?? '') &&
+      /min-width: 8rem;/u.test(wrapMin ?? '') &&
+      padAt >= 0 &&
+      accountsInside.indexOf('[data-paper] td') > padAt &&
+      src.datatable.includes("'min-w-48 text-start'"),
+    'L15 جدول الصندوق (كشفه ويوميّته) يسع ورقة A4 بالخطّ الأكبر: حشوة الخلية 8px والعمود الملتفّ أدناه 8rem في منطقة الطباعة، والورقة بحشوتها بعدها (عمود الرصيد خرج من الورق)',
+  );
+  t.ok(
+    /<div className="flex flex-col gap-4" data-print-area>\s*<style>\{A4_PORTRAIT\}<\/style>/u.test(src.cashStatement) &&
+      /import \{[^}]*\bA4_PORTRAIT\b[^}]*\} from '\.\/money\/shared';/u.test(src.cashStatement),
+    'L16 كشف الصندوق يعلن ورقته A4 طوليّة بحاشية 12 مم كأخواته (بلا @page طُبع بحاشية المتصفّح)',
+  );
+  t.ok(
+    styleConst(src.cycle, 'PRINT_STYLE').includes(`'[data-action="cycle-report"] section > p { break-after: avoid; }'`) &&
+      /<section className="flex flex-col gap-2" data-action=\{action\}>\s*<h2 [^>]*>\{title\}<\/h2>\s*\{note\}/u.test(src.cycle),
+    'L17 ملاحظة القسم في تقرير الدورة تبقى مع جدولها في صفحة واحدة (بالخطّ الأكبر بقي عنوان «الأسابيع» وملاحظته وحدهما آخر الصفحة)',
+  );
 }
 
 /** طفرات reportImage.ts: نصٌّ يوجد فيه مرّة واحدة بالضبط. */
@@ -1067,6 +1093,23 @@ const PRINT_MUTANTS = [
   { id: 'L-scope-sale', key: 'saleParts', from: `'[data-capture]:where([data-action="sale-paper"]) td bdi`, to: `'[data-capture] td bdi`, why: 'ملفّ جدولٍ في صفحة الفاتورة يلتفّ بلا الرقم' },
   { id: 'L-scope-story', key: 'story', from: `'[data-capture]:where([data-action="story-page"]) { padding`, to: `'[data-capture] { padding`, why: 'ملفّ جدولٍ في التقرير المكتوب بحاشية 16' },
   { id: 'L-capture-any', key: 'captureAll', from: null, to: ['src/pages/x.tsx:1'], why: 'قاعدة صورةٍ على كلّ نسخة في صفحة' },
+  { id: 'L-acc-pad', key: 'accountsPrint', from: '    padding-left: 8px;\n    padding-right: 8px;\n', to: '', why: 'حشوة الخلية 12px فيخرج عمود الرصيد' },
+  { id: 'L-acc-min', key: 'accountsPrint', from: '    min-width: 8rem;\n', to: '    min-width: 12rem;\n', why: 'البيان 12rem فيخرج عمود الرصيد' },
+  {
+    id: 'L-acc-order',
+    key: 'accountsPrint',
+    from: null,
+    to: (src) => {
+      const start = src.accountsPrint.indexOf('@media print {\n  [data-print-area] th,');
+      const end = src.accountsPrint.indexOf('}\n}\n', start) + 4;
+      return src.accountsPrint.slice(0, start) + src.accountsPrint.slice(end) + src.accountsPrint.slice(start, end);
+    },
+    why: 'القاعدة بعد الورقة فتغلب حشوتها',
+  },
+  { id: 'L-dt-wrap', key: 'datatable', from: "'min-w-48 text-start'", to: "'min-w-52 text-start'", why: 'صنف العمود الملتفّ تغيّر فلا تصيبه القاعدة' },
+  { id: 'L-cash-page', key: 'cashStatement', from: '      <style>{A4_PORTRAIT}</style>\n', to: '', why: 'كشف الصندوق بلا @page' },
+  { id: 'L-cyc-keep', key: 'cycle', from: `  '[data-action="cycle-report"] section > p { break-after: avoid; }',\n`, to: '', why: 'عنوان القسم وملاحظته وحدهما آخر الصفحة' },
+  { id: 'L-cyc-note', key: 'cycle', from: '      {note}\n', to: '      <div>{note}</div>\n', why: 'الملاحظة ليست ابن القسم فلا تصيبها القاعدة' },
   { id: 'L-scope-root', key: 'month', from: 'data-action="month-report">', to: 'data-action="month-sheet">', why: 'القواعد على جذرٍ لا تصوّره الصفحة' },
   { id: 'L-printed', key: 'official', from: ".ofc-foot-line > [data-action='report-printed'] {\n  white-space: nowrap;\n}", to: '', why: 'الوقت يلتفّ وحده' },
   { id: 'L-printed-p', key: 'officialParts', from: '<p data-action="report-printed">', to: '<p data-action="report-when">', why: 'القاعدة على سطرٍ لا يرسمه التذييل' },

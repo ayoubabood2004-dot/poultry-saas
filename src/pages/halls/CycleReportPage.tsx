@@ -54,6 +54,7 @@ const PRINT_STYLE = [
   '[data-action="cycle-report"] tfoot { display: table-row-group; }',
   '[data-action="cycle-report"] tr { break-inside: avoid; }',
   '[data-action="cycle-report"] h2 { break-after: avoid; }',
+  '[data-action="cycle-report"] section > p { break-after: avoid; }',
   '[data-action="vac-swatch"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
   '[data-action="rep-days"] { page: days; }',
   '[data-action="rep-days"] table { font-size: 10px; }',

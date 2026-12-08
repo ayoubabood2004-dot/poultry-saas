@@ -16,7 +16,7 @@ import * as cash from '../../lib/repo/cash';
 import type { CashLine, CashStatement } from '../../lib/repo/cash';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
-import { docHref, withBack } from './money/shared';
+import { A4_PORTRAIT, docHref, withBack } from './money/shared';
 import { cashKindLabel, cashMoveKindLabel, defaultPeriod, PeriodFilter, VoidDialog } from './shared';
 
 // كشف الصندوق (خطّة المرحلة 1 WP3، Q12): نفس الجدول الكلاسيكي بستّة أعمدة، و«وارد | صادر» بدل «عليه | له»، ورصيد جارٍ من
@@ -120,6 +120,7 @@ export default function CashStatementPage() {
   ];
   return (
     <div className="flex flex-col gap-4" data-print-area>
+      <style>{A4_PORTRAIT}</style>
       {header}
       <Link to="/accounts/cash" className="text-sm text-brand-700 dark:text-brand-200" data-print="hide">
         {t('cash.back', 'عُد إلى الصناديق')}
