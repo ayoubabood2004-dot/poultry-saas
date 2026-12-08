@@ -36,7 +36,15 @@ const stubs = {
   },
 };
 
-export async function bundle(exports) {
+// offline: حزمة التصدير (src/lib/export/run) لا تُحمَّل: استيرادها الكسول يُرفض كما يُرفض بلا نت أو بحزمة قديمة، فتُفحص جملة الشاشة حينها.
+const offlineExport = {
+  name: 'money-b-offline-export',
+  setup(b) {
+    b.onResolve({ filter: /\/lib\/export\/run$/ }, () => ({ path: 'node:money-b-export-run-offline', external: true }));
+  },
+};
+
+export async function bundle(exports, { offline = false } = {}) {
   const entry = [
     "export { createElement as h } from 'react';",
     "export { createRoot } from 'react-dom/client';",
@@ -54,7 +62,7 @@ export async function bundle(exports) {
     jsx: 'automatic',
     logLevel: 'silent',
     define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"', 'process.env.NODE_ENV': '"production"' },
-    plugins: [stubs],
+    plugins: offline ? [offlineExport, stubs] : [stubs],
   });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }

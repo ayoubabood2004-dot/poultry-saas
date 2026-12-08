@@ -39,8 +39,9 @@ const STUBS = {
   Toast: 'export const toast = (spec) => { globalThis.__db.toasts.push(spec); }; export function Toaster() { return null; }',
   // صورة الورقة: toJpeg يسجّل النسخة وخياراتها ويجيب بما يضعه الفحص (JPEG حقيقيّ صغير)؛ وtoBlob (صور القاعات والمبيعات) لا يُنادى هنا.
   image: 'export const toBlob = () => Promise.reject(new Error("toBlob_unused")); export const toJpeg = (node, options) => globalThis.__db.toJpeg(node, options);',
-  // «إكسل» الرصيد اليوميّ يستورد حزمة التصدير بـquietly الحقيقيّة؛ وexportOffline يُفشل الاستيراد نفسه كما يفشل بلا نت أوّل مرّة (الحزمة هنا محزومة معها).
-  recovery: `import { quietly as quietlyReal } from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export * from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export const quietly = (load) => quietlyReal(globalThis.__db?.exportOffline ? () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')) : load);`,
+  // «إكسل» الرصيد اليوميّ يستورد حزمة التصدير بـquietly الحقيقيّة؛ وexportOffline يُفشل الاستيراد نفسه كما يفشل بلا نت أوّل مرّة (الحزمة هنا محزومة معها)،
+  // وexportGate (وعدٌ) يؤخّره حتى يُفكّ كحزمةٍ في الطريق أوّل مرّة (X5).
+  recovery: `import { quietly as quietlyReal } from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export * from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export const quietly = (load) => quietlyReal(globalThis.__db?.exportOffline ? () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')) : globalThis.__db?.exportGate ? () => globalThis.__db.exportGate.then(load) : load);`,
 };
 // repo الحقيقي يبني النداء ويقرأ الجواب؛ core بديل له وحده يسجّل النداء ويجيب.
 const CORE_FOR = /src\/lib\/repo\/(?:dayBalance|purchases)\.ts$/u;
@@ -67,7 +68,7 @@ async function bundle() {
     "export { createElement as h } from 'react';",
     "export { createRoot } from 'react-dom/client';",
     "export { flushSync } from 'react-dom';",
-    "export { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';",
+    "export { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';",
     "export { default as StockRoutes } from './src/pages/inventory/StockRoutes.tsx';",
     "export { Shell } from './src/components/shell/Shell.tsx';",
     "export { recoveryStore } from './src/lib/pwa/recovery.ts';",
@@ -185,8 +186,11 @@ export default async function (t) {
     const m = await bundle();
     m.onlineStore.set(true);
     let where = null;
+    // التنقّل كما يتنقّل زرّ الرجوع في المتصفّح (X5: أسهم اليوم معطّلة أثناء «إكسل»، والرابط يتغيّر رغم ذلك).
+    let navigate = null;
     function Probe() {
       where = m.useLocation();
+      navigate = m.useNavigate();
       return null;
     }
     const fresh = (session, handlers = {}, rpcs = {}) => {
@@ -772,7 +776,14 @@ export default async function (t) {
             [...xlsx.sheetCells(book.trees[`xl/worksheets/sheet${index + 1}.xml`]).cells].map(([ref, cell]) => [ref, cell.type === 'inlineStr' ? cell.text : cell.v === null ? null : Number(cell.v)]),
           ),
         );
-        return { names, sheets, problems: [...book.problems, ...book.broken] };
+        // تنسيق كلّ خلية (formatCode من numFmts بمعرّف نمطها في cellXfs): الصفر «-» رقمٌ بتنسيقٍ يُريه شرطة.
+        const styles = book.trees['xl/styles.xml'];
+        const formatOf = (s) => {
+          const id = xlsx.kids(xlsx.find(styles, 'cellXfs'), 'xf')[s]?.attrs.numFmtId;
+          return xlsx.kids(xlsx.find(styles, 'numFmts'), 'numFmt').find((one) => one.attrs.numFmtId === id)?.attrs.formatCode ?? null;
+        };
+        const formats = names.map((_, index) => Object.fromEntries([...xlsx.sheetCells(book.trees[`xl/worksheets/sheet${index + 1}.xml`]).cells].map(([ref, cell]) => [ref, formatOf(cell.s)])));
+        return { names, sheets, formats, problems: [...book.problems, ...book.broken] };
       };
       /** الورقة من صفّها الثالث (رؤوس الأعمدة ثمّ الصفوف): كلّ صفّ قيمه بترتيب أعمدته. */
       const gridOf = (sheet) => {
@@ -827,13 +838,13 @@ export default async function (t) {
               ['ت', 'المادّة', 'الرصيد (كغم)', 'الملاحظات'],
               [1, 'ذرة صفراء', 69448, null],
               [2, 'كسبة صويا', 12500.5, 'ناقصة كيسين عن الفاتورة'],
-              [3, 'ملح طعام', '-', null],
+              [3, 'ملح طعام', 0, null],
               [4, 'حجر كلس', 850.25, null],
             ],
             [
               ['ت', 'المادّة', 'الرصيد (كغم)', 'الملاحظات'],
               [1, 'علف بادئ', 3200, 'أُرسل نصفه إلى القاعة 2'],
-              [2, 'علف نامي', '-', null],
+              [2, 'علف نامي', 0, null],
               [3, 'علف ناهي', 15000, null],
             ],
             [
@@ -842,7 +853,12 @@ export default async function (t) {
               [2, 'قناني ماء', 40, 'قطعة', 'مكسورة 3'],
             ],
           ],
-          'S11-xlsx: خلايا كلّ ورقة ما في جدولها: الرؤوس بوحدتها أو عمود «الوحدة»، وت والرصيد أرقامٌ تُجمع، والصفر «-» كما يُرى، والملاحظة بلا زرّ كتابتها',
+          'S11-xlsx: خلايا كلّ ورقة ما في جدولها: الرؤوس بوحدتها أو عمود «الوحدة»، وت والرصيد أرقامٌ تُجمع (والصفر 0)، والملاحظة بلا زرّ كتابتها',
+        );
+        t.same(
+          [book?.formats[0]?.C6, book?.formats[1]?.C5, book?.formats[0]?.C4, book?.formats[1]?.C4],
+          ['#,##0;-#,##0;"-"', '#,##0;-#,##0;"-"', '#,##0.00', '#,##0'],
+          'S11-xlsx: الصفر «-» في الشاشة رقم 0 بتنسيقٍ قسمُ صفره «-» (يُرى كما في الشاشة ويجمعه إكسل)، والرصيد بمراتب عموده',
         );
         t.same(
           [shots.length, globalThis.__db.toasts.length, byAction('xlsx-day')[0]?.textContent, disabled(byAction('xlsx-day')[0]), byAction('day-pdf-send-ready').length],
@@ -921,6 +937,54 @@ export default async function (t) {
           [shared.length, globalThis.__db.toasts.at(-1)?.tone, globalThis.__db.toasts.at(-1)?.title, disabled(byAction('xlsx-day')[0])],
           [0, 'warning', 'التصدير يحتاج اتصالاً أوّل مرّة', false],
           'S11-xlsx: بلا حزمة التصدير: «التصدير يحتاج اتصالاً أوّل مرّة» والزرّ يعود',
+        );
+      });
+      await step('S11-xlsx-race', async () => {
+        // X5 (مراجعة المرحلة ٢): الضغطة الأولى تنتظر حزمة التصدير من الشبكة؛ أثناء ذلك أسهم اليوم ومنتقيه و«اليوم» معطّلة، ويومٌ آخر بالرابط (زرّ
+        // الرجوع) لا يضع صفوفه تحت عنوان اليوم الأوّل: لا ملفّ، وجملةٌ تقول ما جرى؛ والضغطة التالية ملفّ اليوم المعروض.
+        const shared = [];
+        sharing(shared);
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        await mount(urlAt(OWN));
+        const controls = () => ['day-prev', 'day-pick', 'day-next', 'day-today'].map((name) => disabled(byAction(name)[0]));
+        const before = controls();
+        let release = () => {};
+        globalThis.__db.exportGate = new Promise((resolve) => {
+          release = resolve;
+        });
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const during = [...controls(), byAction('xlsx-day')[0]?.textContent];
+        const prev = new Date(Date.UTC(Number(OWN.on.slice(0, 4)), Number(OWN.on.slice(5, 7)) - 1, Number(OWN.on.slice(8, 10)) - 1)).toISOString().slice(0, 10);
+        navigate(`/inventory?view=day&day=${prev}`);
+        await settle();
+        await settle();
+        const shownDay = byAction('day-pick')[0]?.textContent ?? null;
+        release();
+        globalThis.__db.exportGate = null;
+        await settle();
+        await settle();
+        const last = globalThis.__db.toasts.at(-1);
+        t.same(
+          [before, during, shownDay, shared.length, [last?.tone, last?.title, last?.detail], [...controls(), byAction('xlsx-day')[0]?.textContent]],
+          [
+            [false, false, false, false],
+            [true, true, true, true, 'يُجهَّز…'],
+            fmt(prev),
+            0,
+            ['danger', 'لم يُصنع ملفّ إكسل', 'تغيّر ما يُعرض أثناء تجهيز الملفّ. اضغط «إكسل» مرّة أخرى.'],
+            [false, false, false, false, 'إكسل'],
+          ],
+          'S11-xlsx X5: أثناء تحميل حزمة التصدير أسهم اليوم ومنتقيه و«اليوم» معطّلة؛ ويومٌ آخر بالرابط أثناءه لا يُكتب تحت عنوان الأوّل: لا ملفّ، و«لم يُصنع ملفّ إكسل» بسببه، وكلّ شيء يعود',
+        );
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const file = shared[0]?.files?.[0];
+        const book = file ? await readBook(file) : null;
+        t.same(
+          [shared.length, shared[0]?.title, (book?.sheets[0]?.A2 ?? '').startsWith(`المخزن · التاريخ: ${fmt(prev)} · `)],
+          [1, `الرصيد اليومي بتاريخ ${fmt(prev)}`, true],
+          'S11-xlsx X5: والضغطة التالية ملفّ اليوم المعروض بعنوانه ونطاقه',
         );
       });
       await step('S11-xlsx-two', async () => {

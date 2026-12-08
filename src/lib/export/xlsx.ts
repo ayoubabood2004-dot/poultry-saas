@@ -2,15 +2,22 @@
 // SpreadsheetML بأقلّ أجزائه: [Content_Types].xml و_rels/.rels وxl/workbook.xml وعلاقاته وxl/styles.xml وورقة لكلّ جدول (xl/worksheets/sheetN.xml)،
 // في ZIP مكتوب هنا: STORE بلا ضغط، وCRC-32، والأسماء UTF-8 (العلم 11)، وتاريخ DOS ثابت (1980-01-01)، فالمدخل نفسه = البايتات نفسها.
 // النصّ inlineStr (بلا sharedStrings) مرمّزاً، وما لا يقبله XML 1.0 يُحذف. والرقم نصّه العشريّ المضبوط في <v> كما جاء، لا يمرّ برقم JS عائم، وdec
-// مراتب عرضه تختار تنسيقه (#,##0 حتى #,##0.0000): الفواصل دائماً والآحاد تصطفّ كالشاشة، ورقمٌ بكسرٍ أطول من مراتبه يُرفض (لا يُخفى كسر).
+// مراتب عرضه تختار تنسيقه (#,##0 حتى #,##0.0000): الفواصل دائماً والآحاد تصطفّ كالشاشة، ورقمٌ بكسرٍ أطول من مراتبه يُرفض (لا يُخفى كسر). وfmt
+// شكلان آخران للرقم نفسه: النسبة (pct: القيمة كسرٌ، 0.8514 تُرى «85.14%»)، والصفر شرطةً (dash: قسم الصفر في التنسيق «-» كالرصيد اليوميّ، والقيمة 0 تُجمع).
 // الورقة من اليمين لليسار، والعنوان والرأس مثبّتان فوق ما يُمرَّر، وخطوط الشبكة ظاهرة، وتُطبع على A4 بعرض صفحة ورأس الجدول يتكرّر في كلّ صفحة.
 //
 // الخطّ Arial: افتراضيّ Google Sheets، وفي كلّ ويندوز وماك، وفي ويندوز يحمل الحروف العربية كاملة؛ وحيث لا يحملها يرسمها البرنامج بخطّ النظام العربيّ
 // بلا مربّعات. (Tahoma واضح أيضاً لكنّه أقلّ انتشاراً.) والحجم «أكبر وأوضح»: 12 للخلايا (افتراض إكسل 11)، والرأس والمجاميع 12 غامقاً، والعنوان 15
 // غامقاً أبيض على شريط العلامة. والألوان من official.css: الشريط والرأس وحبره والمجاميع، وخطّ الرأس لحدود الخلايا، والخطّ المزدوج فوق المجاميع.
 
-/** خلية: فارغة (بحدودها داخل الجدول)، أو نصّ، أو رقم بنصّه العشريّ المضبوط («-1234.567») ومراتب عرضه 0–4. */
-export type XCell = null | { t: 's'; v: string } | { t: 'n'; v: string; dec: number };
+/**
+ * شكل الرقم غير العاديّ: pct نسبةٌ قيمتها كسر («0.8514» تُرى 85.14% بمراتب dec بعد الضرب في مئة، فيُقبل في نصّها مرتبتان فوق dec)، وdash يُري الصفر شرطة
+ * «-» (قسم الصفر في التنسيق) والرقم غيره كالعاديّ: صفرٌ يُجمع ويُرى كالشاشة.
+ */
+export type XFormat = 'pct' | 'dash';
+
+/** خلية: فارغة (بحدودها داخل الجدول)، أو نصّ، أو رقم بنصّه العشريّ المضبوط («-1234.567») ومراتب عرضه 0–4 وشكله (fmt، والعاديّ بلاه). */
+export type XCell = null | { t: 's'; v: string } | { t: 'n'; v: string; dec: number; fmt?: XFormat };
 
 /** دمج داخل الجدول: الصفّ والعمود من صفر، والصفوف من أوّل صفّ في الرأس. */
 export interface XMerge {
@@ -46,7 +53,8 @@ const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 // ── الأنماط ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // الخطوط: 0 الخلايا، 1 الرأس والمجاميع، 2 العنوان، 3 السطر الثاني. التعبئة: 0 و1 كما يشترط إكسل، 2 الرأس، 3 شريط العنوان، 4 المجاميع.
 // الحدود: 0 بلا، 1 رفيع حول الخلية، 2 والأعلى مزدوج (أوّل صفّ مجاميع). والنمط 0 الافتراضيّ، و1 العنوان، و2 السطر الثاني، ثمّ لكلّ قسم (الرأس، الجسم،
-// المجاميع، أوّل صفّ مجاميع) سبعة: نصّ، ونصّ يلتفّ (أطول من 40 حرفاً)، ورقم بمراتبه 0–4 (تنسيقه 164 + المراتب).
+// المجاميع، أوّل صفّ مجاميع) سبعة عشر: نصّ، ونصّ يلتفّ (أطول من 40 حرفاً)، ورقم بشكله (العاديّ والنسبة والصفر شرطةً، FORMS) ومراتبه 0–4 (تنسيقه 164 +
+// خمسةٌ لكلّ شكل + المراتب).
 const font = (size: number, rgb: string, bold = '') => `<font>${bold}<sz val="${size}"/><color rgb="FF${rgb}"/><name val="Arial"/></font>`;
 const fill = (rgb: string) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/></patternFill></fill>`;
 const edge = (side: string, style = 'thin') => `<${side} style="${style}"><color rgb="FF5A9CF7"/></${side}>`;
@@ -56,19 +64,31 @@ const xf = (format: number, fontId: number, fillId: number, borderId: number, al
 const RIGHT = 'horizontal="right" vertical="center"';
 const TEXT = `${RIGHT} readingOrder="2"`;
 const CENTER = 'horizontal="center" vertical="center" wrapText="1" readingOrder="2"';
-const SECTION_STYLES = 7;
+const FORMS: readonly (XFormat | undefined)[] = [undefined, 'pct', 'dash'];
+const SECTION_STYLES = 2 + FORMS.length * 5;
 const WRAP_AFTER = 40;
+/** أعلى ارتفاع صفّ يقبله إكسل (409 نقاط): صفٌّ أعلى منه يُكتب بحدّه (نصٌّ مدموج طويل جدّاً يلتفّ داخل الحدّ). */
+const MAX_HEIGHT = 409;
+
+/** تنسيق الشكل form بمراتب dec: «#,##0.00» والنسبة «#,##0.00%» والصفر شرطةً «#,##0.00;-#,##0.00;"-"». */
+function numberFormat(form: XFormat | undefined, dec: number): string {
+  const plain = `#,##0${dec ? `.${'0'.repeat(dec)}` : ''}`;
+  return form === 'pct' ? `${plain}%` : form === 'dash' ? `${plain};-${plain};"-"` : plain;
+}
+
+/** رقم نمط الرقم داخل قسمه: بعد النصّ والنصّ الملتفّ، خمسةٌ لكلّ شكل بمراتبها. */
+const numberStyle = (cell: { dec: number; fmt?: XFormat }): number => 2 + FORMS.indexOf(cell.fmt) * 5 + cell.dec;
 
 function styles(): string {
   const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', xf(0, 2, 3, 0, CENTER), xf(0, 3, 0, 0, CENTER)];
   for (const [fontId = 0, fillId = 0, borderId = 0] of [[1, 2, 1], [0, 0, 1], [1, 4, 1], [1, 4, 2]]) {
     const align = fillId === 2 ? CENTER : TEXT;
     xfs.push(xf(0, fontId, fillId, borderId, align), xf(0, fontId, fillId, borderId, fillId === 2 ? CENTER : `${TEXT} wrapText="1"`));
-    for (let dec = 0; dec <= 4; dec += 1) xfs.push(xf(164 + dec, fontId, fillId, borderId, RIGHT));
+    for (let id = 164; id < 164 + FORMS.length * 5; id += 1) xfs.push(xf(id, fontId, fillId, borderId, RIGHT));
   }
   const border = (top: string) => `<border>${edge('left')}${edge('right')}${edge('top', top)}${edge('bottom')}<diagonal/></border>`;
   return (
-    `${DECL}<styleSheet xmlns="${MAIN}"><numFmts count="5">${[0, 1, 2, 3, 4].map((dec) => `<numFmt numFmtId="${164 + dec}" formatCode="#,##0${dec ? `.${'0'.repeat(dec)}` : ''}"/>`).join('')}</numFmts>` +
+    `${DECL}<styleSheet xmlns="${MAIN}"><numFmts count="${FORMS.length * 5}">${FORMS.flatMap((form, at) => [0, 1, 2, 3, 4].map((dec) => `<numFmt numFmtId="${164 + at * 5 + dec}" formatCode="${esc(numberFormat(form, dec))}"/>`)).join('')}</numFmts>` +
     `<fonts count="4">${font(12, '0F1E35')}${font(12, '0F254A', '<b/>')}${font(15, 'FFFFFF', '<b/>')}${font(11, '0F1E35')}</fonts>` +
     `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('D9E8FF')}${fill('0F52B3')}${fill('EEF5FF')}</fills>` +
     `<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${border('thin')}${border('double')}</borders>` +
@@ -92,11 +112,13 @@ const esc = (text: string): string =>
 /** عدد الحروف كما تُرى (بلا علامات الاتّجاه الخفيّة): عرض العمود والالتفاف وسطور النصّ المدموج. */
 const seen = (text: string): number => Array.from(text.replace(/[\u{200B}-\u{200F}\u{61C}\u{202A}-\u{202E}\u{2066}-\u{2069}]/gu, '')).length;
 
-/** طول الخلية كما تُرسم: النصّ بحروفه، والرقم بإشارته وأرقامه وفواصلها ومراتبه. */
+/** طول الخلية كما تُرسم: النصّ بحروفه، والرقم بإشارته وأرقامه وفواصلها ومراتبه (والنسبة مضروبةً في مئة وعلامتها). */
 function shown(cell: Exclude<XCell, null>): number {
   if (cell.t === 's') return seen(cell.v);
-  const digits = (cell.v.replace('-', '').split('.')[0] ?? '').length;
-  return (cell.v.startsWith('-') ? 1 : 0) + digits + Math.floor((digits - 1) / 3) + (cell.dec ? cell.dec + 1 : 0);
+  const [whole = '', fraction = ''] = cell.v.replace('-', '').split('.');
+  const pct = cell.fmt === 'pct';
+  const digits = (pct ? `${whole}${fraction.slice(0, 2).padEnd(2, '0')}`.replace(/^0+(?=\d)/u, '') : whole).length;
+  return (cell.v.startsWith('-') ? 1 : 0) + digits + Math.floor((digits - 1) / 3) + (cell.dec ? cell.dec + 1 : 0) + (pct ? 1 : 0);
 }
 
 /** أوّل ما يسعه حدٌّ بوحدات UTF-16 بلا شطر زوج بديل، وبلا مسافة أو فاصلة عليا في طرفيه. */
@@ -135,12 +157,13 @@ function sheetName(raw: string, index: number, taken: Set<string>): string {
 
 // ── الورقة ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** الخلية بعد فحصها: نصٌّ نصّاً، ورقمٌ نصّه عشريّ (^-?\d+(\.\d+)?$) ومراتبه 0–4 ولا يخفي كسراً غير صفريّ. */
+/** الخلية بعد فحصها: نصٌّ نصّاً، ورقمٌ نصّه عشريّ (^-?\d+(\.\d+)?$) ومراتبه 0–4 وشكله معروف، ولا يخفي كسراً غير صفريّ (النسبة بمرتبتين فوق مراتبها). */
 function checked(cell: XCell | undefined): XCell {
   if (cell === undefined || cell === null) return null;
   if (cell.t === 's' && typeof cell.v === 'string') return cell;
-  if (cell.t !== 'n' || typeof cell.v !== 'string') throw new TypeError('xlsx_bad_cell');
-  if (!/^-?\d+(\.\d+)?$/u.test(cell.v) || !Number.isInteger(cell.dec) || cell.dec < 0 || cell.dec > 4 || /[1-9]/u.test(cell.v.split('.')[1]?.slice(cell.dec) ?? '')) {
+  if (cell.t !== 'n' || typeof cell.v !== 'string' || !FORMS.includes(cell.fmt)) throw new TypeError('xlsx_bad_cell');
+  const places = cell.dec + (cell.fmt === 'pct' ? 2 : 0);
+  if (!/^-?\d+(\.\d+)?$/u.test(cell.v) || !Number.isInteger(cell.dec) || cell.dec < 0 || cell.dec > 4 || /[1-9]/u.test(cell.v.split('.')[1]?.slice(places) ?? '')) {
     throw new RangeError('xlsx_bad_number');
   }
   return cell;
@@ -199,13 +222,13 @@ function sheetXml(sheet: XSheet, first: boolean): string {
     const cell = cellAt(r, c);
     // الدمج العموديّ وحده عرضُ عموده من نصّه نفسه (وله ارتفاع صفوفه كلّها)، فلا يُقاس.
     const need = cell?.t === 's' && cols > 1 ? lines(seen(cell.v) * (rows[r]?.[0] === 1 ? 1 : 1.15), room(c, cols)) : 1;
-    if (need > 1) heights.set(r, Math.max(heights.get(r) ?? 0, need * 16 + 4));
+    if (need > 1) heights.set(r, Math.min(MAX_HEIGHT, Math.max(heights.get(r) ?? 0, need * 16 + 4)));
   }
 
   let data = '';
   const refs: string[] = [];
   const band = (text: string, style: number, row: number, line: number, factor: number) => {
-    data += `<row r="${row}" ht="${lines(seen(text) * factor, room(0, width) || 10) * line + 8}" customHeight="1">${cellXml(`A${row}`, style, { t: 's', v: text })}</row>`;
+    data += `<row r="${row}" ht="${Math.min(MAX_HEIGHT, lines(seen(text) * factor, room(0, width) || 10) * line + 8)}" customHeight="1">${cellXml(`A${row}`, style, { t: 's', v: text })}</row>`;
     if (width > 1) refs.push(`A${row}:${letters[width - 1]}${row}`);
   };
   if (sheet.title) band(sheet.title, 1, 1, 20, 1.4);
@@ -215,7 +238,7 @@ function sheetXml(sheet: XSheet, first: boolean): string {
     let row = '';
     for (let x = 0; x < width; x += 1) {
       const cell = cells[x] ?? null;
-      row += cellXml(`${letters[x]}${n}`, 3 + section * SECTION_STYLES + (cell?.t === 'n' ? 2 + cell.dec : cell && seen(cell.v) > WRAP_AFTER ? 1 : 0), cell);
+      row += cellXml(`${letters[x]}${n}`, 3 + section * SECTION_STYLES + (cell?.t === 'n' ? numberStyle(cell) : cell && seen(cell.v) > WRAP_AFTER ? 1 : 0), cell);
     }
     const height = heights.get(y);
     data += `<row r="${n}"${height ? ` ht="${height}" customHeight="1"` : ''}>${row}</row>`;

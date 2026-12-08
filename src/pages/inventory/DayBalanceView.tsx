@@ -1,5 +1,5 @@
 import { ArrowUpDown, ChevronLeft, ChevronRight, FileDown, NotebookPen, Palette, Printer, Sheet } from 'lucide-react';
-import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { DataTable, Num, type Column } from '../../components/ui/DataTable';
@@ -182,7 +182,8 @@ export function dayColumns(rows: readonly DayRow[], on: Day, here: string, onNot
       key: 'qty',
       header: single ? t('dayb.col.qty_unit', 'الرصيد ({unit})', { unit: baseUnitLabel(single) }) : t('dayb.col.qty', 'الرصيد'),
       kind: 'number',
-      cell: (row) => (row.qty === 0n ? '-' : <Num>{fmtQtyCell(row.qty, decimals)}</Num>),
+      // الصفر بالضبط «-» كورقة الزبون، وموسومٌ للتصدير (data-export-zero): في إكسل رقم 0 بتنسيقٍ يُري الصفر «-» فيجمعه إكسل (مراجعة المرحلة ٢).
+      cell: (row) => (row.qty === 0n ? <span data-export-zero="">-</span> : <Num>{fmtQtyCell(row.qty, decimals)}</Num>),
     },
   ];
   if (units.length > 1) columns.push({ key: 'unit', header: t('dayb.col.unit', 'الوحدة'), cell: (row) => baseUnitLabel(row.baseUnit) });
@@ -506,12 +507,19 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
   const rootRef = useRef<HTMLElement>(null);
   // ملفّ PDF: يُجهَّز ثمّ يُرسل؛ وإن رفض المتصفّح فتح المشاركة بعد التجهيز (الضغطة «قديمة») يبقى جاهزاً لضغطة «أرسله» (كصورة تقرير القاعات).
   const [making, setMaking] = useState(false);
-  // «إكسل»: حزمة التصدير في الطريق أو الملفّ يُصنع.
+  // «إكسل»: حزمة التصدير في الطريق أو الملفّ يُصنع؛ وأسهم اليوم ومنتقيه معطّلةٌ حتى ينتهي (مراجعة المرحلة ٢، X5).
   const [sheeting, setSheeting] = useState(false);
   const [ready, setReady] = useState<{ key: string; data: DayBalanceSections; file: File; title: string } | null>(null);
   // الملفّ الجاهز لما يُعرض وحده: لا يبقى لعرضٍ آخر (رجع المستخدم أو انتقل بالأسهم)، ولا بعد قراءة جديدة لما يُعرض (ملاحظة حُفظت، أو تجاوز يوم الخادم
   // منتصف الليل في عرض «اليوم»): يُرسل ما على الشاشة لا ما كان قبلها (مراجعة 2026-11-27).
   if (ready !== null && (ready.key !== here || ready.data !== data)) setReady(null);
+
+  // ما في الصفحة بعد آخر رسمٍ ثُبّت: «إكسل» يقارن به ما ضُغط عليه حين تصل حزمة التصدير (X5): تغيّر بينهما (رجوع المتصفّح، أو قراءة جديدة بعد
+  // ملاحظة، أو يوم الخادم بعد منتصف الليل) فلا يُكتب عنوان يومٍ فوق صفوف غيره.
+  const shownRef = useRef<DayBalanceSections | null>(null);
+  useLayoutEffect(() => {
+    shownRef.current = data;
+  });
 
   const today = meta?.today ?? null;
   const on = data?.on ?? day ?? today;
@@ -567,11 +575,20 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
   const sendXlsx = () => {
     const root = rootRef.current;
     if (!data || !root || sheeting) return;
+    const from = data;
     const shown = sections.map((section) => ({ key: section.key, columns: dayColumns(section.rows, data.on, here, onNote, state.loading, look) }));
     setSheeting(true);
     void quietly(() => import('../../lib/export/run'))
       .then(
         (exporter) => {
+          if (shownRef.current !== from) {
+            toast({
+              tone: 'danger',
+              title: t('export.failed.xlsx', 'لم يُصنع ملفّ إكسل'),
+              detail: t('dayb.xlsx.changed', 'تغيّر ما يُعرض أثناء تجهيز الملفّ. اضغط «إكسل» مرّة أخرى.'),
+            });
+            return;
+          }
           const tables = exporter.keyedTables(root);
           return exporter.exportBook(
             shown.flatMap(({ key, columns }) => {
@@ -599,19 +616,19 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
         <div className="flex flex-col gap-3 print:hidden" data-action="day-controls">
           <div className="flex flex-wrap items-center gap-2" data-action="day-bar">
             {/* بالهاتف السهمان وحدهما حول التاريخ (الاسم للقارئ الصوتي)، ومن sm الاسم ظاهر بجانب سهمه. وكلّ زرّ بارتفاع الإصبع (44). */}
-            <Button variant="secondary" onClick={() => toDay(addDays(on, -1))} data-action="day-prev">
+            <Button variant="secondary" onClick={() => toDay(addDays(on, -1))} disabled={sheeting} data-action="day-prev">
               <ChevronRight aria-hidden="true" className="size-5" />
               <span className="sr-only sm:not-sr-only">{t('dayb.prev', 'اليوم السابق')}</span>
             </Button>
-            <Button variant="ghost" onClick={() => setOpen({ kind: 'day' })} aria-label={t('dayb.pick', 'اختر يوماً آخر (المعروض {day})', { day: fmtDay(on) })} data-action="day-pick">
+            <Button variant="ghost" onClick={() => setOpen({ kind: 'day' })} disabled={sheeting} aria-label={t('dayb.pick', 'اختر يوماً آخر (المعروض {day})', { day: fmtDay(on) })} data-action="day-pick">
               {fmtDay(on)}
             </Button>
-            <Button variant="secondary" onClick={() => toDay(addDays(on, 1))} disabled={on >= today} data-action="day-next">
+            <Button variant="secondary" onClick={() => toDay(addDays(on, 1))} disabled={on >= today || sheeting} data-action="day-next">
               <span className="sr-only sm:not-sr-only">{t('dayb.next', 'اليوم التالي')}</span>
               <ChevronLeft aria-hidden="true" className="size-5" />
             </Button>
             {on !== today ? (
-              <Button variant="ghost" onClick={() => go(null)} data-action="day-today">
+              <Button variant="ghost" onClick={() => go(null)} disabled={sheeting} data-action="day-today">
                 {t('dayb.today', 'اليوم')}
               </Button>
             ) : null}

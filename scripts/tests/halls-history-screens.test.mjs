@@ -14,12 +14,15 @@
 //   والفشل؛ ولا صورة قبل أن يصل «منذ أن بدأنا».
 // F قراءة «منذ أن بدأنا» تفشل أو تُرفض: الجملة وإعادة المحاولة، والتقرير اليوميّ باقٍ.
 // S الطباعة تطبع الأقسام الجديدة، و«شارك نصّاً» ثانويّ باقٍ.
+// E «إكسل» الجداول الأربعة بحزمة التصدير الحقيقيّة (مراجعة المرحلة ٢): أربعة ملفّات باسم النوع أوّلاً وسطرٍ ثانٍ بقسم الجدول ومدّته لا برأس تقرير
+//   اليوم (X3)، والأرقام بملاحظاتها أرقامٌ والملاحظة نصٌّ بجانبها، ونسبة الإنتاج رقمٌ بتنسيق النسبة (X2).
 // X أجوبة القاعدة الحقيقية (fixtures/halls-history-0031.json حين توجد) بالمحلّل الحقيقي.
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Comment, descendants, Element, fire, installDom, settle, Text } from './dom.mjs';
+import { find, kids, open, sheetCells } from './xlsx-read.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const F = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'reports-contract.json'), 'utf8'));
@@ -1116,11 +1119,11 @@ export default async function (t) {
             ofcOf('ofc-subbar').map((n) => [n.localName, n.textContent]),
           ],
           [
-            [`القاعات — ${fmt(TODAY)}`, `أيّام ${NOV_NAME}`, 'الأشهر من البداية', `أيّام ${NOV_NAME}`, 'الأشهر من البداية'],
+            [`القاعات — ${fmt(TODAY)}`, `حقول اللحم — أيّام ${NOV_NAME}`, 'حقول اللحم — الأشهر من البداية', `حقول البيض — أيّام ${NOV_NAME}`, 'حقول البيض — الأشهر من البداية'],
             [['h2', BR], ['h2', LY], ['h2', `ملاحظة يوم ${fmt(TODAY)}`]],
             [['h3', 'ما جرى'], ['h3', 'ما جرى']],
           ],
-          'O1 الجداول رسمية بشريط اسمها الملوّن (جدول اليوم، وأيّام الشهر والأشهر لكلّ نوع)، وعنوان كلّ نوع والملاحظة شريطُ قسم، و«ما جرى» عنوانٌ فرعيّ',
+          'O1 الجداول رسمية بشريط اسمها الملوّن (جدول اليوم، وأيّام الشهر والأشهر لكلّ نوع باسم نوعه أوّلاً)، وعنوان كلّ نوع والملاحظة شريطُ قسم، و«ما جرى» عنوانٌ فرعيّ',
         );
         t.same(
           [
@@ -1153,6 +1156,88 @@ export default async function (t) {
           [printedNow, captures.length, captures[0]?.html.includes('طُبع في 17/11/2026 الساعة 16:02'), captures[0]?.html.includes('data-action="report-foot"'), shared.length],
           [['طُبع في 17/11/2026 الساعة 14:47', ['طُبع في', '17/11/2026 الساعة 14:47']], 1, true, true, 1],
           'O1 «طُبع في» يتجدّد قبل الطباعة وقبل الصورة (الصورة تحمل الرأس والتذييل بوقتها)',
+        );
+      } finally {
+        globalThis.Date = RealDate;
+      }
+    });
+
+    // ── E: ملفّات «منذ أن بدأنا» (مراجعة المرحلة ٢، X3 وX2) ───────────────────────────────────────────────────────────
+    // «إكسل» فوق كلّ جدول من الأربعة بحزمة التصدير الحقيقيّة (lib/export، بـimport() داخل الحزمة نفسها)، والملفّ مقروءاً بقارئ الفحوص (xlsx-read).
+    await step('E ملفّات «منذ أن بدأنا»', async () => {
+      globalThis.Date = FixedDate;
+      clock = new RealDate(2026, 10, 17, 9, 5).getTime();
+      try {
+        const shared = [];
+        setNavigator({ onLine: true, canShare: (data) => Array.isArray(data?.files) && data.files.length === 1, share: async (data) => shared.push(data) });
+        fresh(as('owner'), OK);
+        await mount(urlOf(TODAY));
+        const value = (cell) => (cell?.type === 'inlineStr' ? cell.text : cell?.v != null ? Number(cell.v) : null);
+        const books = [];
+        for (const kind of ['broiler', 'layer']) {
+          for (const name of ['days', 'months']) {
+            const section = byAction('hist-kind').find((n) => n.getAttribute('data-kind') === kind);
+            const box = within(section, 'hist-table').find((n) => n.getAttribute('data-table') === name);
+            const button = descendants(box ?? body()).find((n) => n.localName === 'button' && n.textContent === 'إكسل');
+            const before = shared.length;
+            fire(button, 'click', { button: 0 });
+            for (let round = 0; round < 40 && shared.length === before; round += 1) await settle(5);
+            const file = shared[before]?.files?.[0] ?? null;
+            const book = file ? open(new Uint8Array(await file.arrayBuffer())) : null;
+            const cells = book ? sheetCells(book.trees['xl/worksheets/sheet1.xml']).cells : new Map();
+            const styles = book?.trees['xl/styles.xml'];
+            // تنسيق الخلية: formatCode من numFmts بمعرّف نمطها (cellXfs).
+            const formatOf = (ref) => {
+              const id = kids(find(styles, 'cellXfs'), 'xf')[cells.get(ref)?.s]?.attrs.numFmtId;
+              return kids(find(styles, 'numFmts'), 'numFmt').find((one) => one.attrs.numFmtId === id)?.attrs.formatCode ?? null;
+            };
+            const get = (refs) => refs.map((ref) => value(cells.get(ref)));
+            books.push({ file, book, get, formatOf, sheet: book ? kids(find(book.trees['xl/workbook.xml'], 'sheets'), 'sheet')[0]?.attrs.name : null });
+          }
+        }
+        const [brDays, brMonths, lyDays, lyMonths] = books;
+        const at = 'مشروع الدواجن · صُدِّر في 17/11/2026 الساعة 09:05';
+        t.same(
+          books.map(({ file, book, get, sheet }) => [file?.name ?? null, sheet, ...get(['A1', 'A2']), book ? [...book.problems, ...book.broken] : null]),
+          [
+            [`حقول اللحم — أيّام ${NOV_NAME} 2026-11-17.xlsx`, 'حقول اللحم — أيّام تشرين الثاني', `حقول اللحم — أيّام ${NOV_NAME}`, `${BR} · من 01/11/2026 إلى 17/11/2026 · ${at}`, []],
+            ['حقول اللحم — الأشهر من البداية 2026-11-17.xlsx', 'حقول اللحم — الأشهر من البداية', 'حقول اللحم — الأشهر من البداية', `${BR} · من 20/10/2026 إلى 17/11/2026 · ${at}`, []],
+            [`حقول البيض — أيّام ${NOV_NAME} 2026-11-17.xlsx`, 'حقول البيض — أيّام تشرين الثاني', `حقول البيض — أيّام ${NOV_NAME}`, `${LY} · من 05/11/2026 إلى 17/11/2026 · ${at}`, []],
+            ['حقول البيض — الأشهر من البداية 2026-11-17.xlsx', 'حقول البيض — الأشهر من البداية', 'حقول البيض — الأشهر من البداية', `${LY} · من 05/11/2026 إلى 17/11/2026 · ${at}`, []],
+          ],
+          'E1 الجداول الأربعة أربعة ملفّات مختلفة: الاسم والورقة والعنوان تبدأ باسم النوع، والسطر الثاني قسم الجدول ومدّته (أيّام الشهر أوّلها إلى آخرها، والأشهر من البداية إلى يوم الخادم) ثمّ المنشأة ووقت التصدير، بلا رأس تقرير اليوم',
+        );
+        t.same(
+          [
+            brDays.get(['A3', 'B3', 'C3', 'D3', 'E3', 'F3', 'G3', 'H3', 'I3', 'J3', 'K3', 'L3', 'M3', 'N3']),
+            brDays.get(['A6', 'B6', 'C6', 'E6', 'I6', 'J6']),
+            brDays.get(['B8', 'C8', 'I8', 'J8', 'K8', 'L8']),
+            brDays.get(['H15', 'B20', 'C20']),
+            brDays.get(['A21', 'D21', 'E21', 'H21', 'I21', 'J21', 'K21', 'L21', 'M21']),
+          ],
+          [
+            ['التاريخ', 'الأفواج', 'ملاحظة الأفواج', 'المسكَّن', 'النافق', 'المستبعد', 'المبيع', 'فرق العدّ', 'صافي العلف المرسل (كغم)', 'ملاحظة صافي العلف المرسل (كغم)', 'النازل من المخزن (كغم)', 'ملاحظة النازل من المخزن (كغم)', 'الحيّ آخر اليوم', null],
+            ['03/11/2026', 3, 'الجولات 0 من 3', null, null, null],
+            [3, null, 105.5, 'وسطران بلا وزن', 500, 'وسطران بلا وزن'],
+            [-30, 3, 'الجولات 1 من 3'],
+            ['مجموع الشهر', 1000, 777, -30, 9999.5, 'وسطران بلا وزن', 4500, 'وسطران بلا وزن', 12949],
+          ],
+          'E2 أيّام اللاحم: الأفواج والعلف والنازل أرقامٌ (يجمعها إكسل) وملاحظاتها («الجولات 0 من 3»، «وسطران بلا وزن») نصٌّ في عمودٍ بجانب كلٍّ منها، وفرق العدّ بإشارته رقمٌ، و«—» فارغة',
+        );
+        t.same(
+          [
+            brMonths.get(['G5', 'H5', 'I5', 'J5', 'K5', 'H6', 'I6']),
+            lyDays.get(['K5', 'L5', 'M4', 'M5', 'M17']),
+            [lyDays.formatOf('M5'), lyDays.formatOf('M17'), lyDays.formatOf('K5')],
+            lyMonths.get(['L3', 'L4', 'L5']),
+          ],
+          [
+            [-30, 9999.5, 'وسطران بلا وزن', 4500, 'وسطران بلا وزن', 12999.5, 'وسطران بلا وزن'],
+            [4100, 12, null, 0.8367, 0.831],
+            ['#,##0.00%', '#,##0.00%', '#,##0'],
+            ['نسبة الإنتاج', 0.831, 0.831],
+          ],
+          'E3 الأشهر بملاحظاتها كذلك، ونسبة الإنتاج رقمٌ بتنسيق النسبة («83.67%» = 0.8367) لا نصّ',
         );
       } finally {
         globalThis.Date = RealDate;

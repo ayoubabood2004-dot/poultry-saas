@@ -14,6 +14,7 @@ import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError } from '../../lib/errors';
 import { fmtDay, fmtMoney } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { quietly } from '../../lib/pwa/recovery';
 import * as parties from '../../lib/repo/parties';
 import type { BookRef } from '../../lib/repo/parties';
 import * as statements from '../../lib/repo/statement';
@@ -24,11 +25,11 @@ import { dayParam } from './money/shared';
 import { BackLink, backTarget, DocText, PageStyle, printAs } from './papers';
 import { AdjustDialog, bookLabel, defaultPeriod, PaymentDialog, PeriodFilter, SideAmount, VoidDialog } from './shared';
 import { StatementSheet } from './statement/StatementSheet';
-import { docType, lineMemo, modeLabel, shareText, statementCsv, statementTitle, STATEMENT_MODES, type StatementMode } from './statement/text';
+import { docType, lineMemo, modeLabel, shareText, statementSheets, statementTitle, STATEMENT_MODES, type StatementMode } from './statement/text';
 
 // كشف الحساب الاحترافي (عقد 0024 F4، الخطّة §8.1 «1-د»، يحلّ محلّ كشف WP3): ورقة واحدة بثلاث صيغ (مختصر، وتفصيلي بموادّ كلّ مستند، والمفتوح
-// فقط) من party_statement_v2، تُطبع A4 بعنوان «كشف حساب — الاسم — الفترة» وترقيم «صفحة س من ص»، وتُصدَّر إكسل (CSV) وتُشارك نصّاً من
-// الهاتف. ويبقى منه ما كان: الحساب بالرابط (?book=) و«الكل»، والمدّة (افتراضها السنة الجارية)، و«قبضنا» و«دفعنا»، والتسوية والإعفاء،
+// فقط) من party_statement_v2، تُطبع A4 بعنوان «كشف حساب — الاسم — الفترة» وترقيم «صفحة س من ص»، وتُصدَّر ملفّ إكسل (.xlsx، ورقة لكلّ حساب) وتُشارك
+// نصّاً من الهاتف. ويبقى منه ما كان: الحساب بالرابط (?book=) و«الكل»، والمدّة (افتراضها السنة الجارية)، و«قبضنا» و«دفعنا»، والتسوية والإعفاء،
 // وإلغاء القبض والدفع والرصيد عند البداية والتسوية والإعفاء بقائمة لكلّ حساب على الشاشة وحدها (الورقة سبعة أعمدة بلا عمود إجراءات). والرجوع
 // إلى ?back= (مسار في الحسابات أو المبيعات) وإلّا قائمة الذمم؛ و?send=1 (من «أرسل الكشف» في قائمة الذمم) يفتح نافذة المشاركة. والفترة
 // بالرابط مثل الحساب والصيغة (?from=&to=، مراجعة 0024 M3): الرجوع من سند أو فاتورة فُتحت من الكشف يعيده بفترته، والرابط المنسوخ كذلك.
@@ -99,18 +100,6 @@ function VoidList({ book, onVoid }: { book: StatementBook; onVoid: (book: Statem
       <DataTable exportable={false} caption={t('statement.voids', 'حركات تُلغى من {book}', { book: bookLabel(book) })} columns={columns} rows={lines} rowKey={(line) => line.entryId} empty="" />
     </div>
   );
-}
-
-/** ملف نصّي يُنزَّل باسمه (إكسل يفتح CSV بعلامة البداية بالعربية). */
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 /** الفترة المختارة بالرابط (?from=&to=، يومان صحيحان لا يسبق آخرهما أوّلهما)، أو null فالافتراض (السنة الجارية). */
@@ -240,6 +229,26 @@ export default function PartyStatementPage() {
       if (!ok) setDialog({ kind: 'share' });
     });
   };
+  // «إكسل» (مراجعة المرحلة ٢، البند ١ من التسليم): ملفّ .xlsx حقيقيّ بكاتب النظام بدل CSV. حزمة التصدير تُستورد ساعة الضغط استيراداً اختياريّاً (quietly)
+  // كشريط كلّ جدول، فلا يدخل الكاتب حزمةً محفوظة؛ والأوراق تُبنى من الكشف والصيغة المعروضين ساعة الضغط (لا ساعة وصول الحزمة: تغيير الصيغة أثناء
+  // التحميل لا يغيّر الملفّ)، والزرّ «يُجهَّز…» معطّلٌ حتى ينتهي. وفشل الاستيراد جملةٌ بحال الاتّصال كشريط الهاتف، وفشل الصنع أو الإرسال تنبيهه من الحزمة.
+  const [sheeting, setSheeting] = useState(false);
+  const sendXlsx = () => {
+    if (!data || sheeting) return;
+    const shown = data;
+    const shownMode = mode;
+    setSheeting(true);
+    quietly(() => import('../../lib/export/run'))
+      .then(
+        (exporter) => exporter.exportSheets(() => statementSheets(shown, shownMode), statementTitle(shown)),
+        () =>
+          toast({
+            tone: 'warning',
+            title: navigator.onLine === false ? t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') : t('export.reload', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى'),
+          }),
+      )
+      .finally(() => setSheeting(false));
+  };
   const header = (
     <PageHeader
       title={party ? party.name : t('statement.title', 'كشف الجهة')}
@@ -259,8 +268,8 @@ export default function PartyStatementPage() {
           <Button size="sm" variant="secondary" icon={<Printer aria-hidden="true" className="size-4" />} disabled={!data} onClick={() => data && printAs(statementTitle(data))} data-action="print-statement">
             {t('stmt.print', 'اطبع أو احفظ PDF')}
           </Button>
-          <Button size="sm" variant="secondary" icon={<FileSpreadsheet aria-hidden="true" className="size-4" />} disabled={!data} onClick={() => data && download(`${statementTitle(data)}.csv`, statementCsv(data, mode))} data-action="export-csv">
-            {t('stmt.csv', 'إكسل')}
+          <Button size="sm" variant="secondary" icon={<FileSpreadsheet aria-hidden="true" className="size-4" />} busy={sheeting} disabled={!data} onClick={sendXlsx} data-action="export-xlsx">
+            {sheeting ? t('export.busy', 'يُجهَّز…') : t('export.xlsx', 'إكسل')}
           </Button>
           <Button size="sm" variant="secondary" icon={<Share2 aria-hidden="true" className="size-4" />} disabled={!data} onClick={share} data-action="share-statement">
             {t('stmt.share', 'شارك')}

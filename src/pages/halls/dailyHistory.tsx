@@ -88,6 +88,23 @@ export const eggsText = (n: number): string =>
 export const kindTitle = (kind: HistoryKind['kind']): string =>
   kind === 'broiler' ? t('halls.hist.title.broiler', 'حقول اللحم منذ أن بدأنا') : t('halls.hist.title.layer', 'حقول البيض منذ أن بدأنا');
 
+/** اسم النوع كما في القائمة: أوّل عنوان كلّ جدول، فملفّا النوعين لا يتشابهان اسماً وورقةً وعنواناً (مراجعة المرحلة ٢، X3). */
+const farmName = (kind: HistoryKind['kind']): string => (kind === 'broiler' ? t('nav.broiler', 'حقول اللحم') : t('nav.layers', 'حقول البيض'));
+
+/**
+ * سطر نطاق الجدول في ملفّه (exportScope): قسمه («حقول اللحم منذ أن بدأنا») ثمّ مدّته من from إلى to («يوم …» ليومٍ واحد)، وبلا مدّة القسم وحده. والقسم
+ * موسومٌ بـdata-export-own-scope فلا يُكتب رأس تقرير اليوم قبله: يوم التقرير وعدد الحقول والقاعات لا تصف أيّام الشهر ولا الأشهر من البداية (X3).
+ */
+function historyScope(kind: HistoryKind['kind'], from: Day | null, to: Day | null): string {
+  const period =
+    from === null || to === null
+      ? ''
+      : from === to
+        ? t('export.scope.day', 'يوم {day}', { day: fmtDay(from) })
+        : t('export.scope.period', 'من {from} إلى {to}', { from: fmtDay(from), to: fmtDay(to) });
+  return [kindTitle(kind), period].filter(Boolean).join(' · ');
+}
+
 /** أوّل يوم في شهر اليوم (YYYY-MM-01): الشهر الذي يُطلب من halls_history. */
 export const monthStartOf = (on: Day): Day => `${monthOf(on)}-01`;
 
@@ -166,13 +183,15 @@ export function eventsByDay(events: readonly HistoryEvent[]): { on: Day; events:
 
 // ─── الجدولان ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// الملاحظة تحت رقم الخلية («وسطران بلا وزن»، «الجولات 1 من 3») موسومةٌ للتصدير (data-export-note): في إكسل الرقم رقمٌ يُجمع والملاحظة نصٌّ في عمودٍ
+// بجانبه، فلا تغيب جملةٌ تقول إنّ المجموع ناقص (مراجعة المرحلة ٢، X2).
 const NOTE = 'block text-xs text-ink-muted';
 const count = (value: number | null): ReactNode => (value === null ? dash() : <Num>{fmtInt(value)}</Num>);
 const givenCell = (kg: Milli, unweighed: number, decimals: 0 | 1 | 2 | 3): ReactNode => (
   <>
     <Num>{fmtQtyCell(kg, decimals)}</Num>
     {unweighed > 0 ? (
-      <span className={NOTE} data-action="hist-unweighed">
+      <span className={NOTE} data-action="hist-unweighed" data-export-note="">
         {unweighedText(unweighed)}
       </span>
     ) : null}
@@ -186,7 +205,7 @@ const sentCell = (kg: Milli | null, unweighed: number, decimals: 0 | 1 | 2 | 3):
     <>
       <Num>{fmtQtyCell(kg, decimals)}</Num>
       {unweighed > 0 ? (
-        <span className={NOTE} data-action="hist-sent-unweighed">
+        <span className={NOTE} data-action="hist-sent-unweighed" data-export-note="">
           {unweighedText(unweighed)}
         </span>
       ) : null}
@@ -230,7 +249,7 @@ function dayColumns(entry: HistoryKind, monthRow: HistoryMonth | null, on: Day):
         <>
           <Num>{fmtInt(row.flocks)}</Num>
           {row.rounds < row.roundsExpected ? (
-            <span className={NOTE} data-action="hist-rounds">
+            <span className={NOTE} data-action="hist-rounds" data-export-note="">
               {t('halls.hist.rounds_of', 'الجولات {rounds} من {expected}', { rounds: row.rounds, expected: row.roundsExpected })}
             </span>
           ) : null}
@@ -330,13 +349,20 @@ function TableBox({ name, children }: { name: string; children: ReactNode }) {
 
 // ─── قسم النوع ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function KindSection({ entry, on, month }: { entry: HistoryKind; on: Day; month: Day }) {
+/**
+ * قسم النوع. وعنوان كلّ جدولٍ يبدأ باسم النوع ونطاقه في ملفّه قسمه ومدّته (أيّام الشهر: أوّل يومٍ فيه إلى آخره، والأشهر: من البداية إلى يوم الخادم
+ * today)، والقسم بنطاقه وحده (data-export-own-scope): ملفّات الجداول الأربعة مختلفة وسطر كلٍّ منها يصفه (X3).
+ */
+function KindSection({ entry, on, month, today }: { entry: HistoryKind; on: Day; month: Day; today: Day }) {
   const title = kindTitle(entry.kind);
+  const farm = farmName(entry.kind);
   const monthName = monthLabel(monthOf(month));
   const monthRow = entry.months.find((row) => row.month === month) ?? null;
   const groups = eventsByDay(entry.events);
+  const first = entry.days[0]?.on ?? null;
+  const last = entry.days[entry.days.length - 1]?.on ?? null;
   return (
-    <section className="flex flex-col gap-4" aria-label={title} data-action="hist-kind" data-kind={entry.kind}>
+    <section className="flex flex-col gap-4" aria-label={title} data-action="hist-kind" data-kind={entry.kind} data-export-own-scope="">
       <div className="flex flex-col gap-2">
         <SectionBar>{title}</SectionBar>
         <p className="text-sm" data-action="hist-start">
@@ -347,9 +373,10 @@ function KindSection({ entry, on, month }: { entry: HistoryKind; on: Day; month:
         <TableBox name="days">
           <DataTable
             variant="official"
-            title={t('halls.hist.days_title', 'أيّام {month}', { month: monthName })}
+            title={t('halls.hist.days_title', '{farm} — أيّام {month}', { farm, month: monthName })}
             titleLevel={3}
             caption={t('halls.hist.days_caption', '{kind} — أيّام {month}', { kind: title, month: monthName })}
+            exportScope={historyScope(entry.kind, first, last)}
             columns={dayColumns(entry, monthRow, on)}
             rows={entry.days}
             rowKey={(row) => row.on}
@@ -363,9 +390,10 @@ function KindSection({ entry, on, month }: { entry: HistoryKind; on: Day; month:
         <TableBox name="months">
           <DataTable
             variant="official"
-            title={t('halls.hist.months_title', 'الأشهر من البداية')}
+            title={t('halls.hist.months_title', '{farm} — الأشهر من البداية', { farm })}
             titleLevel={3}
             caption={t('halls.hist.months_caption', '{kind} — الأشهر من البداية', { kind: title })}
+            exportScope={historyScope(entry.kind, entry.start, today)}
             columns={monthColumns(entry)}
             rows={entry.months}
             rowKey={(row) => row.month}
@@ -424,7 +452,7 @@ export function HistorySections({ history, on }: { history: HallsHistory; on: Da
   return (
     <>
       {history.kinds.map((entry) => (
-        <KindSection key={entry.kind} entry={entry} on={on} month={history.month} />
+        <KindSection key={entry.kind} entry={entry} on={on} month={history.month} today={history.today} />
       ))}
     </>
   );
