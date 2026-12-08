@@ -14,6 +14,9 @@ import OpeningBalancesPage from './OpeningBalancesPage';
 import PartyStatementPage from './PartyStatementPage';
 import ReceiptPage from './register/ReceiptPage';
 import RegisterPage from './register/RegisterPage';
+import FxBoxPage from './sections/FxBoxPage';
+import SectionPage from './sections/SectionPage';
+import SheetPage from './sections/SheetPage';
 import TransferVoucherPage from './vouchers/TransferVoucherPage';
 import VoucherPage from './vouchers/VoucherPage';
 import './papers.css';
@@ -25,6 +28,7 @@ import './print.css';
 // وجدول الجهات انتقل إلى /accounts/parties كما هو، وحركة الأموال ويومية الصندوق وخلاصة الشهر بمساراتها (صفحات pages/accounts/money).
 // «المال بين يديك» (0024، الوكيل ب): قائمة الذمم، والكشف الاحترافي (المسار نفسه)، وسندا القبض والصرف وسند التحويل.
 // عقد 0042 (د وهـ): «سجلّ العملاء» بلنا وله وما تبقى، و«سند قبض» مباشر ببحث باسم الزبون يفتح السند بإرسال واتساب.
+// عقد 0044: أقسام «الحسابات» كورقة المالك (القسم، وورقة الحساب، وكشف «صندوق الدولار»)، وشريطها أوّل «خلاصة المال».
 
 export default function AccountsRoutes() {
   return (
@@ -44,6 +48,9 @@ export default function AccountsRoutes() {
       <Route path="cash/:id" element={<CashStatementPage />} />
       <Route path="cash/:id/day" element={<CashDayPage />} />
       <Route path="expenses" element={<ExpensesPage />} />
+      <Route path="sections/:section" element={<SectionPage />} />
+      <Route path="sections/:section/:partyId" element={<SheetPage />} />
+      <Route path="fx-box" element={<FxBoxPage />} />
       <Route path="*" element={<Notice tone="info" title={t('accounts.not_found', 'هذه الصفحة غير موجودة في الحسابات.')} />} />
     </Routes>
   );

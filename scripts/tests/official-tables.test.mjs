@@ -9,7 +9,8 @@
 //   مستعمل له قاعدة ولا يولّد له Tailwind شيئاً، ولا @tailwind ولا @apply (CSS الإقلاع لا يكبر)؛ وdatatable.css: الجدول جزءٌ من الصفحة (data-page).
 // W كلّ صفحة بعرض الشاشة (كلمة المالك 2026-12-03: «خلي عرض الشاشات يكون على كل حجم الشاشة بحيث ما يخلي فراغات او مساطرة نضطر نحركها»): <main>
 //   والشريط العلويّ في القشرة الحقيقية بلا حدّ عرض، والجدول الذي تسعه الصفحة جزءٌ منها (data-page) بلا مسطرة، والذي لا تسعه في إطاره كما كان.
-// G من يستعمل variant="official" يحمل official.css: OfficialReport في حزمة القاعات، أو dayReport.css (@import) في حزمة المخزون، والقطع المشتركة بلا أنماط.
+// G من يستعمل variant="official" يحمل official.css: OfficialReport في حزمة القاعات، أو dayReport.css (@import) في حزمة المخزون، أو sheet.css (@import) في
+//   حزمة الحسابات (ورقة الحساب، عقد 0044)، والقطع المشتركة بلا أنماط.
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -410,11 +411,18 @@ export default async function (t) {
     const stockCarriers = files
       .filter(([, text]) => /from '(?:\.\.\/)+components\/ui\/officialParts'/u.test(text) && cssCarriers.some((css) => text.includes(`import './${css.split('/').at(-1)}';`)))
       .map(([file]) => file);
-    t.same(users.filter((file) => !carriers.includes(file) && !stockCarriers.includes(file)), [], `G1 كلّ من يستعمل variant="official" يحمل official.css: OfficialReport في القاعات، أو dayReport.css في المخزون (${users.join('، ')})`);
+    // وحامل حزمة الحسابات (ورقة الحساب، عقد 0044): ملفّ CSS بجانبه يدمج official.css (@import) فيخرج في AccountsRoutes-*.css، بلا القطع المشتركة (الورقة
+    // لا تستعمل منها شيئاً، واستيرادها من حزمة الحسابات يغيّر حزمتها المشتركة مع القاعات والمخزون).
+    const cssUsers = files.filter(([, text]) => cssCarriers.some((css) => text.includes(`import './${css.split('/').at(-1)}';`))).map(([file]) => file);
+    t.same(
+      users.filter((file) => !carriers.includes(file) && !stockCarriers.includes(file) && !cssUsers.includes(file)),
+      [],
+      `G1 كلّ من يستعمل variant="official" يحمل official.css: OfficialReport في القاعات، أو dayReport.css في المخزون، أو sheet.css في الحسابات (${users.join('، ')})`,
+    );
     t.same(
       [files.filter(([, text]) => /official\.css'/u.test(text) && !/@import/u.test(text)).map(([file]) => file), [...cssCarriers].sort()],
-      [['src/components/ui/OfficialReport.tsx'], ['src/lib/export/paper.css', 'src/pages/inventory/dayReport.css', 'src/pages/reports/story/story.css']],
-      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وأنماط ورقة التصدير (paper.css) و«التقرير المكتوب» (story.css في StoryPage-*.css المستثناة) وحدها',
+      [['src/components/ui/OfficialReport.tsx'], ['src/lib/export/paper.css', 'src/pages/accounts/sections/sheet.css', 'src/pages/inventory/dayReport.css', 'src/pages/reports/story/story.css']],
+      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وأنماط ورقة التصدير (paper.css) و«التقرير المكتوب» (story.css في StoryPage-*.css المستثناة) وورقة الحساب (sheet.css في AccountsRoutes-*.css المستثناة) وحدها',
     );
     // وأنماط ورقة التصدير (المرحلة ٢ «ت») يستوردها run.ts وحده بـimport() ساعة صنع الورقة، فتخرج مع حزمة التصدير (stores-admin، خارج التثبيت المسبق)
     // لا مع حزمة الجدول المحفوظة.
@@ -441,8 +449,16 @@ export default async function (t) {
     );
     t.same(
       users.sort(),
-      ['src/pages/farm/FlockPage.tsx', 'src/pages/halls/DailyPage.tsx', 'src/pages/halls/MonthReportPage.tsx', 'src/pages/halls/ReportPage.tsx', 'src/pages/halls/dailyHistory.tsx', 'src/pages/inventory/DayBalanceView.tsx'],
-      'G4 الجداول الرسمية: ورقة القاعة وتقرير الوجبة وتقرير الشهر (0042) والتقرير اليوميّ و«منذ أن بدأنا» و«الرصيد اليوميّ»',
+      [
+        'src/pages/accounts/sections/SheetPage.tsx',
+        'src/pages/farm/FlockPage.tsx',
+        'src/pages/halls/DailyPage.tsx',
+        'src/pages/halls/MonthReportPage.tsx',
+        'src/pages/halls/ReportPage.tsx',
+        'src/pages/halls/dailyHistory.tsx',
+        'src/pages/inventory/DayBalanceView.tsx',
+      ],
+      'G4 الجداول الرسمية: ورقة الحساب (0044) وورقة القاعة وتقرير الوجبة وتقرير الشهر (0042) والتقرير اليوميّ و«منذ أن بدأنا» و«الرصيد اليوميّ»',
     );
   }
 

@@ -14,6 +14,7 @@ import * as money from '../../../lib/repo/money';
 import { hasBirdSales, salesTotal, type ClassTotals, type MoneyClass, type MoneyOverview, type TopParty } from '../../../lib/repo/money';
 import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
+import { SectionsStrip } from '../sections/SectionsStrip';
 import { boxName } from '../CashPage';
 import { divisionFilterLabel } from '../shared';
 import { classLabel, debtsHref, dinarText, fmtDinar, LINK, moneyDecimals, PILL } from './shared';
@@ -441,6 +442,7 @@ export default function MoneyHubPage() {
   return (
     <div className="flex flex-col gap-4">
       {header}
+      <SectionsStrip />
       {overview.error ? (
         <LoadFailed what={t('hub.what', 'خلاصة المال')} error={overview.error} onRetry={overview.retry} />
       ) : !overview.data ? (
