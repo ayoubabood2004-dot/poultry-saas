@@ -613,6 +613,8 @@ export default async function (t) {
       await click(key(dialogTitled('الغاز'), '3'));
       await click(byAction('cell-done', dialogTitled('الغاز') ?? body())[0], 120);
       t.same([sent.length, cells(rowOn(day))[3]], [0, '3بانتظار الرفع'], 'E4 بلا نت لا إرسال، والخانة بقيمتها و«بانتظار الرفع»');
+      // مراجعة المرحلة ٢ X2 (2026-12-08): «بانتظار الرفع» ملاحظةٌ موسومةٌ للتصدير (Cell)، فالقيمة في إكسل رقمٌ والكلمة في عمودٍ بجانبها، لا «3بانتظار الرفع» نصّاً.
+      t.same(byAction('cell-pending', rowOn(day) ?? body()).map((n2) => n2.getAttribute('data-export-note')), [''], 'E4 «بانتظار الرفع» في خانة الرقم موسومة للتصدير (data-export-note)');
       await tap(cellIn(day, 'cell-gas'));
       await click(key(dialogTitled('الغاز'), '5'));
       await click(byAction('cell-done', dialogTitled('الغاز') ?? body())[0], 120);

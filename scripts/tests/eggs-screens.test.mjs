@@ -1166,6 +1166,10 @@ export default async function (t) {
         ],
         'X3 ديسمبر: «رصيد سابق» 30/11 رصيد آخر نوفمبر (3,267 = 9 كراتين و27 بيضة) والعدد أوّل الشهر، وكلّ يوم بعدده أوّله وإنتاجه وتسويقه ورصيده كما أرسله الخادم، وسطر مجموع الشهر من months (والعلف "0.000" بمراتب العمود في الأشهر كلّها: 0.0)',
       );
+      // مراجعة المرحلة ٢ X2 (2026-12-08): ما لا يكمل طبقةً («و27 بيضة» تحت خانة الطبقات، EggPart) ملاحظةٌ موسومةٌ للتصدير، فالطبقات في إكسل رقمٌ يُجمع
+      // والبيض الباقي نصٌّ في عمودٍ بجانبها، لا «0و27 بيضة» نصّاً.
+      const rests = byAction('egg-rest', dec ?? body());
+      t.same([rests.length > 0, rests.filter((n) => n.getAttribute('data-export-note') !== '').map((n) => n.textContent)], [true, []], 'X3 «و… بيضة» تحت كلّ خانة طبقات موسومةٌ للتصدير (data-export-note)');
       await tabTo('2026-11');
       const nov = tableBy(caption('2026-11'));
       const rows = bodyRows(nov).map(cells);

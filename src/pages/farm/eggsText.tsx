@@ -44,7 +44,7 @@ export function EggPart({ eggs, part }: { eggs: number; part: 'cartons' | 'trays
     <>
       <Num>{fmtInt(n)}</Num>
       {part === 'trays' && parts.rest > 0 ? (
-        <span className="block text-xs text-ink-muted" data-action="egg-rest">
+        <span className="block text-xs text-ink-muted" data-action="egg-rest" data-export-note="">
           {parts.negative ? t('eggs.rest.negative', 'وسالب {eggs}', { eggs: eggCountText(parts.rest) }) : t('eggs.rest', 'و{eggs}', { eggs: eggCountText(parts.rest) })}
         </span>
       ) : null}

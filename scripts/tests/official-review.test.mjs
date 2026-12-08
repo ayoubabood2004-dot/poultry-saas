@@ -656,7 +656,7 @@ export default async function (t) {
       const style = descendants(byAction('batch-report')[0] ?? body()).find((n) => n.localName === 'style');
       const rules = cssRules(style?.textContent ?? '');
       t.same(
-        [valueOf(rules, '[data-capture] table', 'font-size'), valueOf(rules, '[data-action="batch-report"] table', 'font-size', 'print')],
+        [valueOf(rules, '[data-capture]:where([data-action="batch-report"]) table', 'font-size'), valueOf(rules, '[data-action="batch-report"] table', 'font-size', 'print')],
         ['12px', '11px'],
         'M16 صورة تقرير الوجبة بخطّ جداول 12 نقطة (تُقرأ على الهاتف بتكبيرها)، والورقة المطبوعة 11',
       );

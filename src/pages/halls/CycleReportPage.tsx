@@ -298,7 +298,7 @@ function CycleSections({ report, cycle }: { report: CycleReport; cycle: CycleDet
     report.feed.unweighed > 0 ? (
       <>
         {kgCell(kpis.feedGivenKg, decimals)}
-        <span className="block text-xs font-normal text-ink-muted" data-action={action}>
+        <span className="block text-xs font-normal text-ink-muted" data-action={action} data-export-note="">
           {t('halls.rep.item_unweighed', 'و{lines} بلا وزن', { lines: linesText(report.feed.unweighed) })}
         </span>
       </>
@@ -340,7 +340,7 @@ function CycleSections({ report, cycle }: { report: CycleReport; cycle: CycleDet
         week.feedGivenUnweighed !== null && week.feedGivenUnweighed > 0 ? (
           <>
             {kgCell(week.feedGivenKg, weekKg)}
-            <span className="block text-xs text-ink-muted" data-action="rep-week-unweighed">
+            <span className="block text-xs text-ink-muted" data-action="rep-week-unweighed" data-export-note="">
               {t('halls.rep.item_unweighed', 'و{lines} بلا وزن', { lines: linesText(week.feedGivenUnweighed) })}
             </span>
           </>
@@ -390,7 +390,7 @@ function CycleSections({ report, cycle }: { report: CycleReport; cycle: CycleDet
         day.feedGivenUnweighed > 0 ? (
           <>
             {kgCell(day.feedGivenKg, givenKg)}
-            <span className="block text-xs text-ink-muted" data-action="rep-day-unweighed">
+            <span className="block text-xs text-ink-muted" data-action="rep-day-unweighed" data-export-note="">
               {t('halls.rep.item_unweighed', 'و{lines} بلا وزن', { lines: linesText(day.feedGivenUnweighed) })}
             </span>
           </>
@@ -583,7 +583,7 @@ function ReportBody({ report, here, reopenFirst, onChanged }: { report: CycleRep
         row.kg !== null && row.unweighed > 0 ? (
           <>
             <Num>{fmtQtyCell(row.kg, kgDecimals)}</Num>
-            <span className="block text-xs text-ink-muted" data-action="rep-item-unweighed">
+            <span className="block text-xs text-ink-muted" data-action="rep-item-unweighed" data-export-note="">
               {t('halls.rep.item_unweighed', 'و{lines} بلا وزن', { lines: linesText(row.unweighed) })}
             </span>
           </>

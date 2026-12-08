@@ -36,7 +36,16 @@ import { birdsText, invoiceLateText, invoicePath, invoiceWhyText, kgDecimals, ne
 // تأخذ رقماً ولا تُعدَّل، وإنّ الطيور لا تنقص حتى تصدر الفاتورة (O1). والمكتملة ورقة A5 بلا سعر ولا تاجر، ومنها «أصدر الفاتورة» لمن يصدرها، و«ألغِ
 // التذكرة» للمدير ما لم تصدر فاتورتها. تحتاج الخادم لتُفتح (D9)، والحزمة خارج التثبيت المسبق.
 
-const PRINT_STYLE = ['@page { size: A5 portrait; margin: 9mm; }', '@media print {', '[data-action="ticket-paper"] table { font-size: 11px; }', '[data-action="ticket-paper"] { box-shadow: none; border: 0; }', '}'].join(' ');
+// وبالطباعة تلتفّ أسماء الأعمدة وأسماء القاعات حيث تنكسر (الأرقام بلا موضع كسر فتبقى كاملة)، فلا يدفع اسمٌ طويل عمود «معدّل الطير» خارج ورقة A5
+// (مراجعة المرحلة ٢ F2: «قاعه سيد صفاء» و«قاعة الإنتاج الشمالية الكبرى» بأرقام أكبر قصّت العمود كلّه)؛ والجدول بلا تكبير الطباعة (index.css).
+const PRINT_STYLE = [
+  '@page { size: A5 portrait; margin: 9mm; }',
+  '@media print {',
+  '[data-action="ticket-paper"] table { font-size: 11px; }',
+  '[data-action="ticket-paper"] th, [data-action="ticket-paper"] td { white-space: normal; }',
+  '[data-action="ticket-paper"] { box-shadow: none; border: 0; }',
+  '}',
+].join(' ');
 const MAX_STOPS = 20;
 const dash = () => t('halls.ticket.dash', '—');
 

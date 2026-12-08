@@ -975,6 +975,27 @@ export default async function (t) {
         );
       });
 
+      // مراجعة المرحلة ٢ X2 (بعد دمج الإصلاحين، 2026-12-08): سطور «بلا وزن» تحت كيلو كلّ خانة في جداول التقرير (صفوف الأيّام والأسابيع، والمادّة في halls-views R4،
+      // ومجموعا الأيّام والأسابيع من المساعد givenTotal خارج كائن العمود فلا يراهما export-notes) ملاحظةٌ موسومةٌ للتصدير: في إكسل الكيلو رقمٌ يُجمع
+      // والملاحظة في عمودٍ بجانبه، لا «0.0وسطران بلا وزن» نصّاً. بعيّنات القاعدة الحقيقية والمعدَّلة منها.
+      await step('X2b ملاحظات «بلا وزن» في جداول التقرير موسومة للتصدير', async () => {
+        const read = () => {
+          const notes = all().filter((n) => /^rep-(day|total|week|week-total|item)-unweighed$/u.test(n.getAttribute('data-action') ?? ''));
+          const actions = [...new Set(notes.map((n) => n.getAttribute('data-action')))].sort();
+          return actions.map((action) => [action, notes.filter((n) => n.getAttribute('data-action') === action).every((n) => n.getAttribute('data-export-note') === '')]);
+        };
+        // بلا عيّنةٍ فيها كلّ الملاحظات: يُجمع ما تُريه العيّنات كلّها (الأيّام ومجموعها في عيّنة القاعدة، والأسابيع في المعدَّلة).
+        const marks = new Map();
+        for (const sample of [REAL.flock_cycle_report, REAL.flock_cycle_report_gaps, twoLines(), onlyUnweighed(), F.flock_cycle_report]) {
+          for (const [action, ok] of await view(sample, read)) marks.set(action, (marks.get(action) ?? true) && ok);
+        }
+        t.same(
+          [...marks].sort(),
+          ['rep-day-unweighed', 'rep-total-unweighed', 'rep-week-total-unweighed', 'rep-week-unweighed'].map((action) => [action, true]),
+          'X2b كلّ ملاحظة «بلا وزن» في جداول التقرير (الأيّام والأسابيع ومجموعاهما؛ والمادّة في halls-views R4) موسومة بـdata-export-note',
+        );
+      });
+
       // RR27-F2a (الباقي السالب بسببه) سقط مع «الباقي في القاعة» نفسه في 0036 (جواب المالك «عوف سالفة العلف الماكول»): لا مؤشّر باقٍ، وسطور النازل بلا وزن
       // تحت «النازل للقاعة» كما كانت.
       await step('RR27-F2a → 0036 لا مؤشّر «الباقي في القاعة»، والنازل بسطوره بلا وزن (عيّنة القاعدة)', async () => {

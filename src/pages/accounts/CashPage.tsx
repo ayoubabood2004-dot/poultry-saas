@@ -47,7 +47,12 @@ export function CashTable({ balances, actions }: { balances: CashBalances; actio
       kind: 'number',
       cell: (box) => (
         <span className="inline-flex items-center gap-2">
-          {box.closing < 0n ? <span className="text-xs font-semibold text-danger-700 dark:text-danger-300">{t('cash.negative', 'سالب')}</span> : null}
+          {/* «سالب» ملاحظةٌ بجانب الرقم موسومةٌ للتصدير (مراجعة المرحلة ٢ X2): في إكسل الرصيد رقمٌ بإشارته يُجمع والكلمة في عمودٍ بجانبه. */}
+          {box.closing < 0n ? (
+            <span className="text-xs font-semibold text-danger-700 dark:text-danger-300" data-action="cash-negative" data-export-note="">
+              {t('cash.negative', 'سالب')}
+            </span>
+          ) : null}
           <Num>{fmtMoney(box.closing, 0)}</Num>
         </span>
       ),

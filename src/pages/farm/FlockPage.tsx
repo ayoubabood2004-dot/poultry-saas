@@ -1433,7 +1433,7 @@ function Cell({ children, pending, action }: { children: ReactNode; pending: boo
     <span className="flex flex-col items-start gap-0.5" data-action={action}>
       <span>{children}</span>
       {pending ? (
-        <span className={PENDING_CLASS} data-action="cell-pending">
+        <span className={PENDING_CLASS} data-action="cell-pending" data-export-note="">
           {t('sheet.pending', 'بانتظار الرفع')}
         </span>
       ) : null}
@@ -1700,12 +1700,12 @@ function SheetTable({
               {day.feedKg === null ? '' : <Num>{fmtQtyCell(day.feedKg, feedDecimals)}</Num>}
               {/* المنقول داخل علف يوم التسكين، والمرتجع يوم الإغلاق: كلمة تحت الرقم، وتفصيلهما في ورقة العلف. */}
               {day.carryInKg !== null ? (
-                <span className="block text-xs text-ink-muted" data-action="cell-carry">
+                <span className="block text-xs text-ink-muted" data-action="cell-carry" data-export-note="">
                   {t('sheet.feed.carry_mark', 'منقول')}
                 </span>
               ) : null}
               {day.feedBackKg !== null ? (
-                <span className="block text-xs text-ink-muted" data-action="cell-back">
+                <span className="block text-xs text-ink-muted" data-action="cell-back" data-export-note="">
                   {t('sheet.feed.back_mark', 'مرتجع')}
                 </span>
               ) : null}

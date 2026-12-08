@@ -1060,8 +1060,8 @@ export default async function (t) {
         [
           css.includes('[data-action="hist-kind"] h2, [data-action="hist-kind"] h3, [data-action="hist-note"] h2 { break-after: avoid; }'),
           css.includes('[data-action="hist-event-day"] { break-inside: avoid; }'),
-          css.includes('[data-capture] [class~="print:hidden"] { display: none !important; }'),
-          css.includes('[data-capture] [data-action="day-report"] > div, [data-capture] [data-action="hist-table"] > div { max-height: none; overflow: visible; }'),
+          css.includes('[data-capture]:where([data-action="daily-page"]) [class~="print:hidden"] { display: none !important; }'),
+          css.includes('[data-capture]:where([data-action="daily-page"]) [data-action="day-report"] > div, [data-capture]:where([data-action="daily-page"]) [data-action="hist-table"] > div { max-height: none; overflow: visible; }'),
           byAction('hist-table').every((n) => (n.getAttribute('class') ?? '').includes('print:[&>div]:max-h-none')),
           byAction('hist-note-write')[0]?.parentNode?.getAttribute('class'),
         ],
@@ -1238,6 +1238,44 @@ export default async function (t) {
             ['نسبة الإنتاج', 0.831, 0.831],
           ],
           'E3 الأشهر بملاحظاتها كذلك، ونسبة الإنتاج رقمٌ بتنسيق النسبة («83.67%» = 0.8367) لا نصّ',
+        );
+      } finally {
+        globalThis.Date = RealDate;
+      }
+    });
+
+    // التقرير اليوميّ (مراجعة المرحلة ٢ X2، بعد دمج الإصلاحين 2026-12-08): «إكسل» فوق جدول اليوم بحزمة التصدير الحقيقيّة، والعلف المرسل يومها رقمٌ يجمعه
+    // إكسل وسطوره بلا وزن نصٌّ في عمودٍ بجانبه («ملاحظة العلف (كغم)»)، في صفّ القاعة وصفّ المجموع، كجداول «منذ أن بدأنا» (كان «500 وسطر واحد بلا وزن» نصّاً).
+    await step('E4 ملفّ جدول اليوم', async () => {
+      globalThis.Date = FixedDate;
+      clock = new RealDate(2026, 10, 17, 9, 5).getTime();
+      try {
+        const shared = [];
+        setNavigator({ onLine: true, canShare: (data) => Array.isArray(data?.files) && data.files.length === 1, share: async (data) => shared.push(data) });
+        fresh(as('owner'), OK);
+        await mount(urlOf(TODAY));
+        const button = descendants(byAction('day-report')[0] ?? body()).find((n) => n.localName === 'button' && n.textContent === 'إكسل');
+        fire(button, 'click', { button: 0 });
+        for (let round = 0; round < 40 && shared.length === 0; round += 1) await settle(5);
+        const file = shared[0]?.files?.[0] ?? null;
+        const book = file ? open(new Uint8Array(await file.arrayBuffer())) : null;
+        const cells = book ? sheetCells(book.trees['xl/worksheets/sheet1.xml']).cells : new Map();
+        const value = (cell) => (cell?.type === 'inlineStr' ? cell.text : cell?.v != null ? Number(cell.v) : null);
+        const letters = [...'ABCDEFGHIJKLMNOP'];
+        const head = letters.map((letter) => value(cells.get(letter + '3')));
+        const rowOf = (label) => {
+          for (let row = 4; row < 40; row += 1) if (String(value(cells.get('A' + row)) ?? '').startsWith(label)) return row;
+          return null;
+        };
+        const pick = (row, name) => (row === null || !head.includes(name) ? undefined : value(cells.get(letters[head.indexOf(name)] + row)));
+        const feed = (label) => {
+          const row = rowOf(label);
+          return [pick(row, 'العلف (كغم)'), pick(row, 'ملاحظة العلف (كغم)')];
+        };
+        t.same(
+          [file !== null, head.filter((name) => name !== null), feed('قاعة 2'), feed('قاعة 1'), feed('المجموع'), book ? [...book.problems, ...book.broken] : null],
+          [true, ['القاعة', 'العمر', 'الهلاكات', 'الغاز', 'العلف (كغم)', 'ملاحظة العلف (كغم)', 'الملاحظات'], [500, 'وسطر واحد بلا وزن'], [null, null], [500, 'وسطر واحد بلا وزن'], []],
+          'E4 جدول اليوم: العلف المرسل رقمٌ (500) يجمعه إكسل وسطوره بلا وزن ملاحظةٌ في عمودٍ بجانبه، في صفّ القاعة وصفّ المجموع، وقاعة بلا علف خانتاها فارغتان',
         );
       } finally {
         globalThis.Date = RealDate;

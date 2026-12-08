@@ -256,7 +256,7 @@ export function PurchasesList({ file, onPrice }: { file: ItemFile; onPrice?: (ro
             <span className="inline-flex items-center gap-1">
               <Num>{fmtMoney(row.money.lineTotal, whole)}</Num>
               {row.money.corrected ? (
-                <span className="text-xs text-ink-muted" data-action="purchase-corrected">
+                <span className="text-xs text-ink-muted" data-action="purchase-corrected" data-export-note="">
                   {t('purchases.corrected.short', 'مصحَّح')}
                 </span>
               ) : null}

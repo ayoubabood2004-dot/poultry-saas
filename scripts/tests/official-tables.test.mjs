@@ -301,7 +301,8 @@ export default async function (t) {
     );
     // C3 الصفحة بعرض الشاشة (2026-12-03): لا «صفحة عريضة» بعد (كلّ صفحة كذلك)، والجدول الذي تسعه الصفحة جزءٌ منها بقواعد datatable.css الكسولة مع
     // حزمة الجدول: على الشاشة وحدها يُشال حدّ إطاره ولا يُمرَّر هو (clip لا يصنع إطار تمرير)، ورأسه ثابتٌ تحت الشريط العلويّ (h-14 = 3.5rem وحدّه 1px
-    // وحاشية أعلى الشاشة)، والخانة المنتقلة إليها لا تختبئ تحتهما، وفي الصورة (data-capture) بلا شريط علويّ؛ والورق بقواعده كما كان.
+    // وحاشية أعلى الشاشة)، والخانة المنتقلة إليها لا تختبئ تحتهما، وفي الصورة (data-capture) بلا شريط علويّ؛ والورق بقواعده كما كان إلّا قاعدةً واحدة
+    // لإطار الجدول نفسه: بلا حدّ ارتفاع ولا تمرير (مراجعة المرحلة ٢ F1: غلاف شريط التصدير أبطل قاعدة الصفحة فقُصّ الجدول المطبوع).
     const pageCss = readFileSync(path.join(ROOT, 'src', 'components', 'ui', 'datatable.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
     const screenBlock = pageCss.split('@media screen {')[1] ?? '';
     const groupedCss = readFileSync(path.join(ROOT, 'src', 'components', 'ui', 'groupedHead.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -325,9 +326,10 @@ export default async function (t) {
           !groupedCss.split('@media screen {')[0].includes('data-'),
         // كلّ قاعدة data-page داخل @media screen (لا شيء منها على الورق).
         pageCss.split('@media screen {')[0].includes('data-page'),
-        /@media print|@tailwind|@apply/u.test(pageCss),
+        /@tailwind|@apply/u.test(pageCss),
+        (pageCss.split('@media print {')[1] ?? '').match(/[^{}]+(?=\{)/gu)?.map((selector) => selector.trim()) ?? [],
       ],
-      [false, [], true, true, true, true, true, true, true, false, false],
+      [false, [], true, true, true, true, true, true, true, false, false, ['.overflow-auto:has(> table)']],
       'C3 لا «صفحة عريضة» (لا data-wide ولا 100rem ولا wideStore في الشفرة)، والجدول جزءٌ من الصفحة على الشاشة وحدها: data-page بلا حدّ ولا تمرير، ورأسه تحت الشريط العلويّ، والخانة لا تختبئ، وفي الصورة أعلاها ولا تُقصّ',
     );
     // C3s شريطٌ ثابت أعلى الصفحة غير الشريط العلويّ يغطّي رأس جدولٍ هو جزءٌ من الصفحة (مقيس في Chromium 2026-12-03: رأس جدول الفواتير اختبأ تحت
