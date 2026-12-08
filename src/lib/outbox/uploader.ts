@@ -1,4 +1,4 @@
-import { patchKept } from '../farmCopy';
+import { patchKept, rememberFed } from '../farmCopy';
 import { publishCounts, publishRun, stampKey, type RoundResult } from '../roundUploads';
 import { flush, openOutbox, summarize } from './queue';
 import type { Stamp, Transport } from './types';
@@ -18,17 +18,32 @@ export async function refreshQueue(stamp: Stamp): Promise<number> {
   return summary.mine;
 }
 
+/** ورقة كلّ قاعة حُفظ لها علف من الطابور تُقرأ من جديد في الخلفية (المرحلة ٣ «ع»)، واحدةً بعد واحدة؛ وفشل قراءةٍ لا يوقف التي بعدها. */
+async function rereadSheets(transport: Transport, flocks: readonly string[]): Promise<void> {
+  for (const flockId of flocks) {
+    try {
+      await transport.reread?.(flockId);
+    } catch { // swallow-ok: قراءة الورقة في الخلفية تعذّرت؛ تُقرأ حين تُفتح
+      continue;
+    }
+  }
+}
+
 async function run(stamp: Stamp, loadTransport: () => Promise<Transport>): Promise<RoundResult[]> {
   const results: RoundResult[] = [];
+  let loaded: Transport | null = null;
   try {
     // الناقل (repo/flocks) ما يتحمّل إلا وبالجهاز جولات للداخل.
     if ((await refreshQueue(stamp)) === 0) return results;
     const transport = await loadTransport();
+    loaded = transport;
     await flush(await openOutbox(), stamp, {
       ...transport,
       send: async (op) => {
         const result = await transport.send(op);
         results.push({ flockId: op.flockId, day: op.day, opId: op.id, fn: op.fn, payload: op.payload, result });
+        // علف حُفظ من الطابور (المرحلة ٣ «ع»): يُحفظ لهذه الجلسة لحظة جوابه كالإرسال المباشر، فتعرضه الجولة ونسخة الجهاز حتى تصل قراءة بعده.
+        if (op.fn === 'send_flock_feed' && result.kind === 'saved' && result.feed) rememberFed(result.feed, stampKey(stamp), op.flockId);
         return result;
       },
     });
@@ -47,6 +62,9 @@ async function run(stamp: Stamp, loadTransport: () => Promise<Transport>): Promi
         /* swallow-ok: نسخة الجهاز للفتح بلا نت؛ القراءة التالية تكتبها من الخادم */
       });
     }
+    // وورقة كلّ قاعة صُرف لها علف من الطابور تُقرأ من جديد في الخلفية، فتتحدّث نسختها على الجهاز (المرحلة ٣ «ع»).
+    const fedFlocks = [...new Set(results.filter((entry) => entry.fn === 'send_flock_feed' && entry.result.kind === 'saved').map((entry) => entry.flockId))];
+    if (loaded && fedFlocks.length > 0) void rereadSheets(loaded, fedFlocks);
     await refreshQueue(stamp).catch(() => {
       /* swallow-ok: العدّ بعد الرفع تعذّر (IndexedDB)؛ الرأس يبقى على آخر عدّ لحد الرفع الجاي */
     });

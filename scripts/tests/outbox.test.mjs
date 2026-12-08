@@ -307,13 +307,13 @@ export default async function (t) {
     t.same(server.calls, [op.id, edit.id], 'المسك الميّت انحسم بمرجعه بلا إعادة إرسال');
   }
 
-  // ١١) نسخة أحدث تفتح نفس القاعدة بنسخة 7 والطابور (نسخة 6 منذ 0042) مفتوح هنا: اتصالنا يتسكّر لحاله وما يسدّها.
+  // ١١) نسخة أحدث تفتح نفس القاعدة بنسخة 8 والطابور (نسخة 7 منذ المرحلة ٣ «ع») مفتوح هنا: اتصالنا يتسكّر لحاله وما يسدّها.
   {
     const name = nextName();
     const db = await q.openOutbox(name);
     const newer = await within(
       new Promise((resolve) => {
-        const request = globalThis.indexedDB.open(name, 7);
+        const request = globalThis.indexedDB.open(name, 8);
         request.onsuccess = () => {
           request.result.close();
           resolve('opened');
@@ -352,13 +352,13 @@ export default async function (t) {
     t.eq(outcome, 'opened', 'الفتح المسدود انتظر وانفتح بعد ما تسكّر التبويب القديم');
   }
 
-  // ١٣) ترقية النسخة الجاية (6) على قاعدة هاي النسخة: ما تعيد بناء المخازن الموجودة، والعمليات تبقى.
+  // ١٣) ترقية النسخة الجاية (8) على قاعدة هاي النسخة: ما تعيد بناء المخازن الموجودة، والعمليات تبقى.
   {
     const name = nextName();
     const v5 = await q.openOutbox(name);
     await q.saveRound(v5, ALI, day('f8', '2026-10-15', { dead: 1 }));
     v5.close();
-    const upgraded = await idb.openDatabase(name, 6, queue.upgradeOutbox).then(
+    const upgraded = await idb.openDatabase(name, 8, queue.upgradeOutbox).then(
       async (db) => {
         const stores = Array.from(db.objectStoreNames).sort();
         const mine = (await q.summarize(db, ALI)).mine;
@@ -367,7 +367,7 @@ export default async function (t) {
       },
       (error) => `rejected:${error?.name ?? error?.message}`,
     );
-    t.same(upgraded, { stores: ['ops', 'review'], mine: 1 }, 'الترقية لنسخة 6 نجحت والجولة باقية');
+    t.same(upgraded, { stores: ['ops', 'review'], mine: 1 }, 'الترقية لنسخة 8 نجحت والجولة باقية');
   }
 
   // ١٣ب) M1 (مراجعة 0032): الطابور بنسخة 2، فنافذة بحزمة قبل 0032 (تفتحه بنسخة 1 وتعدّ كلّ عملية مجموع يوم: ترفع الزيارة بـsave_flock_day، وتدمج
@@ -379,7 +379,7 @@ export default async function (t) {
     const kept = await q.saveRound(old, ALI, day('f30', '2026-11-16', { dead: 2 }));
     await putOp(old, { ...kept, id: 'old-visit-op', fn: 'save_flock_visit', payload: { visitId: 'v-old', recordedAt: '2026-11-16T09:40:00.000Z', dead: 1, culled: 0, feed_kg: null, eggs_total: null, eggs_cracked: null, eggs_broken: null, note: null, void: false }, createdAt: kept.createdAt + 1 });
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'M1 الطابور ينفتح بنسخته (6) والنافذة القديمة مفتوحة (لا انسداد)');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'M1 الطابور ينفتح بنسخته (7) والنافذة القديمة مفتوحة (لا انسداد)');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -391,7 +391,7 @@ export default async function (t) {
     t.eq(reopen, 'rejected:VersionError', 'M1 فتح الحزمة القديمة بنسخة 1 بعد الترقية يرفض بصوت (لا ترفع ولا تدمج الزيارات)');
     if (current !== 'blocked') {
       const ops = await readOps(current);
-      t.same([Array.from(current.objectStoreNames).sort(), ops.map((op) => [op.fn, op.payload.visitId ?? op.payload.dead]).sort()], [['ops', 'review'], [['save_flock_day', 2], ['save_flock_visit', 'v-old']]], 'M1 الترقية من 1 إلى 6 تُبقي المخزنين وكلّ العمليات كما هي');
+      t.same([Array.from(current.objectStoreNames).sort(), ops.map((op) => [op.fn, op.payload.visitId ?? op.payload.dead]).sort()], [['ops', 'review'], [['save_flock_day', 2], ['save_flock_visit', 'v-old']]], 'M1 الترقية من 1 إلى 7 تُبقي المخزنين وكلّ العمليات كما هي');
       current.close();
     }
   }
@@ -403,7 +403,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 2, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('f31', '2026-11-20', { dead: 4 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S2 الطابور ينفتح بنسخة 6 والنافذة بنسخة 2 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'S2 الطابور ينفتح بنسخة 7 والنافذة بنسخة 2 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -414,7 +414,7 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 2, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S2 فتح حزمة قبل 0035 بنسخة 2 بعد الترقية يرفض بصوت (لا ترسل الغاز بغير دالّته)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S2 الترقية من 2 إلى 6 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S2 الترقية من 2 إلى 7 تُبقي العمليات');
       current.close();
     }
   }
@@ -484,7 +484,7 @@ export default async function (t) {
   // ١٦) زيارتان لنفس (الفوج، اليوم) عمليتان منفصلتان (تُجمعان بالخادم)، وتعديل زيارة لم تُرفع يحلّ محلّ محتواها كاملاً، وإلغاؤها يحذف عمليتها.
   {
     const db = await open();
-    t.eq(db.version, 6, 'V16 قاعدة الطابور بنسختها (6 منذ 0042)، والحقول داخل payload بلا مخزن جديد');
+    t.eq(db.version, 7, 'V16 قاعدة الطابور بنسختها (7 منذ المرحلة ٣ «ع»)، والحقول داخل payload بلا مخزن جديد');
     const a = await q.saveRound(db, ALI, visit('f20', '2026-11-17', visitContent('va', { dead: 3, feed_kg: '50.000' })));
     const b = await q.saveRound(db, ALI, visit('f20', '2026-11-17', visitContent('vb', { dead: 2 })));
     t.same([a.fn, b.fn, a.id !== b.id, (await readOps(db)).length], ['save_flock_visit', 'save_flock_visit', true, 2], 'V16 زيارتان مختلفتان لليوم نفسه: عمليتان (لا دمج بين زيارتين)');
@@ -849,7 +849,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 3, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('s3', '2026-11-24', { dead: 4 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S3 الطابور ينفتح بنسخة 6 والنافذة بنسخة 3 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'S3 الطابور ينفتح بنسخة 7 والنافذة بنسخة 3 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -860,7 +860,7 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 3, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S3 فتح حزمة 0035 بنسخة 3 بعد الترقية يرفض بصوت (لا ترسل الهلاكات ولا الغاز بغير دالّتيهما)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S3 الترقية من 3 إلى 6 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 4]], 'S3 الترقية من 3 إلى 7 تُبقي العمليات');
       current.close();
     }
   }
@@ -872,7 +872,7 @@ export default async function (t) {
     const old = await idb.openDatabase(name, 4, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('s4', '2026-11-26', { dead: 2 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S4 الطابور ينفتح بنسخة 6 والنافذة بنسخة 4 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'S4 الطابور ينفتح بنسخة 7 والنافذة بنسخة 4 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -883,19 +883,19 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 4, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S4 فتح حزمة 0036 بنسخة 4 بعد الترقية يرفض بصوت (لا ترسل الكاز بغير دالّته)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 2]], 'S4 الترقية من 4 إلى 6 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 2]], 'S4 الترقية من 4 إلى 7 تُبقي العمليات');
       current.close();
     }
   }
 
-  // ١٣و) S5 (0042): الطابور بنسخة 6، فنافذة بحزمة 0041 (نسخة 5: كانت ترسل set_flock_eggs_out وadd_flock_eggs_out وset_flock_eggs_opening بـsave_flock_day
+  // ١٣و) S5 (0042): الطابور بنسخة 6 (7 الآن)، فنافذة بحزمة 0041 (نسخة 5: كانت ترسل set_flock_eggs_out وadd_flock_eggs_out وset_flock_eggs_opening بـsave_flock_day
   // بلا خانات فيضيع التسويق والرصيد السابق، وتدمجها في مجموع اليوم) لا تشاركه: اتصالها يتسكّر، وفتحها بعده بنسخة 5 يرفض بصوت؛ والعمليات تبقى.
   {
     const name = nextName();
     const old = await idb.openDatabase(name, 5, queue.upgradeOutbox);
     await q.saveRound(old, ALI, day('s5', '2026-12-05', { dead: 3 }));
     const current = await within(q.openOutbox(name), 1000, 'blocked');
-    t.eq(current === 'blocked' ? 'blocked' : current.version, 6, 'S5 الطابور ينفتح بنسخة 6 والنافذة بنسخة 5 مفتوحة');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'S5 الطابور ينفتح بنسخة 7 والنافذة بنسخة 5 مفتوحة');
     let oldClosed = false;
     try {
       old.transaction('ops', 'readonly');
@@ -906,7 +906,30 @@ export default async function (t) {
     const reopen = await within(idb.openDatabase(name, 5, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
     t.eq(reopen, 'rejected:VersionError', 'S5 فتح حزمة 0041 بنسخة 5 بعد الترقية يرفض بصوت (لا ترسل التسويق ولا الرصيد السابق بغير دالّتيهما)');
     if (current !== 'blocked') {
-      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 3]], 'S5 الترقية من 5 إلى 6 تُبقي العمليات');
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 3]], 'S5 الترقية من 5 إلى 7 تُبقي العمليات');
+      current.close();
+    }
+  }
+
+  // ١٣ز) S6 (المرحلة ٣ «ع»): الطابور بنسخة 7، فنافذة بحزمة قبل «يُكتب ويُصرف لاحقاً» (نسخة 6: كانت ترسل send_flock_feed بـsave_flock_day بلا خانات فتُعدّ
+  // «حُفظت» ويضيع العلف ولا يُصرف، وتعدّه مجموع يوم في الدمج) لا تشاركه: اتصالها يتسكّر، وفتحها بعده بنسخة 6 يرفض بصوت؛ والعمليات تبقى.
+  {
+    const name = nextName();
+    const old = await idb.openDatabase(name, 6, queue.upgradeOutbox);
+    await q.saveRound(old, ALI, day('s6', '2026-12-08', { dead: 2 }));
+    const current = await within(q.openOutbox(name), 1000, 'blocked');
+    t.eq(current === 'blocked' ? 'blocked' : current.version, 7, 'S6 الطابور ينفتح بنسخة 7 والنافذة بنسخة 6 مفتوحة');
+    let oldClosed = false;
+    try {
+      old.transaction('ops', 'readonly');
+    } catch (error) {
+      oldClosed = error?.name === 'InvalidStateError';
+    }
+    t.ok(oldClosed, 'S6 اتصال النسخة 6 يصله versionchange فيتسكّر');
+    const reopen = await within(idb.openDatabase(name, 6, queue.upgradeOutbox).then((db) => { db.close(); return 'opened'; }, (error) => `rejected:${error?.name}`), 1000, 'hung');
+    t.eq(reopen, 'rejected:VersionError', 'S6 فتح حزمة قبل المرحلة ٣ بنسخة 6 بعد الترقية يرفض بصوت (لا ترسل العلف بغير دالّته)');
+    if (current !== 'blocked') {
+      t.same((await readOps(current)).map((op) => [op.fn, op.payload.dead]), [['save_flock_day', 2]], 'S6 الترقية من 6 إلى 7 تُبقي العمليات');
       current.close();
     }
   }
@@ -1026,5 +1049,175 @@ export default async function (t) {
     const parked = await q.flush(db, ALI, { currentUserId: async () => ALI.userId, send: async () => ({ kind: 'parked', reason: 'period_locked' }), lookup: async () => null });
     const after = (await q.reviewEntries(db, ALI)).find((entry) => entry.op.day === '2026-11-01');
     t.same([parked.parked, after?.reason, after?.hint, after?.op.payload.liters, (await q.summarize(db, ALI)).mine], [1, 'parked', 'period_locked', 400, 0], 'K2 المركون خرج من الطابور إلى الرفّ بسببه، ولا شيء ضاع');
+  }
+
+  // ─── المرحلة ٣ «ع»: العلف على الجهاز (send_flock_feed، «يُكتب ويُصرف لاحقاً») ───────────────────────────────────────────────────────
+  const fid = (n, kind = 'a') => `${{ a: '0a', b: '0b', c: '0c' }[kind]}000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const feed = (flockId, onDate, n, over = {}) => ({
+    fn: 'send_flock_feed',
+    flockId,
+    day: onDate,
+    payload: { issueId: fid(n, 'b'), lineId: fid(n, 'c'), itemId: 'item-corn', qty: '50.000', forDay: onDate, itemName: 'علف بادئ', baseUnit: 'kg', ...(over.payload ?? {}) },
+    baseVersion: null,
+    clientRef: fid(n),
+    ...Object.fromEntries(Object.entries(over).filter(([key]) => key !== 'payload')),
+  });
+
+  // FQ1) العلف يدخل الطابور بمعرّفاته: معرّف العملية مرجعه (client_ref الطلب نفسه)، ويومه يوم ورقته، والحمولة كما هي، بلا نسخة.
+  {
+    const db = await open();
+    const op = await q.saveRound(db, ALI, feed('fq1', '2026-12-06', 1));
+    t.same(
+      [op.id, op.fn, op.flockId, op.day, op.baseVersion, op.state, op.payload],
+      [fid(1), 'send_flock_feed', 'fq1', '2026-12-06', null, 'pending', { issueId: fid(1, 'b'), lineId: fid(1, 'c'), itemId: 'item-corn', qty: '50.000', forDay: '2026-12-06', itemName: 'علف بادئ', baseUnit: 'kg' }],
+      'FQ1 عملية العلف: معرّفها مرجع الطلب، ويومها يوم الورقة، والحمولة كما كُتبت، بلا نسخة',
+    );
+  }
+
+  // FQ2) ما لا يُرسل كما هو لا يدخل الطابور: كمية بغير ثلاث مراتب أو صفر أو سالبة أو عدد، ويوم غير يوم العملية، ونسخة، ومعرّفات ليست uuid، وبلا اسم أو وحدة.
+  {
+    const db = await open();
+    const refusedOf = async (input) => q.saveRound(db, ALI, input).then(() => 'queued', (error) => error?.code ?? error?.message);
+    const bad = [
+      feed('fq2', '2026-12-06', 10, { payload: { qty: '50' } }),
+      feed('fq2', '2026-12-06', 11, { payload: { qty: '50.0000' } }),
+      feed('fq2', '2026-12-06', 12, { payload: { qty: '0.000' } }),
+      feed('fq2', '2026-12-06', 13, { payload: { qty: '-5.000' } }),
+      feed('fq2', '2026-12-06', 14, { payload: { qty: 50 } }),
+      feed('fq2', '2026-12-06', 15, { payload: { forDay: '2026-12-05' } }),
+      feed('fq2', '2026-12-06', 16, { baseVersion: 3 }),
+      feed('fq2', '2026-12-06', 17, { clientRef: 'ref-17' }),
+      feed('fq2', '2026-12-06', 18, { payload: { issueId: 'issue-18' } }),
+      feed('fq2', '2026-12-06', 19, { payload: { lineId: undefined } }),
+      feed('fq2', '2026-12-06', 20, { payload: { itemName: '' } }),
+      feed('fq2', '2026-12-06', 21, { payload: { baseUnit: 'ton' } }),
+      feed('fq2', '2026-12-06', 22, { payload: { itemId: '' } }),
+    ];
+    const outcomes = [];
+    for (const input of bad) outcomes.push(await refusedOf(input));
+    t.same(outcomes, bad.map(() => 'not_queueable'), 'FQ2 كلّ علف لا يُرسل كما هو يُرفض قبل الطابور (not_queueable)');
+    t.same([await refusedOf(feed('fq2', '2026-12-06', 23, { payload: { qty: '0.500', baseUnit: 'L' } })), (await readOps(db)).length], ['queued', 1], 'FQ2 ضابط: نصف لتر بثلاث مراتب يدخل، ولا شيء ممّا رُفض كُتب');
+  }
+
+  // FQ3) لا دمج أبداً: علفان لليوم نفسه عمليتان؛ والعلف لا يقطع دمج مجموع اليوم ولا الهلاكات (ليس «مجموع يوم»).
+  {
+    const db = await open();
+    const d1 = await q.saveRound(db, ALI, day('fq3', '2026-12-06', { dead: 1 }));
+    const f1 = await q.saveRound(db, ALI, feed('fq3', '2026-12-06', 30));
+    const f2 = await q.saveRound(db, ALI, feed('fq3', '2026-12-06', 31, { payload: { qty: '50.000' } }));
+    const d2 = await q.saveRound(db, ALI, day('fq3', '2026-12-06', { culled: 2 }));
+    const dead1 = await q.saveRound(db, ALI, { fn: 'set_flock_dead', flockId: 'fq3b', day: '2026-12-06', payload: { dead: 4 }, baseVersion: null });
+    await q.saveRound(db, ALI, feed('fq3b', '2026-12-06', 32));
+    const dead2 = await q.saveRound(db, ALI, { fn: 'set_flock_dead', flockId: 'fq3b', day: '2026-12-06', payload: { dead: 6 }, baseVersion: null });
+    const ops = await readOps(db);
+    t.same(
+      [f1.id !== f2.id, d2.id, ops.find((op) => op.id === d1.id)?.payload, dead2.id, ops.find((op) => op.id === dead1.id)?.payload.dead, ops.filter((op) => op.fn === 'send_flock_feed').length, ops.length],
+      [true, d1.id, { dead: 1, culled: 2 }, dead1.id, 6, 3, 5],
+      'FQ3 علفان لليوم نفسه عمليتان بمرجعيهما، ومجموع اليوم والهلاكات بعد العلف يندمجان في عمليتيهما كما لو لم يكن',
+    );
+  }
+
+  // FQ4) الطلب نفسه (مرجعه) ثانيةً لا يصير عملية ثانية: ترجع عمليته كما هي؛ والمرجع نفسه لمستخدم آخر يُرفض.
+  {
+    const db = await open();
+    const first = await q.saveRound(db, ALI, feed('fq4', '2026-12-06', 40));
+    const again = await q.saveRound(db, ALI, feed('fq4', '2026-12-06', 40));
+    const other = await q.saveRound(db, HASAN, feed('fq4', '2026-12-06', 40)).then(() => 'queued', (error) => error?.code);
+    t.same([again.id, again.createdAt === first.createdAt, (await readOps(db)).length, other], [first.id, true, 1, 'not_queueable'], 'FQ4 حفظ الطلب نفسه ثانيةً يرجّع عمليته (لا ثانية)، ومرجعه لمستخدم آخر لا يُكتب فوقه');
+  }
+
+  // FQ5) «احذف من الجهاز» لما لم يخرج قطّ (pending) لصاحبه وحده، وعلفٌ وحده: ما في الطريق أو مجهول أو ينتظر الدخول باقٍ، وغير العلف باقٍ.
+  {
+    const db = await open();
+    const pending = await q.saveRound(db, ALI, feed('fq5', '2026-12-06', 50));
+    const sending = await q.saveRound(db, ALI, feed('fq5', '2026-12-06', 51));
+    const unknown = await q.saveRound(db, ALI, feed('fq5', '2026-12-06', 52));
+    const held = await q.saveRound(db, ALI, feed('fq5', '2026-12-06', 53));
+    const dead = await q.saveRound(db, ALI, { fn: 'set_flock_dead', flockId: 'fq5', day: '2026-12-06', payload: { dead: 2 }, baseVersion: null });
+    await putOp(db, { ...sending, state: 'sending', claimToken: 'tab-1', claimedAt: Date.now() });
+    await putOp(db, { ...unknown, state: 'unknown' });
+    await putOp(db, { ...held, state: 'held_identity' });
+    const results = [
+      await q.removePending(db, HASAN, pending.id),
+      await q.removePending(db, ALI, sending.id),
+      await q.removePending(db, ALI, unknown.id),
+      await q.removePending(db, ALI, held.id),
+      await q.removePending(db, ALI, dead.id),
+      await q.removePending(db, ALI, 'no-such-op'),
+      await q.removePending(db, ALI, pending.id),
+      await q.removePending(db, ALI, pending.id),
+    ];
+    t.same(
+      [results, (await readOps(db)).map((op) => op.id).sort()],
+      [[false, false, false, false, false, false, true, false], [sending.id, unknown.id, held.id, dead.id].sort()],
+      'FQ5 removePending يحذف علف صاحبه المنتظر وحده (مرّة)، وما خرج أو ينتظر الدخول وغير العلف ومستخدم آخر لا يُمسّ',
+    );
+  }
+
+  // FQ6) الرفع: انقطاعٌ يبقي العلف بمعرّفه (مجهول النتيجة) ثمّ يُرسل الطلب نفسه حرفاً فيُحفظ ويخرج؛ والرفض الأكيد إلى رفّ المراجعة برمزه وتلميحه وما
+  // كُتب، ولا يُعاد وحده؛ ولا نسخة تنتقل من العلف إلى ما بعده لليوم نفسه (ولو أجاب الناقل بنسخة).
+  {
+    const sentOf = (sent) => (op) => {
+      sent.push([op.fn, op.id, op.payload.issueId ?? null, op.payload.lineId ?? null, op.payload.qty ?? null, op.baseVersion]);
+    };
+    // أ) انقطاع ثمّ إعادة بالطلب نفسه.
+    {
+      const db = await open();
+      const sent = [];
+      let up = false;
+      const tr = {
+        currentUserId: async () => ALI.userId,
+        send: async (op) => {
+          sentOf(sent)(op);
+          if (!up) throw new TypeError('Failed to fetch');
+          return { kind: 'saved', version: null, feed: { issue: { id: op.payload.issueId }, day: { on: op.day, feedKg: 50000n } } };
+        },
+        lookup: async () => null,
+      };
+      const op = await q.saveRound(db, ALI, feed('fq6', '2026-12-06', 60));
+      const lost = await q.flush(db, ALI, tr);
+      const kept = await readOps(db);
+      t.same([lost.stopped, kept.map((entry) => [entry.id, entry.state, entry.attempts])], ['network', [[op.id, 'unknown', 1]]], 'FQ6 انقطاعٌ في إرسال العلف: العملية باقية بمعرّفها (مجهولة النتيجة)');
+      up = true;
+      const report = await q.flush(db, ALI, tr);
+      t.same(
+        [report.saved, (await readOps(db)).length, sent.length, sent[1], sent[0]],
+        [1, 0, 2, ['send_flock_feed', op.id, fid(60, 'b'), fid(60, 'c'), '50.000', null], sent[1]],
+        'FQ6 بعد الاتصال: الطلب نفسه حرفاً (المرجع والمعرّفات والكمية) فحُفظ وخرج من الطابور، فلا يُصرف مرّتين',
+      );
+    }
+    // ب) الرفض الأكيد: الرفّ.
+    {
+      const db = await open();
+      const hint = 'لا يكفي «علف بادئ» في «رصيد العلف» اليوم: طلبت 50 كغم، وفيه 20 كغم.';
+      const tr = { currentUserId: async () => ALI.userId, send: async () => ({ kind: 'rejected', code: 'insufficient_stock', hint }), lookup: async () => null };
+      const op = await q.saveRound(db, ALI, feed('fq6-short', '2026-12-06', 61));
+      const report = await q.flush(db, ALI, tr);
+      const shelf = await q.reviewEntries(db, ALI);
+      t.same(
+        [report.review, (await readOps(db)).length, shelf.map((entry) => [entry.id, entry.reason, entry.hint, entry.op.fn, entry.op.payload.itemName, entry.op.payload.qty, entry.op.day])],
+        [1, 0, [[op.id, 'insufficient_stock', hint, 'send_flock_feed', 'علف بادئ', '50.000', '2026-12-06']]],
+        'FQ6 ما لم يكفه «رصيد العلف» وقت الوصول في رفّ المراجعة برمزه وتلميح الخادم وما كُتب، وخرج من الطابور (لا يُعاد وحده)',
+      );
+      const again = await q.flush(db, ALI, tr);
+      t.same([again.saved + again.review, (await q.reviewEntries(db, ALI)).length], [0, 1], 'FQ6 رفعٌ بعده لا يرسل ما في الرفّ');
+    }
+    // ج) لا نسخة من العلف لما بعده.
+    {
+      const db = await open();
+      const sent = [];
+      const tr = {
+        currentUserId: async () => ALI.userId,
+        send: async (op) => {
+          sentOf(sent)(op);
+          return op.fn === 'send_flock_feed' ? { kind: 'saved', version: 5, feed: { issue: { id: op.payload.issueId }, day: { on: op.day, feedKg: 50000n } } } : { kind: 'saved', version: 2 };
+        },
+        lookup: async () => null,
+      };
+      await q.saveRound(db, ALI, feed('fq6-v', '2026-12-06', 62));
+      await q.saveRound(db, ALI, day('fq6-v', '2026-12-06', { dead: 1 }));
+      await q.flush(db, ALI, tr);
+      t.same(sent.map(([fn, , , , , base]) => [fn, base]), [['send_flock_feed', null], ['save_flock_day', null]], 'FQ6 مجموع اليوم بعد العلف بنسخته هو (null)، لا بنسخة جاءت مع العلف');
+    }
   }
 }

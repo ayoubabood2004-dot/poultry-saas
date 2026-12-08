@@ -1,10 +1,10 @@
 import { addDays, type Day } from '../../domain/dates';
-import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
 import type { FlockKind } from '../../domain/flocks';
 import { roundHalfAway, type Milli } from '../../domain/money';
 import { validParts } from '../../domain/sections';
 import type { BaseUnit } from '../../domain/units';
 import { call } from './core';
+import { HallSheetShapeError, UNITS, day, feedArgs, hallSheetArgs, oneOf, optScaled, parseFeedSent, record, scaled, str, type FeedSend, type FeedSent, type Row } from './sheetFeed';
 
 // «القاعة كالورقة» (طلب المالك 2026-11-21 بصورة ورقته «هلاكات قاعة (7)»، عقد 0034/0035 الجزء B4، docs/HALLS_SHEET_PLAN.md): قارئ الورقة hall_sheet
 // (صفّ لكلّ يوم من التسكين حتى through، والمجاميع والخلاصة من الخادم، وأعلاف «رصيد العلف» والمركون من الأجهزة)، وإرسال العلف من «رصيد العلف» ليوم بعينه
@@ -12,35 +12,14 @@ import { call } from './core';
 // القاعات كان يفصل حزمة مشتركة يحفظها التثبيت المسبق)، والقرار على المركون (decide_flock_reject). المحلّل صارم: كلّ مفتاح بنوعه، والأرقام العشرية نصوص
 // بأرقام غربية بلا فواصل، والغياب null لا صفر؛ وشكل غريب يرمي HallSheetShapeError فلا تُعرض ورقة ناقصة. ملف كسول تستورده صفحات القاعات وحدها.
 
-export class HallSheetShapeError extends Error {
-  constructor(readonly field: string) {
-    super(`hall_sheet_shape:${field}`);
-    this.name = 'HallSheetShapeError';
-  }
-}
+// سلك العلف وأدوات المحلّل في sheetFeed (يحتاجها ناقل الطابور بلا هذا الملف)، وتُصدَّر من هنا كما كانت.
+export { HallSheetShapeError, feedArgs, parseFeedSent, type FeedSend, type FeedSent } from './sheetFeed';
 
-type Row = Record<string, unknown>;
-
-const record = (value: unknown, field: string): Row => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new HallSheetShapeError(field);
-  return value as Row;
-};
 const list = (value: unknown, field: string): Row[] => {
   if (!Array.isArray(value)) throw new HallSheetShapeError(field);
   return value.map((entry) => record(entry, field));
 };
-const str = (row: Row, field: string): string => {
-  const value = row[field];
-  if (typeof value !== 'string' || value === '') throw new HallSheetShapeError(field);
-  return value;
-};
 const optStr = (row: Row, field: string): string | null => (row[field] === null ? null : str(row, field));
-const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-const day = (row: Row, field: string): Day => {
-  const value = str(row, field);
-  if (!DAY.test(value)) throw new HallSheetShapeError(field);
-  return value;
-};
 const optDay = (row: Row, field: string): Day | null => (row[field] === null ? null : day(row, field));
 const int = (row: Row, field: string): number => {
   const value = row[field];
@@ -50,24 +29,6 @@ const int = (row: Row, field: string): number => {
 const flag = (row: Row, field: string): boolean => {
   if (typeof row[field] !== 'boolean') throw new HallSheetShapeError(field);
   return row[field] as boolean;
-};
-const oneOf = <T extends string>(row: Row, field: string, allowed: readonly T[]): T => {
-  if (!allowed.includes(row[field] as T)) throw new HallSheetShapeError(field);
-  return row[field] as T;
-};
-/** رقم عشري من السلك: أرقام غربية بنقطة عشرية بلا فواصل ولا مسافات، بمراتبه حتى scale ← عدد صحيح بوحدة 10⁻ˢ. */
-const WIRE_DECIMAL = /^-?[0-9]+(?:\.[0-9]+)?$/u;
-const optScaled = (row: Row, field: string, scale: number): bigint | null => {
-  if (row[field] === null) return null;
-  const text = str(row, field);
-  const value = WIRE_DECIMAL.test(text) ? parseDecimal(text, scale) : null;
-  if (value === null) throw new HallSheetShapeError(field);
-  return toScale(value, scale);
-};
-const scaled = (row: Row, field: string, scale: number): bigint => {
-  const value = optScaled(row, field, scale);
-  if (value === null) throw new HallSheetShapeError(field);
-  return value;
 };
 /** عدد غير سالب (الطيور والقناني والبيض). */
 const count = (row: Row, field: string): number => {
@@ -94,7 +55,6 @@ const addedKg = (row: Row, field: string): Milli | null => {
 };
 
 const KINDS: readonly FlockKind[] = ['broiler', 'layer'];
-const UNITS: readonly BaseUnit[] = ['kg', 'L', 'pc'];
 const STATUSES = ['preparing', 'active', 'closed'] as const;
 export type SheetStatus = (typeof STATUSES)[number];
 
@@ -544,7 +504,7 @@ function rejectOf(row: Row): SheetReject {
 }
 
 export async function loadHallSheet(flockId: string): Promise<HallSheet> {
-  return parseHallSheet(await call<unknown>('hall_sheet', { p_flock: flockId }));
+  return parseHallSheet(await call<unknown>('hall_sheet', hallSheetArgs(flockId)));
 }
 
 // ─── إرسال العلف من «رصيد العلف» ليوم بعينه (B3) ─────────────────────────────────────────────────────────────────────
@@ -557,56 +517,8 @@ export function toBaseQty(typed: Milli, unit: SheetUnit | null): Milli {
   return unit === null ? typed : roundHalfAway(typed * unit.baseQty, 1_000_000n);
 }
 
-/** طلب إرسال علف كما يُرسل حرفاً: المعرّفات والمرجع مرّة للطلب، والإعادة بها نفسها لا تصرف مرّتين. */
-export interface FeedSend {
-  clientRef: string;
-  issueId: string;
-  lineId: string;
-  flockId: string;
-  itemId: string;
-  /** بوحدة أساس المادّة، بالآلاف. */
-  qty: Milli;
-  forDay: Day;
-}
-
-export interface FeedSent {
-  issue: { id: string; docNo: string; itemId: string; itemName: string; qty: Milli; unit: BaseUnit; issuedOn: Day; forDay: Day };
-  /** علف يوم الإرسال في القاعة بالكيلو بعده، أو null: لا كتلة لسطوره كلّها (قطع بلا وزن قطعة، أو لتر بلا كثافة: hall_feed_kg فارغ). */
-  day: { on: Day; feedKg: Milli | null };
-}
-
-export function parseFeedSent(value: unknown): FeedSent {
-  const json = record(value, 'send_flock_feed');
-  if (json.status !== 'saved') throw new HallSheetShapeError('status');
-  const issue = record(json.issue, 'issue');
-  const dayRow = record(json.day, 'day');
-  return {
-    issue: {
-      id: str(issue, 'id'),
-      docNo: str(issue, 'doc_no'),
-      itemId: str(issue, 'item_id'),
-      itemName: str(issue, 'item_name'),
-      qty: scaled(issue, 'qty', 3),
-      unit: oneOf(issue, 'unit', UNITS),
-      issuedOn: day(issue, 'issued_on'),
-      forDay: day(issue, 'for_day'),
-    },
-    day: { on: day(dayRow, 'on'), feedKg: optScaled(dayRow, 'feed_kg', 3) },
-  };
-}
-
 export async function sendFlockFeed(request: FeedSend): Promise<FeedSent> {
-  return parseFeedSent(
-    await call<unknown>('send_flock_feed', {
-      p_client_ref: request.clientRef,
-      p_issue_id: request.issueId,
-      p_line_id: request.lineId,
-      p_flock: request.flockId,
-      p_item: request.itemId,
-      p_qty: decimalText(request.qty, 3),
-      p_for_day: request.forDay,
-    }),
-  );
+  return parseFeedSent(await call<unknown>('send_flock_feed', feedArgs(request)));
 }
 
 /** إلغاء صرف علف من الورقة: void_flock_issue نفسه (حركات عكسية بتاريخ اليوم)، بمرجع لكلّ تأكيد والإعادة به. */

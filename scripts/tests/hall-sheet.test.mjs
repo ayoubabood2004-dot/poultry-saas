@@ -9,7 +9,8 @@
 // E الخانات: هلاكات يوم بثلاث لمسات بالطابور (save_flock_day بنسخة صفّ اليوم)، والمستبعد القديم يُصفَّر، ويوم قبل 20 يوماً يُكتب، والغاز بالطابور ويندمج
 //   و«بانتظار الرفع»، والملاحظة، ولا كتابة ليوم قادم ولا لوجبة مغلقة، وحدّ الحيّ.
 // F العلف: ورقة اليوم بما أُرسل و«ألغِ» بتأكيد يسمّي المادّة والكمية واليوم، والإرسال من «رصيد العلف» بثلاث لمسات (آخر علف جاهز والكيس افتراضاً)، ويوم فات
-//   بيومه، والنتيجة المجهولة تُعاد بالمرجع نفسه بعد إعادة الفتح، وبلا اتصال جملة.
+//   بيومه، والنتيجة المجهولة تُعاد بالمرجع نفسه بعد إعادة الفتح، وبلا اتصال (أو ما لم يخرج أكيداً) على الجهاز بمعرّفاته و«على الجهاز» في خانته و«عندك» ناقصاً
+//   منه و«احذف من الجهاز» بتأكيد، والمجمَّد لا يصير على الجهاز (المرحلة ٣ «ع»).
 // Q المركون على الجهاز يُدلّ عليه في الورقة. R تقرير الوجبة: الخلاصة من الخادم وحسابها من العيّنة، والجدول حتى اليوم بمجموعه في آخره (بلا مجموع تراكميّ)، والصورة والطباعة.
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
@@ -60,12 +61,12 @@ async function screens() {
     "export { default as FarmRoutes } from './src/pages/farm/FarmRoutes.tsx';",
     "export { default as ReportPage, summaryRows, reportDays } from './src/pages/halls/ReportPage.tsx';",
     "export { onlineStore } from './src/lib/online.ts';",
-    "export { openOutbox, pendingOps, reviewEntries, saveRound } from './src/lib/outbox/index.ts';",
+    "export { openOutbox, pendingOps, removePending, reviewEntries, saveRound } from './src/lib/outbox/index.ts';",
     "export { uploadRounds } from './src/lib/roundUploads.ts';",
     "export { parseHallSheet, parseFeedSent, toBaseQty, HallSheetShapeError } from './src/lib/repo/hallSheet.ts';",
     "export { gasAnswer, keroseneAnswer, deadAnswer, parseDayRow, parseOverview } from './src/lib/repo/flocks.ts';",
     "export { parseHallSections } from './src/lib/repo/hallAdmin.ts';",
-    "export { UnknownOutcomeError } from './src/lib/errors.ts';",
+    "export { UnknownOutcomeError, NetworkError } from './src/lib/errors.ts';",
     "export { fmtDay, fmtInt } from './src/lib/format.ts';",
   ].join('\n');
   const result = await build({
@@ -756,16 +757,188 @@ export default async function (t) {
       t.same(args && [args[0], args[1], UUID.test(args[2])], [BROILER.days.find((day) => day.on === '2026-11-20').feed[0].issue_id, 'تصحيح من ورقة القاعة', true], 'F4 void_flock_issue بالصرف وسببه ومرجعه');
     });
 
-    await step('F5 بلا اتصال', async () => {
-      const { calls } = fresh('hall_worker', sheetSetup(BROILER, { send_flock_feed: (request) => feedOk(request) }));
+    // F5 (المرحلة ٣ «ع»، كلمة المالك 2026-12-08 «يُكتب ويُصرف لاحقاً»): بلا اتصال يُحفظ العلف على الجهاز كالهلاكات بمعرّفاته، ويظهر «على الجهاز» في خانة
+    // يومه وفي ورقته، و«عندك» ناقصاً ما على الجهاز، و«احذف من الجهاز» بتأكيد يسمّيه. (كان: «إرسال العلف يحتاج اتصالاً» و«أرسل» مقفول.)
+    await step('F5 بلا اتصال: العلف على الجهاز', async () => {
+      const { calls } = fresh('hall_worker', sheetSetup(BROILER, { send_flock_feed: (request) => feedOk(request) }), { userId: 'u-f5' });
       await mount(`/broiler/hall/${H7}`);
       m.onlineStore.set(false);
       await settle();
       await click(byAction('sheet-feed')[0]);
       const dialog = dialogTitled('علف يوم 03/12/2026');
-      t.ok(dialog?.textContent.includes('إرسال العلف يحتاج اتصالاً بالإنترنت'), 'F5 بلا اتصال: جملة تقول إنّ الإرسال يحتاج اتصالاً');
+      t.ok(
+        dialog?.textContent.includes('بلا اتصال: يُحفظ العلف على هذا الجهاز، ويُصرف من «رصيد العلف» حين يعود الاتصال بتاريخ وصوله، ويُعرض على يومه.'),
+        'F5 بلا اتصال: جملة تقول إنّ العلف يُحفظ على الجهاز ويُصرف من «رصيد العلف» حين يعود الاتصال',
+      );
       await click(key(dialog, '1'));
-      t.same([byAction('feed-send', dialog ?? body())[0]?.getAttribute('disabled') !== null, named(calls, 'send_flock_feed').length], [true, 0], 'F5 «أرسل» مقفول ولا إرسال');
+      const button = byAction('feed-send', dialog ?? body())[0] ?? null;
+      t.same([button?.getAttribute('disabled') ?? null, lines(button)], [null, ['احفظ 50 كغم على الجهاز', 'من «علف نامي»']], 'F5 «احفظ 50 كغم على الجهاز» مفتوح بلا اتصال');
+      await click(button, 120);
+      const { pending } = await queue('u-f5');
+      const op = pending[0] ?? null;
+      t.same(
+        [named(calls, 'send_flock_feed').length, pending.length, op && [op.fn, op.flockId, op.day, UUID.test(op.id), UUID.test(op.payload.issueId), UUID.test(op.payload.lineId), op.payload.itemId, op.payload.qty, op.payload.forDay, op.payload.itemName, op.payload.baseUnit, op.baseVersion, op.state]],
+        [0, 1, ['send_flock_feed', F7, TODAY, true, true, true, GROWER, '50.000', TODAY, 'علف نامي', 'kg', null, 'pending']],
+        'F5 لا إرسال: عملية send_flock_feed على الجهاز بمعرّفات من الجهاز، 50.000 كغم من آخر علف ليوم الورقة',
+      );
+      const told = globalThis.__hs.toasts.at(-1);
+      t.same(
+        [dialogTitled('علف يوم') === null, told?.tone, told?.title],
+        [true, 'info', 'حُفظ على الجهاز: 50 كغم من «علف نامي» ليوم 03/12/2026، ويُصرف من «رصيد العلف» حين يعود الاتصال.'],
+        'F5 النافذة تُغلق وتنبيهٌ بما حُفظ ويومه ومتى يُصرف',
+      );
+      t.eq(cellIn(TODAY, 'cell-feed-device')?.textContent ?? null, 'على الجهاز: 50 كغم', 'F5 خانة علف اليوم: «على الجهاز: 50 كغم» تحت رقمها');
+      await click(byAction('sheet-feed')[0]);
+      const again = dialogTitled('علف يوم 03/12/2026');
+      t.same(
+        [byAction('feed-device', again ?? body()).map((n) => n.textContent), byAction('feed-item', again ?? body()).map((n) => n.textContent)],
+        [['على الجهاز: 50 كغم من «علف نامي»احذف من الجهاز'], ['علف بادئعندك 1,200 كغم', 'علف ناميعندك 800.5 كغم (بعد 50 كغم على الجهاز)']],
+        'F5 ورقة اليوم: سطر «على الجهاز» بـ«احذف من الجهاز»، و«عندك» ناقصاً ما على الجهاز من مادّته وحدها',
+      );
+      // بالاتصال: «أكثر ممّا عندك» بعد ما على الجهاز (850 كغم ≤ 850.5 في الخادم، وأكثر من 800.5 تبقى بعد ما على الجهاز).
+      m.onlineStore.set(true);
+      await settle();
+      for (const digit of ['1', '7']) await click(key(again, digit), 5);
+      t.same(
+        [textOf('feed-over', again ?? body()), byAction('feed-send', again ?? body())[0]?.getAttribute('disabled') !== null],
+        ['أكثر ما يُرسل من «علف نامي» مرّة واحدة 800.5 كغم.', true],
+        'F5 بالاتصال: ما على الجهاز محسوب، فـ850 كغم أكثر ممّا يبقى و«أرسل» مقفول',
+      );
+      m.onlineStore.set(false);
+      await settle();
+      await click(byAction('feed-device-remove', again ?? body())[0] ?? null);
+      t.same(
+        [textOf('feed-device-remove-text'), (await queue('u-f5')).pending.length],
+        ['يُحذف من هذا الجهاز 50 كغم من «علف نامي» ليوم 03/12/2026، ولا يُرسل ولا يُصرف من «رصيد العلف».', 1],
+        'F5 «احذف من الجهاز» يسأل بتأكيد يسمّي المادّة والكمية واليوم ونتيجته، ولا حذف قبله',
+      );
+      await click(byAction('feed-device-remove-go')[0] ?? null, 120);
+      t.same(
+        [(await queue('u-f5')).pending.length, globalThis.__hs.toasts.at(-1)?.title, byAction('feed-device').length, cellIn(TODAY, 'cell-feed-device'), named(calls, 'send_flock_feed').length],
+        [0, 'حُذف من هذا الجهاز: 50 كغم من «علف نامي» ليوم 03/12/2026، ولم يُصرف.', 0, null, 0],
+        'F5 بعد التأكيد: حُذف من الجهاز بتنبيه، وغاب سطره وخانته، ولا إرسال',
+      );
+    });
+
+    await step('F5b لم يخرج أكيداً (NetworkError): على الجهاز بمعرّفاته نفسها', async () => {
+      const { calls } = fresh('hall_worker', sheetSetup(BROILER, { send_flock_feed: () => { throw new m.NetworkError(); } }), { userId: 'u-f5b' });
+      await mount(`/broiler/hall/${H7}`);
+      await click(byAction('sheet-feed')[0]);
+      const dialog = dialogTitled('علف يوم 03/12/2026');
+      await click(key(dialog, '1'));
+      t.same(lines(byAction('feed-send', dialog ?? body())[0]), ['أرسل 50 كغم', 'من «علف نامي»'], 'F5b ضابط: بالاتصال «أرسل»');
+      await click(byAction('feed-send', dialog ?? body())[0] ?? null, 120);
+      const [request] = named(calls, 'send_flock_feed').map(([r]) => r);
+      const { pending } = await queue('u-f5b');
+      const op = pending[0] ?? null;
+      t.same(
+        [pending.length, op && [op.id, op.payload.issueId, op.payload.lineId, op.payload.qty, op.payload.forDay, op.payload.itemId]],
+        [1, request && [request.clientRef, request.issueId, request.lineId, '50.000', request.forDay, request.itemId]],
+        'F5b الطلب لم يخرج أكيداً: على الجهاز بمرجعه ومعرّفاته نفسها (فلا يُصرف مرّتين إن وصل)',
+      );
+      t.same(
+        [dialogTitled('علف يوم') === null, globalThis.__hs.toasts.at(-1)?.title?.startsWith('حُفظ على الجهاز: 50 كغم من «علف نامي» ليوم 03/12/2026')],
+        [true, true],
+        'F5b النافذة تُغلق بتنبيه الحفظ على الجهاز',
+      );
+      await click(byAction('sheet-feed')[0]);
+      const again = dialogTitled('علف يوم 03/12/2026');
+      t.same(
+        [byAction('feed-retry', again ?? body()).length, byAction('feed-pending', again ?? body()).length, byAction('feed-send', again ?? body()).length, byAction('feed-device', again ?? body()).length],
+        [0, 0, 1, 1],
+        'F5b لا طلب مجمَّد بعده: الورقة تُرسل علفاً آخر، وما حُفظ في سطر «على الجهاز»',
+      );
+    });
+
+    await step('F5c الطلب المجمَّد لا يصير على الجهاز', async () => {
+      let attempt = 0;
+      const { calls } = fresh('hall_worker', sheetSetup(BROILER, {
+        send_flock_feed: () => {
+          attempt += 1;
+          throw attempt === 1 ? new m.UnknownOutcomeError() : new m.NetworkError();
+        },
+      }), { userId: 'u-f5c' });
+      await mount(`/broiler/hall/${H7}`);
+      await click(byAction('sheet-feed')[0]);
+      await click(key(dialogTitled('علف يوم'), '1'));
+      await click(byAction('feed-send')[0], 120);
+      t.ok(Boolean(byAction('feed-retry')[0]), 'F5c ضابط: النتيجة المجهولة تجمّد الطلب');
+      await click(byAction('feed-retry')[0], 120);
+      const [first, second] = named(calls, 'send_flock_feed').map(([r]) => r);
+      t.same(
+        [named(calls, 'send_flock_feed').length, second?.clientRef === first?.clientRef, (await queue('u-f5c')).pending.length, Boolean(byAction('feed-retry')[0]), textOf('feed-pending')?.startsWith('علف يوم 03/12/2026 لم يُعرف مصيره')],
+        [2, true, 0, true, true],
+        'F5c إعادةٌ لم تخرج (NetworkError): الطلب باقٍ مجمَّداً بمرجعه ولا يصير عملية على الجهاز (الأولى ربّما صُرفت)',
+      );
+      m.onlineStore.set(false);
+      await settle();
+      t.same(
+        [byAction('feed-retry')[0]?.getAttribute('disabled') !== null, byAction('feed-send').length, (await queue('u-f5c')).pending.length],
+        [true, 0, 0],
+        'F5c بلا اتصال: «أعد المحاولة» مقفول ولا «احفظ على الجهاز» للطلب المجمَّد',
+      );
+    });
+
+    await step('F5d بلا اتصال أكثر ممّا عندك: تنبيه لا قفل', async () => {
+      fresh('hall_worker', sheetSetup(BROILER, {}), { userId: 'u-f5d' });
+      await mount(`/broiler/hall/${H7}`);
+      m.onlineStore.set(false);
+      await settle();
+      await click(byAction('sheet-feed')[0]);
+      const dialog = dialogTitled('علف يوم 03/12/2026');
+      for (const digit of ['2', '0']) await click(key(dialog, digit), 5);
+      t.same(
+        [byAction('feed-send', dialog ?? body())[0]?.getAttribute('disabled') ?? null, lines(byAction('feed-send', dialog ?? body())[0]), textOf('feed-over-device', dialog ?? body()), byAction('feed-over', dialog ?? body()).length],
+        [null, ['احفظ 1,000 كغم على الجهاز', 'من «علف نامي»'], 'أكثر ممّا عندك (850.5 كغم): إن لم يكفِ «رصيد العلف» حين يصل لا يُصرف منه شيء، ويظهر في «جولات تحتاج مراجعة».', 0],
+        'F5d بلا اتصال: أكثر ممّا عندك تنبيهٌ يقول ما يحدث إن لم يكفِ، والزرّ مفتوح (الرصيد يُعرف حين يصل)',
+      );
+      await click(byAction('feed-send', dialog ?? body())[0] ?? null, 120);
+      const { pending } = await queue('u-f5d');
+      t.same(
+        [pending.map((op) => [op.fn, op.payload.qty, op.day]), dialogTitled('علف يوم') === null],
+        [[['send_flock_feed', '1000.000', TODAY]], true],
+        'F5d والضغط يحفظه على الجهاز (1,000 كغم) ويغلق النافذة: إن لم يكفِ الرصيد حين يصل لا يُصرف منه شيء',
+      );
+      await click(byAction('sheet-feed')[0]);
+      const again = dialogTitled('علف يوم 03/12/2026');
+      t.eq(byAction('feed-item', again ?? body())[1]?.textContent ?? null, 'علف ناميعندك 0 كغم (بعد 1,000 كغم على الجهاز)', 'F5d «عندك» بعد ما على الجهاز صفرٌ لا سالب');
+      await click(byAction('feed-device-remove', again ?? body())[0] ?? null);
+      await click(byAction('feed-device-remove-go')[0] ?? null, 120);
+      t.eq((await queue('u-f5d')).pending.length, 0, 'F5d ضابط: حُذف من الجهاز بتأكيده');
+    });
+
+    // F5e علف الجهاز لقاعة أخرى وليوم آخر: «عندك» ناقصاً ما على الجهاز لكلّ القاعات («رصيد العلف» واحد للمنشأة)، وسطر «على الجهاز» في خانة يومه وورقة يومه
+    // وحدهما، ولا يُعدّ في خانات صفّ يومه (لا «بانتظار الرفع» لهلاكاته).
+    await step('F5e علف الجهاز لقاعة أخرى وليوم آخر', async () => {
+      fresh('hall_worker', sheetSetup(BROILER, {}), { userId: 'u-f5e' });
+      const stamp = { userId: 'u-f5e', orgId: 'org-1', displayName: 'علي' };
+      const db = await m.openOutbox();
+      const feedOp = (flockId, on, qty) => ({
+        fn: 'send_flock_feed',
+        flockId,
+        day: on,
+        payload: { issueId: crypto.randomUUID(), lineId: crypto.randomUUID(), itemId: GROWER, qty, forDay: on, itemName: 'علف نامي', baseUnit: 'kg' },
+        baseVersion: null,
+        clientRef: crypto.randomUUID(),
+      });
+      const elsewhere = await m.saveRound(db, stamp, feedOp('f-other', TODAY, '100.000'));
+      const yesterday = await m.saveRound(db, stamp, feedOp(F7, '2026-12-02', '50.000'));
+      m.onlineStore.set(false);
+      await mount(`/broiler/hall/${H7}`);
+      await settle();
+      t.same(
+        [cellIn(TODAY, 'cell-feed-device'), cellIn('2026-12-02', 'cell-feed-device')?.textContent ?? null, rowOn('2026-12-02') ? byAction('cell-pending', rowOn('2026-12-02')).length : null],
+        [null, 'على الجهاز: 50 كغم', 0],
+        'F5e خانة العلف: «على الجهاز» في يومه وحده، ولا «بانتظار الرفع» في خانات صفّه',
+      );
+      await click(byAction('sheet-feed')[0]);
+      const dialog = dialogTitled('علف يوم 03/12/2026');
+      t.same(
+        [byAction('feed-device', dialog ?? body()).length, byAction('feed-item', dialog ?? body())[1]?.textContent ?? null],
+        [0, 'علف ناميعندك 700.5 كغم (بعد 150 كغم على الجهاز)'],
+        'F5e ورقة اليوم: لا سطر لعلف يومٍ آخر، و«عندك» ناقصاً ما على الجهاز لكلّ القاعات',
+      );
+      t.same([await m.removePending(db, stamp, elsewhere.id), await m.removePending(db, stamp, yesterday.id), (await queue('u-f5e')).pending.length], [true, true, 0], 'F5e ضابط: حُذفا من الجهاز');
     });
 
     // ── K: لوحة الحاسوب (كلمة المالك 2026-11-23 بصورتين: «الكيبورد ابد ما يدوس اي ارقام… ولو ااشر عليها واكتب رقم واحد كلها تنمسح») ──────────────
