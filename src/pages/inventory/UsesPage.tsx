@@ -282,7 +282,7 @@ function UseEditor({ docId }: { docId: string }) {
   const canVoid = workspace ? can(workspace.role, 'void') : false;
   const load = useCallback(() => uses.loadUse(docId), [docId]);
   const [tick, setTick] = useState(0);
-  const doc = useLoad(load, `${docId}#${tick}`);
+  const doc = useLoad(load, `${docId}#${tick}`, tick > 0);
   const setup = useLoad(inventory.loadOrgSetup);
   const [preview, setPreview] = useState<UsePreview | null>(null);
   const [approved, setApproved] = useState(new Set<string>());

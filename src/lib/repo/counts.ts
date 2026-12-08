@@ -150,6 +150,7 @@ export async function listCounts(after: CountCursor | null = null, status: Count
       return Promise.all([rows, after ? null : total]);
     },
     ([rows, total]) => (total ? [rows, total] : [rows]),
+    { name: 'listCounts', args: { after, status } },
   );
   const [rows, total] = result;
   for (const answer of total ? [rows, total] : [rows]) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
@@ -163,8 +164,10 @@ export async function listCounts(after: CountCursor | null = null, status: Count
 }
 
 export async function loadCount(id: string): Promise<{ doc: CountDoc; lines: CountLine[] }> {
-  const list = await readAll((db) =>
-    Promise.all([db.from('stock_counts').select(COUNT_COLUMNS).eq('id', id), db.from('stock_count_lines').select(COUNT_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور جرد واحد */]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([db.from('stock_counts').select(COUNT_COLUMNS).eq('id', id), db.from('stock_count_lines').select(COUNT_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور جرد واحد */]),
+    { name: 'loadCount', args: { id } },
   );
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
@@ -258,7 +261,7 @@ export function discardCount(id: string, expectedVersion: number): Promise<void>
 
 /** نسخة الجرد الحالية (السطور تزيدها بالحارس): التسليم والمراجعة بشرطها. */
 export async function countVersion(id: string): Promise<number> {
-  const list = await readAll((db) => Promise.all([db.from('stock_counts').select('version').eq('id', id)]));
+  const list = await readAll((db) => Promise.all([db.from('stock_counts').select('version').eq('id', id)]), null /* not-kept: نسخةٌ تُرسل شرطاً لكتابة (التسليم والمراجعة) */);
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
   const version = head.version;
@@ -306,7 +309,7 @@ const costText = (cost: UnitCost | null): string | null => {
 
 /** كلفة وحدة الزيادة المحفوظة الآن (قراءة بعد كتابة مشروطة ما لكت صفّها). */
 async function gainUnitCostOf(lineId: string): Promise<UnitCost | null> {
-  const list = await readAll((db) => Promise.all([db.from('stock_count_line_costs').select('line_id, gain_unit_cost::text').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]));
+  const list = await readAll((db) => Promise.all([db.from('stock_count_line_costs').select('line_id, gain_unit_cost::text').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]), null /* not-kept: يحسم نتيجة كتابة مشروطة (صفر صفوف أو 23505) */);
   const [row] = list(0);
   return row ? scaled(row, 'gain_unit_cost', 4) : null;
 }

@@ -559,6 +559,7 @@ export async function written(make: (db: SupabaseClient) => Promise<Row[]>): Pro
       }
     },
     (answer) => [answer],
+    null /* not-kept: كتابة */,
   );
   if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'table', wasOnline));
   const [row] = result.rows;

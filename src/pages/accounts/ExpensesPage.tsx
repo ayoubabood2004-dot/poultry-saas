@@ -434,7 +434,7 @@ export default function ExpensesPage() {
   const [divisionId, setDivisionId] = useState('');
   const [tick, setTick] = useState(0);
   const load = useCallback(() => cash.loadExpenses(period.from, period.to, divisionId || null), [period, divisionId]);
-  const report = useLoad(load, `${period.from}|${period.to}|${divisionId}|${tick}`);
+  const report = useLoad(load, `${period.from}|${period.to}|${divisionId}|${tick}`, tick > 0);
   const books = useLoad(parties.listBooks, 'books');
   const [pages, setPages] = useState<{ key: string; list: ExpenseReport[] }>({ key: '', list: [] });
   const [more, setMore] = useState<{ busy: boolean; error: unknown }>({ busy: false, error: null });

@@ -18,6 +18,7 @@ import * as inventory from '../../lib/repo/inventory';
 import * as purchasing from '../../lib/repo/purchasing';
 import type { ReceiptDoc, ReceiptLine, ReceiptRevaluation, RevaluePreview, SupplierReturnDoc } from '../../lib/repo/purchasing';
 import { useLoad } from '../../lib/useLoad';
+import { freshly } from '../../lib/keptOwner';
 import { AmountField, parseDinar } from './purchase-shared';
 import { docStatusLabel, qtyColumns, runWithRef, useDraftIds, VoidDocDialog } from './stock-shared';
 
@@ -282,7 +283,7 @@ export function PriceCorrectionPanel({ receipt, lines, totals }: { receipt: Rece
   const [history, setHistory] = useState<{ key: string; rows: ReceiptRevaluation[] | null; error: unknown }>({ key: '', rows: null, error: null });
   useEffect(() => {
     let cancelled = false;
-    purchasing.listLineRevaluations(receipt.id).then(
+    (tick > 0 ? freshly(() => purchasing.listLineRevaluations(receipt.id)) : purchasing.listLineRevaluations(receipt.id)).then(
       (rows) => {
         if (!cancelled) setHistory({ key: receipt.id, rows, error: null });
       },

@@ -972,6 +972,7 @@ export async function loadExpenseCategories(): Promise<CategoryOption[]> {
   const { result, wasOnline } = await send(
     (db) => db.from('expense_categories').select('id, name').is('archived_at', null).is('system_code', null).order('name').order('id'),
     (answer) => [answer],
+    { name: 'loadExpenseCategories', args: null },
   );
   if (result.error) throw classifyPostgrest(result.error, result.status, 'table', wasOnline);
   return ((result.data ?? []) as Row[]).map(category);
@@ -1036,6 +1037,7 @@ async function written(make: (db: SupabaseClient) => Promise<Row[]>): Promise<Ro
       }
     },
     (answer) => [answer],
+    null /* not-kept: كتابة */,
   );
   if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'table', wasOnline));
   const [row] = result.rows;
@@ -1045,7 +1047,7 @@ async function written(make: (db: SupabaseClient) => Promise<Row[]>): Promise<Ro
 
 /** صفّ واحد بقراءة مباشرة (بعد كتابة مشروطة رجعت بصفر صفوف أو 23505)، أو null إن لم يكن. */
 async function oneRow(make: (db: SupabaseClient) => PromiseLike<{ data: unknown; error: PostgrestFailure | null; status: number }>): Promise<Row | null> {
-  const { result, wasOnline } = await send(make, (answer) => [answer]);
+  const { result, wasOnline } = await send(make, (answer) => [answer], null /* not-kept: يحسم نتيجة كتابة مشروطة (صفر صفوف أو 23505) */);
   if (result.error) throw classifyPostgrest(result.error, result.status, 'table', wasOnline);
   const rows = Array.isArray(result.data) ? (result.data as Row[]) : [];
   return rows[0] ?? null;

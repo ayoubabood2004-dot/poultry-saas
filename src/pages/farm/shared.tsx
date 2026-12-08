@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n';
 import type { Stamp } from '../../lib/outbox';
 import { quietly } from '../../lib/pwa/recovery';
 import { loadOverviewJson, parseOverview, type FlockDetail, type FlockSummary, type FlocksOverview } from '../../lib/repo/flocks';
+import { warmHallSheets } from '../../lib/repo/kept';
 import { roundQueueStore } from '../../lib/roundUploads';
 import { useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
@@ -86,6 +87,8 @@ export async function loadOverviewKept(owner: Stamp | null): Promise<OverviewSta
       void keepOverview(owner, json, Date.now(), read).catch(() => {
         /* swallow-ok: نسخة الجهاز للفتح بلا نت؛ تعذّر حفظها ما يغيّر القراءة الحالية */
       });
+      // التسخين (المرحلة ٣ «ن»): ورقة القاعة تُفتح في القاعة بلا نت ولو لم يفتحها الجهاز قبلها والاتصال قائم.
+      void warmHallSheets(openFlocks(overview));
     }
     return { overview, savedAt: null, json, read };
   } catch (error) {
@@ -100,6 +103,10 @@ export async function loadOverviewKept(owner: Stamp | null): Promise<OverviewSta
     return { overview: parseOverview(saved.json), savedAt: saved.at, json: saved.json, read: saved.read };
   }
 }
+
+/** الوجبات القائمة (قيد التجهيز والجارية) في كلّ القاعات: أوراقها تُسخَّن على الجهاز. */
+export const openFlocks = (overview: FlocksOverview): string[] =>
+  overview.sites.flatMap((site) => site.halls.flatMap((hall) => (hall.flock && hall.flock.status !== 'closed' ? [hall.flock.id] : [])));
 
 /** قراءة الحقول لشاشة، ومن جديد بعد كل رفع جولات رجّع نتائج (من أيّ شاشة أو من الخلفية). */
 export function useOverview(stamp: Stamp | null) {

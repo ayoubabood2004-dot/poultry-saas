@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError, UnknownOutcomeError, ZeroRowsError } from '../errors';
 import { t } from '../i18n';
+import { keptStamp } from '../keptOwner';
 import { getClient } from './client';
 
 // lib/repo هو الوصول الوحيد للقاعدة، ملف لكل وحدة: سياسة الأخطاء والمهلة وبوابة الاشتراك والطابور بمكان واحد.
@@ -194,11 +195,39 @@ async function renew(db: SupabaseClient): Promise<void> {
 }
 
 /**
+ * نسخ القراءة على الجهاز (المرحلة ٣ «ن»، kept.ts) كسولة: قوائمها وقاعدتها خارج مسار الجلسة، وتُحمَّل مع أوّل قراءة لصاحب. تعذّر تحميلها (نشر جديد
+ * وحزمة قديمة) = القراءة من الخادم كما كانت قبل النسخ، والمحاولة التالية تعيد التحميل.
+ */
+type Kept = typeof import('./kept');
+let keptModule: Promise<Kept | null> | null = null;
+function kept(): Promise<Kept | null> {
+  keptModule ??= import('./kept').catch(() => { // swallow-ok: حزمة النسخ ما انحمّلت؛ القراءة من الخادم كما كانت، والتالية تعيد التحميل
+    keptModule = null;
+    return null;
+  });
+  return keptModule;
+}
+
+/** قراءة جداول تُنسخ: اسمها (فريد في repo) ومعاملاتها؛ والكتابات وقراءات حكم الكتابة null بتعليق «not-kept» على سطره (kept-readers.test). */
+export interface Keep {
+  name: string;
+  args: unknown;
+}
+
+/**
  * يبعث بتوكن المستخدم وبمهلة. JWT مرفوض بأوّل مرّة: تجديد واحد وإعادة واحدة، وهذا آمن حتى للكتابة لأن PostgREST
  * يرفض التوكن قبل ما ينفّذ شي. wasOnline ينقاس لحظة الإرسال، مو قبل انتظار الجلسة (كتابة انحفظت وضاع جوابها كانت
  * تنعرض «لم يُحفظ شيء» لأن الجهاز كان بلا نت قبل ثواني).
+ * keep: قراءة جداول تُنسخ على الجهاز ({ name, args }: بلا اتصال أو بانقطاع تُعرض نسختها)، أو null (الكتابات، وكلّ قراءة يُبنى عليها حكم كتابة).
  */
-export async function send<R>(make: (db: SupabaseClient) => PromiseLike<R>, answers: (result: R) => readonly Answer[]): Promise<{ result: R; wasOnline: boolean }> {
+export async function send<R>(make: (db: SupabaseClient) => PromiseLike<R>, answers: (result: R) => readonly Answer[], keep: Keep | null): Promise<{ result: R; wasOnline: boolean }> {
+  const stamp = keep ? keptStamp() : null;
+  const copies = stamp ? await kept() : null;
+  if (stamp && keep && copies) return copies.keptSend(stamp, keep.name, keep.args, () => transmit(make, answers), answers);
+  return transmit(make, answers);
+}
+
+async function transmit<R>(make: (db: SupabaseClient) => PromiseLike<R>, answers: (result: R) => readonly Answer[]): Promise<{ result: R; wasOnline: boolean }> {
   const { db } = await authed();
   let wasOnline = isOnline();
   let result = await withTimeout(make(db));
@@ -210,12 +239,22 @@ export async function send<R>(make: (db: SupabaseClient) => PromiseLike<R>, answ
   return { result, wasOnline };
 }
 
-/** نداء دالّة بالقاعدة (POST): بتوكن المستخدم وبمهلة، والخطأ مصنّف. الشاشات تنادي دوالّ الملفات، مو هذا مباشرة. */
+/**
+ * نداء دالّة بالقاعدة (POST): بتوكن المستخدم وبمهلة، والخطأ مصنّف. الشاشات تنادي دوالّ الملفات، مو هذا مباشرة. وقرّاء KEPT_READERS (keptLists)
+ * تُنسخ على الجهاز بأسمائها؛ والختم (صاحب النسخ ونوع القراءة) يُؤخذ متزامناً قبل أيّ انتظار.
+ */
 export async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { result, wasOnline } = await send(
-    (db) => db.rpc(fn, args),
-    (answer) => [answer],
-  );
-  if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'rpc', wasOnline));
-  return result.data as T;
+  const stamp = keptStamp();
+  const read = async (): Promise<T> => {
+    const { result, wasOnline } = await send(
+      (db) => db.rpc(fn, args),
+      (answer) => [answer],
+      null /* not-kept: call ينسخ بالاسم قبل send (KEPT_READERS) */,
+    );
+    if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'rpc', wasOnline));
+    return result.data as T;
+  };
+  const copies = stamp ? await kept() : null;
+  if (stamp && copies?.isKept(fn)) return copies.keptRead(stamp, fn, args ?? null, read);
+  return read();
 }

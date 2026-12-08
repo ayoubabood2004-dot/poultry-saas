@@ -12,6 +12,8 @@ export class NotConnectedError extends Error {
 
 /** الطلب ما طلع من الجهاز أو ما وصل: أكيد ما انحفظ شي. */
 export class NetworkError extends Error {
+  /** وصف القراءة إن كان للانقطاع وصفٌ أخصّ (نسخ القراءة: «لم تُقرأ هذه الصفحة على هذا الجهاز…»، lib/repo/kept). */
+  declare read?: string;
   constructor(message = 'network') {
     super(message);
     this.name = 'NetworkError';
@@ -103,7 +105,7 @@ export function describeError(error: unknown, context: ErrorContext = 'write'): 
       title: t('error.network.title', 'تعذّر الوصول إلى الخادم'),
       detail:
         context === 'read'
-          ? t('error.network.read', 'حاول مرّة أخرى عند عودة الاتصال.')
+          ? (error.read ?? t('error.network.read', 'حاول مرّة أخرى عند عودة الاتصال.'))
           : t('error.network.detail', 'لم يُحفظ شيء. حاول مرّة أخرى عند عودة الاتصال.'),
     };
   }

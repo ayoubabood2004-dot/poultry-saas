@@ -1,5 +1,6 @@
 import type { AcceptResult, NoOrgAccount, Workspace, WorkspaceResult } from '../domain/workspace';
 import { IdentityError, NetworkError, NotConnectedError, RetryableError, UnknownOutcomeError } from './errors';
+import { followSession } from './keptOwner';
 import type { Store } from './store';
 
 // حالة الجلسة كلها بمكان واحد، ودوالّها تجي من برّا (deps) حتى تنفحص بلا شبكة ولا متصفّح.
@@ -122,6 +123,9 @@ export function createSessionController(store: Store<SessionState>, deps: Sessio
   let lastHolder: string | null = null;
   // كتابات الهويّة المحفوظة بالتسلسل، والقراءة بعدها: «امسح ثم أكّد» ما يقرا النسخة اللي انمسحت.
   let writes: Promise<void> = Promise.resolve();
+  // صاحب نسخ القراءة على الجهاز (المرحلة ٣ «ن»): المستخدم والمنشأة من الحالة الجاهزة، وكلّ تبدّل حقبة جديدة (keptOwner).
+  followSession(store.get());
+  store.subscribe(() => followSession(store.get()));
 
   function persist(write: () => Promise<void>): Promise<void> {
     writes = writes.then(write).catch(() => {

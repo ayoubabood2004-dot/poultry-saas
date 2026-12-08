@@ -32,6 +32,7 @@ import {
   type VaccineProgram,
 } from '../../lib/repo/halls';
 import { useLoad } from '../../lib/useLoad';
+import { freshly } from '../../lib/keptOwner';
 import { dayNumber, monthDays, monthLabel, monthOf, monthsBetween, weekdayOf, WEEKDAYS, type Month } from './months';
 import { BackLink, backLabel, backTarget, bandStyle, daysText, farmPath, Swatch, VaccineName } from './parts';
 
@@ -559,7 +560,7 @@ function VaccinesView() {
           // إعادة بعد نتيجة مجهولة رُفضت بشرط النسخة أو بلقاح حُذف: ربّما حُفظت الأولى. يُقرأ الجدول ويُقارن بما أُرسل.
           let fresh: VaccineBoard;
           try {
-            fresh = await loadVaccineBoard();
+            fresh = await freshly(loadVaccineBoard);
           } catch (readProblem) {
             // التحقّق فشل: يبقى الطلب مجمَّداً (الإعادة بعده)، ولا يُقال «حُفظ» ولا «تغيّر».
             setFailure(t('halls.vac.verify_failed', 'تعذّر التحقّق من حفظ الجدول ({detail}): أعد المحاولة.', { detail: describeError(readProblem, 'read').title }));
@@ -628,7 +629,7 @@ function VaccinesView() {
       // إعادة رُفضت بشرط النسخة: ربّما حُذف بالأولى؛ يُقرأ ويُنظر هل بقي لها جدول خاصّ.
       if (retrying && problem instanceof RejectedError && problem.code === 'stale_program') {
         try {
-          const fresh = await loadVaccineBoard();
+          const fresh = await freshly(loadVaccineBoard);
           const now = fresh.halls?.find((entry) => entry.id === request.hall.id);
           if (now && now.program === null) {
             hallDropped(request);
@@ -689,7 +690,7 @@ function VaccinesView() {
       // إعادة رُفضت بالمعرّف أو بالاسم أو بالنسخة: ربّما حُفظت الأولى؛ يُقرأ ويُقارن.
       if (retrying && problem instanceof RejectedError && ['id_conflict', 'name_taken', 'stale_vaccine'].includes(problem.code)) {
         try {
-          const fresh = await loadVaccineBoard();
+          const fresh = await freshly(loadVaccineBoard);
           const found = fresh.vaccines.find((vaccine) => vaccine.id === request.id);
           if (found && found.name === name && (found.item?.id ?? null) === itemId) {
             vaccineSaved(request, name);
@@ -743,7 +744,7 @@ function VaccinesView() {
     } catch (problem) {
       if (retrying && problem instanceof RejectedError && (problem.code === 'vaccine_not_found' || problem.code === 'stale_vaccine')) {
         try {
-          const fresh = await loadVaccineBoard();
+          const fresh = await freshly(loadVaccineBoard);
           if (!fresh.vaccines.some((entry) => entry.id === vaccine.id)) {
             vaccineDeleted(vaccine, vaccine.inUse ? 'archived' : 'deleted');
             return;
