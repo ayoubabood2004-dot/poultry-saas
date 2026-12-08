@@ -465,7 +465,7 @@ export default async function (t) {
       type(inCard('f-a', '-dead'), '1');
       type(inCard('f-b', '-gas'), '1');
       await settle(40);
-      t.same([opened, globalThis.__r36.loads, byAction('round-feed-item').length, byAction('round-feed-offline').length], [1, 2, 0, 2], 'R5 ضابط: الحزمة ما زالت لا تُحمَّل بعد العودة: استيراد واحد للفتح وواحد للعودة (لا بكلّ رسم)، وجملة «يحتاج اتصالاً» في القاعتين');
+      t.same([opened, globalThis.__r36.loads, byAction('round-feed-item').length, byAction('round-feed-offline').length], [1, 2, 0, 2], 'R5 ضابط: الحزمة ما زالت لا تُحمَّل بعد العودة: استيراد واحد للفتح وواحد للعودة (لا بكلّ رسم)، وجملة «لم تُحمَّل بعد» في القاعتين');
     });
     await step('R5', async () => {
       const server = makeServer();
@@ -478,9 +478,9 @@ export default async function (t) {
       globalThis.__r36.chunkDown = false;
       m.onlineStore.set(true);
       await settle(150);
-      t.same(offline, [0, 'إرسال العلف يحتاج اتصالاً بالإنترنت: يخرج من «رصيد العلف» لحظة الإرسال. أرسله حين يعود الاتصال.'], 'R5 ضابط: بلا نت وبلا حزمة القاعات: لا بطاقات وجملة «يحتاج اتصالاً»');
+      t.same(offline, [0, 'بطاقات العلف لم تُحمَّل على هذا الجهاز بعد: تظهر حين يعود الاتصال، ويُكتب العلف بعدها ولو انقطع.'], 'R5 ضابط: بلا نت وبلا حزمة القاعات: لا بطاقات وجملة «لم تُحمَّل بعد» (بعد «ع» يُكتب العلف بلا نت، فلا يُقال إنّه يحتاج اتصالاً)');
       const online = [byAction('round-feed-item').length, textIn('f-a', 'round-feed-offline')];
-      t.ok(online[0] > 0 && online[1] === null, `R5 رجع الاتصال: بطاقات العلف تظهر ولا تبقى جملة «أرسله حين يعود الاتصال» (الآن: ${JSON.stringify(online)})`);
+      t.ok(online[0] > 0 && online[1] === null, `R5 رجع الاتصال: بطاقات العلف تظهر ولا تبقى جملة «لم تُحمَّل بعد» (الآن: ${JSON.stringify(online)})`);
     });
 
     // ── R6: «جولة اليوم» بهلاكاتها: بيض البيّاض وحده لا يكملها، وهلاكات على هذا الجهاز لم تُرفع تكملها (الرئيسية وجدول الحقل) ─────────────────────────
