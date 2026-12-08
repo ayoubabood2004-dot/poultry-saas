@@ -114,6 +114,7 @@ const TODAY = F.TODAY;
 // ── أدوات DOM ──────────────────────────────────────────────────────────────────────────────────────────────────
 const all = () => descendants(globalThis.document.body);
 const dialogNode = () => all().find((n) => n.getAttribute('role') === 'dialog') ?? null;
+const isOpen = () => dialogNode() !== null;
 const dialogTitle = () => {
   const node = dialogNode();
   return node ? (descendants(node).find((n) => n.localName === 'h2')?.textContent ?? null) : null;
@@ -407,7 +408,7 @@ export default async function (t) {
         'S9 ثمّ الرصيد السابق «له» بدفتر القسم موقَّعاً سالباً، بتاريخ اليوم',
       );
       t.ok([opened?.p_client_ref, opening?.p_id, opening?.p_client_ref].every((id) => UUID.test(id ?? '')) && opening?.p_client_ref !== opened?.p_client_ref, 'S9 مراجع الجهاز ومعرّف القيد UUID، ولكلّ كتابة مرجعها');
-      t.same([lastToast()?.title, where(), dialogNode()], ['فُتح حساب «علي حسين»', sheetHref('table_eggs', IDS.ali, sectionPath('table_eggs')), null], 'S9 «فُتح» ثمّ ورقة الحساب برجوع القسم');
+      t.same([lastToast()?.title, where(), isOpen()], ['فُتح حساب «علي حسين»', sheetHref('table_eggs', IDS.ali, sectionPath('table_eggs')), false], 'S9 «فُتح» ثمّ ورقة الحساب برجوع القسم');
       t.eq(local.size, 0, 'S9 لا طلب معلَّق بعد جواب نهائي');
     });
 
@@ -648,7 +649,7 @@ export default async function (t) {
       const [args] = env.calls('record_account_line');
       t.same(args, tableEggsLine(args, '72000'), 'L5 record_account_line بوسائط العقد حرفاً: البيض بالقاعات، والسعر للكارتون، بلا مبلغ ولا مخزن');
       t.ok(UUID.test(args?.p_client_ref ?? '') && UUID.test(args?.p_id ?? '') && args.p_client_ref !== args.p_id, 'L5 المرجع ومعرّف السطر مولودان في الجهاز');
-      t.same([dialogNode(), lastToast()?.title, env.calls('account_sheet').length, local.size], [null, 'حُفظ السطر', 2, 0], 'L5 حُفظ: النافذة تُغلق وتُقرأ الورقة من جديد، ولا طلب معلَّق');
+      t.same([isOpen(), lastToast()?.title, env.calls('account_sheet').length, local.size], [false, 'حُفظ السطر', 2, 0], 'L5 حُفظ: النافذة تُغلق وتُقرأ الورقة من جديد، ولا طلب معلَّق');
     });
 
     await step('L rejected with hint', async () => {
@@ -713,7 +714,7 @@ export default async function (t) {
         'L8 النافذة مجمَّدة: جملة الطلب كما أُرسل و«أعد المحاولة» وحدها',
       );
       await press(buttonNamed('لاحقاً'));
-      t.same([dialogNode(), local.has(key)], [null, true], 'L9 «لاحقاً» تغلقها ويبقى الطلب محفوظاً');
+      t.same([isOpen(), local.has(key)], [false, true], 'L9 «لاحقاً» تغلقها ويبقى الطلب محفوظاً');
       // إعادة تحميل الصفحة: ذاكرة الشاشة تضيع والطلب في التخزين.
       await env.unmount();
       await openSheet(IDS.ali, 'table_eggs', {
@@ -728,7 +729,7 @@ export default async function (t) {
       mode = 'saved';
       await press(first('acs-retry'));
       t.same(env.calls('record_account_line'), [sent], 'L10 الإعادة بالوسائط نفسها حرفاً (المرجع والمعرّف)');
-      t.same([dialogNode(), lastToast()?.title, local.has(key)], [null, 'حُفظ السطر', false], 'L10 حُفظ: يُمحى الطلب وتُغلق النافذة');
+      t.same([isOpen(), lastToast()?.title, local.has(key)], [false, 'حُفظ السطر', false], 'L10 حُفظ: يُمحى الطلب وتُغلق النافذة');
     });
 
     await step('L recorded before', async () => {
@@ -741,7 +742,7 @@ export default async function (t) {
       local.set(key, JSON.stringify({ v: 1, fn: 'record_account_line', args: tableEggsLine({ p_client_ref: F.uid(0x999), p_id: F.uid(0x998) }, '72000'), summary: 'سطر سابق.' }));
       await press(first('acs-new-line'));
       await press(first('acs-retry'));
-      t.same([dialogNode(), lastToast()?.tone, lastToast()?.title, local.has(key), env.calls('account_sheet').length], [null, 'warning', 'سُجّلت العملية من محاولة سابقة', false, 2], 'L11 ref_reused: «سُجّلت من محاولة سابقة» وتُقرأ الورقة');
+      t.same([isOpen(), lastToast()?.tone, lastToast()?.title, local.has(key), env.calls('account_sheet').length], [false, 'warning', 'سُجّلت العملية من محاولة سابقة', false, 2], 'L11 ref_reused: «سُجّلت من محاولة سابقة» وتُقرأ الورقة');
     });
 
     await step('L feed bags to store', async () => {
@@ -833,7 +834,7 @@ export default async function (t) {
       const [a, b] = env.calls('price_account_line');
       t.same(a, { p_client_ref: a?.p_client_ref, p_line: IDS.lines.l2, p_expected_version: 1, p_price: '72000', p_rate: null }, 'D1 price_account_line بنسخة السطر التي رآها');
       t.ok(b && b.p_client_ref !== a.p_client_ref, 'D1 والإعادة بعد الرفض بمرجع جديد');
-      t.same([dialogNode(), lastToast()?.title], [null, 'سُعِّر السطر'], 'D1 سُعِّر');
+      t.same([isOpen(), lastToast()?.title], [false, 'سُعِّر السطر'], 'D1 سُعِّر');
     });
 
     await step('D opening IQD', async () => {
@@ -846,7 +847,7 @@ export default async function (t) {
       await submitDialog();
       const [args] = env.calls('record_opening_balance');
       t.same(args, { p_id: args?.p_id, p_party: IDS.noor, p_book: IDS.books.feed, p_amount: '-1500000', p_on_date: '2026-01-01', p_client_ref: args?.p_client_ref }, 'D2 الدينار: record_opening_balance بدفتر القسم موقَّعاً، وبتاريخ أقدم من سبعة أيام');
-      t.same([dialogNode(), lastToast()?.title], [null, 'حُفظ الرصيد السابق'], 'D2 حُفظ');
+      t.same([isOpen(), lastToast()?.title], [false, 'حُفظ الرصيد السابق'], 'D2 حُفظ');
     });
 
     await step('D opening USD', async () => {
@@ -937,7 +938,7 @@ export default async function (t) {
         { p_client_ref: args?.p_client_ref, p_id: args?.p_id, p_from_party: IDS.ali, p_from_section: 'table_eggs', p_to_party: IDS.ali, p_to_section: 'chicks', p_amount: '100000', p_on_date: TODAY, p_note: 'تسوية' },
         'D7 record_account_transfer من هذا الحساب إلى حساب الأفراخ',
       );
-      t.same([dialogNode(), lastToast()?.title], [null, 'سُجّل النقل'], 'D7 سُجّل');
+      t.same([isOpen(), lastToast()?.title], [false, 'سُجّل النقل'], 'D7 سُجّل');
     });
 
     await step('D transfer in', async () => {
@@ -980,7 +981,7 @@ export default async function (t) {
       );
       const [lineArgs] = env.calls('void_account_line');
       t.same(lineArgs, { p_client_ref: lineArgs?.p_client_ref, p_line: IDS.lines.l1, p_reason: 'خطأ في السعر' }, 'V1 void_account_line بالسطر والسبب');
-      t.same([dialogNode(), lastToast()?.title, env.calls('account_sheet').length], [null, 'أُلغيت الحركة', 2], 'V1 أُلغي وتُقرأ الورقة');
+      t.same([isOpen(), lastToast()?.title, env.calls('account_sheet').length], [false, 'أُلغيت الحركة', 2], 'V1 أُلغي وتُقرأ الورقة');
       const transfer = await voidRow(6, 'نقل خطأ');
       t.same([transfer.title, transfer.body.includes('يُلغى النقل OF-2026-0003 من الحسابين معاً («سمير» في «حسابات الأفراخ» أيضاً) بقيدين عكسيّين بتاريخ اليوم.')], ['إلغاء النقل OF-2026-0003', true], 'V2 إلغاء النقل من الحسابين معاً');
       const [transferArgs] = env.calls('void_account_transfer');
