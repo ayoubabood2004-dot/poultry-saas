@@ -56,6 +56,10 @@
 // الأجسام الستّة؛ وبين التراجع والإعادة إنتاج اليوم وقبض من «أبو علي» بالأجسام القديمة، وبعد الإعادة رصيد سابق وتسويق بالكتابة والإضافة والورقة ترصدها
 // يوماً يوماً وفي المجاميع والأشهر والخلاصة، وسجلّ العملاء يرى القيدين. والطريق الثاني بسبعة فروع، كلّ واحد ببذرته: تسويق مسجَّل، وتسويق مُسح (الصفّ
 // يبقى بنسخته)، ورصيد سابق، ورصيد سابق مُسح (نسخته تبقى)، وتسويق مركون، وإضافة تسويق مركونة، ورصيد سابق مركون.
+// 0044: البذرة نفسها وفوقها فوج البيّاض وتسويق أمس باليد وقيد افتتاح لـ«أبو علي» في دفتر البيّاض (ROLLBACK_EXTRAS، بلا سطر ولا نقل ولا دولار، فيسجّله
+// المحفّز حساب دينار)، فالتراجع يكمل ويرجّع الجسمين ويُسقط السجلّ وعمود account_eggs؛ وبين التراجع والإعادة قبض منه وإضافة تسويق اليوم بالأجسام القديمة،
+// وبعد الإعادة السجلّ مملوء من القيود، وورقته بالقيدين وسطر بيع بيض من القاعة، والتسويق اليدويّ يبقى جزءاً منه. والطريق الثاني بأربعة فروع، كلّ واحد ببذرته:
+// سطر حسابات، ونقل بين حسابين، وحساب دولار بقيوده وصندوقه، وحساب دينار فُتح بلا قيد.
 
 const U = {
   owner: '60000000-0000-4000-8000-000000000001',
@@ -1132,7 +1136,137 @@ const deleteHallRedone = async (db) => {
   return problems;
 };
 
+/** 0044: مراجع حالات «أقسام الحسابات» (بادئتها 0000000044)، ودفتر البيّاض («بيض المائدة»)، والجهتان من البذرة الحقيقية. */
+const H44 = (n) => `60000000-0000-4000-8000-0000000044${String(n).padStart(2, '0')}`;
+const LAYER_BOOK = "select b.id from public.ledger_books b join public.divisions d on d.org_id = b.org_id and d.id = b.division_id where d.kind = 'layer' and b.code = 'main'";
+const ABU_ALI = "select id from public.parties where name = 'أبو علي'";
+const GRAIN_SUPPLIER = "select id from public.parties where name = 'مورّد الحبوب'";
+
+/**
+ * 0044 (طريق الرفض): ما لا يحمله النموذج القديم، كلّ حقيقة ببذرتها وحدها (المدير بدوالّ 0044): سطر أفراخ لـ«أبو علي» 100 فرخ × 750 (line)؛ ونقل 25,000
+ * من «أبو علي» في الأفراخ إلى «مورّد الحبوب» في مواد العلف بلا سطر (transfer)؛ وحساب دولار لـ«مورّد الحبوب» في الأدوية برصيد سابق 150.50 وقبض 100 منه
+ * (صندوق الدولار وحركته وعدّاد UR) (usd)؛ وحساب دينار لـ«أبو علي» في الأدوية فُتح بلا قيد (opened). كلّ فرع يرفضها وحده، وطفرة فرعها تعبر بذرتها.
+ */
+const accountsSeed = (variant) => async (db) => {
+  await seedThroughRpcs(db);
+  await db.asUser(U.manager, async (q) => {
+    const abuAli = await value(q, ABU_ALI);
+    const grain = await value(q, GRAIN_SUPPLIER);
+    if (variant === 'line') {
+      await q("select public.record_account_line($1, $2, $3, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null)",
+        [H44(1), H44(2), abuAli]);
+    }
+    if (variant === 'transfer') await q("select public.record_account_transfer($1, $2, $3, 'chicks', $4, 'feed', 25000, public.app_today(), null)", [H44(3), H44(4), abuAli, grain]);
+    if (variant === 'usd') {
+      await q("select public.open_account($1, $2, 'medicine', 'USD')", [H44(5), grain]);
+      await q("select public.record_fx_opening($1, $2, $3, 'medicine', 150.5, public.app_today() - 10)", [H44(6), H44(7), grain]);
+      await q("select public.record_fx_payment($1, $2, $3, 'medicine', -1, 100, public.app_today(), 1310)", [H44(8), H44(9), grain]);
+    }
+    if (variant === 'opened') await q("select public.open_account($1, $2, 'medicine', 'IQD')", [H44(10), abuAli]);
+  }, { commit: true });
+};
+
+/**
+ * 0044: حالة التراجع الكاملة بلا ما يوقفه (المدير): فوج البيّاض (layerReady) وتسويق أمس 120 بيضة باليد، وقيد افتتاح 300,000 لـ«أبو علي» في دفتر البيّاض
+ * (يسجّله المحفّز حساب دينار في «بيض المائدة»)، فالتراجع يكمل؛ وبين التراجع والإعادة إضافة تسويق اليوم 60 وقبض 100,000 من «أبو علي» في دفتر البيّاض
+ * بالأجسام القديمة (بلا محفّز يسجّله)؛ وبعد الإعادة السجلّ مملوء ديناراً من القيود، وسطر بيع 360 بيضة أمس من القاعة بسعر الكارتون 3,000 يزيد تسويقها على
+ * اليدويّ (120 + 360، والحسابات 360، والنسخة 2) ويبقى اليوم 60 بلا حسابات، والكتابة باليد فوقه eggs_out_by_accounts، والورقة بالقيود الثلاثة (لنا 303,000
+ * وله 100,000 والرصيد 203,000)، والثوابت صفر.
+ */
+const accountsFullReady = async (db) => {
+  await layerReady(db);
+  await db.asUser(U.manager, async (q) => {
+    const flock = await value(q, LAYER_FLOCK);
+    await q('select public.set_flock_eggs_out($1, public.app_today() - 1, 120, null, $2, false)', [flock, H44(20)]);
+    await q('select public.record_opening_balance($1, $2, $3, 300000, public.app_today() - 3, $4)', [H44(21), await value(q, ABU_ALI), await value(q, LAYER_BOOK), H44(22)]);
+  }, { commit: true });
+};
+
+const accountsOn0042 = async (db) => {
+  await db.asUser(U.manager, async (q) => {
+    const flock = await value(q, LAYER_FLOCK);
+    await q('select public.add_flock_eggs_out($1, public.app_today(), 60, $2, false)', [flock, H44(23)]);
+    const box = await value(q, "select id from public.cash_accounts where name = 'الصندوق'");
+    await q('select public.record_party_payment($1, $2, $3, 100000, $4, public.app_today(), $5)', [H44(24), await value(q, ABU_ALI), await value(q, LAYER_BOOK), box, H44(25)]);
+  }, { commit: true });
+};
+
+const accountsRedone = async (db) => {
+  const problems = [];
+  try {
+    const got = await db.asUser(U.manager, async (q) => {
+      const flock = await value(q, LAYER_FLOCK);
+      const abuAli = await value(q, ABU_ALI);
+      const book = await value(q, LAYER_BOOK);
+      const registry = await value(q, "select string_agg(a.currency, ',') from public.party_accounts a where a.party_id = $1 and a.book_id = $2", [abuAli, book]);
+      const line = await value(q, "select public.record_account_line($1, $2, $3, 'table_eggs', 1, public.app_today() - 1, 360, 'egg', 3000, null, null, null, false, null, $4::jsonb, null, null, null)",
+        [H44(26), H44(27), abuAli, JSON.stringify([{ flock, eggs: 360 }])]);
+      const out = (await q('select on_date = public.app_today() as today, eggs, account_eggs, version::int as version from public.flock_day_eggs_out where flock_id = $1 order by on_date', [flock])).rows;
+      let manual = 'saved';
+      await q('savepoint by_hand');
+      try {
+        await q('select public.set_flock_eggs_out($1, public.app_today() - 1, 100, $2, $3, false)', [flock, out[0]?.version, H44(28)]);
+      } catch (error) {
+        manual = error.message;
+      }
+      await q('rollback to savepoint by_hand');
+      const sheet = await value(q, "select public.account_sheet($1, 'table_eggs', null)", [abuAli]);
+      return {
+        registry,
+        line: [line.status, line.balance, line.currency, line.line?.line?.halls?.map((h) => h.eggs)],
+        out: out.map((r) => [r.today, r.eggs, r.account_eggs, r.version]),
+        manual,
+        sheet: [sheet.summary.debit, sheet.summary.credit, sheet.summary.balance, sheet.rows.length],
+      };
+    }, { commit: true });
+    const want = {
+      registry: 'IQD',
+      line: ['saved', '203000', 'IQD', [360]],
+      out: [[false, 480, 360, 2], [true, 60, 0, 1]],
+      manual: 'eggs_out_by_accounts',
+      sheet: ['303000', '100000', '203000', 3],
+    };
+    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`الحسابات بعد الإعادة: ${JSON.stringify(got)}`);
+  } catch (error) {
+    problems.push(`الحسابات بعد الإعادة رُفضت: ${error.message}`);
+  }
+  const bad = await db.asService(async (q) => (await q('select check_name, violations::text as v from public.verify_account_sections() union all select check_name, violations::text from public.verify_flock_eggs()')).rows
+    .filter((r) => r.v !== '0').map((r) => `${r.check_name} = ${r.v}`));
+  if (bad.length) problems.push(`الثوابت بعد الحسابات: ${bad.join('، ')}`);
+  return problems;
+};
+
 export const BLOCKING_SEEDS = {
+  44: [
+    {
+      name: 'سطر حسابات',
+      code: 'rollback_blocked',
+      seed: accountsSeed('line'),
+      data: "select (select count(*) from public.account_lines)::text || '/' || (select count(*) from public.party_entries where doc_kind = 'account_line')::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_lines > 0 then', 'if false then'),
+    },
+    {
+      name: 'نقل بين حسابين',
+      code: 'rollback_blocked',
+      seed: accountsSeed('transfer'),
+      data: "select (select count(*) from public.account_transfers)::text || '/' || (select count(*) from public.party_entries where doc_kind = 'account_transfer')::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_transfers > 0 then', 'if false then'),
+    },
+    {
+      name: 'حساب دولار بقيوده وصندوقه',
+      code: 'rollback_blocked',
+      seed: accountsSeed('usd'),
+      data: "select (select count(*) from public.party_accounts where currency = 'USD')::text || '/' || (select count(*) from public.fx_entries)::text || '/' || (select count(*) from public.fx_box_moves)::text || '/' || (select count(*) from public.doc_counters where kind = 'UR')::text as v",
+      mutate: (sql) => sql.replace('if v_usd > 0 then', 'if false then'),
+    },
+    {
+      name: 'حساب دينار فُتح بلا قيد',
+      code: 'rollback_blocked',
+      seed: accountsSeed('opened'),
+      data: "select (select count(*) from public.party_accounts a where a.currency = 'IQD' and not exists (select 1 from public.party_entries e where e.org_id = a.org_id and e.party_id = a.party_id and e.book_id = a.book_id))::text || '/' || (select count(*) from public.items)::text as v",
+      mutate: (sql) => sql.replace('if v_opened > 0 then', 'if false then'),
+    },
+  ],
   42: [
     {
       name: 'تسويق مسجَّل',
@@ -1793,6 +1927,7 @@ export const BLOCKING_REQUIRED = [
   [40, 3, 'ترتيب قسم محفوظ، ولون مادّة، وإعدادات ألوان، كلّ واحد يوقف التراجع'],
   [41, 1, 'ترتيب قاعات محفوظ لحقل يوقف التراجع'],
   [42, 7, 'تسويق مسجَّل، وتسويق مُسح فبقي صفّه بنسخته، ورصيد بيض سابق، ورصيد سابق مُسح فبقيت نسخته، وتسويق مركون، وإضافة تسويق مركونة، ورصيد سابق مركون، كلّ واحد يوقف التراجع'],
+  [44, 4, 'سطر حسابات، ونقل بين حسابين، وحساب دولار بقيوده وصندوقه، وحساب دينار فُتح بلا قيد، كلّ واحد يوقف التراجع'],
 ];
 
 /**
@@ -2513,6 +2648,11 @@ const sectionsRedone = async (db) => {
 };
 
 export const ROLLBACK_EXTRAS = {
+  44: {
+    seed: accountsFullReady,
+    afterRollback: accountsOn0042,
+    afterRedo: accountsRedone,
+  },
   42: {
     seed: eggsFullReady,
     afterRollback: eggsOn0041,

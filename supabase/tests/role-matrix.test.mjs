@@ -520,6 +520,25 @@ export default async function (t, db) {
     },
     { commit: true },
   );
+  // 0044 (أقسام الحسابات كورقة المالك): «مكتب الرافدين» بحسابَي دولار (الأدوية وبيض التفقيس)، ورصيد سابق 150.50 دولاراً في الأدوية (يُلغى)،
+  // وقبض 40 دولاراً منه بسعر 1,310 (صندوق الدولار +40)، ونقل 10 دولارات من الأدوية إلى بيض التفقيس (يُلغى)، وسطر أفراخ «باقٍ» بلا سعر
+  // (100 فرخ، يُسعَّر ويُلغى)؛ بكتابة المالك ودوالّه ولا قيد دينار، فقرّاء الجهات والمال بالدينار كما كانت.
+  const p44 = await db.asUser(
+    USERS.owner,
+    async (q) => {
+      const one = async (sql, params) => Object.values((await q(sql, params)).rows[0])[0];
+      const party = await one("insert into public.parties (name, is_customer, is_supplier) values ('مكتب الرافدين', true, true) returning id");
+      await q("select public.open_account(gen_random_uuid(), $1, 'medicine', 'USD')", [party]);
+      await q("select public.open_account(gen_random_uuid(), $1, 'hatching_eggs', 'USD')", [party]);
+      const opening = await one("select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', 150.5, public.app_today() - 10) -> 'entry' ->> 'id'", [party]);
+      await q("select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 40, public.app_today(), 1310)", [party]);
+      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 10, public.app_today(), null) -> 'transfer' ->> 'id'", [party]);
+      const line = await one('select gen_random_uuid()');
+      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 100, 'chick', null, null, null, null, false, null, null, null, null, null)", [line, party]);
+      return { party, opening, transfer, line, version: await one('select version from public.account_lines where id = $1', [line]) };
+    },
+    { commit: true },
+  );
 
   const ROWS = {
     accept_invite_code: { sql: (role) => ["select public.accept_invite_code($1, '000000')", [member[role]]], expect: all('invite_not_found') },
@@ -1094,6 +1113,80 @@ export default async function (t, db) {
       value: true,
       expect: all('ok:400000:true'),
     },
+    // 0044 (أقسام الحسابات كورقة المالك) تحت 0034: كلّ عضو فعّال يفتح الحساب ويكتب السطر ويسعّره ويلغيه، وينقل بين حسابين ويلغي النقل، ويقبض
+    // ويصرف بالدولار ويكتب رصيده السابق ويلغيه كالمالك (party.create وsale.record وvoid وparty.offset وpayment.post وopening.post)، ويقرأ
+    // الأقسام والحسابات والورقة ونافذة السطر وكشف صندوق الدولار (accounts.view ويّا can_see_accounts)؛ والخانة بمعاملة تُرجَع، فكلّ دور على
+    // «مكتب الرافدين» نفسه بنتيجة واحدة.
+    open_account: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'account' ->> 'currency') as v from public.open_account(gen_random_uuid(), $1, 'feed', 'IQD') as r", [p44.party]],
+      value: true,
+      expect: all('ok:opened:IQD'),
+    },
+    record_account_line: {
+      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'currency') || ':' || (r ->> 'balance') as v from public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null) as r", [p44.party]],
+      value: true,
+      expect: all('ok:saved:IQD:75000'),
+    },
+    price_account_line: {
+      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'balance') as v from public.price_account_line(gen_random_uuid(), $1, $2, 800, null) as r", [p44.line, p44.version]],
+      value: true,
+      expect: all('ok:saved:80000'),
+    },
+    void_account_line: {
+      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'balance') as v from public.void_account_line(gen_random_uuid(), $1, 'سطر مكرّر') as r", [p44.line]],
+      value: true,
+      expect: all('ok:void:0'),
+    },
+    record_account_transfer: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'transfer' ->> 'currency') || ':' || (r -> 'transfer' ->> 'amount') as v from public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', $1, 'medicine', 5, public.app_today(), null) as r", [p44.party]],
+      value: true,
+      expect: all('ok:saved:USD:5.00'),
+    },
+    void_account_transfer: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'transfer' ->> 'amount') as v from public.void_account_transfer(gen_random_uuid(), $1, 'نقل خاطئ') as r", [p44.transfer]],
+      value: true,
+      expect: all('ok:void:10.00'),
+    },
+    record_fx_payment: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'entry' ->> 'amount') || ':' || (r -> 'box' ->> 'balance') as v from public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', 1, 25, public.app_today(), 1310) as r", [p44.party]],
+      value: true,
+      expect: all('ok:saved:25.00:15.00'),
+    },
+    record_fx_opening: {
+      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'balance') as v from public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', 20, public.app_today() - 5) as r", [p44.party]],
+      value: true,
+      expect: all('ok:saved:30.00'),
+    },
+    void_fx_entry: {
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'reversal' ->> 'amount') || ':' || (r ->> 'balance') as v from public.void_fx_entry(gen_random_uuid(), $1, 'رصيد خاطئ') as r", [p44.opening]],
+      value: true,
+      expect: all('ok:void:-150.50:-50.00'),
+    },
+    account_sections: {
+      sql: () => ["select jsonb_array_length(r -> 'sections') || ':' || (r -> 'fx_box' ->> 'balance') as v from public.account_sections() as r", []],
+      value: true,
+      expect: all('ok:5:40.00'),
+    },
+    section_accounts: {
+      sql: () => ["select jsonb_array_length(r -> 'accounts') || ':' || (r -> 'totals' -> 'USD' ->> 'balance') as v from public.section_accounts('medicine', 'الرافدين') as r", []],
+      value: true,
+      expect: all('ok:1:100.50'),
+    },
+    account_sheet: {
+      sql: () => ["select (r ->> 'currency') || ':' || (r -> 'summary' ->> 'balance') || ':' || jsonb_array_length(r -> 'rows') as v from public.account_sheet($1, 'medicine', null) as r", [p44.party]],
+      value: true,
+      expect: all('ok:USD:100.50:3'),
+    },
+    account_form_options: {
+      sql: () => ["select jsonb_array_length(r -> 'flocks') || ':' || (r ->> 'halls_required') || ':' || (r -> 'fx_box' ->> 'balance') as v from public.account_form_options('table_eggs', public.app_today()) as r", []],
+      value: true,
+      expect: all('ok:1:true:40.00'),
+    },
+    fx_box_statement: {
+      sql: () => ["select jsonb_array_length(r -> 'rows') || ':' || (r ->> 'closing') as v from public.fx_box_statement(public.app_today() - 30, public.app_today()) as r", []],
+      value: true,
+      expect: all('ok:1:40.00'),
+    },
   };
 
   const allowlisted = ALLOWLIST.authenticated.map((signature) => signature.slice('public.'.length, signature.indexOf('('))).sort();
@@ -1435,6 +1528,9 @@ export default async function (t, db) {
     flocks_overview: ["select jsonb_array_length(public.flocks_overview() -> 'sites') as v", []],
     set_period_lock: ['select public.set_period_lock(public.app_today() - 3) as v', []],
     record_party_payment: ['select public.record_party_payment(gen_random_uuid(), $1, $2, 1000, $3, public.app_today(), gen_random_uuid()) as v', [ledger.debtor, millBook, ledger.box]],
+    // 0044: أقسام الحسابات وسطر الحساب.
+    account_sections: ['select public.account_sections() is not null as v', []],
+    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null) as v", [p44.party]],
   };
   const outsiders = { guest: SPARE.guest, pending: SPARE.pending, archived: archivedUser };
   const seen = {};
@@ -1448,7 +1544,10 @@ export default async function (t, db) {
       }
     }
   }
-  const NOTHING = { identity: 'ok:false', tables: 'ok:0', stock_on_hand: 'out_of_scope', money_overview: 'forbidden', flocks_overview: 'forbidden', set_period_lock: 'forbidden', record_party_payment: 'forbidden' };
+  const NOTHING = {
+    identity: 'ok:false', tables: 'ok:0', stock_on_hand: 'out_of_scope', money_overview: 'forbidden', flocks_overview: 'forbidden', set_period_lock: 'forbidden', record_party_payment: 'forbidden',
+    account_sections: 'forbidden', record_account_line: 'forbidden',
+  };
   t.same(seen, { guest: NOTHING, pending: NOTHING, archived: NOTHING }, 'بلا منشأة ومدعوّ لم يقبل وعضو مؤرشَف: لا هويّة ولا صفوف ولا قارئ ولا كاتب');
   const hintOf = async (user, sql, params) => db.asUser(user, (q) => q(sql, params)).then(() => 'ما رمى', (error) => `${error.message}: ${error.hint}`);
   t.same(
@@ -1474,6 +1573,22 @@ export default async function (t, db) {
     },
     { commit: true },
   );
+  // 0044 في منشأة أخرى: جهة بسطر أفراخ «باقٍ» وحسابَي دولار برصيد سابق ونقل بينهما؛ فكلّ كاتب وقارئ عليها «غير موجود في منشأتك» لكلّ دور.
+  const otherAccounts = await db.asUser(
+    otherOwner,
+    async (q) => {
+      const one = async (sql, params) => Object.values((await q(sql, params)).rows[0])[0];
+      const party = await one("insert into public.parties (name, is_customer) values ('زبون المنشأة الأخرى', true) returning id");
+      const line = await one('select gen_random_uuid()');
+      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 50, 'chick', null, null, null, null, false, null, null, null, null, null)", [line, party]);
+      await q("select public.open_account(gen_random_uuid(), $1, 'medicine', 'USD')", [party]);
+      await q("select public.open_account(gen_random_uuid(), $1, 'hatching_eggs', 'USD')", [party]);
+      const entry = await one("select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', 30, public.app_today() - 3) -> 'entry' ->> 'id'", [party]);
+      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 5, public.app_today(), null) -> 'transfer' ->> 'id'", [party]);
+      return { party, line, entry, transfer };
+    },
+    { commit: true },
+  );
   const ACROSS = {
     identity: ['select public.in_scope_wh($1) or public.in_scope_division($2) or public.in_scope_book($3) as v', [other.wh, other.division, other.book]],
     stock_on_hand: ["select jsonb_array_length(public.stock_on_hand($1, null, 50) -> 'rows') as v", [other.wh]],
@@ -1496,6 +1611,18 @@ export default async function (t, db) {
     add_flock_eggs_out_queued: ["select public.add_flock_eggs_out($1, public.app_today(), 200, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
     set_flock_eggs_opening: ["select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), false) ->> 'status' as v", [otherFlock]],
     set_flock_eggs_opening_queued: ["select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
+    // 0044: جهة منشأة أخرى وسطرها وقيدها ونقلها لكلّ كاتب وقارئ، والنقل من حساب في المنشأة إلى جهتها.
+    open_account: ["select public.open_account(gen_random_uuid(), $1, 'feed', 'IQD') ->> 'status' as v", [otherAccounts.party]],
+    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null) ->> 'status' as v", [otherAccounts.party]],
+    price_account_line: ["select public.price_account_line(gen_random_uuid(), $1, 1, 750, null) ->> 'status' as v", [otherAccounts.line]],
+    void_account_line: ["select public.void_account_line(gen_random_uuid(), $1, 'سطر مكرّر') ->> 'status' as v", [otherAccounts.line]],
+    record_account_transfer: ["select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $2, 'medicine', 5, public.app_today(), null) ->> 'status' as v", [p44.party, otherAccounts.party]],
+    void_account_transfer: ["select public.void_account_transfer(gen_random_uuid(), $1, 'نقل خاطئ') ->> 'status' as v", [otherAccounts.transfer]],
+    record_fx_payment: ["select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 5, public.app_today(), null) ->> 'status' as v", [otherAccounts.party]],
+    record_fx_opening: ["select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', 5, public.app_today()) ->> 'status' as v", [otherAccounts.party]],
+    void_fx_entry: ["select public.void_fx_entry(gen_random_uuid(), $1, 'رصيد خاطئ') ->> 'status' as v", [otherAccounts.entry]],
+    account_sheet: ["select public.account_sheet($1, 'chicks', null) ->> 'currency' as v", [otherAccounts.party]],
+    section_accounts: ["select jsonb_array_length(public.section_accounts('chicks', 'المنشأة الأخرى') -> 'accounts') as v", []],
   };
   const across = {};
   for (const role of ROLES) {
@@ -1516,8 +1643,11 @@ export default async function (t, db) {
       set_flock_kerosene: 'flock_not_found', set_flock_kerosene_queued: 'flock_not_found',
       set_flock_eggs_out: 'flock_not_found', set_flock_eggs_out_queued: 'flock_not_found', add_flock_eggs_out: 'flock_not_found', add_flock_eggs_out_queued: 'flock_not_found',
       set_flock_eggs_opening: 'flock_not_found', set_flock_eggs_opening_queued: 'flock_not_found',
+      open_account: 'party_not_found', record_account_line: 'party_not_found', price_account_line: 'line_not_found', void_account_line: 'line_not_found',
+      record_account_transfer: 'party_not_found', void_account_transfer: 'transfer_not_found', record_fx_payment: 'party_not_found',
+      record_fx_opening: 'party_not_found', void_fx_entry: 'entry_not_found', account_sheet: 'party_not_found', section_accounts: 'ok:0',
     }),
-    'شيء منشأة أخرى: خارج النطاق لكلّ دور، ولا صفّ منها؛ ووجبة منشأة أخرى (0035) لا ورقة لها ولا غاز ولا علف، ولا هلاكات ولا غاز مضاف (0036) ولا كاز (0037) ولا تسويق ولا رصيد بيض سابق (0042) ولو من الطابور، لكلّ دور',
+    'شيء منشأة أخرى: خارج النطاق لكلّ دور، ولا صفّ منها؛ ووجبة منشأة أخرى (0035) لا ورقة لها ولا غاز ولا علف، ولا هلاكات ولا غاز مضاف (0036) ولا كاز (0037) ولا تسويق ولا رصيد بيض سابق (0042) ولو من الطابور، وجهة منشأة أخرى لا حساب لها ولا سطر ولا نقل ولا قيد دولار ولا ورقة (0044)، لكلّ دور',
   );
   // دوالّ التحقّق لـservice_role وحدها (catalog.test)، ومنها verify_hall_sheet (0035): لا يناديها دور ولو صار كالمالك (0034).
   const verifyAs = {};
