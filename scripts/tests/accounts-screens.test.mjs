@@ -263,7 +263,8 @@ export default async function (t) {
     t.ok(textOf(section(millTable, 'tfoot')).includes('مجموع الفترة') && section(millTable, 'tfoot').includes('1,500,000') && section(millTable, 'tfoot').includes('750,000'), '0024: ومجموعا الفترة بأرقامهما');
     // الصفحة كلها: المنطقة المطبوعة بيها الكشف كلّه، والأزرار والفلتر والقيود الملغاة برّا الطباعة.
     const period = m.defaultPeriod();
-    globalThis.__accounts.loads = { [`||${period.from}|${period.to}`]: { data: statement }, books: { data: BOOK_REFS } };
+    // «ن» N6: العرض الافتراضيّ يقرأ «حتى يوم الخادم» (p_to = null)، فمفتاحه بلا نهاية: `الجهة|الحساب|البداية|`.
+    globalThis.__accounts.loads = { [`||${period.from}|`]: { data: statement }, books: { data: BOOK_REFS } };
     const statementPage = render(m.h(m.PartyStatementPage));
     const printArea = statementPage.split('data-print-area=')[1] ?? '';
     t.ok(printArea !== '' && rowsOf(section(printArea.split('data-book="b-mill"')[1], 'tbody')).length === 151, 'المنطقة المطبوعة بيها كل سطور الكشف');
@@ -372,7 +373,7 @@ export default async function (t) {
     const periodNow = m.defaultPeriod();
     const millOnly = { ...statement, books: [statement.books[0]] };
     check('كشف مفلتر بدفتر المعمل (?book=b-mill): جدول دفتر واحد، والقائمة مختار بيها المعمل، وبرّا الطباعة', () => {
-      globalThis.__accounts.loads = { [`|b-mill|${periodNow.from}|${periodNow.to}`]: { data: millOnly }, books: { data: BOOK_REFS } };
+      globalThis.__accounts.loads = { [`|b-mill|${periodNow.from}|`]: { data: millOnly }, books: { data: BOOK_REFS } };
       const markup = m.renderToStaticMarkup(m.h(m.MemoryRouter, { initialEntries: ['/accounts/parties/x?book=b-mill'] }, m.h(m.PartyStatementPage)));
       const tables = (markup.match(/data-book="/g) ?? []).length;
       const filter = markup.split('data-action="statement-book"')[1]?.split('</select>')[0] ?? '';
@@ -381,7 +382,7 @@ export default async function (t) {
       return (tables === 1 && /<option value="b-mill" selected="">/.test(filter) && filter.includes('>الكل<') && hidden) || { tables, hidden, filter: filter.slice(0, 200) };
     });
     check('بلا ?book: «الكل» مختار، والكشف كل الدفاتر', () => {
-      globalThis.__accounts.loads = { [`||${periodNow.from}|${periodNow.to}`]: { data: statement }, books: { data: BOOK_REFS } };
+      globalThis.__accounts.loads = { [`||${periodNow.from}|`]: { data: statement }, books: { data: BOOK_REFS } };
       const markup = render(m.h(m.PartyStatementPage));
       return ((markup.match(/data-book="/g) ?? []).length === 2 && /<option value="" selected="">الكل<\/option>/.test(markup)) || markup.slice(0, 200);
     });

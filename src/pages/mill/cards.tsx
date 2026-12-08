@@ -44,6 +44,8 @@ export function millMaterials(overview: ItemsOverview | null): readonly MillMate
 export interface MillStock {
   materials: readonly MillMaterial[] | null;
   onHand: OnHandMap | null;
+  /** يوم الخادم في الجواب (يوم النسخة بلا نت)، وnull قبله: «السجلّ» في صفحة الخلطة يحسب منه مدّته الافتراضية (مراجعة «ن» N6). */
+  today: string | null;
   error: unknown;
   retry: () => void;
 }
@@ -51,7 +53,7 @@ export interface MillStock {
 /** البطاقات و«عندك» من قراءة items_overview واحدة للصفحة. */
 export function useMillStock(): MillStock {
   const { data, error, retry } = useLoad(loadItemsOverview);
-  return { materials: millMaterials(data), onHand: onHandMap(data), error, retry };
+  return { materials: millMaterials(data), onHand: onHandMap(data), today: data?.today ?? null, error, retry };
 }
 
 /** «1,000 كغم» بالكيلوغرام دائماً (كلمة المالك: «مجموع كيلوات»)، لا «1.000 طن». */

@@ -33,6 +33,7 @@ import { fmtCounted, fmtDay, fmtQty, fmtUnitCost } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { parseDayText, parseMomentText } from '../../lib/dayText';
 import { onlineStore } from '../../lib/online';
+import { useDirtyForm } from '../../lib/pwa/dirty';
 import * as inventory from '../../lib/repo/inventory';
 import type { CategoryRow, ItemRow, ItemTwin } from '../../lib/repo/inventory';
 import * as purchasing from '../../lib/repo/purchasing';
@@ -581,6 +582,9 @@ function AmountsPanel({
   const paid = edits.paid?.text ?? (bundle.amounts ? dinarText(bundle.amounts.paidNow) : '');
   const box = edits.box?.value ?? bundle.amounts?.cashAccountId ?? '';
   const dirty = plan.problem !== null || plan.lines.length > 0 || plan.amounts !== null;
+  // ما كُتب ولم يُحفظ، أو حفظٌ جارٍ: النافذة «فيها ما لم يُحفظ» (lib/pwa/dirty)، فلا يُعاد تركيب الصفحة فوقه («اقرأ الصفحة من جديد» في شريط النسخ،
+  // والتحديث والتعافي) فتضيع المبالغ المكتوبة (مراجعة «ن» N7).
+  useDirtyForm(dirty || busy);
   const failed = failure ? describeError(failure, 'once') : null;
   return (
     <form className="card flex flex-col gap-3 p-4" aria-labelledby={`${id}-title`} onSubmit={noSubmit} noValidate>

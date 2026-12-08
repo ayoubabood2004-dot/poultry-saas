@@ -1,6 +1,6 @@
 import { NetworkError, UnknownOutcomeError } from '../errors';
 import { t } from '../i18n';
-import { barUser, keptStamp, sameOwner, warmly, type KeptStamp } from '../keptOwner';
+import { barUser, keptStamp, onRelease, sameOwner, warmly, type KeptStamp, type Run } from '../keptOwner';
 import { copiesDatabase, dropCopies, findCopy, putCopy, type Copy } from '../keptStore';
 import { createStore } from '../store';
 import { call, classifyPostgrest, type Answer } from './core';
@@ -48,9 +48,10 @@ export const keyOf = (owner: string, name: string, args: unknown): string => `${
 
 /**
  * يحفظ النسخة إن بقي الصاحب والحقبة كما كانا لحظة بدء القراءة (keptStore يحذف الأقدم فوق الحدّ في المعاملة نفسها). الفحص وفتح المعاملة في اللحظة
- * نفسها: مسحٌ (purgeKept) يمنع ثمّ يفتح معاملته، فإمّا يمسح هذه بعدها وإمّا لا تُكتب. فشل الحفظ صامت: القراءة نفسها نجحت.
+ * نفسها: مسحٌ (purgeKept) يمنع ثمّ يفتح معاملته، فإمّا يمسح هذه بعدها وإمّا لا تُكتب. فشل الحفظ صامت: القراءة نفسها نجحت. at: لحظة بدء الطلب لا وصول
+ * جوابه (مراجعة «ن» N5): جوابٌ متأخّر لطلبٍ بدأ قبل نسخةٍ محفوظة لا يكتب فوقها (keptStore putCopy) ولا يأخذ وقتاً أحدث منها.
  */
-function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json: unknown): void {
+function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json: unknown, at: number): void {
   let size: number;
   try {
     size = JSON.stringify(json)?.length ?? 0;
@@ -58,7 +59,7 @@ function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json
     return; // swallow-ok: جوابٌ لا يصير نصّاً لا يُنسخ، والقراءة نفسها عُرضت
   }
   if (!sameOwner(stamp)) return;
-  const copy: Copy = { key, owner: stamp.owner, name, at: Date.now(), size, json };
+  const copy: Copy = { key, owner: stamp.owner, name, at, size, json };
   putCopy(db, copy);
 }
 
@@ -75,13 +76,17 @@ export async function purgeKept(userId: string): Promise<void> {
 
 /**
  * نسخة عُرضت: مفتاحها ووقت قراءتها والصفحة (location.pathname) وقت قراءتها؛ وcut: عُرضت والجهاز متّصل (تعذّر الخادم أو انقطع الجواب، كإشارة
- * ضعيفة في الحقل)، فالشريط لا يقول «عاد الاتصال» عن اتصالٍ لم ينقطع.
+ * ضعيفة في الحقل)، فالشريط لا يقول «عاد الاتصال» عن اتصالٍ لم ينقطع. وrun: محاولة useLoad التي رسمتها (مراجعة «ن» N2، keptOwner): تسقط حين لا يرسمها
+ * قارئها (وصل له جوابٌ بعدها، أو فشلت أو تُركت قبل أن تصل، أو زال)؛ وnull لقراءةٍ بدأت خارج useLoad أو بعد أوّل انتظار في load()، فتبقى للزيارة
+ * (قاعدة المسار) أو حتى تُقرأ من الخادم في الزيارة نفسها. فلا يُخفى الشريط ونسخةٌ مرسومة (أسوأ من إظهاره بلا حاجة)، ولا تصير الاستعلامات حدّ زيارة
+ * (تبويبٌ أو ?done=1 أو ?back= لا يُعيد القراءة).
  */
 export interface Shown {
   key: string;
   at: number;
   path: string;
   cut: boolean;
+  run: Run | null;
 }
 
 interface ShownState {
@@ -92,6 +97,16 @@ interface ShownState {
 }
 
 export const shownStore = createStore<ShownState>({ path: '', visit: 0, shown: [] });
+
+/** يُسقط من المعروض ما يطابق (keep: يبقى). */
+function drop(keep: (entry: Shown) => boolean): void {
+  const state = shownStore.get();
+  const shown = state.shown.filter(keep);
+  if (shown.length !== state.shown.length) shownStore.set({ ...state, shown });
+}
+
+// useLoad يُسقط ما رسمته محاولاته حين لا يرسمها (keptOwner released).
+onRelease((match) => drop((entry) => entry.run === null || !match(entry.run)));
 
 const here = (): string => (typeof location === 'undefined' ? '' : location.pathname);
 
@@ -109,16 +124,19 @@ export function newVisit(): void {
   shownStore.set({ path: state.path, visit: state.visit + 1, shown: [] });
 }
 
-function show(key: string, at: number, visit: number): void {
+function show(key: string, at: number, visit: number, run: Run | null): void {
   const state = shownStore.get();
-  if (state.visit !== visit) return;
-  shownStore.set({ ...state, shown: [...state.shown.filter((entry) => entry.key !== key), { key, at, path: state.path, cut: !offline() }] });
+  if (state.visit !== visit || run?.dead) return;
+  shownStore.set({ ...state, shown: [...state.shown.filter((entry) => entry.key !== key || entry.run !== run), { key, at, path: state.path, cut: !offline(), run }] });
 }
 
-/** قراءة ناجحة للمفتاح نفسه: ما عُرض منه صار من الخادم. */
-function settle(key: string): void {
-  const state = shownStore.get();
-  if (state.shown.some((entry) => entry.key === key)) shownStore.set({ ...state, shown: state.shown.filter((entry) => entry.key !== key) });
+/**
+ * قراءة ناجحة للمفتاح نفسه تُسقط ما عرضته زيارتها أو قارئها وحده (مراجعة «ن» N3): نسخته من قارئها (محاولاتٌ قبلها، وتُسقط بقيّة نسخه حين يصل الجواب،
+ * useLoad)، وما عُرض منه بلا محاولة في زيارتها. لا ما عرضه قارئٌ آخر ما زال يرسمه، ولا ما عُرض في زيارة بعدها. ومحاولةٌ تُركت لا تُسقط شيئاً.
+ */
+function settle(key: string, visit: number, run: Run | null): void {
+  if (shownStore.get().visit !== visit || run?.dead) return;
+  drop((entry) => entry.key !== key || (entry.run !== null && entry.run.loader !== run?.loader));
 }
 
 // ─── القراءة ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -140,14 +158,14 @@ async function kept<T>(stamp: KeptStamp, name: string, args: unknown, read: () =
     return read(); // swallow-ok: معاملات لا تصير نصّاً (لا تحدث مع PostgREST) فلا نسخة
   }
   const showing = stamp.mode === 'shown';
-  const visit = showing ? enter(here()) : 0;
+  const visit = stamp.mode === 'warm' ? 0 : enter(here());
   const db = await copiesDatabase();
   if (!db) return read();
   const serve = async (): Promise<{ value: T } | null> => {
     if (!showing) return null;
     const copy = await findCopy(db, key);
     if (!copy || !sameOwner(stamp)) return null;
-    show(key, copy.at, visit);
+    show(key, copy.at, visit, stamp.run);
     return { value: from(copy.json) };
   };
   // بلا اتصال: النسخة فوراً، بلا انتظار الجلسة (OFFLINE_SESSION_MS) ولا طلبٍ لا يخرج.
@@ -157,6 +175,7 @@ async function kept<T>(stamp: KeptStamp, name: string, args: unknown, read: () =
     throw new NoCopyError();
   }
   let value: T;
+  const started = Date.now();
   try {
     value = await read();
   } catch (error) {
@@ -169,8 +188,8 @@ async function kept<T>(stamp: KeptStamp, name: string, args: unknown, read: () =
   const verdict = judge(value);
   if (verdict === 'serve') return (await serve())?.value ?? value;
   if (verdict === 'keep') {
-    if (stamp.mode !== 'warm') settle(key);
-    save(db, stamp, key, name, raw(value));
+    if (stamp.mode !== 'warm') settle(key, visit, stamp.run);
+    save(db, stamp, key, name, raw(value), started);
   }
   return value;
 }

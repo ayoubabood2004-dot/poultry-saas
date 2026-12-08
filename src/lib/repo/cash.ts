@@ -167,7 +167,8 @@ export function parseCashStatement(value: unknown): CashStatement {
   };
 }
 
-export async function loadCashStatement(accountId: string, from: Day, to: Day): Promise<CashStatement> {
+/** كشف الصندوق؛ to = null لحدّ يوم الخادم (العرض الافتراضيّ: مفتاح نسخته واحدٌ كلّ يوم). */
+export async function loadCashStatement(accountId: string, from: Day, to: Day | null): Promise<CashStatement> {
   return parseCashStatement(await call<unknown>('report_cash_statement', { p_account: accountId, p_from: from, p_to: to }));
 }
 
@@ -372,8 +373,8 @@ export function parseExpenseReport(value: unknown): ExpenseReport {
 
 export const EXPENSES_PAGE = 50;
 
-/** المصاريف المنسوبة لأشهر المدّة (من شهر from لحد to)، بوحدة أو كلها، بصفحات؛ والمجاميع للمدّة كلها من الخادم. */
-export async function loadExpenses(from: Day, to: Day, divisionId: string | null, after: Row | null = null): Promise<ExpenseReport> {
+/** المصاريف المنسوبة لأشهر المدّة (من شهر from لحد to، وnull لحدّ يوم الخادم)، بوحدة أو كلها، بصفحات؛ والمجاميع للمدّة كلها من الخادم. */
+export async function loadExpenses(from: Day, to: Day | null, divisionId: string | null, after: Row | null = null): Promise<ExpenseReport> {
   return parseExpenseReport(await call<unknown>('report_expenses', { p_from: from, p_to: to, p_division: divisionId, p_after: after, p_limit: EXPENSES_PAGE }));
 }
 
