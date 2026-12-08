@@ -4,6 +4,7 @@ import type { Fils, Milli } from '../../../domain/money';
 import { amountInWords } from '../../../domain/amountWords';
 import { countForm, fmtCounted, fmtDay, fmtMilli, fmtScaledCell } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
+import type { XCell, XSheet } from '../../../lib/export/xlsx';
 import type { EntryKind } from '../../../lib/repo/parties';
 import type { Allocation, EntryDetail, OpenItem, PartyStatement, SaleLine, StatementBook, StatementLine } from '../../../lib/repo/statement';
 import { monthLabel, withBack } from '../money/shared';
@@ -12,9 +13,8 @@ import { bookLabel, entryKindLabel } from '../shared';
 
 // نصوص الكشف الاحترافي (عقد 0024 §4.4 و§5، الخطّة §9.1): نوع المستند، والبيان مبنيّاً من المستند نفسه («شراء 2,000 كغم ذرة صفراء بسعر
 // 450 — مخزن المواد»)، وما سدّده كلّ تسديد من التوزيع القائم، ورابط المستند أو السند (وكلّ رابط يحمل ?back= إلى الكشف بفترته)، وموادّ
-// المستند للتفصيلي، وملف إكسل (CSV بترميز UTF-8 وعلامة البداية، والأرقام بلا فواصل حتى يقرأها إكسل أرقاماً، والنصّ الذي يبدأ بما يجعله
-// إكسل صيغة يُسبق بفاصلة عليا)، ونصّ المشاركة. كلّ عربية من t() وكلّ رقم معروض من format.ts، وبقاموس المالك (DECISIONS 2026-10-31 §1:
-// «حركة» لا «قيد»، و«الرصيد عند البداية»). وفاتورة الطيور BR ومقبوضها (0028، العقد §6 و§10): «فاتورة بيع طيور» ببيانها («بيع 4,000 طير (9,054.5 كغم بعد
+// المستند للتفصيلي، وأوراق ملفّ إكسل (.xlsx بكاتب النظام: ورقة لكلّ حساب، والأرقام أرقامٌ بمراتبها، statementSheets)، ونصّ المشاركة. كلّ
+// عربية من t() وكلّ رقم معروض من format.ts، وبقاموس المالك (DECISIONS 2026-10-31 §1: «حركة» لا «قيد»، و«الرصيد عند البداية»). وفاتورة الطيور BR ومقبوضها (0028، العقد §6 و§10): «فاتورة بيع طيور» ببيانها («بيع 4,000 طير (9,054.5 كغم بعد
 // تنزيل 0.50٪) بسعر 2,750 — حقل الطيور»)، و«قبض عند البيع»، ورابطها /sales/birds/:id، وتحتها في التفصيلي «دجاج لحم حيّ» بالوزن المحسوب وسعر الكيلو.
 
 export type StatementMode = 'summary' | 'detailed' | 'open';
@@ -504,34 +504,45 @@ export function docItemsOf(line: Pick<StatementLine, 'detail' | 'reverses'>): Do
   }
 }
 
-// ─── إكسل (CSV) ──────────────────────────────────────────────────────────────────────────────────────────────
+// ─── إكسل ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** علامة بداية UTF-8 (BOM): إكسل يقرأ العربية بها. */
-export const BOM = String.fromCharCode(0xfeff);
-const CRLF = String.fromCharCode(13, 10);
+// ملفّ إكسل حقيقيّ (.xlsx) بكاتب النظام (lib/export/xlsx.ts) بدل CSV (مراجعة المرحلة ٢، البند ١ من التسليم؛ كلمة المالك 2026-12-05: «ملف اكسل وملف
+// بي دي اف لكل شيء»): الصفحة تستورد حزمة التصدير ساعة الضغط وتعطيها هذه الأوراق مبنيّةً ممّا عُرض ساعة الضغط (exportSheets). ورقةٌ لكلّ حساب لا ورقة
+// واحدة كـCSV: رأس أعمدتها مثبّت فوق ما يُمرَّر ويتكرّر في كلّ صفحة مطبوعة، و«مجموع الفترة» صفّ المجاميع، وجمع عمودَي «عليه» و«له» في إكسل = مجموع
+// الفترة (الموادّ في أعمدتها بعد أعمدة الكشف، مراجعة 0024 L7)؛ وفي ورقة واحدة يتكرّر الرأس بين الحسابات فلا يثبت إلّا أوّلها ولا يُجمع عمود. والصفوف
+// صفوف CSV بترتيبها: المبلغ رقمٌ بالدينار من الفلس بمرتبتيه، والكمية بمراتبها الثلاث، والعمر بالأيام، ومراتب عرض كلّ عمود كالشاشة (fitColumns) وفواصل
+// الآلاف من تنسيق الخلية؛ والتاريخ كما يُعرض (fmtDay)؛ والنصّ خليةُ نصّ (inlineStr) لا يقرؤها إكسل صيغةً أبداً، فلا فاصلة عليا قبل «=HYPERLINK(…)» (حقن
+// الصيغ، مراجعة 0024 M6). وفوق كلّ ورقة عنوان الكشف (الجهة والفترة) وسطرٌ بالحساب والمنشأة والصيغة والعملة، والحزمة تزيد عليه وقت التصدير.
 
-/** رقم لإكسل: بلا فواصل آلاف (وإلّا قرأه نصّاً)، وبمرتبتين إذا فيه فلوس. ليس عرضاً على الشاشة. */
-export function plainAmount(amount: Fils): string {
-  return amount % 100n === 0n ? decimalText(amount / 100n, 0) : decimalText(amount, 2);
+/** نصّ، أو خلية فارغة لنصّ فارغ. */
+const textCell = (value: string): XCell => (value ? { t: 's', v: value } : null);
+
+/** المبلغ رقماً بالدينار من الفلس: −123450 ← «-1234.50». dec هنا مراتب القيمة (المال 2)، وfitColumns يجعلها مراتب عموده. */
+const moneyCell = (amount: Fils): XCell => ({ t: 'n', v: decimalText(amount, 2), dec: 2 });
+
+/** الكمية رقماً من الآلاف: 250500 ← «250.500» (مراتب القيمة 3). */
+const qtyCell = (qty: Milli): XCell => ({ t: 'n', v: decimalText(qty, 3), dec: 3 });
+
+/** مراتب الكسر المعنويّة: «450.50» ← 1، و«2000.000» ← 0. */
+const places = (value: string): number => (value.split('.')[1] ?? '').replace(/0+$/u, '').length;
+
+/**
+ * مراتب عرض كلّ عمود رقميّ كالشاشة: أقلّ ما يبيّن قيمه كلّها في الجسم والمجاميع معاً (الكمية كـcolumnDecimals)، والمال مرتبتان حين يحمل أحدها فلساً
+ * (moneyDecimals: «450.50» لا «450.5»)؛ فالآحاد تصطفّ ولا يختفي كسر، والقيمة كاملةً في الخلية.
+ */
+function fitColumns(parts: readonly (readonly XCell[])[][]): XCell[][][] {
+  const need: number[] = [];
+  for (const rows of parts) {
+    for (const cells of rows) {
+      cells.forEach((cell, x) => {
+        if (cell?.t !== 'n') return;
+        const shown = places(cell.v);
+        need[x] = Math.max(need[x] ?? 0, cell.dec === 2 && shown > 0 ? 2 : shown);
+      });
+    }
+  }
+  return parts.map((rows) => rows.map((cells) => cells.map((cell, x) => (cell?.t === 'n' ? { ...cell, dec: need[x] ?? 0 } : cell))));
 }
-
-/** كمية لإكسل: بلا فواصل آلاف، وبمراتبها المعنوية وحدها (2000، 250.5). */
-function plainQty(qty: Milli): string {
-  return decimalText(qty, 3).replace(/\.?0+$/u, '');
-}
-
-/** خليّة إكسل: نصّ، أو رقم أنتجته الشاشة نفسها (المبلغ والكمية والعمر) يُكتب كما هو ولو كان سالباً. */
-type CsvCell = string | { readonly num: string };
-const num = (amount: Fils): CsvCell => ({ num: plainAmount(amount) });
-
-/** بدايات تجعل إكسل يقرأ الخليّة صيغة (=، +، -، @، جدولة، رجوع سطر). */
-const FORMULA_START: ReadonlySet<string> = new Set(['=', '+', '-', '@', String.fromCharCode(9), String.fromCharCode(13)]);
-
-/** نصّ يبدأ بما يجعله إكسل صيغة (اسم جهة «=HYPERLINK(…)») يُسبق بفاصلة عليا فيُقرأ نصّاً (حقن الصيغ، مراجعة 0024 M6). */
-const csvText = (value: string): string => (FORMULA_START.has(value.charAt(0)) ? `'${value}` : value);
-
-const cell = (value: CsvCell): string => `"${(typeof value === 'string' ? csvText(value) : value.num).replace(/"/g, '""')}"`;
-const csvLine = (values: readonly CsvCell[]): string => values.map(cell).join(',');
 
 /** أعمدة الكشف الثمانية: التاريخ | رقم المستند | نوع المستند | البيان | عليه | له | الرصيد | عليه أو له. */
 const ledgerHeader = (): string[] => [
@@ -545,65 +556,90 @@ const ledgerHeader = (): string[] => [
   t('stmt.col.side', 'عليه أو له'),
 ];
 
+/** أعمدة الموادّ في التفصيلي بعد أعمدة الكشف الثمانية. */
+const itemsHeader = (): string[] => [t('stmt.items.qty', 'الكمية'), t('stmt.items.unit', 'الوحدة'), t('stmt.items.price', 'السعر'), t('stmt.items.amount', 'المبلغ')];
+
+/** أعمدة «المفتوح فقط». */
+const openHeader = (): string[] => [
+  t('ledger.date', 'التاريخ'),
+  t('stmt.col.doc', 'رقم المستند'),
+  t('stmt.col.type', 'نوع المستند'),
+  t('stmt.open.amount', 'المبلغ'),
+  t('stmt.open.settled', 'المسدَّد'),
+  t('stmt.open.remaining', 'المتبقّي'),
+  t('stmt.open.age_days', 'العمر بالأيام'),
+  t('stmt.col.side', 'عليه أو له'),
+];
+
 /**
- * موادّ المستند في إكسل (التفصيلي، مراجعة 0024 L7): صفّ لكلّ مادّة ثمّ المجموع والخصم والأجور والصافي، برقم المستند؛ أرقامها في أعمدة
- * بعد أعمدة الكشف الثمانية (الكمية | الوحدة | السعر | المبلغ)، فعليه وله والرصيد تبقى أرقام الكشف وحده.
+ * موادّ المستند (التفصيلي، مراجعة 0024 L7): صفّ لكلّ مادّة ثمّ المجموع والخصم والأجور والصافي، برقم المستند؛ أرقامها في أعمدة بعد أعمدة الكشف الثمانية
+ * (الكمية | الوحدة | السعر | المبلغ)، فعليه وله والرصيد تبقى أرقام الكشف وحده.
  */
-const LEDGER_BLANKS = ['', '', '', ''] as const;
-function itemRows(line: StatementLine): CsvCell[][] {
+const LEDGER_BLANKS: readonly XCell[] = [null, null, null, null];
+function itemRows(line: StatementLine): XCell[][] {
   const spec = docItemsOf(line);
   if (!spec) return [];
-  const doc = line.docNo ?? '';
-  const none = t('stmt.items.unpriced', 'بلا سعر');
-  const money = (value: Fils | null): CsvCell => (value === null ? none : num(value));
+  const doc = textCell(line.docNo ?? '');
+  const none = textCell(t('stmt.items.unpriced', 'بلا سعر'));
+  const money = (value: Fils | null): XCell => (value === null ? none : moneyCell(value));
   return [
-    ...spec.items.map((item): CsvCell[] => ['', doc, t('stmt.csv.item', 'مادّة'), item.name, ...LEDGER_BLANKS, { num: plainQty(item.qty) }, item.unit, spec.priced ? money(item.price) : '', money(item.amount)]),
-    ...spec.footers.map((footer): CsvCell[] => ['', doc, '', footer.label, ...LEDGER_BLANKS, '', '', '', footer.amount === null ? '' : num(footer.amount)]),
-    ...(spec.note ? [['', doc, '', spec.note]] : []),
+    ...spec.items.map((item): XCell[] => [null, doc, textCell(t('stmt.xlsx.item', 'مادّة')), textCell(item.name), ...LEDGER_BLANKS, qtyCell(item.qty), textCell(item.unit), spec.priced ? money(item.price) : null, money(item.amount)]),
+    ...spec.footers.map((footer): XCell[] => [null, doc, null, textCell(footer.label), ...LEDGER_BLANKS, null, null, null, footer.amount === null ? null : moneyCell(footer.amount)]),
+    ...(spec.note ? [[null, doc, null, textCell(spec.note)]] : []),
   ];
 }
 
-function bookRows(book: StatementBook, statement: Pick<PartyStatement, 'from' | 'to' | 'today'>, detailed: boolean): CsvCell[][] {
+type SheetRows = Pick<XSheet, 'head' | 'body' | 'foot' | 'merges'>;
+
+/**
+ * ورقة حساب (المختصر والتفصيليّ): «رصيد سابق» ثمّ كلّ سطر (وفي التفصيلي موادّ مستنده تحته)، و«مجموع الفترة» صفّ المجاميع؛ وكشف فترة مضت تحته جملة
+ * التسديدات (settledNote) بعرض الجدول.
+ */
+function bookRows(book: StatementBook, statement: Pick<PartyStatement, 'from' | 'to' | 'today'>, detailed: boolean): SheetRows {
   const periodEnd = pastPeriodEnd(statement);
-  const rows: CsvCell[][] = [
-    [t('stmt.csv.book', 'الحساب'), bookLabel(book)],
-    [...ledgerHeader(), ...(detailed ? [t('stmt.items.qty', 'الكمية'), t('stmt.items.unit', 'الوحدة'), t('stmt.items.price', 'السعر'), t('stmt.items.amount', 'المبلغ')] : [])],
-    [statement.from, '', '', t('ledger.opening', 'رصيد سابق'), '', '', num(abs(book.broughtForward)), sideWord(book.broughtForward)],
-  ];
+  const head = [...ledgerHeader(), ...(detailed ? itemsHeader() : [])];
+  const body: XCell[][] = [[textCell(fmtDay(statement.from)), null, null, textCell(t('ledger.opening', 'رصيد سابق')), null, null, moneyCell(abs(book.broughtForward)), textCell(sideWord(book.broughtForward))]];
   for (const line of book.lines) {
     const settled = settlementText(line, periodEnd);
-    rows.push([
-      line.onDate,
-      line.docNo ?? '',
-      docType(line, book.lines),
-      settled ? t('stmt.csv.memo', '{memo} — {settled}', { memo: lineMemo(line), settled }) : lineMemo(line),
-      line.debit === 0n ? '' : num(line.debit),
-      line.credit === 0n ? '' : num(line.credit),
-      num(abs(line.balance)),
-      sideWord(line.balance),
+    body.push([
+      textCell(fmtDay(line.onDate)),
+      textCell(line.docNo ?? ''),
+      textCell(docType(line, book.lines)),
+      textCell(settled ? t('stmt.xlsx.memo', '{memo} — {settled}', { memo: lineMemo(line), settled }) : lineMemo(line)),
+      line.debit === 0n ? null : moneyCell(line.debit),
+      line.credit === 0n ? null : moneyCell(line.credit),
+      moneyCell(abs(line.balance)),
+      textCell(sideWord(line.balance)),
     ]);
-    if (detailed) rows.push(...itemRows(line));
+    if (detailed) body.push(...itemRows(line));
   }
-  rows.push(['', '', '', t('stmt.total', 'مجموع الفترة'), num(book.totalDebit), num(book.totalCredit), num(abs(book.closing)), sideWord(book.closing)]);
-  if (periodEnd !== null && book.lines.length) rows.push(['', '', '', settledNote()]);
-  return rows;
+  const foot: XCell[][] = [[null, null, null, textCell(t('stmt.total', 'مجموع الفترة')), moneyCell(book.totalDebit), moneyCell(book.totalCredit), moneyCell(abs(book.closing)), textCell(sideWord(book.closing))]];
+  const noted = periodEnd !== null && book.lines.length > 0;
+  if (noted) foot.push([textCell(settledNote())]);
+  const [shownBody = [], shownFoot = []] = fitColumns([body, foot]);
+  return {
+    head: [head.map(textCell)],
+    body: shownBody,
+    foot: shownFoot,
+    // الجملة بعرض الجدول: صفّها بعد الرأس والجسم وصفّ المجموع.
+    merges: noted ? [{ r: 1 + body.length + 1, c: 0, rows: 1, cols: head.length }] : [],
+  };
 }
 
-function openRows(book: StatementBook): CsvCell[][] {
-  return [
-    [t('stmt.csv.book', 'الحساب'), bookLabel(book)],
-    [t('ledger.date', 'التاريخ'), t('stmt.col.doc', 'رقم المستند'), t('stmt.col.type', 'نوع المستند'), t('stmt.open.amount', 'المبلغ'), t('stmt.open.settled', 'المسدَّد'), t('stmt.open.remaining', 'المتبقّي'), t('stmt.open.age_days', 'العمر بالأيام'), t('stmt.col.side', 'عليه أو له')],
-    ...book.openItems.map((item: OpenItem): CsvCell[] => [
-      item.onDate,
-      item.docNo ?? '',
-      openItemType(item),
-      num(item.amount),
-      num(item.settled),
-      num(item.remaining),
-      { num: `${item.ageDays}` },
-      item.side === 'debit' ? t('ledger.side.debit', 'عليه') : t('ledger.side.credit', 'له'),
-    ]),
-  ];
+/** ورقة «المفتوح فقط»: كلّ مفتوح بمبلغه ومسدَّده ومتبقّيه وعمره بالأيام وجهته. */
+function openRows(book: StatementBook): SheetRows {
+  const body = book.openItems.map((item: OpenItem): XCell[] => [
+    textCell(fmtDay(item.onDate)),
+    textCell(item.docNo ?? ''),
+    textCell(openItemType(item)),
+    moneyCell(item.amount),
+    moneyCell(item.settled),
+    moneyCell(item.remaining),
+    { t: 'n', v: `${item.ageDays}`, dec: 0 },
+    textCell(item.side === 'debit' ? t('ledger.side.debit', 'عليه') : t('ledger.side.credit', 'له')),
+  ]);
+  const [shown = []] = fitColumns([body]);
+  return { head: [openHeader().map(textCell)], body: shown, foot: [] };
 }
 
 /** نوع المفتوح بلا تفصيل مستنده: من نوع الحركة ونوع مستندها (kindDocType). */
@@ -612,19 +648,36 @@ export function openItemType(item: Pick<OpenItem, 'kind' | 'docKind'>): string {
 }
 
 /**
- * ملف الكشف لإكسل: علامة البداية، ورأس الكشف، ثمّ لكلّ حساب سطوره (وفي التفصيلي موادّ كلّ مستند تحت سطره، أو المفتوح بصيغة «المفتوح
- * فقط»)، بنهايات أسطر CRLF.
+ * أوراق ملفّ إكسل الكشف: ورقةٌ لكلّ حساب باسمه، بعنوان الكشف («كشف حساب — الاسم — الفترة») وسطرٍ ثانٍ بالحساب والمنشأة والصيغة والعملة، والصفوف بالصيغة
+ * المعروضة (المختصر، والتفصيلي بموادّ كلّ مستند، أو المفتوح فقط). وكشفٌ بلا حسابات ورقةٌ واحدة تقول ما تقوله الشاشة.
  */
-export function statementCsv(statement: PartyStatement, mode: StatementMode): string {
-  const rows: CsvCell[][] = [
-    [t('stmt.title', 'كشف حساب'), statement.party.name],
-    [t('stmt.csv.org', 'المنشأة'), statement.orgName],
-    [t('stmt.csv.period', 'الفترة'), statement.from, statement.to],
-    [t('stmt.csv.currency', 'العملة'), t('stmt.currency.iqd', 'دينار عراقي')],
-    [t('stmt.csv.mode', 'الصيغة'), modeLabel(mode)],
-  ];
-  for (const book of statement.books) rows.push([], ...(mode === 'open' ? openRows(book) : bookRows(book, statement, mode === 'detailed')));
-  return BOM + rows.map(csvLine).join(CRLF) + CRLF;
+export function statementSheets(statement: PartyStatement, mode: StatementMode): XSheet[] {
+  const title = statementTitle(statement);
+  const subtitle = (book: string): string =>
+    [
+      t('stmt.xlsx.book', 'الحساب: {book}', { book }),
+      t('stmt.xlsx.org', 'المنشأة: {org}', { org: statement.orgName }),
+      t('stmt.xlsx.mode', 'الصيغة: {mode}', { mode: modeLabel(mode) }),
+      t('stmt.currency_line', 'العملة: دينار عراقي'),
+    ].join(' · ');
+  if (!statement.books.length) {
+    const head = mode === 'open' ? openHeader() : ledgerHeader();
+    return [
+      {
+        name: t('stmt.title', 'كشف حساب'),
+        title,
+        subtitle: subtitle(t('stmt.books.all', 'كلّ حسابات الجهة')),
+        head: [head.map(textCell)],
+        body: [[textCell(t('statement.empty', 'لا حركات لهذه الجهة بعد.'))]],
+        foot: [],
+        merges: [{ r: 1, c: 0, rows: 1, cols: head.length }],
+      },
+    ];
+  }
+  return statement.books.map((book) => {
+    const name = bookLabel(book);
+    return { name, title, subtitle: subtitle(name), ...(mode === 'open' ? openRows(book) : bookRows(book, statement, mode === 'detailed')) };
+  });
 }
 
 // ─── المشاركة ─────────────────────────────────────────────────────────────────────────────────────────────────

@@ -6,7 +6,8 @@
 // (amount-words.test)، وهنا يُفحص أنّ الورقة تقول كلمات المبلغ الصحيح بجهته.
 // الحالات: P المحلّلات وصرامتها وثوابت العيّنة (السلسلة والمواد = مبلغ القيد والتوزيع + الباقي = المبلغ)؛ S الكشف المختصر (الرأس والأعمدة
 // والسطور والبيان وما سدّده والروابط والمجموع = مجموع الأعمدة والختام بالكلمات والأعمار والمفتوح والمطابقة والتوقيع وقياس A4 وترقيم الصفحات)؛
-// D التفصيلي (موادّ كلّ مستند تحت سطره ومجموعها = مبلغ القيد)؛ O المفتوح فقط؛ X الإكسل؛ H المشاركة والإرسال؛ W الطباعة بعنوانها؛ B الرجوع
+// D التفصيلي (موادّ كلّ مستند تحت سطره ومجموعها = مبلغ القيد)؛ O المفتوح فقط؛ X ملفّ إكسل (.xlsx بورقة لكلّ حساب، يُقرأ بقارئ مستقلّ عن الكاتب
+// xlsx-read: الأرقام أرقامٌ وتنسيقها، وجمع العمودين = مجموع الفترة، والرأس مثبّت، والاستيراد الكسول وفشله)؛ H المشاركة والإرسال؛ W الطباعة بعنوانها؛ B الرجوع
 // والحساب والصيغة بالرابط؛ L قائمة الإلغاء للمدير؛ V السندات؛ R سند التحويل؛ Q صفحة البيع.
 // وفاتورة الطيور BR ومقبوضها (0028، العقد §6 و§10 الوكيل ب): كشف تاجر بحساب حقول اللحم من عيّنات العقد اليدوية (fixtures/bird-sales-contract.json) —
 // فاتورة G1 قُبضت كلّها ثمّ أُلغيت (مقبوضها باقٍ رصيداً)، وفاتورة G4 بجزء مقبوض سدّد باقيَها الرصيدُ — يمرّ بأقسام P وS مع العيّنتين (نوع المستند «فاتورة
@@ -44,6 +45,7 @@ import {
   text,
 } from './money-b-dom.mjs';
 import { everyoneLikeOwner, printOf } from './everyone-owner-kit.mjs';
+import { find, kids, open, sheetCells } from './xlsx-read.mjs';
 
 const ST = FIXTURE.party_statement_v2;
 const BIRDS = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'bird-sales-contract.json'), 'utf8'));
@@ -74,14 +76,12 @@ const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان',
 const UNIT = { kg: 'كغم', L: 'لتر', pc: 'قطعة', t: 'طن', g: 'غرام', mL: 'ملل' };
 const CASH_KIND = { cash: 'نقد', bank: 'مصرف', wallet: 'محفظة' };
 const SETTLERS = new Set(['payment', 'payout', 'return', 'supplier_return', 'forgiveness', 'offset']);
-const BOM = String.fromCharCode(0xfeff);
-const CRLF = String.fromCharCode(13, 10);
 const LF = String.fromCharCode(10);
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const abs = (x) => (x < 0n ? -x : x);
 const unitOf = (label) => UNIT[label] ?? label;
 const itemsCount = (n) => (n === 2 ? 'مادّتين' : n % 100 >= 3 && n % 100 <= 10 ? `${n} موادّ` : `${n} مادّة`);
 const balanceText = (amount) => `${money(abs(amount))}${side(amount)}`;
-const plain = (amount) => (amount % 100n === 0n ? (amount / 100n).toString() : `${amount < 0n ? '-' : ''}${(abs(amount) / 100n).toString()}.${(abs(amount) % 100n).toString().padStart(2, '0')}`);
 const localDayOf = (iso) => {
   const at = new Date(iso);
   return `${String(at.getFullYear()).padStart(4, '0')}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
@@ -267,12 +267,63 @@ const qtyCells = (values) => {
     return decimals === 0 ? whole : `${whole}.${(units % 1000n).toString().padStart(3, '0').slice(0, decimals)}`;
   });
 };
-/** يقرأ ملف CSV بسيطاً (خلايا بين علامتي تنصيص). */
-const parseCsv = (body) =>
-  body
-    .split(CRLF)
-    .filter((row) => row !== '')
-    .map((row) => [...row.matchAll(/"((?:[^"]|"")*)"/g)].map((match) => match[1].replace(/""/g, '"')));
+// ── ملفّ إكسل يُقرأ بقارئ مستقلّ عن الكاتب (xlsx-read: الضغط والـXML والخلايا)، والقيم المنتظرة تُكتب هنا من العيّنة ─────────────────────
+/** رقمٌ في خليته بنصّه في <v> (لا نصّاً). */
+const N = (value) => ({ n: value });
+/** المبلغ رقماً كما يُكتب: الدينار من الفلس بمرتبتيه («-1234.50»). */
+const dinars = (amount) => `${amount < 0n ? '-' : ''}${abs(amount) / 100n}.${(abs(amount) % 100n).toString().padStart(2, '0')}`;
+/** الكمية رقماً كما تُكتب: من الآلاف بمراتبها الثلاث («250.500»). */
+const kilos = (value) => {
+  const units = milli(value);
+  return `${units < 0n ? '-' : ''}${abs(units) / 1000n}.${(abs(units) % 1000n).toString().padStart(3, '0')}`;
+};
+/** رقم العمود من مرجع الخلية: A1 ← 0، وAA7 ← 26. */
+const columnAt = (ref) => [...ref.replace(/\d+$/, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+/** تنسيق عمود مال كالشاشة (moneyDecimals): مرتبتان حين يحمل أحد مبالغه فلساً، وإلّا بلا كسر؛ وفواصل الآلاف دائماً. */
+const moneyFormat = (values) => (values.some((value) => value % 100n !== 0n) ? '#,##0.00' : '#,##0');
+
+/**
+ * ملفّ إكسل مقروءاً: لكلّ ورقة اسمها وعنوانها وسطرها الثاني، وصفوف الجدول بعدهما (الرأس ثمّ الجسم ثمّ المجاميع) مصفوفاتٍ بأعمدتها — النصّ نصّاً، والرقم
+ * N(نصّه)، والفارغ «» — وتنسيق كلّ رقم بموضعه، وصفّ التجميد والاتّجاه والدمج، وهل فيها صيغة (<f>)؛ ومشكلات القراءة.
+ */
+function readXlsx(bytes) {
+  const book = open(bytes);
+  const styles = book.trees['xl/styles.xml'];
+  const codes = new Map(kids(find(styles, 'numFmts'), 'numFmt').map((one) => [one.attrs.numFmtId, one.attrs.formatCode]));
+  const formatOf = kids(find(styles, 'cellXfs'), 'xf').map((one) => codes.get(one.attrs.numFmtId) ?? 'General');
+  const names = kids(find(book.trees['xl/workbook.xml'], 'sheets'), 'sheet').map((one) => one.attrs.name);
+  const sheets = names.map((name, index) => {
+    const tree = book.trees[`xl/worksheets/sheet${index + 1}.xml`];
+    const grid = [];
+    const shapes = [];
+    for (const row of sheetCells(tree).rows) {
+      const cells = [];
+      const formats = [];
+      for (const c of kids(row, 'c')) {
+        const x = columnAt(c.attrs.r);
+        const value = kids(c, 'v')[0];
+        cells[x] = c.attrs.t === 'inlineStr' ? find(c, 't').text : value ? N(value.text) : '';
+        formats[x] = value ? formatOf[Number(c.attrs.s)] : null;
+      }
+      grid.push(Array.from(cells, (cell) => cell ?? ''));
+      shapes.push(Array.from(formats, (format) => format ?? null));
+    }
+    return {
+      name,
+      title: grid[0]?.[0] ?? '',
+      subtitle: grid[1]?.[0] ?? '',
+      rows: grid.slice(2),
+      formats: shapes.slice(2),
+      frozen: find(tree, 'pane')?.attrs.ySplit ?? null,
+      rtl: find(tree, 'sheetView')?.attrs.rightToLeft ?? null,
+      merges: kids(find(tree, 'mergeCells'), 'mergeCell').map((one) => one.attrs.ref),
+      formulas: find(tree, 'f') !== null,
+    };
+  });
+  return { names, sheets, problems: [...book.problems, ...book.broken] };
+}
+/** مجموع عمودٍ من خلاياه الرقمية (بالفلس من نصّ المرتبتين)، كما يجمعه إكسل. */
+const columnSum = (rows, x) => rows.reduce((sum, row) => sum + (row[x]?.n === undefined ? 0n : BigInt(row[x].n.replace('.', ''))), 0n);
 
 export default async function (t) {
   const restoreDom = installDom();
@@ -301,7 +352,10 @@ export default async function (t) {
       "export { default as SaleDocPage } from './src/pages/sales/SaleDocPage.tsx';",
       "export { parsePartyStatement, parseVoucher, parseTransfer, parseSaleDoc } from './src/lib/repo/statement.ts';",
       "export { amountInWords } from './src/domain/amountWords.ts';",
-      "export { docType, settlementText, statementCsv } from './src/pages/accounts/statement/text.ts';",
+      "export { docType, settlementText, statementSheets } from './src/pages/accounts/statement/text.ts';",
+      "export { buildXlsx } from './src/lib/export/xlsx.ts';",
+      "export { exportSheets } from './src/lib/export/run.ts';",
+      "export { Toaster } from './src/components/ui/Toast.tsx';",
     ]);
     const env = createEnv(m);
     const step = async (name, fn) => {
@@ -323,7 +377,16 @@ export default async function (t) {
     const allBooks = [...ST.supplier.books, ...ST.customer.books, ...ST.trader.books].map((book) => ({ book_id: book.book_id, division_id: book.division_id, division_kind: book.division_kind, code: book.code, name: book.name }));
     const tables = setupTables([...new Map([...FIXTURE.debts_overview.receivable.books, ...allBooks].map((book) => [book.book_id, book])).values()]);
     const statementRoute = [['/accounts/parties/:id', m.PartyStatementPage]];
-    const words = (amount) => (amount === 0n ? m.amountInWords(0n) : `${m.amountInWords(amount)} — ${side(amount)}`);
+    // الكشف والتنبيهات معاً (Toaster الحقيقيّ): ما يقوله التصدير بعد الضغط يُقرأ من الصفحة.
+    const StatementWithToasts = () => m.h('div', null, m.h(m.PartyStatementPage), m.h(m.Toaster));
+    const statementToasts = [['/accounts/parties/:id', StatementWithToasts]];
+    /** نصّ كلّ تنبيه ظاهر بترتيبه (العنوان ثمّ التفصيل). */
+    const toasts = () => (descendantsOf('div').find((n) => n.getAttribute('data-toaster') !== null)?.children ?? []).map((n) => n.textContent);
+    /** أوراق ملفّ الكشف بصيغته بالكاتب الحقيقيّ (بلا وقت التصدير: تزيده الحزمة ساعة الضغط)، مقروءةً. */
+    const xlsxOf = (statement, mode) => readXlsx(m.buildXlsx(m.statementSheets(m.parsePartyStatement(clone(statement)), mode)));
+    /** صفوف كلّ الأوراق متتابعة (لكلّ حساب رأسه وجسمه ومجاميعه). */
+    const xlsxRows = (statement, mode) => xlsxOf(statement, mode).sheets.flatMap((sheet) => sheet.rows);
+    const words =(amount) => (amount === 0n ? m.amountInWords(0n) : `${m.amountInWords(amount)} — ${side(amount)}`);
 
     // ── P: المحلّلات وثوابت العيّنة ──────────────────────────────────────────────────────────────────────────
     for (const [who, sample] of Object.entries(ST)) {
@@ -522,11 +585,11 @@ export default async function (t) {
         const paid = fils(d.paid_now);
         t.eq(text(first('doc-note', block)), paid > 0n ? `قُبض منه عند البيع ${money(paid)} في «${d.account.name}».` : '', `BR ${d.doc_no}: المقبوض عند البيع وصندوقه`);
       }
-      const csv = parseCsv(m.statementCsv(m.parsePartyStatement(clone(sample)), 'detailed').slice(1)).filter((row) => row[2] === 'مادّة');
+      const items = xlsxRows(sample, 'detailed').filter((row) => row[2] === 'مادّة');
       t.same(
-        csv.map((row) => [row[1], row[3], row[8], row[9], row[10], row[11]]),
-        withItems.map((line) => [line.doc_no, `دجاج لحم حيّ (${birdsWord(line.detail.birds)}، الصافي ${qtyText(line.detail.net_kg)} كغم)`, qtyText(line.detail.billed_kg).replace(/,/g, ''), 'كغم', plain(fils(line.detail.unit_price)), plain(fils(line.detail.total))]),
-        'BR إكسل التفصيلي: صفّ الطيور بأرقامه بلا فواصل',
+        items.map((row) => [row[1], row[3], row[8], row[9], row[10], row[11]]),
+        withItems.map((line) => [line.doc_no, `دجاج لحم حيّ (${birdsWord(line.detail.birds)}، الصافي ${qtyText(line.detail.net_kg)} كغم)`, N(kilos(line.detail.billed_kg)), 'كغم', N(dinars(fils(line.detail.unit_price))), N(dinars(fils(line.detail.total)))]),
+        'BR إكسل التفصيلي: صفّ الطيور بأرقامه في خلاياها (الوزن المحسوب بمراتبه الثلاث، والسعر والمبلغ بالدينار)',
       );
     });
 
@@ -558,39 +621,146 @@ export default async function (t) {
     });
 
     // ── X: الإكسل، وH: المشاركة، وW: الطباعة ─────────────────────────────────────────────────────────────────
-    await step('X csv', async () => {
+    // الإكسل ملفّ .xlsx حقيقيّ (مراجعة المرحلة ٢، البند ١ من التسليم): ورقة لكلّ حساب بالصفوف التي كانت في CSV، والمبالغ أرقامٌ في خلاياها.
+    await step('X xlsx', async () => {
       blobs = [];
       clicked = [];
       const sample = ST.supplier;
-      env.fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: async () => clone(sample) }, tables });
-      await env.mount(`/accounts/parties/${sample.party.id}`, statementRoute);
-      await click(first('export-csv'));
       const title = `كشف حساب — ${sample.party.name} — ${fmtDay(sample.from)} إلى ${fmtDay(sample.to)}`;
-      t.same([clicked.length, clicked[0]?.download, blobs[0]?.type], [1, `${title}.csv`, 'text/csv;charset=utf-8'], 'X ملفّ واحد باسم الكشف ونوع CSV بالعربية');
-      // text() يشيل علامة البداية عند فكّ UTF-8، فالعلامة تُفحص بالبايتات (EF BB BF) وبفكّ يبقيها.
-      const bytes = new Uint8Array(await blobs[0].arrayBuffer());
-      const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
-      t.ok([...bytes.slice(0, 3)].join() === '239,187,191' && body.startsWith(BOM) && body.endsWith(CRLF) && !body.replace(new RegExp(CRLF, 'g'), '').includes(LF), 'X يبدأ بعلامة UTF-8 (BOM) وأسطره CRLF');
-      const rows = parseCsv(body.slice(1));
-      t.same(rows.slice(0, 2), [['كشف حساب', sample.party.name], ['المنشأة', sample.org.name]], 'X الرأس: الجهة والمنشأة');
-      t.same(rows[2], ['الفترة', sample.from, sample.to], 'X الفترة بتاريخ يقرأه إكسل');
-      const expected = [];
-      for (const book of sample.books) {
-        expected.push([], ['الحساب', bookName(book)], ['التاريخ', 'رقم المستند', 'نوع المستند', 'البيان', 'عليه (مدين)', 'له (دائن)', 'الرصيد', 'عليه أو له'], [sample.from, '', '', 'رصيد سابق', '', '', plain(abs(fils(book.brought_forward))), side(fils(book.brought_forward))]);
-        for (const line of book.lines) {
+      const nameOf = (stamp) => `${Array.from(title.replace(/(\d)\/(?=\d)/g, '$1-').replace(/\s+/g, ' ').trim()).slice(0, 80).join('').replace(/^[\s.]+|[\s.]+$/g, '')} ${stamp}.xlsx`;
+      // المشاركة بالملفّات (الهاتف) معلّقة حتى تُطلق: الزرّ «يُجهَّز…» معطّلٌ ما دام الملفّ في الطريق، وضغطةٌ ثانية لا تصنع ملفّاً ثانياً.
+      let release = () => {};
+      const sharedFiles = [];
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {
+          onLine: true,
+          userAgent: 'node',
+          canShare: (data) => Array.isArray(data?.files),
+          share: (data) =>
+            new Promise((resolve) => {
+              sharedFiles.push(data);
+              release = resolve;
+            }),
+        },
+        configurable: true,
+        writable: true,
+      });
+      env.fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: async () => clone(sample) }, tables });
+      await env.mount(`/accounts/parties/${sample.party.id}`, statementToasts);
+      t.same([first('export-csv') === null, text(first('export-xlsx'))], [true, 'إكسل'], 'X زرّ «إكسل» لملفّ إكسل (لا CSV)');
+      await click(first('export-xlsx'));
+      const busy = first('export-xlsx');
+      t.same([text(busy), busy?.getAttribute('disabled') !== null, busy?.getAttribute('aria-busy')], ['يُجهَّز…', true, 'true'], 'X «يُجهَّز…» والزرّ معطّل ما دام الملفّ في الطريق');
+      await click(busy);
+      release();
+      await settle();
+      t.same(
+        [sharedFiles.length, sharedFiles[0]?.files?.length, sharedFiles[0]?.title, text(first('export-xlsx')), first('export-xlsx')?.getAttribute('disabled')],
+        [1, 1, title, 'إكسل', null],
+        'X ملفّ واحد للمشاركة بعنوان الكشف (والضغطة الثانية أثناء التجهيز لا تصنع غيره)، ثمّ يعود الزرّ',
+      );
+      const shared = sharedFiles[0]?.files?.[0];
+      const today = localDayOf(new Date().toISOString());
+      t.same([shared?.name, shared?.type], [nameOf(today), XLSX_TYPE], 'X ملفّ .xlsx باسم الكشف واليوم');
+      const book = shared ? readXlsx(new Uint8Array(await shared.arrayBuffer())) : { problems: ['no file'], names: [], sheets: [] };
+      t.same([book.problems, book.names], [[], sample.books.map((one) => bookName(one))], 'X ملفّ سليم بورقة لكلّ حساب باسمه');
+      sample.books.forEach((one, index) => {
+        const sheet = book.sheets[index];
+        const bf = fils(one.brought_forward);
+        const lines = one.lines.map((line) => {
           const settled = settledOf(line, periodEndOf(sample));
-          expected.push([line.on_date, line.doc_no ?? '', typeOf(line, book.lines), settled ? `${memoOf(line)} — ${settled}` : memoOf(line), fils(line.debit) === 0n ? '' : plain(fils(line.debit)), fils(line.credit) === 0n ? '' : plain(fils(line.credit)), plain(abs(fils(line.balance))), side(fils(line.balance))]);
-        }
-        expected.push(['', '', '', 'مجموع الفترة', plain(fils(book.total_debit)), plain(fils(book.total_credit)), plain(abs(fils(book.closing))), side(fils(book.closing))]);
-      }
-      t.same(rows.slice(5).filter((row) => row.length), expected.filter((row) => row.length), 'X لكلّ حساب: رأسه ورصيد سابق وكلّ سطر بقيمه ومجموع الفترة');
-      const numbers = rows.slice(5).filter((row) => row.length === 8 && row[0] !== 'التاريخ').flatMap((row) => row.slice(4, 7)).filter(Boolean);
-      t.ok(numbers.length > 0 && numbers.every((value) => /^-?[0-9]+(\.[0-9]{2})?$/.test(value)), `X الأرقام بلا فواصل آلاف فيقرأها إكسل أرقاماً (${numbers.slice(0, 4).join(' ')})`);
+          return [
+            fmtDay(line.on_date),
+            line.doc_no ?? '',
+            typeOf(line, one.lines),
+            settled ? `${memoOf(line)} — ${settled}` : memoOf(line),
+            fils(line.debit) === 0n ? '' : N(dinars(fils(line.debit))),
+            fils(line.credit) === 0n ? '' : N(dinars(fils(line.credit))),
+            N(dinars(abs(fils(line.balance)))),
+            side(fils(line.balance)),
+          ];
+        });
+        t.same(
+          sheet?.rows,
+          [
+            ['التاريخ', 'رقم المستند', 'نوع المستند', 'البيان', 'عليه (مدين)', 'له (دائن)', 'الرصيد', 'عليه أو له'],
+            [fmtDay(sample.from), '', '', 'رصيد سابق', '', '', N(dinars(abs(bf))), side(bf)],
+            ...lines,
+            ['', '', '', 'مجموع الفترة', N(dinars(fils(one.total_debit))), N(dinars(fils(one.total_credit))), N(dinars(abs(fils(one.closing)))), side(fils(one.closing))],
+          ],
+          `X ${one.name}: الرأس ورصيد سابق وكلّ سطر بقيمه ومجموع الفترة، والمبالغ أرقامٌ في خلاياها`,
+        );
+        t.ok(
+          sheet?.title === title && sheet.subtitle.startsWith(`الحساب: ${bookName(one)} · المنشأة: ${sample.org.name} · الصيغة: مختصر · العملة: دينار عراقي · صُدِّر في ${fmtDay(today)} الساعة `),
+          `X ${one.name}: العنوان الجهة والفترة، والسطر الثاني الحساب والمنشأة والصيغة والعملة ووقت التصدير («${sheet?.subtitle}»)`,
+        );
+        t.same([sheet?.rtl, sheet?.frozen, sheet?.formulas], ['1', '3', false], `X ${one.name}: من اليمين، والعنوان والرأس مثبّتان فوق ما يُمرَّر، ولا صيغة`);
+        const body = sheet?.rows.slice(1, -1) ?? [];
+        t.same([columnSum(body, 4), columnSum(body, 5)], [fils(one.total_debit), fils(one.total_credit)], `X ${one.name}: جمع عمودَي «عليه» و«له» كما يجمعه إكسل = مجموع الفترة`);
+        const money = [4, 5, 6].map((x) => moneyFormat((sheet?.rows ?? []).slice(1).flatMap((row) => (row[x]?.n === undefined ? [] : [BigInt(row[x].n.replace('.', ''))]))));
+        t.ok(
+          (sheet?.formats ?? []).flat().filter((format) => format !== null).length > 0 && (sheet?.formats ?? []).every((formats) => formats.every((format, x) => format === null || format === money[x - 4])),
+          `X ${one.name}: كلّ مبلغ بفواصل الآلاف، وبلا كسر ما دام عموده بلا فلس (${money.join(' | ')})`,
+        );
+      });
+      // بلا مشاركة بالملفّات (الحاسوب): يُنزَّل ويقول ذلك باسمه.
+      setNavigator();
+      await click(first('export-xlsx'));
+      await settle();
+      t.same([clicked.length, clicked[0]?.download, blobs[0]?.type], [1, nameOf(today), XLSX_TYPE], 'X بلا مشاركة بالملفّات: يُنزَّل الملفّ باسمه');
+      t.eq(toasts().at(-1), `نُزِّل الملفّ: ${nameOf(today)}`, 'X ويقول «نُزِّل الملفّ» باسمه');
       await click(descendantsOf('button').find((n) => n.getAttribute('role') === 'radio' && n.textContent === 'المفتوح فقط'));
-      await click(first('export-csv'));
-      const openRows = parseCsv(new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(await blobs[1].arrayBuffer())).slice(1));
-      t.same(openRows.find((row) => row[0] === 'التاريخ'), ['التاريخ', 'رقم المستند', 'نوع المستند', 'المبلغ', 'المسدَّد', 'المتبقّي', 'العمر بالأيام', 'عليه أو له'], 'X بصيغة «المفتوح فقط» يُصدَّر المفتوح');
-      t.eq(openRows.filter((row) => row.length === 8 && row[0] !== 'التاريخ').length, sample.books.reduce((s, book) => s + book.open_items.length, 0), 'X صفّ لكلّ مفتوح');
+      await click(first('export-xlsx'));
+      await settle();
+      const openBook = blobs[1] ? readXlsx(new Uint8Array(await blobs[1].arrayBuffer())) : { problems: ['no file'], sheets: [] };
+      t.same(
+        [openBook.problems, openBook.sheets.map((sheet) => sheet.rows)],
+        [
+          [],
+          sample.books.map((one) => [
+            ['التاريخ', 'رقم المستند', 'نوع المستند', 'المبلغ', 'المسدَّد', 'المتبقّي', 'العمر بالأيام', 'عليه أو له'],
+            ...one.open_items.map((item) => [fmtDay(item.on_date), item.doc_no ?? '', openType(item), N(dinars(fils(item.amount))), N(dinars(fils(item.settled))), N(dinars(fils(item.remaining))), N(String(item.age_days)), item.side === 'debit' ? 'عليه' : 'له']),
+          ]),
+        ],
+        'X بصيغة «المفتوح فقط» ورقة لكلّ حساب بمفتوحه: المبالغ والعمر بالأيام أرقامٌ',
+      );
+      t.ok(openBook.sheets.length > 0 && openBook.sheets.every((sheet) => sheet.subtitle.includes('الصيغة: المفتوح فقط')), 'X والصيغة «المفتوح فقط» في السطر الثاني');
+      t.ok(sample.books.some((one) => one.open_items.length > 0), 'شرط العيّنة: مفتوحٌ في حساب واحد على الأقلّ');
+      // ورقةٌ لا تُبنى أو لا يقبلها الكاتب: تنبيه الفشل باسم الكشف، لا صمت ولا ملفّ.
+      await m.exportSheets(() => {
+        throw new Error('sheet_boom');
+      }, 'كشف تجربة');
+      await settle();
+      t.eq(toasts().at(-1), 'لم يُصنع ملفّ إكسللم يُرسَل شيء ولم يُنزَّل من «كشف تجربة». أعد المحاولة.', 'X ورقة لا تُبنى: «لم يُصنع ملفّ إكسل» باسم الكشف');
+      await m.exportSheets(() => [{ name: 'x', head: [], body: [[{ t: 'n', v: 'NaN', dec: 0 }]], foot: [] }], 'كشف تجربة ثانٍ');
+      await settle();
+      t.same([clicked.length, toasts().at(-1)], [2, 'لم يُصنع ملفّ إكسللم يُرسَل شيء ولم يُنزَّل من «كشف تجربة ثانٍ». أعد المحاولة.'], 'X رقمٌ لا يقبله الكاتب: تنبيه الفشل ولا ملفّ');
+    });
+
+    // حزمة التصدير لا تُحمَّل (الاستيراد الكسول يُرفض): جملةٌ بحال الاتّصال، والزرّ يعود، ولا ملفّ.
+    await step('X lazy import fails', async () => {
+      const off = await bundle(["export { default as PartyStatementPage } from './src/pages/accounts/PartyStatementPage.tsx';", "export { Toaster } from './src/components/ui/Toast.tsx';"], { offline: true });
+      const offEnv = createEnv(off);
+      const OffPage = () => off.h('div', null, off.h(off.PartyStatementPage), off.h(off.Toaster));
+      const sample = ST.supplier;
+      for (const [onLine, said] of [
+        [false, 'التصدير يحتاج اتصالاً أوّل مرّة'],
+        [true, 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى'],
+      ]) {
+        Object.defineProperty(globalThis, 'navigator', { value: { onLine, userAgent: 'node' }, configurable: true, writable: true });
+        blobs = [];
+        clicked = [];
+        offEnv.fresh({ session: SESSION('accountant'), rpc: { party_statement_v2: async () => clone(sample) }, tables });
+        await offEnv.mount(`/accounts/parties/${sample.party.id}`, [['/accounts/parties/:id', OffPage]]);
+        await click(first('export-xlsx'));
+        await settle();
+        t.same(
+          [toasts().at(-1), text(first('export-xlsx')), first('export-xlsx')?.getAttribute('disabled'), clicked.length + blobs.length],
+          [said, 'إكسل', null, 0],
+          `X حزمة التصدير لا تُحمَّل ${onLine ? 'باتّصال' : 'بلا اتّصال'}: «${said}»، والزرّ يعود ولا ملفّ`,
+        );
+        await offEnv.unmount();
+      }
     });
 
     const shareTextOf = (sample) =>
@@ -648,7 +818,7 @@ export default async function (t) {
       const area = descendantsOf('div').find((n) => n.getAttribute('data-print-area') !== null);
       const hidden = descendantsOf('*', area).filter((n) => n.getAttribute('data-print') === 'hide');
       const inside = (action) => hidden.some((h) => byAction(action, h).length > 0 || h.getAttribute('data-action') === action);
-      t.ok(['print-statement', 'export-csv', 'share-statement', 'statement-book', 'back', 'apply-period'].every(inside), 'W الأزرار والفلاتر والرجوع خارج الورقة المطبوعة');
+      t.ok(['print-statement', 'export-xlsx', 'share-statement', 'statement-book', 'back', 'apply-period'].every(inside), 'W الأزرار والفلاتر والرجوع خارج الورقة المطبوعة');
       t.ok(!hidden.some((h) => byAction('statement-sheet', h).length > 0), 'W والورقة نفسها تُطبع');
     });
 
@@ -821,7 +991,6 @@ export default async function (t) {
       PAST.to < PAST.today && PAST.books[0].lines.some((line) => line.allocations.some((a) => a.on_date > PAST.to)) && fils(PAST.books[0].closing) !== 0n && fils(SINCE.books[0].brought_forward) !== 0n,
       'شرط العيّنتين: supplier_past فترة انتهت قبل اليوم وسطر سُدّد بعد آخرها، وsupplier_since برصيد سابق غير صفر',
     );
-    const csvRows = (statement, mode) => parseCsv(m.statementCsv(m.parsePartyStatement(clone(statement)), mode).slice(1));
 
     // H1: كشف فترة مضت (supplier_past الحقيقية: الفترة إلى 15/10 واليوم 10/11): سطر الشراء لا يذكر تسديداً بعد آخر الفترة ولا «والمتبقّي»
     // (باقي اليوم 635,000 يناقض الختام 980,000 له)، وتحت الجدول جملة واحدة تقول إنّ التسديدات حتى آخر الفترة بتوزيع اليوم؛ وإكسل كذلك.
@@ -838,10 +1007,19 @@ export default async function (t) {
       t.eq(fils(purchase.credit) - within.reduce((sum, a) => sum + fils(a.amount), 0n), -fils(book.closing), 'H1 الشراء − المذكور = الرصيد الختامي للفترة (980,000 له): السطر لا يناقض الختام');
       t.same(byAction('settled-note').map((n) => n.textContent), ['التسديدات المذكورة حتى نهاية الفترة، بحسب التوزيع القائم اليوم.'], 'H1 جملة واحدة تحت جدول الحساب ذي السطور (والحساب بلا سطور بلا جملة)');
       t.eq(byAction('aging-today').length, PAST.books.length, 'H1 وتنبيه «الأعمار محسوبة لليوم» لكلّ حساب (MUT-7)');
-      const rows = csvRows(PAST, 'summary');
-      const csvPurchase = rows.find((row) => row[0] === purchase.on_date && row[2] === 'فاتورة شراء');
-      t.ok(csvPurchase && after.every((a) => !csvPurchase[3].includes(a.doc_no)) && !csvPurchase[3].includes('المتبقّي'), `H1 إكسل: البيان بلا تسديد بعد الفترة ولا الباقي: «${csvPurchase?.[3]}»`);
-      t.ok(rows.some((row) => row[3] === 'التسديدات المذكورة حتى نهاية الفترة، بحسب التوزيع القائم اليوم.'), 'H1 إكسل: والجملة تحت مجموع الفترة');
+      const sheets = xlsxOf(PAST, 'summary').sheets;
+      const sheetPurchase = sheets.flatMap((sheet) => sheet.rows).find((row) => row[0] === fmtDay(purchase.on_date) && row[2] === 'فاتورة شراء');
+      t.ok(sheetPurchase && after.every((a) => !sheetPurchase[3].includes(a.doc_no)) && !sheetPurchase[3].includes('المتبقّي'), `H1 إكسل: البيان بلا تسديد بعد الفترة ولا الباقي: «${sheetPurchase?.[3]}»`);
+      // الجملة آخر صفّ في ورقة كلّ حساب ذي سطور، تحت «مجموع الفترة» وبعرض الجدول (دمجٌ من A إلى H)؛ والحساب بلا سطور بلا جملة.
+      const note = 'التسديدات المذكورة حتى نهاية الفترة، بحسب التوزيع القائم اليوم.';
+      t.same(
+        sheets.map((sheet) => {
+          const at = sheet.rows.findIndex((row) => row[0] === note);
+          return at < 0 ? null : [at === sheet.rows.length - 1, sheet.rows[at - 1]?.[3], sheet.merges.includes(`A${at + 3}:H${at + 3}`)];
+        }),
+        PAST.books.map((one) => (one.lines.length ? [true, 'مجموع الفترة', true] : null)),
+        'H1 إكسل: والجملة تحت مجموع الفترة بعرض الجدول، لكلّ حساب ذي سطور',
+      );
       t.eq(m.settlementText(m.parsePartyStatement(clone(ST.supplier)).books[0].lines.find((line) => line.detail?.type === 'purchase'), null), settledOf(ST.supplier.books[0].lines.find((line) => line.detail?.type === 'purchase')), 'H1 كشف يصل إلى اليوم: التوزيع كلّه والمتبقّي كما كان');
     });
 
@@ -853,7 +1031,7 @@ export default async function (t) {
       const bf = fils(book.brought_forward);
       const section = descendantsOf('section').find((n) => n.getAttribute('data-book') === book.book_id);
       t.same(tableOf(tablesIn(section)[0]).body[0], [fmtDay(SINCE.from), '', '', 'رصيد سابق', '', '', balanceText(bf)], 'MUT-6 أوّل سطر «رصيد سابق» برصيد ما قبل الفترة وجهته');
-      t.same(csvRows(SINCE, 'summary').find((row) => row[3] === 'رصيد سابق'), [SINCE.from, '', '', 'رصيد سابق', '', '', plain(abs(bf)), side(bf)], 'MUT-8 إكسل: «رصيد سابق» برقمه وجهته');
+      t.same(xlsxRows(SINCE, 'summary').find((row) => row[3] === 'رصيد سابق'), [fmtDay(SINCE.from), '', '', 'رصيد سابق', '', '', N(dinars(abs(bf))), side(bf)], 'MUT-8 إكسل: «رصيد سابق» برقمه في خليته وجهته');
     });
 
     // M1: قاموس المالك (DECISIONS 2026-10-31 §1): «الرصيد عند البداية» لا «رصيد افتتاحي»، و«حركة» لا «قيد».
@@ -864,6 +1042,15 @@ export default async function (t) {
       env.fresh({ session: SESSION('manager'), rpc: { party_statement_v2: async () => clone(empty) }, tables });
       await env.mount(`/accounts/parties/${empty.party.id}`, statementRoute);
       t.ok(text().includes('لا حركات لهذه الجهة بعد.') && !text().includes('قيد'), 'M1 كشف بلا حركات: «لا حركات…» بلا كلمة «قيد»');
+      // وملفّ إكسل كشفٍ بلا حسابات ورقةٌ واحدة تقول ما تقوله الشاشة بعرض الجدول (لا ملفّ بلا أوراق لا يفتحه إكسل).
+      for (const mode of ['summary', 'open']) {
+        const book = xlsxOf(empty, mode);
+        t.same(
+          [book.problems, book.names, book.sheets.map((sheet) => [sheet.title, sheet.subtitle.startsWith(`الحساب: كلّ حسابات الجهة · المنشأة: ${empty.org.name} · `), sheet.rows.slice(1), sheet.merges])],
+          [[], ['كشف حساب'], [[`كشف حساب — ${empty.party.name} — ${fmtDay(empty.from)} إلى ${fmtDay(empty.to)}`, true, [['لا حركات لهذه الجهة بعد.', '', '', '', '', '', '', '']], ['A1:H1', 'A2:H2', 'A4:H4']]]],
+          `M1 إكسل كشفٍ بلا حسابات (${mode}): ورقة واحدة «لا حركات لهذه الجهة بعد.» بعرض الجدول`,
+        );
+      }
       await env.unmount();
       env.fresh({ session: SESSION('manager'), rpc: { party_statement_v2: async () => clone(ST.customer) }, tables });
       await env.mount(`/accounts/parties/${ST.customer.party.id}?mode=detailed`, statementRoute);
@@ -951,22 +1138,29 @@ export default async function (t) {
       t.eq(m.docType({ entryId: 'rc', kind: 'purchase', docKind: 'receipt', detail: null, reverses: 'c' }, [charge]), 'إلغاء أجور شراء', 'M5 إلغاء أجرة الشراء من أصلها في سطور الحساب (لا «فاتورة شراء»)');
     }
 
-    // M6: إكسل لا يقرأ نصّاً صيغةً: اسم جهة أو منشأة أو مادّة يبدأ بـ= أو + أو - أو @ أو جدولة أو رجوع سطر يُسبق بفاصلة عليا، والأرقام
-    // التي تكتبها الشاشة (والسالبة منها) تبقى أرقاماً.
+    // M6: إكسل لا يقرأ نصّاً صيغةً: في ملفّ .xlsx كلّ نصّ خليةُ نصّ (inlineStr) ولا صيغة (<f>) في أيّ ورقة، فاسم جهة أو منشأة أو مادّة يبدأ بـ= أو + أو
+    // - أو @ أو جدولة يبقى كما كُتب بلا فاصلة عليا (كانت لـCSV)، والأرقام التي تكتبها الشاشة (والسالبة منها) أرقامٌ في خلاياها.
     {
+      const TAB = String.fromCharCode(9);
       const evil = clone(ST.supplier);
       evil.party.name = '=HYPERLINK("http://example.invalid/x","افتح")';
-      evil.org.name = `${String.fromCharCode(9)}@SUM(A1)`;
+      evil.org.name = `${TAB}@SUM(A1)`;
       const purchase = evil.books[0].lines.find((line) => line.detail?.type === 'purchase');
       purchase.detail.lines[0].item_name = '+cmd|calc';
       purchase.detail.lines[1].item_name = '-2+3';
       purchase.detail.warehouse.name = '@مخزن';
-      const rows = csvRows(evil, 'detailed');
-      t.same([rows[0][1], rows[1][1]], [`'=HYPERLINK("http://example.invalid/x","افتح")`, `'${String.fromCharCode(9)}@SUM(A1)`], 'M6 اسم الجهة والمنشأة نصّاً لا صيغة (REV-6)');
-      t.same(rows.filter((row) => row[2] === 'مادّة' && row[1] === purchase.doc_no).map((row) => row[3]), [`'+cmd|calc`, "'-2+3"], 'M6 أسماء الموادّ نصّاً');
-      t.ok(rows.filter((row) => row[2] === 'فاتورة شراء').every((row) => row[3].startsWith('شراء')), 'M6 البيان الذي لا يبدأ بها كما هو');
-      t.ok(rows.some((row) => row[3] === 'الخصم' && row[11] === `-${plain(fils(purchase.detail.discount))}`), 'M6 الخصم سالباً رقماً كما هو (لا فاصلة عليا على رقم الشاشة)');
-      t.eq(csvRows({ ...clone(ST.supplier), party: { ...clone(ST.supplier.party), name: `${String.fromCharCode(13)}x` } }, 'summary')[0][1], `'${String.fromCharCode(13)}x`, 'M6 ورجوع السطر كذلك');
+      const book = xlsxOf(evil, 'detailed');
+      const rows = book.sheets.flatMap((sheet) => sheet.rows);
+      t.same([book.problems, book.sheets.map((sheet) => sheet.formulas)], [[], evil.books.map(() => false)], 'M6 ملفّ سليم بلا صيغة في أيّ ورقة');
+      t.ok(
+        book.sheets.every((sheet) => sheet.title === `كشف حساب — =HYPERLINK("http://example.invalid/x","افتح") — ${fmtDay(evil.from)} إلى ${fmtDay(evil.to)}` && sheet.subtitle.includes(`المنشأة: ${TAB}@SUM(A1) · `)),
+        'M6 اسم الجهة والمنشأة نصّاً كما كُتبا (REV-6)',
+      );
+      t.same(rows.filter((row) => row[2] === 'مادّة' && row[1] === purchase.doc_no).map((row) => row[3]), ['+cmd|calc', '-2+3'], 'M6 أسماء الموادّ نصّاً كما كُتبت');
+      t.ok(rows.filter((row) => row[2] === 'فاتورة شراء').every((row) => row[3].startsWith('شراء')), 'M6 البيان كما هو');
+      t.ok(fils(purchase.detail.discount) > 0n && rows.some((row) => row[3] === 'الخصم' && JSON.stringify(row[11]) === JSON.stringify(N(dinars(-fils(purchase.detail.discount))))), 'M6 الخصم سالباً رقماً في خليته');
+      const cr = xlsxOf({ ...clone(ST.supplier), party: { ...clone(ST.supplier.party), name: `${String.fromCharCode(13)}x` } }, 'summary');
+      t.same([cr.problems, cr.sheets[0]?.formulas, cr.sheets[0]?.title], [[], false, `كشف حساب — x — ${fmtDay(ST.supplier.from)} إلى ${fmtDay(ST.supplier.to)}`], 'M6 ورجوع السطر (لا يقبله نصّ XML) يُحذف والاسم نصّ');
     }
 
     // L2: سطر الشراء أو البيع لا يذكر رقمه هو: الدفع عند الشراء والقبض عند البيع بكلمتهما.
@@ -1006,28 +1200,58 @@ export default async function (t) {
       t.same(items.body.map((row) => row[4]), purchase.detail.lines.map((line) => money(fils(line.amount))), 'L5 والمبلغ بلا كسور (عموده كلّه صحيح)');
     });
 
-    // L7: إكسل التفصيلي فيه موادّ كلّ مستند تحت سطره (REV-7): المادّة وكميتها ووحدتها وسعرها ومبلغها، ثمّ المجموع والخصم والأجور والصافي.
+    // L7: إكسل التفصيلي فيه موادّ كلّ مستند تحت سطره (REV-7): المادّة وكميتها ووحدتها وسعرها ومبلغها، ثمّ المجموع والخصم والأجور والصافي؛ والأرقام في
+    // خلاياها، والكمية بمراتب عمودها كالشاشة (أقلّ ما يبيّن كلّ الكميات).
     {
-      const rows = csvRows(ST.supplier, 'detailed');
+      const rows = xlsxRows(ST.supplier, 'detailed');
       t.same(rows.find((row) => row[0] === 'التاريخ'), ['التاريخ', 'رقم المستند', 'نوع المستند', 'البيان', 'عليه (مدين)', 'له (دائن)', 'الرصيد', 'عليه أو له', 'الكمية', 'الوحدة', 'السعر', 'المبلغ'], 'L7 رأس التفصيلي بأعمدة الموادّ بعد أعمدة الكشف');
       const purchase = ST.supplier.books[0].lines.find((line) => line.detail?.type === 'purchase');
       const d = purchase.detail;
-      const at = rows.findIndex((row) => row[0] === purchase.on_date && row[2] === 'فاتورة شراء');
-      const plainQty = (value) => qtyText(value).replace(/,/g, '');
+      const at = rows.findIndex((row) => row[0] === fmtDay(purchase.on_date) && row[2] === 'فاتورة شراء');
       t.same(
         rows.slice(at + 1, at + 1 + d.lines.length),
-        d.lines.map((line) => ['', d.doc_no, 'مادّة', line.item_name, '', '', '', '', plainQty(line.qty), unitOf(line.unit_label), plain(fils(line.unit_price)), plain(fils(line.amount))]),
-        'L7 صفّ لكلّ مادّة تحت سطر الشراء بأرقام يقرأها إكسل',
+        d.lines.map((line) => ['', d.doc_no, 'مادّة', line.item_name, '', '', '', '', N(kilos(line.qty)), unitOf(line.unit_label), N(dinars(fils(line.unit_price))), N(dinars(fils(line.amount)))]),
+        'L7 صفّ لكلّ مادّة تحت سطر الشراء، وأرقامه في خلاياها',
       );
       const footers = [
-        ['مجموع الموادّ', plain(fils(d.lines_total))],
-        ...(fils(d.discount) > 0n ? [['الخصم', `-${plain(fils(d.discount))}`]] : []),
+        ['مجموع الموادّ', N(dinars(fils(d.lines_total)))],
+        ...(fils(d.discount) > 0n ? [['الخصم', N(dinars(-fils(d.discount)))]] : []),
         ...d.charges.map((c) => [c.paid === 'cash' ? `أجور ${c.label} ${money(fils(c.amount))}: نقداً، خارج هذه الحركة` : `أجور ${c.label} ${money(fils(c.amount))}: على حساب جهة الأجرة، خارج هذه الحركة`, '']),
-        ['الصافي (مبلغ الحركة)', plain(fils(d.net))],
+        ['الصافي (مبلغ الحركة)', N(dinars(fils(d.net)))],
       ];
       const foot = rows.slice(at + 1 + d.lines.length, at + 1 + d.lines.length + footers.length);
       t.same(foot.map((row) => [row[3], row[11] ?? '']), footers, 'L7 ثمّ المجموع والخصم والأجور والصافي = مبلغ الحركة (في عمود المبلغ)');
-      t.eq(csvRows(ST.supplier, 'summary').filter((row) => row[2] === 'مادّة').length, 0, 'L7 والمختصر بلا موادّ');
+      t.eq(xlsxRows(ST.supplier, 'summary').filter((row) => row[2] === 'مادّة').length, 0, 'L7 والمختصر بلا موادّ');
+      const [sheet] = xlsxOf(ST.supplier, 'detailed').sheets;
+      const qtyDecimals = Math.max(0, ...ST.supplier.books[0].lines.flatMap((line) => (['purchase', 'sale', 'supplier_return'].includes(line.detail?.type) && !line.reverses ? line.detail.lines.map((one) => one.qty) : line.detail?.type === 'revaluation' && !line.reverses ? [line.detail.qty] : [])).map((value) => (milli(value) % 1000n).toString().padStart(3, '0').replace(/0+$/, '').length));
+      t.ok(
+        sheet.formats.every((formats) => formats[8] === undefined || formats[8] === null || formats[8] === (qtyDecimals ? `#,##0.${'0'.repeat(qtyDecimals)}` : '#,##0')),
+        `L7 الكمية بمراتب عمودها كالشاشة (${qtyDecimals}) وفواصل الآلاف`,
+      );
+      // كميةٌ بكسر وسعرٌ بفلس: عمود الكمية بمرتبة واحدة كالشاشة (250.5 و500.0) والقيمة كاملة بمراتبها الثلاث، وعمود السعر بمرتبتين (333.33 و1,200.00)؛
+      // وفي العيّنة بلا كسر ولا فلس العمودان بلا كسر.
+      const fraction = clone(ST.supplier);
+      const fp = fraction.books[0].lines.find((line) => line.detail?.type === 'purchase');
+      fp.detail.lines[0].qty = '250.5';
+      fp.detail.lines[0].unit_price = '333.33';
+      const cellsOf = (statement, line) => {
+        const [one] = xlsxOf(statement, 'detailed').sheets;
+        const y = one.rows.findIndex((row) => row[0] === fmtDay(line.on_date) && row[2] === 'فاتورة شراء');
+        return line.detail.lines.map((_, i) => [one.rows[y + 1 + i]?.[8], one.formats[y + 1 + i]?.[8], one.rows[y + 1 + i]?.[10], one.formats[y + 1 + i]?.[10]]);
+      };
+      t.same(
+        cellsOf(fraction, fp),
+        [
+          [N('250.500'), '#,##0.0', N('333.33'), '#,##0.00'],
+          [N(kilos(fp.detail.lines[1].qty)), '#,##0.0', N(dinars(fils(fp.detail.lines[1].unit_price))), '#,##0.00'],
+        ],
+        'L7 كميةٌ بكسر: عمود الكمية بمرتبة واحدة والقيمة كاملة؛ وسعرٌ بفلس: عمود السعر بمرتبتين',
+      );
+      t.same(
+        cellsOf(ST.supplier, purchase).map((cells) => [cells[1], cells[3]]),
+        purchase.detail.lines.map(() => ['#,##0', '#,##0']),
+        'L7 وبلا كسر ولا فلس: العمودان بلا كسر وبفواصل الآلاف',
+      );
     }
 
     // L8: عمود الجهة في أعمار الكشف «عليه أو له»، وشهر المصروف بالدين باسمه لا «11/2026».
