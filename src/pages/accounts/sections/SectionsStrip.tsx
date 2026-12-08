@@ -38,7 +38,7 @@ function Card({ card }: { card: SectionCard }) {
     return (
       <div className="flex flex-col gap-1 rounded-2xl border border-line p-4 text-ink-muted" aria-disabled="true" data-action="acs-card" data-section={card.code} data-disabled="">
         {body}
-        <span className="text-xs">{card.archived ? t('acs.card.archived', 'الدفتر مؤرشف') : t('acs.card.out_of_scope', 'خارج نطاقك')}</span>
+        <span className="text-xs">{card.archived ? t('acs.card.archived', 'الدفتر مؤرشف') : t('acs.card.out_of_scope', 'دفتره لا يصل إليه حسابك')}</span>
       </div>
     );
   }

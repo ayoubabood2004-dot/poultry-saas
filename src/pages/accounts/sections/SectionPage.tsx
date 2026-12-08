@@ -135,7 +135,7 @@ export default function SectionPage() {
       <BackLink to="/accounts" label={t('acs.back.hub', 'رجوع إلى الحسابات')} />
       <PageHeader
         title={sectionLabel(section)}
-        subtitle={t('acs.section.subtitle', 'حساب لكلّ شخص في هذا القسم كورقة المالك: «لنا» ما عليه، و«له» ما له.')}
+        subtitle={t('acs.section.subtitle', 'حساب لكلّ شخص في هذا القسم: «لنا» ما عليه، و«له» ما له.')}
         actions={
           <Button onClick={() => (accounts.data ? setAdding(accounts.data.section.bookId) : undefined)} disabled={!accounts.data} data-action="acs-new-account">
             {t('acs.account.new', 'حساب جديد')}

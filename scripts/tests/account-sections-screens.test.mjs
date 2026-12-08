@@ -254,9 +254,9 @@ export default async function (t) {
       await env.mount('/accounts', ROUTES);
       const cards = byAction('acs-card');
       t.same(
-        [cards[2]?.localName, cards[2]?.getAttribute('aria-disabled'), cards[2]?.textContent.endsWith('خارج نطاقك'), cards[3]?.localName, cards[3]?.textContent.endsWith('الدفتر مؤرشف'), cards[0]?.localName],
+        [cards[2]?.localName, cards[2]?.getAttribute('aria-disabled'), cards[2]?.textContent.endsWith('دفتره لا يصل إليه حسابك'), cards[3]?.localName, cards[3]?.textContent.endsWith('الدفتر مؤرشف'), cards[0]?.localName],
         ['div', 'true', true, 'div', true, 'a'],
-        'H9 القسم خارج النطاق والدفتر المؤرشف بطاقتان معطّلتان بسببهما، والباقي روابط',
+        'H9 قسمٌ دفتره لا يصل إليه الحساب (in_scope false) والدفتر المؤرشف بطاقتان معطّلتان بسببهما (بلا «نطاقك»: role-copy 0034)، والباقي روابط',
       );
     });
 
