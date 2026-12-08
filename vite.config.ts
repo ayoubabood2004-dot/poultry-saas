@@ -83,6 +83,9 @@ export default defineConfig({
         // و«إكسل وPDF لكلّ جدول» (المرحلة ٢ «ت»): حزمة التصدير (lib/export: القراءة وإكسل والورقة والإرسال) مدخلٌ ديناميكيّ يستورده شريط كلّ جدول ساعة
         // الضغط، وأنماط ورقتها (lib/export/paper.css) مدخلٌ ديناميكيّ منها؛ اسمهما stores-admin (القاعدة قبل اسم المدخل الديناميكيّ) فيبقيان خارج التثبيت
         // المسبق، وملفّ CSS الأنماط باسمه أيضاً (assetFileNames). والتصدير يحتاج الخادم أوّل مرّة (الشريط يقول ذلك بلا نت).
+        // و«التقرير المكتوب» (ق في المرحلة ٢، StoryPage المستثناة بالاسم): يقرأ بقرّاء القاعات (hallReports وhallSheet) والمخزن (dayBalance وbirdSales)
+        // والحسابات (money)، فتنفصل حزماً مشتركة بينه وبين حزم القاعات والمخزن والحسابات المستثناة وحدها؛ والبقيّة التي تتركها في حزمة stores-admin القائمة
+        // حين يأخذ منها repo/purchases (BackButton وأيقوناته) باسمها كذلك. اسمها stores-admin (والمال accounts-office كقطع الحسابات) حتى تبقى خارج التثبيت المسبق.
         chunkFileNames: (chunk) => {
           const ids = chunk.moduleIds.map((id) => id.replace(/\\/g, '/'));
           if (ids.some((id) => /\/src\/lib\/export\//.test(id))) return 'assets/stores-admin-[hash].js';
@@ -90,6 +93,8 @@ export default defineConfig({
           if (ids.some((id) => /\/src\/(lib\/repo\/(inventory|purchases|flockIssues|weighTickets)|domain\/(stores|weighTicket|allocation|arrange)|lib\/(storeLabels|arrangeDrag))\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/node_modules\/html-to-image\/|\/src\/pages\/halls\/reportImage\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/src\/(lib\/repo\/(parties|cash)\.ts|domain\/amountWords\.ts|pages\/accounts\/[^/]+\.tsx|components\/ui\/(LedgerTable|MoneyInput|SideToggle|DayField)\.tsx)$/.test(id))) return 'assets/accounts-office-[hash].js';
+          if (ids.some((id) => /\/src\/(lib\/repo\/(hallReports|hallSheet|dayBalance|birdSales)\.ts|components\/ui\/BackButton\.tsx)$/.test(id))) return 'assets/stores-admin-[hash].js';
+          if (ids.some((id) => /\/src\/lib\/repo\/money\.ts$/.test(id))) return 'assets/accounts-office-[hash].js';
           return 'assets/[name]-[hash].js';
         },
         // الافتراض نفسه (assets/[name]-[hash][extname]) إلّا CSS حزمة التصدير (أنماط الورقة، lib/export/paper.css): باسم stores-admin كحزمتها. وVite
@@ -158,6 +163,8 @@ export default defineConfig({
           '**/HallsRoutes-*.{js,css}',
           // 0027: «التقارير» صفحة مداخل تقارير تُقرأ من الخادم كلّها (تقرير القاعات اليومي وتقارير الدورات)، بنفس القاعدة.
           '**/ReportsPage-*.{js,css}',
+          // «التقرير المكتوب» (ق في المرحلة ٢، /reports/story): ما جرى في يوم أو شهر من قرّاء الخادم كلّها، بنفس القاعدة.
+          '**/StoryPage-*.{js,css}',
         ],
         // صريحاً: vite-plugin-pwa يفعّله بس ويّا autoUpdate، وبلاه الصفحة اللي ثبّتت الخدمة العاملة ما تنمسك.
         clientsClaim: true,

@@ -1,7 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
+import { Notice } from '../../components/ui/Notice';
 import { t } from '../../lib/i18n';
 import { visibleNav } from '../../lib/nav';
+import { page } from '../../lib/pwa/recovery';
 import { useSession } from '../../lib/session';
 
 // «التقارير» صفحة مداخل (تقارير القاعات، 0027، كلمة المالك 2026-11-12، docs/HALLS_REPORTS_PLAN.md): تقرير القاعات اليومي وتقارير الدورات
@@ -13,7 +15,21 @@ import { useSession } from '../../lib/session';
 
 const CARD = 'card flex flex-col gap-1 p-4 transition-shadow hover:shadow-soft';
 
+// «التقرير المكتوب» (ق في المرحلة ٢، /reports/story): ما جرى في يوم أو شهر جملاً بالفصحى، صفحة كسولة بحزمتها (StoryPage، خارج التثبيت المسبق بالاسم:
+// كلّ ما فيها يُقرأ من الخادم). والمسار داخل «التقارير» (/reports/*) فلا يزيد الإقلاع إلّا علامة المسار.
+const StoryPage = page(() => import('./story/StoryPage'));
+
 export default function ReportsPage() {
+  return (
+    <Routes>
+      <Route index element={<ReportsHub />} />
+      <Route path="story" element={<StoryPage />} />
+      <Route path="*" element={<Notice tone="info" title={t('reports.not_found', 'هذه الصفحة غير موجودة في التقارير.')} />} />
+    </Routes>
+  );
+}
+
+function ReportsHub() {
   const session = useSession();
   const divisions = session.status === 'ready' ? session.workspace.divisions : null;
   // بلا منشأة مؤكّدة الهيكل كلّه، مثل الشريط.
@@ -24,6 +40,15 @@ export default function ReportsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('nav.reports', 'التقارير')} subtitle={t('reports.subtitle', 'اختر التقرير. كلّ تقرير يُطبع أو يُحفظ PDF.')} />
+      <section className="flex flex-col gap-3" aria-label={t('reports.story.group', 'ما جرى')} data-action="reports-story">
+        <h2 className="font-semibold">{t('reports.story.group', 'ما جرى')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link to="/reports/story" className={CARD} data-action="reports-story-card">
+            <span className="font-semibold">{t('reports.story', 'التقرير المكتوب')}</span>
+            <span className="text-sm text-ink-muted">{t('reports.story.hint', 'ما جرى في يوم أو شهر جملاً مكتوبة: القاعات والمخزن والمبيعات والمال. يُطبع ويُرسل PDF.')}</span>
+          </Link>
+        </div>
+      </section>
       {farms ? (
         <section className="flex flex-col gap-3" aria-label={t('reports.halls', 'القاعات')} data-action="reports-halls">
           <h2 className="font-semibold">{t('reports.halls', 'القاعات')}</h2>

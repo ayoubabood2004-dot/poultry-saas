@@ -411,8 +411,8 @@ export default async function (t) {
     t.same(users.filter((file) => !carriers.includes(file) && !stockCarriers.includes(file)), [], `G1 كلّ من يستعمل variant="official" يحمل official.css: OfficialReport في القاعات، أو dayReport.css في المخزون (${users.join('، ')})`);
     t.same(
       [files.filter(([, text]) => /official\.css'/u.test(text) && !/@import/u.test(text)).map(([file]) => file), [...cssCarriers].sort()],
-      [['src/components/ui/OfficialReport.tsx'], ['src/lib/export/paper.css', 'src/pages/inventory/dayReport.css']],
-      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وأنماط ورقة التصدير (paper.css) وحدهما',
+      [['src/components/ui/OfficialReport.tsx'], ['src/lib/export/paper.css', 'src/pages/inventory/dayReport.css', 'src/pages/reports/story/story.css']],
+      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وأنماط ورقة التصدير (paper.css) و«التقرير المكتوب» (story.css في StoryPage-*.css المستثناة) وحدها',
     );
     // وأنماط ورقة التصدير (المرحلة ٢ «ت») يستوردها run.ts وحده بـimport() ساعة صنع الورقة، فتخرج مع حزمة التصدير (stores-admin، خارج التثبيت المسبق)
     // لا مع حزمة الجدول المحفوظة.
@@ -430,8 +430,12 @@ export default async function (t) {
     const partsSource = files.find(([file]) => file === 'src/components/ui/officialParts.tsx')?.[1] ?? '';
     t.same(
       [partsUsers.sort(), stockCarriers, /\.css'/u.test(code(partsSource))],
-      [['src/components/ui/OfficialReport.tsx', 'src/pages/inventory/DayBalanceView.tsx'], ['src/pages/inventory/DayBalanceView.tsx'], false],
-      'G5 القطع المشتركة بين الحزمتين (officialParts) بلا أنماط، ويستوردها حامل القاعات و«الرصيد اليوميّ» وحدهما',
+      [
+        ['src/components/ui/OfficialReport.tsx', 'src/pages/inventory/DayBalanceView.tsx', 'src/pages/reports/story/StoryPage.tsx'],
+        ['src/pages/inventory/DayBalanceView.tsx', 'src/pages/reports/story/StoryPage.tsx'],
+        false,
+      ],
+      'G5 القطع المشتركة (officialParts) بلا أنماط، ويستوردها حامل القاعات و«الرصيد اليوميّ» و«التقرير المكتوب» (بحامله story.css) وحدها',
     );
     t.same(
       users.sort(),

@@ -1,0 +1,94 @@
+import type { Day } from '../../../domain/dates';
+import { NOT_READ, okRead, type Read, type StoryFacts, type StoryMode } from '../../../domain/story';
+import { loadSales } from '../../../lib/repo/birdSales';
+import { loadCashBalances } from '../../../lib/repo/cash';
+import { loadDayBalanceSections } from '../../../lib/repo/dayBalance';
+import { loadOverview } from '../../../lib/repo/flocks';
+import { loadFlockCycles, loadHallsHistory, type FlockCycles } from '../../../lib/repo/hallReports';
+import { loadHallSheet, type HallSheet } from '../../../lib/repo/hallSheet';
+import { loadMoneyMoves, loadMonthSummary } from '../../../lib/repo/money';
+import { loadAccountsSummary } from '../../../lib/repo/parties';
+import { loadSalesReport } from '../../../lib/repo/purchases';
+import { monthDays, monthLabel, monthOf } from '../../halls/months';
+import { storyFacts, type StoryAnswers } from './facts';
+
+// قراءة «التقرير المكتوب» من قرّاء الخادم القائمين وحدها (لا دالّة جديدة): جولتان. الأولى halls_history وflock_cycles وflocks_overview (ترتيب القاعات
+// كجدول الحقل) معاً، ومنها يوم الخادم: المدّة تُحسب منه لا من ساعة الجهاز (درس 2026-11-13: «اليوم» و«هذا الشهر» يتبعان يوم الخادم، وكلّ اختيار
+// بتاريخ صريح). والثانية كلّ قارئ للمدّة معاً، وكلٌّ منها قراءةٌ نجحت أو تعذّرت (Read): الجملة تقول «تعذّرت قراءة …» ولا تكتب صفراً. وإن تعذّرت
+// القراءات كلّها رُميَ أوّل أسبابها (الصفحة تعرض «تعذّر التحميل» بزرّ إعادة) لا تقريرٌ كلّه «تعذّر».
+// وflocks_overview من repo/flocks نفسها يُبقي حزمتها المثبَّتة (flocks: sections وconstraints-flocks وrepo/flocks) كما هي: هذه الصفحة تبلغ sections من
+// hallSheet وconstraints-flocks من halls (أثرٌ جانبيّ عبر repo/flocks)، فلو لم تبلغ repo/flocks نفسها لانقسمت الحزمة المثبَّتة قسمين.
+
+/** المطلوب: يومٌ أو شهر، بتاريخ صريح (أوّل الشهر في الشهر) أو null: يوم الخادم أو شهره. */
+export interface StoryQuery {
+  mode: StoryMode;
+  anchor: Day | null;
+}
+
+export type StoryResult = { kind: 'story'; facts: StoryFacts } | { kind: 'future'; today: Day; from: Day };
+
+/** أوراق القاعات تُقرأ أربعاً أربعاً. */
+const SHEETS_AT_ONCE = 4;
+
+type Settled<T> = { read: Read<T>; reason: unknown };
+
+const settle = <T>(promise: Promise<T>): Promise<Settled<T>> =>
+  promise.then(
+    (value) => ({ read: okRead(value), reason: null }),
+    (reason: unknown) => ({ read: NOT_READ, reason }),
+  );
+
+/** ورقة كلّ فوج قام في المدّة (من التسكين حتى الإغلاق أو اليوم)؛ وقائمة الدورات المقصوصة (أكثر من حدّها) لا تكفي: تعذّرت. */
+async function loadSheets(cycles: FlockCycles | null, from: Day, to: Day): Promise<HallSheet[]> {
+  if (cycles === null) throw new Error('flock_cycles');
+  if (cycles.more) throw new Error('flock_cycles.more');
+  const wanted = cycles.cycles.filter((cycle) => cycle.placedOn <= to && cycle.through >= from);
+  const sheets: HallSheet[] = [];
+  for (let start = 0; start < wanted.length; start += SHEETS_AT_ONCE) {
+    sheets.push(...(await Promise.all(wanted.slice(start, start + SHEETS_AT_ONCE).map((cycle) => loadHallSheet(cycle.id)))));
+  }
+  return sheets;
+}
+
+export async function loadStory(query: StoryQuery): Promise<StoryResult> {
+  const [history, cycles, order] = await Promise.all([settle(loadHallsHistory(query.anchor)), settle(loadFlockCycles()), settle(loadOverview())]);
+  const today = history.read.ok ? history.read.value.today : cycles.read.ok ? cycles.read.value.today : order.read.ok ? order.read.value.today : null;
+  if (today === null) throw history.reason;
+  const from = query.anchor ?? (query.mode === 'day' ? today : `${monthOf(today)}-01`);
+  if (from > today) return { kind: 'future', today, from };
+  const end = query.mode === 'day' ? from : (monthDays(monthOf(from)).at(-1) ?? from);
+  const to = end > today ? today : end;
+  const [sheets, stock, month, sales, top, all, transfer, opening, boxes, owed] = await Promise.all([
+    settle(loadSheets(cycles.read.ok ? cycles.read.value : null, from, to)),
+    settle(loadDayBalanceSections(to)),
+    query.mode === 'month' ? settle(loadMonthSummary(from)) : Promise.resolve(null),
+    settle(loadSales(from, to)),
+    settle(loadSalesReport(from, to, 'item')),
+    settle(loadMoneyMoves({ from, to, limit: 1 })),
+    settle(loadMoneyMoves({ from, to, cls: 'transfer', limit: 1 })),
+    settle(loadMoneyMoves({ from, to, cls: 'opening', limit: 1 })),
+    settle(loadCashBalances(from, to)),
+    settle(loadAccountsSummary(from, to)),
+  ]);
+  // الترتيب ليس رقماً: تقريرٌ لم يُقرأ منه إلّا ترتيب القاعات تعذّر كلّه.
+  const reads = [history, stock, month, sales, top, all, transfer, opening, boxes, owed].filter((entry) => entry !== null);
+  if (reads.every((entry) => !entry.read.ok)) throw stock.reason;
+  const answers: StoryAnswers = {
+    mode: query.mode,
+    from,
+    to,
+    today,
+    monthLabel: monthLabel(monthOf(from)),
+    history: history.read,
+    sheets: sheets.read,
+    stock: stock.read,
+    month: month === null ? null : month.read,
+    sales: sales.read,
+    top: top.read,
+    flow: all.read.ok && transfer.read.ok && opening.read.ok ? okRead({ all: all.read.value.totals, transfer: transfer.read.value.totals, opening: opening.read.value.totals }) : NOT_READ,
+    boxes: boxes.read,
+    owed: owed.read,
+    order: order.read,
+  };
+  return { kind: 'story', facts: storyFacts(answers) };
+}

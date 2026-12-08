@@ -74,7 +74,7 @@ export default async function (t) {
       function Where() {
         const location = mm.useLocation();
         globalThis.__h8.location = `${location.pathname}${location.search}`;
-        return element ?? mm.h(mm.Routes, null, mm.h(mm.Route, { path: '/halls/*', element: mm.h(mm.HallsRoutes) }), mm.h(mm.Route, { path: '/reports', element: mm.h(mm.ReportsPage) }), mm.h(mm.Route, { path: '*', element: null }));
+        return element ?? mm.h(mm.Routes, null, mm.h(mm.Route, { path: '/halls/*', element: mm.h(mm.HallsRoutes) }), mm.h(mm.Route, { path: '/reports/*', element: mm.h(mm.ReportsPage) }), mm.h(mm.Route, { path: '*', element: null }));
       }
       mm.flushSync(() => root.render(mm.h(mm.MemoryRouter, { initialEntries: [url] }, mm.h(Where))));
       await settle(40);

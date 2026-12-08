@@ -203,7 +203,7 @@ export default async function (t) {
           m.Routes,
           null,
           m.h(m.Route, { path: '/halls/*', element: m.h(m.HallsRoutes) }),
-          m.h(m.Route, { path: '/reports', element: m.h(m.ReportsPage) }),
+          m.h(m.Route, { path: '/reports/*', element: m.h(m.ReportsPage) }),
           m.h(m.Route, { path: '*', element }),
         );
       }
@@ -242,11 +242,11 @@ export default async function (t) {
           routes.includes('path="day" element={<DailyPage />}'),
           routes.includes('path="cycles" element={<CyclesPage />}'),
           app.includes('<Route path="/halls/*" element={<HallsRoutes />} />'),
-          app.includes('<Route path="/reports" element={<ReportsPage />} />'),
+          app.includes('<Route path="/reports/*" element={<ReportsPage />} />'),
           app.includes("page(() => import('./pages/reports/ReportsPage'))"),
         ],
         [true, true, true, true, true],
-        'S التقرير اليوميّ وتقارير الدورات بمساريهما في HallsRoutes، و/halls/* و/reports في App، و«التقارير» حزمة كسولة لحالها',
+        'S التقرير اليوميّ وتقارير الدورات بمساريهما في HallsRoutes، و/halls/* و/reports/* في App (التقرير المكتوب /reports/story داخلها)، و«التقارير» حزمة كسولة لحالها',
       );
       const vite = readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
       const pwa = await import(pathToFileURL(path.join(ROOT, 'scripts', 'guards', 'pwa-guard.mjs')).href);

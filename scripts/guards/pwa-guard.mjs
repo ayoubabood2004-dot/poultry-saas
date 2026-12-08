@@ -44,6 +44,8 @@ export const EXCLUDED_BY_NAME = [
   { name: 'HallsRoutes', pattern: /^assets\/HallsRoutes-[\w-]+\.(js|css)$/ },
   // 0027: «التقارير» صفحة مداخل (تقرير القاعات اليومي وتقارير الدورات وما خُطّط بعدُ)، وكلّ تقرير فيها يُقرأ من الخادم.
   { name: 'ReportsPage', pattern: /^assets\/ReportsPage-[\w-]+\.(js|css)$/ },
+  // «التقرير المكتوب» (ق في المرحلة ٢، /reports/story): ما جرى في يوم أو شهر جملاً، من قرّاء الخادم كلّها.
+  { name: 'StoryPage', pattern: /^assets\/StoryPage-[\w-]+\.(js|css)$/ },
 ];
 
 /** ملفات ما تنحسب بالتثبيت المسبق: الخدمة العاملة، والمستثناة بالاسم. */

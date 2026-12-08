@@ -1,0 +1,1420 @@
+// «التقرير المكتوب» (ق في المرحلة ٢؛ كلمة المالك «ملف تقرير يسولف كل شيء» وجوابه «تقرير واحد لليوم أو الشهر»): المنطق الصافي قبل الصفحة.
+// B البنّاء (src/domain/story.ts) على حقائق مكتوبة هنا: العدد بصيغه (1 و2 والعشرات والمئات والآلاف)، والمعدود بعد الجرّ، والسالب كلمةً، والغائب
+//   «تعذّرت قراءة …» لا صفراً (ويومٌ بلا جولة لا «لم يهلك»)، والفارغ جملةً أو بلا قسم (المنشأة بلا فوج قطّ)، واليوم والشهر بزمنهما (الآن، في آخر
+//   اليوم، اليوم، في آخر الشهر)، وترتيب الأقسام.
+// F المختار (src/pages/reports/story/facts.ts) على أجوبة القرّاء بالمحلّلات الحقيقية (repo محزوماً): الجواب لشهر غير شهر المدّة، والنوع بفوج قائم، وصفّ
+//   اليوم وسطر الشهر (الجولات والمنتظرة مجموع الأيّام، والأفواج أكبرها)، والعلف والبيض «لم يُسجَّل»، والأوراق (هلاكات كلّ قاعة والقاعة بفوجين سطر واحد،
+//   والغاز والكاز والتسويق المسجَّل وحده، والرصيد آخر المدّة)، وترتيب القاعات كجدول الحقل، والمخزن بحالة الخادم، وأكثر الموادّ بيعاً، وحركة الصناديق
+//   بلا التحويل والبداية، والصناديق المؤرشفة بصفر؛ ثمّ الجمل من الطرفين معاً.
+// X أجوبة القاعدة الحقيقية (fixtures/story-0042.json، يكتبها supabase/tests/story.test) تُعاد في load.ts نفسه ثمّ المحلّلات والمختار والبنّاء: الجمل
+//   التي تثبتها القاعدة، والمدّة ويوم الخادم والعنوان، والنداءات بمعاملاتها بالضبط.
+// L load.ts على تلك الأجوبة مبدَّلةً: المستقبل بلا قراءة، و«اليوم» يُرسَل null، ويوم الخادم من أيّ قارئ في الجولة الأولى، وكلّ قراءة تعذّرت وحدها جملتُها
+//   والباقي كما هو، والتعذّر كلّه يُرمى (والترتيب وحده لا يكفي)، والأوراق (قائمة مقصوصة أو ورقة أو بلا دورات) وأربعاً أربعاً، ودورة قبل المدّة.
+// M طفرات في الملفّات الثلاثة (esbuild يحزمهما بنصّ مبدَّل يوجد مرّة واحدة بالضبط): كلّ طفرة يمسكها هذا الفحص نفسه.
+import { build } from 'esbuild';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHarness } from './harness.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const fixture = (name) => JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', name), 'utf8'));
+const REAL = path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0042.json');
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
+const STUBS = {
+  session: 'export const useSession = () => ({ status: "loading" }); export const sessionStore = { get: () => ({ status: "loading" }) };',
+  Toast: 'export const toast = () => {}; export function Toaster() { return null; }',
+};
+// النداء يُعاد من globalThis.__story (X وL) وإلّا فلا نداء.
+const CORE = `import { RejectedError, ZeroRowsError } from ${ERRORS};
+export const call = async (fn, args) => {
+  const replay = globalThis.__story?.replay;
+  if (!replay) throw new Error('story: no calls outside a replay');
+  return replay(fn, args);
+};
+export const send = async () => { throw new Error('story: no direct table access'); };
+export const classifyPostgrest = (error) => new RejectedError(error.code ?? 'x', error.hint ?? null);
+export const explained = async (error) => error;
+export const updatedRows = () => { throw new ZeroRowsError(); };
+export const authed = async () => ({ userId: null, db: null });
+export const unknownConstraint = () => '';`;
+
+const stubs = {
+  name: 'story-stubs',
+  setup(b) {
+    b.onResolve({ filter: /\/lib\/session$|\/Toast$/ }, (args) => ({ path: args.path.split('/').at(-1), namespace: 'story-stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'story-stub' }, (args) => ({ contents: STUBS[args.path], resolveDir: ROOT, loader: 'js' }));
+    b.onResolve({ filter: /^\.\/core$/ }, (args) => (args.importer.replace(/\\/g, '/').includes('src/lib/repo/') ? { path: 'core', namespace: 'story-core' } : undefined));
+    b.onLoad({ filter: /.*/, namespace: 'story-core' }, () => ({ contents: CORE, resolveDir: ROOT, loader: 'js' }));
+  },
+};
+
+/** الملفّات الثلاثة كما هي، أو بطفرة: نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً ويفشل الفحص). */
+const mutantPlugin = (mutant) => ({
+  name: 'mutant',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/](domain[\\/]story|pages[\\/]reports[\\/]story[\\/](facts|load))\.ts$/ }, (args) => {
+      const source = readFileSync(args.path, 'utf8');
+      if (path.basename(args.path) !== mutant.file) return { contents: source, loader: 'ts' };
+      const parts = source.split(mutant.from);
+      if (parts.length !== 2) throw new Error(`${mutant.id}: the text is in ${mutant.file} ${parts.length - 1} times`);
+      return { contents: parts.join(mutant.to), loader: 'ts' };
+    });
+  },
+});
+
+async function load(contents, plugins) {
+  const result = await build({
+    stdin: { contents, resolveDir: ROOT, loader: 'tsx' },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    loader: { '.css': 'empty' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"' },
+    plugins,
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+const logic = (mutant = null) =>
+  load(
+    [
+      "export { buildStory, storyTitle } from './src/domain/story.ts';",
+      "export { storyFacts, placeOrder, TOP_ITEMS } from './src/pages/reports/story/facts.ts';",
+      "export { loadStory } from './src/pages/reports/story/load.ts';",
+      "export { eggsPhrase } from './src/pages/farm/eggsText.tsx';",
+    ].join('\n'),
+    mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
+  );
+
+const parsers = () =>
+  load(
+    [
+      "export { parseHallsHistory, parseFlockCycles } from './src/lib/repo/hallReports.ts';",
+      "export { parseHallSheet } from './src/lib/repo/hallSheet.ts';",
+      "export { parseDayBalanceSections } from './src/lib/repo/dayBalance.ts';",
+      "export { parseOverview } from './src/lib/repo/flocks.ts';",
+      "export { parseMoneyMoves, parseMonthSummary } from './src/lib/repo/money.ts';",
+      "export { parseCashBalances } from './src/lib/repo/cash.ts';",
+      "export { parseAccountsSummary } from './src/lib/repo/parties.ts';",
+      "export { parseSalesOverview, parseSalesReport } from './src/lib/repo/purchases.ts';",
+      "export { parseBirdSalesSection } from './src/lib/repo/birdSales.ts';",
+    ].join('\n'),
+    [stubs],
+  );
+
+// ─── B: حقائق مكتوبة هنا ──────────────────────────────────────────────────────────────────────────────────────────
+
+const TODAY = '2026-12-07';
+const read = (value) => ({ ok: true, value });
+const FAIL = { ok: false };
+const ev = (over = {}) => ({ placed: [], closed: [], vaccines: [], weights: [], soldKg: 0n, ...over });
+const sh = (over = {}) => read({ deadByHall: [], gas: null, kerosene: null, eggsOut: null, balances: [], ...over });
+const kind = (over = {}) => ({
+  kind: 'broiler',
+  flocks: 1,
+  placed: 0,
+  opened: 0,
+  closed: 0,
+  liveEnd: 1000,
+  dead: 0,
+  culled: 0,
+  rounds: 1,
+  roundsExpected: 1,
+  feedKg: null,
+  feedUnweighed: 0,
+  sold: 0,
+  countDiff: 0,
+  eggsTotal: null,
+  eggsBroken: null,
+  hdep: null,
+  events: ev(),
+  sheets: sh(),
+  ...over,
+});
+const layer = (over = {}) => kind({ kind: 'layer', ...over });
+const NO_SALES = { items: { count: 0, voided: 0, money: { revenue: 0n, cash: 0n, credit: 0n, open: 0n } }, birds: { count: 0, voided: 0, birds: 0, netKg: 0n, money: { revenue: 0n, paidNow: 0n, credit: 0n } } };
+const NO_MONTH = read({ purchases: { count: 0, total: 0n, cash: 0n, credit: 0n }, production: null, feedIssues: null });
+const facts = (over = {}) => ({
+  mode: 'day',
+  from: TODAY,
+  to: TODAY,
+  today: TODAY,
+  monthLabel: 'كانون الأول 2026',
+  halls: read({ any: true, kinds: [kind()] }),
+  store: { stock: read({ out: [], low: [] }), month: null },
+  sales: read(NO_SALES),
+  top: read([]),
+  money: { flow: read({ inflow: 0n, outflow: 0n }), boxes: read({ total: 0n, boxes: [] }), owed: read({ receivable: 0n, payable: 0n }) },
+  ...over,
+});
+/** الشهر الجاري (حتى يوم الخادم)، والشهر الماضي كلّه، واليوم الماضي. */
+const THIS_MONTH = { mode: 'month', from: '2026-12-01', to: TODAY, store: { stock: read({ out: [], low: [] }), month: NO_MONTH } };
+const PAST_MONTH = { mode: 'month', from: '2026-11-01', to: '2026-11-30', monthLabel: 'تشرين الثاني 2026', store: { stock: read({ out: [], low: [] }), month: NO_MONTH } };
+const PAST_DAY = { from: '2026-12-05', to: '2026-12-05' };
+const kinds = (...list) => ({ halls: read({ any: true, kinds: list }) });
+const A = (hall, value, site = 'حقل ألف') => ({ hall, site, value });
+const box = (name, closing) => ({ name, closing });
+
+function builderSuite(m, t) {
+  const story = (f) => m.buildStory(f, m.eggsPhrase);
+  const sec = (f, key) => story(f).sections.find((section) => section.key === key)?.sentences ?? null;
+  const first = (f, key) => sec(f, key)?.[0] ?? null;
+
+  // B0 التقرير الافتراضيّ كلّه: يوم جارٍ لم يجرِ فيه شيء.
+  const base = story(facts());
+  t.same(
+    [base.title, base.sections.map((s) => [s.key, s.title, s.sentences])],
+    [
+      'ما جرى يوم 07/12/2026',
+      [
+        ['broiler', 'قاعات اللحم', ['في القاعات الآن 1,000 طير في قاعة واحدة.', 'ولم يهلك أيّ طير في الجولات المسجّلة.', 'ولم يُرسَل إلى القاعات علف.']],
+        ['store', 'المخزن', ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن الآن مادّة نافدة أو قليلة.']],
+        ['sales', 'المبيعات', ['لم تُسجَّل مبيعات في هذا اليوم.']],
+        ['money', 'المال', ['لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم.', 'ولا صناديق مسجّلة.', 'ولم يكن لنا دين عند أحد ولا علينا لأحد الآن.']],
+      ],
+    ],
+    'B0 يومٌ جارٍ بلا حدث: كلّ قسم بجملته، والعنوان بيوم المدّة',
+  );
+  t.same([m.storyTitle('day', '2026-11-05', 'x'), m.storyTitle('month', '2026-11-01', 'تشرين الثاني 2026')], ['ما جرى يوم 05/11/2026', 'ما جرى في تشرين الثاني 2026'], 'B0 العنوان: «يوم» بالتاريخ و«في» باسم الشهر');
+
+  // B1 العدد بصيغه: الواحد والاثنان كلمة (والاثنان بعد «في» مجروراً)، و3–10 جمع، و11–99 مفرد منصوب، والمئات مفرد بباقيها.
+  const live = (liveEnd, flocks) => first(facts(kinds(kind({ liveEnd, flocks }))), 'broiler');
+  t.same(
+    [[1, 1], [2, 2], [5, 3], [10, 10], [11, 11], [35, 12], [100, 100], [102, 1], [103, 1], [111, 1], [1000, 1], [12500, 2]].map(([n, h]) => live(n, h)),
+    [
+      'في القاعات الآن طير واحد في قاعة واحدة.',
+      'في القاعات الآن طيران في قاعتين.',
+      'في القاعات الآن 5 طيور في 3 قاعات.',
+      'في القاعات الآن 10 طيور في 10 قاعات.',
+      'في القاعات الآن 11 طيراً في 11 قاعة.',
+      'في القاعات الآن 35 طيراً في 12 قاعة.',
+      'في القاعات الآن 100 طير في 100 قاعة.',
+      'في القاعات الآن 102 طير في قاعة واحدة.',
+      'في القاعات الآن 103 طيور في قاعة واحدة.',
+      'في القاعات الآن 111 طيراً في قاعة واحدة.',
+      'في القاعات الآن 1,000 طير في قاعة واحدة.',
+      'في القاعات الآن 12,500 طير في قاعتين.',
+    ],
+    'B1 الحيّ والقاعات بصيغة كلّ عدد: 1 و2 (بعد «في» قاعتين) و5 و10 و11 و35 و100 و102 و103 و111 و1,000 و12,500',
+  );
+  t.same(
+    [live(0, 1), first(facts({ ...PAST_DAY, ...kinds(kind({ liveEnd: 2, flocks: 2 })) }), 'broiler'), first(facts({ ...PAST_DAY, ...kinds(kind({ liveEnd: 0 })) }), 'broiler')],
+    ['لا طير حيّ في القاعات الآن.', 'كان في القاعات في آخر اليوم طيران في قاعتين.', 'لم يبقَ في القاعات طير حيّ في آخر اليوم.'],
+    'B1 الصفر جملةٌ لا «0 طير»، واليوم الماضي «في آخر اليوم»',
+  );
+
+  // B2 الهلاكات: بلا جولة غير معروفة (لا «لم يهلك»)، وبلا جولة منتظرة لا جملة، والقاعات من الأوراق، والتعادل، والأسماء المكرّرة، والجولات الناقصة.
+  const deaths = (over, extra = {}) => sec(facts({ ...extra, ...kinds(kind(over)) }), 'broiler').filter((s) => /هلك|نفق|جولة|جولات|جولتان|جولتين/u.test(s) && !s.startsWith('في القاعات') && !s.startsWith('وفي'));
+  t.same(deaths({ rounds: 0, roundsExpected: 2 }), ['ولم تُسجَّل جولة في أيّ قاعة في هذا اليوم، فالهلاكات غير معروفة.'], 'B2 يومٌ بلا جولة: الهلاكات غير معروفة، لا «لم يهلك»');
+  t.same(deaths({ rounds: 0, roundsExpected: 30 }, THIS_MONTH), ['ولم تُسجَّل أيّ جولة في هذا الشهر، فالهلاكات غير معروفة.'], 'B2 شهرٌ بلا جولة');
+  t.same(sec(facts(kinds(kind({ rounds: 0, roundsExpected: 0 }))), 'broiler'), ['في القاعات الآن 1,000 طير في قاعة واحدة.', 'ولم يُرسَل إلى القاعات علف.'], 'B2 بلا جولة منتظرة (سُكّن اليوم): لا جملة هلاكات');
+  t.same(deaths({ dead: 5, sheets: sh() }), ['ونفق 5 طيور.'], 'B2 هلاكات بلا قاعات في الأوراق: العدد وحده');
+  t.same(deaths({ dead: 2, culled: 1, sheets: sh({ deadByHall: [A('قاعة 1', 3)] }) }), ['وهلك 3 طيور (نفق 2 واستُبعد 1) في قاعة 1.'], 'B2 المستبعد مع النافق في المجموع، وقاعة واحدة باسمها');
+  t.same(deaths({ dead: 5, sheets: sh({ deadByHall: [A('قاعة 1', 3), A('قاعة 2', 2)] }) }), ['ونفق 5 طيور في قاعتين، أكثرها قاعة 1 (3 طيور).'], 'B2 قاعتان وأكثرهما');
+  t.same(deaths({ dead: 8, sheets: sh({ deadByHall: [A('قاعة 1', 4), A('قاعة 2', 4)] }) }), ['ونفق 8 طيور في قاعتين، أكثرها قاعة 1 وقاعة 2 (4 طيور في كلٍّ منهما).'], 'B2 تعادل قاعتين: «منهما»');
+  t.same(
+    deaths({ dead: 7, sheets: sh({ deadByHall: [A('قاعة 1', 2), A('قاعة 2', 2), A('قاعة 3', 2), A('قاعة 4', 1)] }) }),
+    ['ونفق 7 طيور في 4 قاعات، أكثرها قاعة 1، قاعة 2، وقاعة 3 (طيران في كلٍّ منها).'],
+    'B2 تعادل ثلاث قاعات: كلّها بأسمائها',
+  );
+  t.same(
+    deaths({ dead: 8, sheets: sh({ deadByHall: [A('قاعة 1', 2), A('قاعة 2', 2), A('قاعة 3', 2), A('قاعة 4', 2)] }) }),
+    ['ونفق 8 طيور في 4 قاعات، أكثرها 4 قاعات، في كلٍّ منها طيران.'],
+    'B2 تعادل أربع قاعات: بعددها',
+  );
+  t.same([deaths({ dead: 100, sheets: sh({ deadByHall: [A('قاعة 1', 100)] }) }), deaths({ dead: 11, sheets: sh({ deadByHall: [A('قاعة 1', 11)] }) })], [['ونفق 100 طير في قاعة 1.'], ['ونفق 11 طيراً في قاعة 1.']], 'B2 المئات والعشرات');
+  t.same(
+    deaths({ dead: 5, sheets: sh({ deadByHall: [A('قاعة 1', 3), A('قاعة 1', 2, 'حقل باء')] }) }),
+    ['ونفق 5 طيور في قاعتين، أكثرها قاعة 1 في حقل ألف (3 طيور).'],
+    'B2 اسم قاعة في حقلين: بحقله',
+  );
+  t.same(
+    [deaths({ rounds: 1, roundsExpected: 3 }), deaths({ rounds: 1, roundsExpected: 2 })],
+    [
+      ['ولم يهلك أيّ طير في الجولات المسجّلة.', 'وبقيت قاعتان من 3 قاعات بلا جولة في هذا اليوم، فهلاكاتهما غير معدودة.'],
+      ['ولم يهلك أيّ طير في الجولات المسجّلة.', 'وبقيت قاعة واحدة من قاعتين بلا جولة في هذا اليوم، فهلاكاتها غير معدودة.'],
+    ],
+    'B2 جولات اليوم الناقصة: الباقية بلا جولة فاعلُ «بقيت» مرفوعة، والكلّ بعد «من» مجرور، وضمير المثنّى «هما» (لا «لم تُسجَّل … في قاعة واحدة»: تُقرأ «ولا في قاعة»)',
+  );
+  t.same(
+    [[25, 30], [28, 30], [1, 3], [1, 2], [99, 100]].map(([rounds, roundsExpected]) => deaths({ rounds, roundsExpected }, THIS_MONTH)[1]),
+    [
+      'وبقيت 5 جولات من 30 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.',
+      'وبقيت جولتان من 30 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتهما غير معدودة.',
+      'وبقيت جولتان من 3 جولات منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتهما غير معدودة.',
+      'وبقيت جولة واحدة من جولتين منتظرتين في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.',
+      'وبقيت جولة واحدة من 100 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.',
+    ],
+    'B2 جولات الشهر الناقصة: المعدود فاعلُ «بقيت» مرفوعاً والمنتظرة مجرورة بصفتها، وضمير المثنّى «هما» (لا «لم تُسجَّل جولة واحدة»: تُقرأ «ولا جولة»)',
+  );
+
+  // B3 العلف والوقود: «لم يُرسَل» بلا سطر، والراجع أكثر بالكلمات، وبلا وزن وحده، والغاز والكاز المسجّلان فوق الصفر وحدهما.
+  const rest = (over) => sec(facts(kinds(kind(over))), 'broiler').slice(2);
+  t.same(
+    [
+      rest({ feedKg: 1500000n }),
+      rest({ feedKg: 750000n, feedUnweighed: 1 }),
+      rest({ feedKg: -20000n }),
+      rest({ feedKg: 0n, feedUnweighed: 2 }),
+      rest({ feedKg: null, feedUnweighed: 3 }),
+      rest({ feedKg: 0n }),
+      rest({ feedKg: 250500n, feedUnweighed: 12 }),
+    ],
+    [
+      ['وصافي العلف المرسل إلى القاعات 1.500 طن.'],
+      ['وصافي العلف المرسل إلى القاعات 750 كغم.', 'وبقي خارج هذا الرقم سطر علف واحد بلا وزن.'],
+      ['وكان الراجع من العلف أكثر من المرسل بـ20 كغم.'],
+      ['وأُرسل علف بلا وزن في سطرَي علف، فوزنه غير معروف.'],
+      ['وأُرسل علف بلا وزن في 3 سطور علف، فوزنه غير معروف.'],
+      ['وصافي العلف المرسل إلى القاعات 0 كغم.'],
+      ['وصافي العلف المرسل إلى القاعات 250.5 كغم.', 'وبقي خارج هذا الرقم 12 سطرَ علف بلا وزن.'],
+    ],
+    'B3 العلف: الطنّ والكيلو، والراجع أكثر بلا إشارة، وبلا وزن وحده (بعد «في» مجروراً)، والصفر الموزون رقم',
+  );
+  t.same(
+    [
+      rest({ sheets: sh({ gas: 0, kerosene: null }) }),
+      rest({ sheets: sh({ gas: 1 }) }),
+      rest({ sheets: sh({ gas: 12, kerosene: 2 }) }),
+      rest({ sheets: sh({ gas: null, kerosene: 25 }) }),
+      rest({ sheets: sh({ gas: 3, kerosene: 0 }) }),
+    ].map((sentences) => sentences.slice(1)),
+    [[], ['وسُجّل من الغاز قنينة واحدة.'], ['وسُجّل من الغاز 12 قنينة ومن الكاز لتران.'], ['وسُجّل من الكاز 25 لتراً.'], ['وسُجّل من الغاز 3 قناني.']],
+    'B3 الغاز والكاز: الصفر المسجَّل وغير المسجَّل لا يُذكران',
+  );
+
+  // B4 الأحداث: التسكين والبيع وفرق العدّ والإغلاق واللقاح والوزن، يوماً وشهراً.
+  const placedDay = sec(facts(kinds(kind({ placed: 1200, events: ev({ placed: [A('قاعة 2', 1200)] }) }))), 'broiler');
+  const placedBare = sec(facts(kinds(kind({ placed: 1, events: ev() }))), 'broiler');
+  const placedTwo = sec(facts(kinds(kind({ placed: 3000, events: ev({ placed: [A('قاعة 1', 1000), A('قاعة 2', 2000)] }) }))), 'broiler');
+  t.same([placedDay[1], placedBare[1], placedTwo[1]], ['وسُكّن في هذا اليوم 1,200 طير في قاعة 2.', 'وسُكّن في هذا اليوم طير واحد.', 'وسُكّن في هذا اليوم 3,000 طير في قاعة 1 وقاعة 2.'], 'B4 التسكين في اليوم بقاعاته');
+  t.same(
+    [[2, 3500], [1, 0], [0, 0]].map(([opened, placed]) => first(facts({ ...THIS_MONTH, ...kinds(kind({ opened, placed })) }), 'broiler')),
+    ['بدأت في هذا الشهر دورتان، وسُكّن فيه 3,500 طير.', 'بدأت في هذا الشهر دورة واحدة.', 'لم تبدأ في هذا الشهر دورة جديدة.'],
+    'B4 الدورات التي بدأت في الشهر',
+  );
+  const tail = (over, extra = {}) => sec(facts({ ...extra, ...kinds(kind(over)) }), 'broiler').slice(3);
+  t.same(
+    [
+      tail({ sold: 900, events: ev({ soldKg: 2100000n }) }),
+      tail({ sold: 1, events: ev() }),
+      tail({ countDiff: 2 }),
+      tail({ countDiff: -30 }),
+      tail({ countDiff: -1 }),
+    ],
+    [['وبيع 900 طير بوزن صافٍ 2.100 طن.'], ['وبيع طير واحد.'], ['وصُحّح العدد بزيادة طيرين.'], ['وصُحّح العدد بنقص 30 طيراً.'], ['وصُحّح العدد بنقص طير واحد.']],
+    'B4 البيع بوزنه، وفرق العدّ بالكلمات (بعد الباء مجروراً)',
+  );
+  const vaccines = [
+    { hall: 'قاعة 1', site: 'حقل ألف', name: 'نيوكاسل' },
+    { hall: 'قاعة 2', site: 'حقل ألف', name: 'نيوكاسل' },
+    { hall: 'قاعة 2', site: 'حقل ألف', name: 'جمبورو' },
+  ];
+  t.same(
+    tail({ events: ev({ closed: [{ hall: 'قاعة 3', site: 'حقل ألف' }], vaccines, weights: [{ hall: 'قاعة 2', site: 'حقل ألف', avgG: 4505n }, { hall: 'قاعة 1', site: 'حقل ألف', avgG: 12500n }] }) }),
+    ['وأُغلقت الدورة في قاعة 3.', 'وأُعطي لقاح نيوكاسل في قاعة 1 وقاعة 2.', 'وأُعطي لقاح جمبورو في قاعة 2.', 'ووُزنت عيّنة في قاعة 2: متوسّط وزن الطير 450.5 غم.', 'ووُزنت عيّنة في قاعة 1: متوسّط وزن الطير 1,250 غم.'],
+    'B4 أحداث اليوم: الإغلاق، واللقاح مجمَّعاً باسمه، والوزن بأعشار الغرام',
+  );
+  t.same(
+    sec(facts({ ...PAST_MONTH, ...kinds(kind({ opened: 0, closed: 2, liveEnd: 4649, events: ev({ vaccines }) })) }), 'broiler'),
+    ['لم تبدأ في هذا الشهر دورة جديدة.', 'ولم يهلك أيّ طير في الجولات المسجّلة.', 'ولم يُرسَل إلى القاعات علف.', 'وأُغلقت دورتان.', 'وسُجّل 3 تأشيرات لقاح.', 'وفي 30/11/2026 كان في القاعات 4,649 طيراً.'],
+    'B4 الشهر الماضي: الإغلاق والتأشيرات بعددها، والحيّ بآخر يوم فيه آخراً',
+  );
+  t.same(sec(facts({ ...PAST_MONTH, ...kinds(kind({ liveEnd: 0 })) }), 'broiler').at(-1), 'ولم يبقَ في القاعات طير حيّ في 30/11/2026.', 'B4 الشهر بلا طير حيّ في آخره');
+
+  // B5 البيض: الإنتاج بالكارتون والطبقة ونسبته والمكسور، والتسويق «لم يُسجَّل»، والرصيد بإشارته لكلّ قاعة ومجموعه.
+  const eggs = (over, extra = {}) => sec(facts({ ...extra, ...kinds(layer(over)) }), 'layer');
+  t.same(
+    eggs({ liveEnd: 2992, dead: 1, eggsTotal: 2550, eggsBroken: 3, hdep: 8514n, sheets: sh({ deadByHall: [A('قاعة البيّاض', 1, 'حقل البيض')], eggsOut: 720, balances: [A('قاعة البيّاض', 4193, 'حقل البيض')] }) }),
+    [
+      'في القاعات الآن 2,992 طيراً في قاعة واحدة.',
+      'ونفق طير واحد في قاعة البيّاض.',
+      'ولم يُرسَل إلى القاعات علف.',
+      'وإنتاج البيض 7 كراتين وطبقة واحدة، بنسبة إنتاج 85.14٪، والمكسور منه 3 بيضات.',
+      'وسُوِّق كارتونان.',
+      'ورصيد البيض الآن في قاعة البيّاض: 11 كارتوناً و7 طبقات و23 بيضة.',
+    ],
+    'B5 قاعة بيض في يوم جارٍ: كلّ جملة بترتيبها',
+  );
+  t.same(
+    eggs({ eggsTotal: 360, eggsBroken: 0, hdep: null, sheets: sh({ eggsOut: null, balances: [A('قاعة 1', 360), A('قاعة 2', -3)] }) }).slice(3),
+    ['وإنتاج البيض كارتون واحد.', 'ولم يُسجَّل تسويق.', 'وأرصدة البيض الآن: قاعة 1 كارتون واحد وقاعة 2 سالب 3 بيضات، ومجموعها 11 طبقة و27 بيضة.'],
+    'B5 بلا نسبة ولا مكسور، والتسويق غير المسجَّل جملة، والرصيد السالب بالكلمات ومجموعه بإشارته',
+  );
+  t.same(
+    [eggs({ eggsTotal: null }, PAST_DAY)[3], eggs({ eggsTotal: null }, THIS_MONTH)[3], eggs({ eggsTotal: 30, sheets: sh({ balances: [A('أ', 1), A('ب', 2), A('ج', 30)] }) }, PAST_DAY).at(-1)],
+    ['ولم يُسجَّل إنتاج البيض في هذا اليوم.', 'ولم يُسجَّل إنتاج البيض في هذا الشهر.', 'وأرصدة البيض في آخر اليوم: أ بيضة واحدة، ب بيضتان، وج طبقة واحدة، ومجموعها طبقة واحدة و3 بيضات.'],
+    'B5 الإنتاج غير المسجَّل يوماً وشهراً، وثلاثة أرصدة',
+  );
+  t.same(
+    eggs({ dead: 5, eggsTotal: 720, sheets: FAIL }).slice(1),
+    ['ونفق 5 طيور.', 'ولم يُرسَل إلى القاعات علف.', 'وإنتاج البيض كارتونان.', 'وتعذّرت قراءة أوراق القاعات، فلا يُذكر هنا ما يُقرأ منها: هلاكات كلّ قاعة والغاز والكاز والتسويق ورصيد البيض.'],
+    'B5 الأوراق تعذّرت: لا تسويق ولا رصيد ولا قاعات، والجملة تقول ذلك',
+  );
+  t.same(
+    sec(facts(kinds(kind({ dead: 5, sheets: FAIL }))), 'broiler').slice(1),
+    ['ونفق 5 طيور.', 'ولم يُرسَل إلى القاعات علف.', 'وتعذّرت قراءة أوراق القاعات، فلا يُذكر هنا ما يُقرأ منها: هلاكات كلّ قاعة والغاز والكاز.'],
+    'B5 أوراق اللحم تعذّرت',
+  );
+
+  // B6 القاعات: تعذّرت، والمنشأة بلا فوج قطّ بلا قسم، والقاعات بلا طيور في المدّة جملة، والنوعان بترتيبهما.
+  t.same(
+    [
+      story(facts({ halls: FAIL })).sections.map((s) => [s.key, s.title, s.sentences.length === 1 ? s.sentences[0] : s.sentences.length])[0],
+      story(facts({ halls: read({ any: false, kinds: [] }) })).sections.map((s) => s.key),
+      sec(facts({ halls: read({ any: true, kinds: [] }) }), 'halls'),
+      sec(facts({ ...THIS_MONTH, halls: read({ any: true, kinds: [] }) }), 'halls'),
+      story(facts(kinds(kind(), layer()))).sections.map((s) => s.key),
+    ],
+    [
+      ['halls', 'القاعات', 'تعذّرت قراءة القاعات، فلا يُذكر هنا ما جرى فيها.'],
+      ['store', 'sales', 'money'],
+      ['لم تكن في القاعات طيور في هذا اليوم.'],
+      ['لم تكن في القاعات طيور في هذا الشهر.'],
+      ['broiler', 'layer', 'store', 'sales', 'money'],
+    ],
+    'B6 القاعات: تعذّرت جملة، وبلا فوج قطّ بلا قسم، وبلا طيور في المدّة جملة، واللاحم ثمّ البيّاض ثمّ المخزن والمبيعات والمال',
+  );
+
+  // B7 المخزن: اليوم بلا قارئ مشتريات، والشهر بمشترياته وإنتاجه وصرفه، والرصيد آخر المدّة بزمنه، وستّ موادّ بأسمائها ثمّ بعددها.
+  const store = (month, extra = {}) => sec(facts({ ...THIS_MONTH, store: { stock: read({ out: [], low: [] }), month }, ...extra }), 'store');
+  const purchases = (count, total, cash, credit, production = null, feedIssues = null) => read({ purchases: { count, total, cash, credit }, production, feedIssues });
+  t.same(
+    [
+      store(purchases(0, 0n, 0n, 0n)),
+      store(purchases(1, 15000000n, 15000000n, 0n, { batches: 0, outputKg: 0n }, 0)),
+      store(purchases(2, 15000000n, 0n, 15000000n, { batches: 1, outputKg: 1000000n }, 1)),
+      store(purchases(12, 125000050n, 25000000n, 100000050n, { batches: 2, outputKg: 10000000n }, 3)),
+      store(purchases(103, 100n, 100n, 0n, { batches: 5, outputKg: 750000n }, 11)),
+      store(FAIL),
+    ],
+    [
+      ['لم تُسجَّل مشتريات في هذا الشهر.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['سُجّلت عملية شراء واحدة بمبلغ 150,000 دينار، دُفع كلّه نقداً.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['سُجّلت عمليتا شراء بمبلغ 150,000 دينار، كلّه بالدين.', 'وأنتج المعمل 1.000 طن في وجبة واحدة.', 'وسُجّلت عملية صرف واحدة من المخزن إلى القاعات.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      [
+        'سُجّلت 12 عمليةَ شراء بمبلغ 1,250,000.50 دينار: 250,000 دينار نقداً و1,000,000.50 دينار بالدين.',
+        'وأنتج المعمل 10.000 طن في وجبتين.',
+        'وسُجّلت 3 عمليات صرف من المخزن إلى القاعات.',
+        'ولم تكن اليوم مادّة نافدة أو قليلة.',
+      ],
+      ['سُجّلت 103 عمليات شراء بمبلغ 1 دينار، دُفع كلّه نقداً.', 'وأنتج المعمل 750 كغم في 5 وجبات.', 'وسُجّلت 11 عمليةَ صرف من المخزن إلى القاعات.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+    ],
+    'B7 مشتريات الشهر وإنتاجه وصرفه: بلا شيء، ونقداً، وبالدين، والقسمان (بالفلس)، والمئات، والقراءة تعذّرت؛ وبلا دفعة إنتاج ولا صرف لا جملة لهما',
+  );
+  const stock = (value, extra = {}) => sec(facts({ ...extra, store: { stock: value, month: extra.store?.month ?? null } }), 'store').slice(1);
+  const kgLine = (name, qty) => ({ name, qty, unit: 'kg' });
+  const outs = (n) => Array.from({ length: n }, (_, i) => kgLine(`م${i + 1}`, 0n));
+  t.same(
+    [
+      stock(read({ out: outs(6), low: [] })),
+      stock(read({ out: outs(7), low: [] })),
+      stock(read({ out: outs(8), low: [] })),
+      stock(read({ out: outs(9), low: [] })),
+      stock(read({ out: [], low: [kgLine('ذرة', 50000n), { name: 'كاز', qty: 2000n, unit: 'L' }] }), PAST_DAY),
+      stock(read({ out: [kgLine('ملح', 0n)], low: [kgLine('ذرة', 50000n)] }), PAST_MONTH),
+      stock(FAIL),
+    ],
+    [
+      ['والنافدة الآن (رصيدها صفر أو أقلّ): م1، م2، م3، م4، م5، وم6.'],
+      ['والنافدة الآن (رصيدها صفر أو أقلّ): م1، م2، م3، م4، م5، م6، ومادّة أخرى.'],
+      ['والنافدة الآن (رصيدها صفر أو أقلّ): م1، م2، م3، م4، م5، م6، ومادّتان أخريان.'],
+      ['والنافدة الآن (رصيدها صفر أو أقلّ): م1، م2، م3، م4، م5، م6، و3 موادّ أخرى.'],
+      ['والقليلة (عند حدّ قلّتها أو تحته): ذرة (50 كغم) وكاز (لتران).'],
+      ['والنافدة في آخر الشهر (رصيدها صفر أو أقلّ): ملح.', 'والقليلة (عند حدّ قلّتها أو تحته): ذرة (50 كغم).'],
+      ['وتعذّرت قراءة رصيد المخزن.'],
+    ],
+    'B7 النافدة والقليلة: ستّ بأسمائها ثمّ «مادّة أخرى» و«مادّتان أخريان» و«3 موادّ أخرى»، والقليلة بكمّيّتها، وآخر المدّة بزمنه',
+  );
+  t.same(
+    [THIS_MONTH, PAST_MONTH, PAST_DAY, {}].map((extra) => sec(facts({ ...extra }), 'store').at(-1)),
+    ['ولم تكن اليوم مادّة نافدة أو قليلة.', 'ولم تكن في آخر الشهر مادّة نافدة أو قليلة.', 'ولم تكن في آخر اليوم مادّة نافدة أو قليلة.', 'ولم تكن الآن مادّة نافدة أو قليلة.'],
+    'B7 الزمن: اليوم (الشهر الجاري)، في آخر الشهر، في آخر اليوم، الآن (اليوم الجاري)',
+  );
+
+  // B8 المبيعات: النقد والدين والقسمان، والباقي الآن أو السداد، وأكثر الموادّ بيعاً، والطيور، والملغى، والمال المخفيّ.
+  const items = (count, money, voided = 0) => ({ count, voided, money });
+  const birdsOf = (count, birds, netKg, money, voided = 0) => ({ count, voided, birds, netKg, money });
+  const sales = (value, top = read([]), extra = {}) => sec(facts({ ...extra, sales: value, top }), 'sales');
+  t.same(
+    [
+      sales(read({ items: items(1, { revenue: 600000n, cash: 600000n, credit: 0n, open: 0n }), birds: null })),
+      sales(read({ items: items(2, { revenue: 600000n, cash: 0n, credit: 600000n, open: 500000n }), birds: null })),
+      sales(read({ items: items(7, { revenue: 87136000n, cash: 13150000n, credit: 73986000n, open: 0n }), birds: null })),
+      sales(read({ items: items(3, null), birds: null })),
+      sales(read({ items: items(11, { revenue: 100n, cash: 0n, credit: 100n, open: null }), birds: null })),
+    ],
+    [
+      ['سُجّلت فاتورة بيع واحدة بمبلغ 6,000 دينار، قُبض كلّه عند البيع.'],
+      ['سُجّلت فاتورتا بيع بمبلغ 6,000 دينار، كلّه بالدين.', 'والباقي منها على الزبائن الآن 5,000 دينار.'],
+      ['سُجّلت 7 فواتير بيع بمبلغ 871,360 دينار: قُبض منه عند البيع 131,500 دينار، و739,860 دينار بالدين.', 'وقد سُدّد دينها كلّه.'],
+      ['سُجّلت 3 فواتير بيع.'],
+      ['سُجّلت 11 فاتورةَ بيع بمبلغ 1 دينار، كلّه بالدين.'],
+    ],
+    'B8 فواتير الموادّ: نقداً، وبالدين والباقي الآن، والقسمان وقد سُدّد، وبلا مال، وباقٍ غير معروف (شكل 0021) لا يُقال',
+  );
+  const rows = [
+    { label: 'علف بادئ', qty: 1075500n, unit: 'kg', revenue: 75101400n },
+    { label: 'كاز', qty: 35000n, unit: 'L', revenue: null },
+    { label: 'لقاح', qty: null, unit: null, revenue: 1200000n },
+  ];
+  t.same(
+    [
+      sales(read({ items: items(1, null), birds: null }), read(rows)).at(-1),
+      sales(read({ items: items(1, null), birds: null }), read([{ label: 'شيء', qty: null, unit: null, revenue: null }])).at(-1),
+      sales(read({ items: items(1, null), birds: null }), FAIL).at(-1),
+      sales(read({ items: items(0, null), birds: null }), FAIL),
+    ],
+    ['وأكثر ما بيع: علف بادئ (1.0755 طن، 751,014 دينار)، كاز (35 لتراً)، ولقاح (12,000 دينار).', 'وأكثر ما بيع: شيء.', 'وتعذّرت قراءة أكثر الموادّ بيعاً.', ['لم تُسجَّل مبيعات في هذا اليوم.']],
+    'B8 أكثر ما بيع بكمّيّته ومبلغه أو بأحدهما، وتعذّره جملة حين بيع شيء وحده',
+  );
+  const split = { revenue: 1121454600n, paidNow: 500000000n, credit: 621454600n };
+  t.same(
+    [
+      sales(read({ items: items(0, null), birds: birdsOf(1, 1800, 4100000n, split) })),
+      sales(read({ items: items(1, null), birds: birdsOf(2, 2, 3000n, { revenue: 5000000n, paidNow: 5000000n, credit: 0n }) })),
+      sales(read({ items: items(0, null), birds: birdsOf(1, 1800, 4100000n, { revenue: 5000000n, paidNow: 0n, credit: 5000000n }, 2) })),
+      sales(read({ items: items(0, null, 1), birds: birdsOf(1, 1, 2500n, null) }), read([]), THIS_MONTH),
+      sales(read({ items: items(0, null, 1), birds: birdsOf(0, 0, 0n, null) })),
+    ],
+    [
+      ['سُجّلت فاتورة طيور واحدة: 1,800 طير بوزن صافٍ 4.100 طن، بمبلغ 11,214,546 دينار: قُبض منه عند البيع 5,000,000 دينار، و6,214,546 دينار بالدين.'],
+      ['سُجّلت فاتورة بيع واحدة.', 'وسُجّلت فاتورتا طيور: طيران بوزن صافٍ 3 كغم، بمبلغ 50,000 دينار، قُبض كلّه عند البيع.'],
+      ['سُجّلت فاتورة طيور واحدة: 1,800 طير بوزن صافٍ 4.100 طن، بمبلغ 50,000 دينار، كلّه بالدين.', 'وأُلغيت فاتورتا طيور.'],
+      ['سُجّلت فاتورة طيور واحدة: طير واحد بوزن صافٍ 2.5 كغم.', 'وأُلغيت فاتورة بيع واحدة.'],
+      ['لم تُسجَّل مبيعات في هذا اليوم.', 'وأُلغيت فاتورة بيع واحدة.'],
+    ],
+    'B8 فواتير الطيور أوّلاً بلا «و» حين لا فاتورة موادّ، وبعدها بـ«و»، والنقد والدين، وبلا مال، والملغى بعد المسجَّل',
+  );
+  t.same([sales(FAIL), sales(read({ items: items(0, null), birds: null }), read([]), PAST_MONTH)], [['تعذّرت قراءة المبيعات.'], ['لم تُسجَّل مبيعات في هذا الشهر.']], 'B8 المبيعات تعذّرت، والشهر بلا مبيعات');
+
+  // B9 المال: حركة الصناديق، والأرصدة بزمنها (والسالب بالكلمات والفلس)، ولنا وعلينا.
+  const money = (over, extra = {}) => sec(facts({ ...extra, money: { flow: read({ inflow: 0n, outflow: 0n }), boxes: read({ total: 0n, boxes: [] }), owed: read({ receivable: 0n, payable: 0n }), ...over } }), 'money');
+  t.same(
+    [
+      money({ flow: read({ inflow: 27000000n, outflow: 0n }) })[0],
+      money({ flow: read({ inflow: 0n, outflow: 10000000n }) })[0],
+      money({ flow: read({ inflow: 27000000n, outflow: 10000000n }) })[0],
+      money({}, PAST_MONTH)[0],
+      money({ flow: FAIL })[0],
+    ],
+    [
+      'دخل الصناديق 270,000 دينار ولم يخرج منها شيء، عدا التحويل بينها وأرصدة البداية.',
+      'لم يدخل الصناديق شيء، وخرج منها 100,000 دينار، عدا التحويل بينها وأرصدة البداية.',
+      'دخل الصناديق 270,000 دينار وخرج منها 100,000 دينار، عدا التحويل بينها وأرصدة البداية.',
+      'لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر.',
+      'تعذّرت قراءة حركة الصناديق.',
+    ],
+    'B9 حركة الصناديق: داخل وحده، وخارج وحده، والاثنان، ولا شيء في الشهر، وتعذّرت',
+  );
+  t.same(
+    [
+      money({ boxes: read({ total: -30000n, boxes: [box('الصندوق الرئيسي', -30000n)] }) })[1],
+      money({ boxes: read({ total: 545969950n, boxes: [box('الصندوق', 546000000n), box('المصرف', -30050n)] }) }, PAST_DAY)[1],
+      money({ boxes: read({ total: 3n, boxes: [box('أ', 1n), box('ب', 1n), box('ج', 1n)] }) }, THIS_MONTH)[1],
+      money({ boxes: FAIL })[1],
+    ],
+    [
+      'ورصيد الصندوق الرئيسي الآن: سالب 300 دينار.',
+      'وأرصدة الصناديق في آخر اليوم: الصندوق 5,460,000 دينار والمصرف سالب 300.50 دينار، ومجموعها 5,459,699.50 دينار.',
+      'وأرصدة الصناديق اليوم: أ 0.01 دينار، ب 0.01 دينار، وج 0.01 دينار، ومجموعها 0.03 دينار.',
+      'وتعذّرت قراءة أرصدة الصناديق.',
+    ],
+    'B9 الأرصدة: السالب «سالب» بلا إشارة، والفلس بمرتبتين، والمجموع من الخادم، وتعذّرت',
+  );
+  t.same(
+    [
+      money({ owed: read({ receivable: 73986000n, payable: 0n }) })[2],
+      money({ owed: read({ receivable: 0n, payable: 15000000n }) }, PAST_MONTH)[2],
+      money({ owed: read({ receivable: 73986000n, payable: 15000000n }) }, THIS_MONTH)[2],
+      money({ owed: FAIL })[2],
+    ],
+    [
+      'ولنا عند الناس الآن 739,860 دينار، وليس علينا لأحد شيء.',
+      'وعلينا للناس في آخر الشهر 150,000 دينار، وليس لنا عند أحد شيء.',
+      'ولنا عند الناس اليوم 739,860 دينار، وعلينا لهم 150,000 دينار.',
+      'وتعذّرت قراءة الديون.',
+    ],
+    'B9 لنا وعلينا بزمن آخر المدّة',
+  );
+
+  // B10 كلّ قراءة تعذّرت: لا رقم ولا صفر في أيّ قسم.
+  const failed = story(facts({ ...THIS_MONTH, halls: FAIL, store: { stock: FAIL, month: FAIL }, sales: FAIL, top: FAIL, money: { flow: FAIL, boxes: FAIL, owed: FAIL } }));
+  t.same(
+    failed.sections.map((s) => [s.key, s.sentences]),
+    [
+      ['halls', ['تعذّرت قراءة القاعات، فلا يُذكر هنا ما جرى فيها.']],
+      ['store', ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'وتعذّرت قراءة رصيد المخزن.']],
+      ['sales', ['تعذّرت قراءة المبيعات.']],
+      ['money', ['تعذّرت قراءة حركة الصناديق.', 'وتعذّرت قراءة أرصدة الصناديق.', 'وتعذّرت قراءة الديون.']],
+    ],
+    'B10 كلّ قراءة تعذّرت: جملة «تعذّرت» لكلّ واحدة، ولا رقم',
+  );
+  t.ok(
+    failed.sections.every((s) => s.sentences.every((sentence) => !/[0-9]/u.test(sentence))),
+    'B10 ولا رقم في تقرير كلّه تعذّر',
+  );
+}
+
+// ─── F: أجوبة القرّاء بالمحلّلات الحقيقية ← الحقائق ───────────────────────────────────────────────────────────────────
+
+const NOW = '2026-11-17';
+const nov = (d) => `2026-11-${String(d).padStart(2, '0')}`;
+const oct = (d) => `2026-10-${String(d).padStart(2, '0')}`;
+const range = (from, to) => {
+  const out = [];
+  for (let on = from; on <= to; on = new Date(Date.parse(`${on}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)) out.push(on);
+  return out;
+};
+const hday = (on, over) => ({
+  on,
+  flocks: 1,
+  rounds: 1,
+  rounds_expected: 1,
+  placed: 0,
+  live_start: 1000,
+  dead: 0,
+  culled: 0,
+  sold: 0,
+  count_diff: 0,
+  live_end: 1000,
+  feed_kg: null,
+  feed_unweighed: 0,
+  given_kg: '0.000',
+  given_unweighed: 0,
+  eggs_total: null,
+  eggs_broken: null,
+  hdep: null,
+  gas: null,
+  ...over,
+});
+const hmonth = (month, over) => ({
+  month,
+  days: 0,
+  placed: 0,
+  dead: 0,
+  culled: 0,
+  sold: 0,
+  count_diff: 0,
+  feed_kg: '0.000',
+  feed_unweighed: 0,
+  given_kg: '0.000',
+  given_unweighed: 0,
+  eggs_total: null,
+  eggs_broken: null,
+  hdep: null,
+  live_end: 0,
+  opened: 0,
+  closed: 0,
+  gas: 0,
+  ...over,
+});
+const htotal = { days: 1, placed: 0, dead: 0, culled: 0, sold: 0, count_diff: 0, feed_kg: '0.000', feed_unweighed: 0, given_kg: '0.000', given_unweighed: 0, eggs_total: null, eggs_broken: null, hdep: null, live_now: 0, opened: 0, closed: 0, halls: 1, gas: 0 };
+
+/** لاحم تشرين الثاني حتى 17: قاعتان ثمّ ثلاث بعد التسكين، ويوم 3 بلا جولة، وبيع يوم 10، وفرق عدّ يوم 12، وعلف يومَي 1 و10 وسطر بلا وزن يوم 5. */
+function broilerDays() {
+  return range(nov(1), NOW).map((on) => {
+    const d = Number(on.slice(8));
+    const flocks = d >= 4 ? 2 : 1;
+    const noRound = d === 3;
+    return hday(on, {
+      flocks,
+      rounds: noRound ? 0 : flocks,
+      rounds_expected: flocks,
+      placed: d === 3 ? 800 : d === 4 ? 1200 : 0,
+      dead: noRound ? null : d % 3,
+      culled: noRound ? null : d === 10 ? 1 : 0,
+      sold: d === 10 ? 400 : 0,
+      count_diff: d === 12 ? -5 : 0,
+      live_start: 3000 - d,
+      live_end: 2999 - d,
+      feed_kg: d === 1 ? '1500.000' : d === 10 ? '250.500' : null,
+      feed_unweighed: d === 5 ? 1 : 0,
+    });
+  });
+}
+const BROILER_EVENTS = [
+  { on: oct(28), hall: 'قاعة 1', site: 'حقل ألف', type: 'vaccine', name: 'قديم' },
+  { on: nov(2), hall: 'قاعة 1', site: 'حقل ألف', type: 'vaccine', name: 'نيوكاسل' },
+  { on: nov(2), hall: 'قاعة 3', site: 'حقل باء', type: 'closed' },
+  { on: nov(3), hall: 'قاعة 3', site: 'حقل باء', type: 'placed', birds: 800 },
+  { on: nov(4), hall: 'قاعة 2', site: 'حقل ألف', type: 'placed', birds: 1200 },
+  { on: nov(10), hall: 'قاعة 1', site: 'حقل ألف', type: 'sold', birds: 400, kg: '900.000' },
+  { on: nov(10), hall: 'قاعة 2', site: 'حقل ألف', type: 'vaccine', name: 'نيوكاسل' },
+  { on: nov(10), hall: 'قاعة 2', site: 'حقل ألف', type: 'weight', avg_g: '450.5' },
+  { on: nov(12), hall: 'قاعة 1', site: 'حقل ألف', type: 'count_diff', birds: -5 },
+];
+/** بيّاض تشرين الثاني: قاعتان حتى 8 ثمّ واحدة، ويوم 17 بلا جولة، وبيض كلّ يوم مسجَّل، وبلا علف. */
+function layerDays(over = () => ({})) {
+  return range(nov(1), NOW).map((on) => {
+    const d = Number(on.slice(8));
+    const flocks = d <= 8 ? 2 : 1;
+    const noRound = d === 17;
+    return hday(on, {
+      flocks,
+      rounds: noRound ? 0 : flocks,
+      rounds_expected: flocks,
+      dead: noRound ? null : d === 2 || d === 3 ? 1 : 0,
+      culled: noRound ? null : 0,
+      live_start: 3000,
+      live_end: 2992,
+      eggs_total: noRound ? null : 2550,
+      eggs_broken: noRound ? null : 3,
+      hdep: noRound ? null : '85.14',
+      ...over(d),
+    });
+  });
+}
+function historyRaw({ month = nov(1), broiler = {}, layer = {} } = {}) {
+  return {
+    today: NOW,
+    month,
+    prev: true,
+    next: false,
+    notes: [],
+    kinds: [
+      {
+        kind: 'broiler',
+        start: oct(1),
+        days: broiler.days ?? broilerDays(),
+        months: broiler.months ?? [
+          hmonth(oct(1), { days: 31, dead: 10, live_end: 2000 }),
+          hmonth(nov(1), { days: 17, placed: 2000, dead: 18, culled: 1, sold: 400, count_diff: -5, feed_kg: '1750.500', feed_unweighed: 1, live_end: 2982, opened: 2, closed: 1 }),
+        ],
+        total: htotal,
+        events: broiler.events ?? BROILER_EVENTS,
+      },
+      {
+        kind: 'layer',
+        start: oct(1),
+        days: layer.days ?? layerDays(),
+        months: layer.months ?? [
+          hmonth(oct(1), { days: 31, eggs_total: 70000, eggs_broken: 100, hdep: '80.00', live_end: 3000 }),
+          hmonth(nov(1), { days: 17, dead: 2, eggs_total: 40800, eggs_broken: 48, hdep: '85.04', live_end: 2992, closed: 1 }),
+        ],
+        total: htotal,
+        events: layer.events ?? [],
+      },
+    ],
+  };
+}
+
+const sheetDay = (on, over = {}) => ({ on, dead: 0, gas: null, kerosene: null, eggsOut: null, eggsBalance: null, ...over });
+const sheet = (id, kind, hallName, siteName, from, to, days = {}) => ({
+  flock: { id, kind, hallName, siteName },
+  days: range(from, to).map((on) => sheetDay(on, days[on] ?? {})),
+});
+/** الأوراق بغير ترتيب جدول الحقل ولا الترتيب الطبيعيّ؛ وقاعة 3 بفوجين في الشهر (أُغلق يوم 2 وسُكّن يوم 3)، وقاعة 9 حُذفت (ليست في جدول الحقل). */
+const SHEETS = [
+  sheet('f-e', 'broiler', 'قاعة 9', 'حقل ألف', nov(1), NOW, { [nov(12)]: { dead: 1 } }),
+  sheet('f-a', 'broiler', 'قاعة 1', 'حقل ألف', oct(25), NOW, { [oct(30)]: { dead: 7, gas: 9 }, [nov(1)]: { dead: 1 }, [nov(5)]: { gas: 2 }, [nov(6)]: { gas: 0 }, [nov(10)]: { dead: 1 } }),
+  sheet('f-d', 'broiler', 'قاعة 3', 'حقل باء', nov(3), NOW, { [nov(10)]: { dead: 1 } }),
+  sheet('f-b', 'broiler', 'قاعة 2', 'حقل ألف', nov(4), NOW, { [nov(10)]: { gas: 1 }, [nov(11)]: { dead: 2 } }),
+  sheet('f-c', 'broiler', 'قاعة 3', 'حقل باء', oct(20), nov(2), { [oct(30)]: { dead: 5 }, [nov(1)]: { dead: 2 } }),
+  sheet('f-l', 'layer', 'قاعة البيّاض', 'حقل البيض', nov(1), NOW, {
+    ...Object.fromEntries(range(nov(1), NOW).map((on) => [on, { eggsBalance: 1000 + Number(on.slice(8)) }])),
+    [nov(2)]: { dead: 1, eggsBalance: 1002 },
+    [nov(5)]: { eggsOut: 360, eggsBalance: 1000 },
+    [nov(7)]: { kerosene: 5, eggsBalance: 1007 },
+    [nov(10)]: { eggsOut: 0, eggsBalance: 2000 },
+    [NOW]: { eggsBalance: 4193 },
+  }),
+  sheet('f-l2', 'layer', 'قاعة البيّاض 2', 'حقل البيض', oct(1), nov(8), { [nov(3)]: { dead: 1, eggsBalance: 310 }, [nov(5)]: { eggsBalance: 300 }, [nov(8)]: { eggsBalance: 100 } }),
+];
+
+const overviewRaw = (sites) => ({
+  today: NOW,
+  feed_items: [],
+  sites: sites.map(([name, kind, halls], i) => ({
+    id: `site-${i}`,
+    name,
+    kind,
+    division_id: `division-${kind}`,
+    can_manage: true,
+    halls: halls.map((hall, j) => ({ id: `hall-${i}-${j}`, name: hall, flock: null, version: 1, capacity: null, sections: 1 })),
+  })),
+});
+/** جدول الحقل بترتيب «رتّب القاعات»: حقل باء أوّلاً، وقاعة 2 قبل قاعة 1، وقاعة البيّاض 2 قبل قاعة البيّاض. */
+const ORDER = overviewRaw([
+  ['حقل باء', 'broiler', ['قاعة 3']],
+  ['حقل ألف', 'broiler', ['قاعة 2', 'قاعة 1']],
+  ['حقل البيض', 'layer', ['قاعة البيّاض 2', 'قاعة البيّاض']],
+]);
+
+const monthRaw = (over = {}) => ({
+  month: nov(1),
+  from: nov(1),
+  to: NOW,
+  cash: { net: '170000', inflow: '270000', outflow: '100000' },
+  project: {
+    sales: { cost: null, count: 0, gross: null, revenue: '0' },
+    expenses: { total: '0', categories: [] },
+    purchases: { cash: '150000', count: 3, total: '450000', credit: '300000' },
+    feed_issue: { cost: null, issues: 4 },
+    production: { cost: null, batches: 2, output_kg: '2000.000' },
+    ...over,
+  },
+  divisions: [],
+});
+const movesRaw = (inflow, outflow, count) => ({ from: nov(1), to: NOW, account: null, running: true, opening: '0', totals: { inflow, outflow, count }, closing: '0', days: [], rows: [], next: null });
+const account = (name, closing, archived = false) => ({
+  account_id: `acc-${name}`,
+  name,
+  kind: 'cash',
+  archived,
+  version: 1,
+  has_opening: true,
+  opening: '0',
+  inflow: '0',
+  outflow: '0',
+  closing,
+});
+const CASH = {
+  to: NOW,
+  accounts: [account('الصندوق', '5460000'), account('صندوق قديم', '0', true), account('مصرف مؤرشف', '-300.50', true), account('محفظة', '0')],
+  total: { opening: '0', inflow: '0', outflow: '0', closing: '5459699.50' },
+};
+const OWED = { to: NOW, divisions: [], project: { receivable: '739860', payable: '150000', parties_nonzero: 2, parties_all: 5 }, book_totals: [], books: { visible: 7, total: 7 } };
+const reportRow = (label, revenue, qty = '1.000', unit = 'kg') => ({ key: `k-${label}`, qty, count: 1, label, base_unit: unit, ...(revenue === null ? {} : { money: { revenue } }) });
+const reportRaw = (rows) => ({ to: NOW, from: nov(1), rows, birds: { rows: [], totals: { birds: 0, count: 0, money: { revenue: '0' }, net_kg: '0' } }, group: 'item', today: NOW, totals: { count: rows.length } });
+
+function mapperSuite(m, p, t) {
+  const STORE = fixture('store-colors-0040.json');
+  const SALES = fixture('sales-0033.json');
+  const BIRDS = fixture('bird-sales-contract.json');
+  const salesOf = (raw) => ({ ...p.parseSalesOverview(raw), birds: p.parseBirdSalesSection(raw.birds) });
+  const totals = (raw) => p.parseMoneyMoves(raw).totals;
+  const answers = (over = {}) => ({
+    mode: 'month',
+    from: nov(1),
+    to: NOW,
+    today: NOW,
+    monthLabel: 'تشرين الثاني 2026',
+    history: read(p.parseHallsHistory(historyRaw())),
+    sheets: read(SHEETS),
+    stock: read(p.parseDayBalanceSections(clone(STORE.day_balance_sections))),
+    month: read(p.parseMonthSummary(monthRaw())),
+    sales: read(salesOf(clone(SALES.sales_overview.owner))),
+    top: read(p.parseSalesReport(clone(SALES.sales_report.owner_item))),
+    flow: read({ all: totals(movesRaw('620000', '550000', 9)), transfer: totals(movesRaw('200000', '200000', 2)), opening: totals(movesRaw('150000', '0', 1)) }),
+    boxes: read(p.parseCashBalances(clone(CASH))),
+    owed: read(p.parseAccountsSummary(clone(OWED))),
+    order: read(p.parseOverview(clone(ORDER))),
+    ...over,
+  });
+  const day = (on, over = {}) => answers({ mode: 'day', from: on, to: on, month: null, ...over });
+  const kindsOf = (f) => (f.halls.ok ? f.halls.value.kinds : null);
+  const place = (rows) => rows.map((row) => `${row.hall}|${row.value}`);
+
+  // F1 الشهر: سطر الشهر كما قاله الخادم، والجولات والمنتظرة مجموع الأيّام، والأفواج أكبرها، والعلف والبيض «لم يُسجَّل» ما لم يُسجَّل في يوم.
+  const month = m.storyFacts(answers());
+  const [br, ly] = kindsOf(month);
+  t.same(
+    [br.kind, br.flocks, br.placed, br.opened, br.closed, br.liveEnd, br.dead, br.culled, br.rounds, br.roundsExpected, br.feedKg, br.feedUnweighed, br.sold, br.countDiff, br.eggsTotal, br.hdep],
+    ['broiler', 2, 2000, 2, 1, 2982, 18, 1, 30, 31, 1750500n, 1, 400, -5, null, null],
+    'F1 لاحم الشهر: سطر الشهر (الهلاكات والبيع والعلف والحيّ والدورات) والجولات مجموع الأيّام والأفواج أكبرها',
+  );
+  t.same(
+    [ly.kind, ly.flocks, ly.rounds, ly.roundsExpected, ly.feedKg, ly.eggsTotal, ly.eggsBroken, ly.hdep, ly.closed],
+    ['layer', 2, 24, 25, null, 40800, 48, 8504n, 1],
+    'F1 بيّاض الشهر: العلف غير المسجَّل في أيّ يوم null (سطر الشهر يقول 0.000)، والبيض ونسبته من سطر الشهر',
+  );
+  t.same(
+    [place(br.events.placed), br.events.closed.map((r) => r.hall), br.events.vaccines.map((v) => `${v.hall}|${v.name}`), br.events.weights.map((w) => w.avgG), br.events.soldKg],
+    [['قاعة 3|800', 'قاعة 2|1200'], ['قاعة 3'], ['قاعة 1|نيوكاسل', 'قاعة 2|نيوكاسل'], [4505n], 900000n],
+    'F1 أحداث الشهر وحده (لقاح تشرين الأوّل خارجها)، والتسكين بترتيب جدول الحقل، واللقاحات بترتيبها',
+  );
+
+  // F2 الأوراق: هلاكات كلّ قاعة في المدّة وحدها (القاعة بفوجين سطر واحد، والصفر لا يُذكر)، والغاز والكاز والتسويق المسجَّل وحده، والرصيد آخر المدّة.
+  t.same(
+    [place(br.sheets.value.deadByHall), br.sheets.value.gas, br.sheets.value.kerosene, br.sheets.value.eggsOut, br.sheets.value.balances],
+    [['قاعة 3|3', 'قاعة 2|2', 'قاعة 1|2', 'قاعة 9|1'], 3, null, null, []],
+    'F2 لاحم الشهر من الأوراق: قاعة 3 بفوجيها سطر واحد، وقاعة 9 المحذوفة بعد جدول الحقل، والغاز مجموع المسجَّل (والصفر المسجَّل يُعدّ)، والكاز null',
+  );
+  t.same(
+    [place(ly.sheets.value.deadByHall), ly.sheets.value.gas, ly.sheets.value.kerosene, ly.sheets.value.eggsOut, place(ly.sheets.value.balances)],
+    [['قاعة البيّاض 2|1', 'قاعة البيّاض|1'], null, 5, 360, ['قاعة البيّاض|4193']],
+    'F2 بيّاض الشهر: التسويق المسجَّل (والصفر المسجَّل)، والرصيد آخر المدّة للفوج القائم فيه وحده',
+  );
+
+  // F3 اليوم: صفّه وأحداثه وأوراقه وحدها.
+  const d10 = kindsOf(m.storyFacts(day(nov(10))));
+  t.same(
+    [d10.length, d10[0].flocks, d10[0].dead, d10[0].culled, d10[0].rounds, d10[0].feedKg, d10[0].sold, d10[0].liveEnd, d10[0].opened, d10[0].events.vaccines.map((v) => v.hall), d10[0].events.soldKg],
+    [2, 2, 1, 1, 2, 250500n, 400, 2989, 0, ['قاعة 2'], 900000n],
+    'F3 يومٌ: صفّه، وأحداثه وحده',
+  );
+  t.same([place(d10[0].sheets.value.deadByHall), d10[0].sheets.value.gas], [['قاعة 3|1', 'قاعة 1|1'], 1], 'F3 أوراق اليوم وحده (قاعة 2 بلا هلاكات لا تُذكر)');
+  const d5 = kindsOf(m.storyFacts(day(nov(5))))[1];
+  t.same([place(d5.sheets.value.balances), d5.sheets.value.eggsOut, d5.sheets.value.kerosene], [['قاعة البيّاض 2|300', 'قاعة البيّاض|1000'], 360, null], 'F3 رصيد البيض يوم 5 للقاعتين القائمتين فيه بترتيب جدول الحقل');
+  const d3 = kindsOf(m.storyFacts(day(nov(3))))[0];
+  t.same([d3.rounds, d3.roundsExpected, d3.dead, d3.culled, d3.placed, d3.opened, place(d3.events.placed)], [0, 1, 0, 0, 800, 1, ['قاعة 3|800']], 'F3 يومٌ بلا جولة: صفر جولات (الجملة «غير معروفة») والتسكين بقاعته');
+
+  // F4 ترتيب القاعات: جدول الحقل، والغائب بعده بالأرقام، وبلا جدول الحقل بالأرقام كلّها.
+  t.same(
+    place(kindsOf(m.storyFacts(answers({ order: FAIL })))[0].sheets.value.deadByHall),
+    ['قاعة 1|2', 'قاعة 2|2', 'قاعة 9|1', 'قاعة 3|3'],
+    'F4 جدول الحقل تعذّر: الحقول ثمّ القاعات بأرقام الأسماء (والترتيب ليس رقماً يُقال عنه «تعذّر»)',
+  );
+  const compare = m.placeOrder(read(p.parseOverview(clone(ORDER))));
+  const refs = [
+    { hall: 'قاعة 10', site: 'حقل ألف' },
+    { hall: 'قاعة 1', site: 'حقل ألف' },
+    { hall: 'قاعة 2', site: 'حقل ألف' },
+    { hall: 'قاعة 3', site: 'حقل باء' },
+    { hall: 'قاعة 9', site: 'حقل ألف' },
+  ];
+  t.same(
+    [[...refs].sort(compare).map((r) => r.hall), [...refs].sort(m.placeOrder(FAIL)).map((r) => r.hall)],
+    [
+      ['قاعة 3', 'قاعة 2', 'قاعة 1', 'قاعة 9', 'قاعة 10'],
+      ['قاعة 1', 'قاعة 2', 'قاعة 9', 'قاعة 10', 'قاعة 3'],
+    ],
+    'F4 placeOrder: الحاضرة بموضعها والغائبة بعدها بأرقام الأسماء (9 قبل 10)',
+  );
+
+  // F5 الجواب لا يُصدَّق: لشهر غير شهر المدّة، أو أيّام بفوج بلا سطر شهرها؛ والنوع بلا فوج قائم في المدّة غائب.
+  t.same(
+    [
+      m.storyFacts(answers({ history: read(p.parseHallsHistory(historyRaw({ month: oct(1) }))) })).halls,
+      m.storyFacts(answers({ history: read(p.parseHallsHistory(historyRaw({ layer: { months: [hmonth(oct(1), {})] } }))) })).halls,
+      m.storyFacts(answers({ history: FAIL })).halls,
+    ],
+    [FAIL, FAIL, FAIL],
+    'F5 شهرٌ غير شهر المدّة، وشهرٌ بلا سطره، وقراءة تعذّرت: القاعات تعذّرت كلّها',
+  );
+  const closedLayer = layerDays(() => ({ flocks: 0, rounds: 0, rounds_expected: 0, dead: null, culled: null, eggs_total: null, eggs_broken: null, hdep: null }));
+  const gone = m.storyFacts(answers({ history: read(p.parseHallsHistory(historyRaw({ layer: { days: closedLayer } }))) })).halls;
+  t.same([gone.ok, gone.value.any, gone.value.kinds.map((k) => k.kind)], [true, true, ['broiler']], 'F5 نوعٌ بلا فوج قائم في المدّة غائب، والمنشأة لها فوج');
+  const empty = { today: NOW, month: nov(1), prev: false, next: false, notes: [], kinds: [] };
+  t.same(m.storyFacts(answers({ history: read(p.parseHallsHistory(empty)) })).halls, read({ any: false, kinds: [] }), 'F5 المنشأة بلا فوج قطّ');
+  const noEggs = layerDays(() => ({ eggs_total: null, eggs_broken: null, hdep: null }));
+  const quiet = kindsOf(m.storyFacts(answers({ history: read(p.parseHallsHistory(historyRaw({ layer: { days: noEggs, months: [hmonth(nov(1), { eggs_total: 0, eggs_broken: 0, hdep: null })] } }))) })))[1];
+  t.same([quiet.eggsTotal, quiet.eggsBroken, quiet.hdep], [null, null, null], 'F5 بيضٌ لم يُسجَّل في أيّ يوم: null لا صفر سطر الشهر');
+
+  // F6 المخزن والمبيعات والمال.
+  const all = m.storyFacts(answers());
+  t.same(
+    [all.store.stock.value.out.map((r) => r.name), all.store.stock.value.low.map((r) => `${r.name}|${r.qty}|${r.unit}`)],
+    [['برمكس انتاجي', 'ملح', 'علف بادئ'], ['ذرة|50000|kg']],
+    'F6 النافدة والقليلة بحالة الخادم وبترتيب أقسامه',
+  );
+  t.same(
+    [all.store.month.value, m.storyFacts(answers({ month: read(p.parseMonthSummary(monthRaw({ production: null, feed_issue: null }))) })).store.month.value, m.storyFacts(day(nov(10))).store.month],
+    [{ purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: { batches: 2, outputKg: 2000000n }, feedIssues: 4 }, { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: null, feedIssues: null }, null],
+    'F6 مشتريات الشهر وإنتاجه وصرفه من خلاصة الشهر (وبلا معمل ولا صرف null)، ولا شيء منها في اليوم',
+  );
+  t.same(
+    [all.sales.value, m.storyFacts(answers({ sales: read(salesOf(clone(BIRDS.sales_overview))) })).sales.value.birds],
+    [
+      { items: { count: 7, voided: 0, money: { revenue: 87136000n, cash: 13150000n, credit: 73986000n, open: 73986000n } }, birds: { count: 0, voided: 0, birds: 0, netKg: 0n, money: { revenue: 0n, paidNow: 0n, credit: 0n } } },
+      { count: 1, voided: 1, birds: 1800, netKg: 4100000n, money: { revenue: 1121454600n, paidNow: 500000000n, credit: 621454600n } },
+    ],
+    'F6 مجاميع المبيعات: الموادّ بالباقي الآن، والطيور بعددها ووزنها',
+  );
+  const top = (rows) => m.storyFacts(answers({ top: read(p.parseSalesReport(reportRaw(rows))) })).top.value.map((r) => `${r.label}|${r.revenue}`);
+  t.same(
+    [
+      all.top.value.map((r) => `${r.label}|${r.qty}|${r.unit}|${r.revenue}`),
+      top([reportRow('أ', null), reportRow('ب', '100'), reportRow('تبن', '300'), reportRow('بيض', '300'), reportRow('أرز', '300')]),
+      top([reportRow('بلا مبلغ', null), reportRow('صغير', '1')]),
+    ],
+    [
+      ['علف بادئ|1075500|kg|75101400', 'علف نامي|110000|kg|6484600', 'كاز|35000|L|3000000'],
+      ['أرز|30000', 'بيض|30000', 'تبن|30000'],
+      ['صغير|100', 'بلا مبلغ|null'],
+    ],
+    `F6 أكثر الموادّ بيعاً: أوّل ${m.TOP_ITEMS} بالمبلغ، والتعادل بالاسم، وبلا مبلغ بعد كلّ مبلغ`,
+  );
+  t.same(
+    [all.money.flow.value, all.money.boxes.value, all.money.owed.value],
+    [
+      { inflow: 27000000n, outflow: 35000000n },
+      { total: 545969950n, boxes: [{ name: 'الصندوق', closing: 546000000n }, { name: 'مصرف مؤرشف', closing: -30050n }, { name: 'محفظة', closing: 0n }] },
+      { receivable: 73986000n, payable: 15000000n },
+    ],
+    'F6 حركة الصناديق كلّها ناقص التحويل والبداية، والمؤرشف بصفر لا يُذكر (والمؤرشف برصيد يُذكر، والقائم بصفر يُذكر)، ولنا وعلينا',
+  );
+  t.same(
+    [m.storyFacts(answers({ flow: FAIL })).money.flow, m.storyFacts(answers({ stock: FAIL, sales: FAIL, top: FAIL, boxes: FAIL, owed: FAIL, month: FAIL })).store],
+    [FAIL, { stock: FAIL, month: FAIL }],
+    'F6 كلّ قراءة تعذّرت تبقى «تعذّرت»',
+  );
+
+  // F7 الطرفان معاً: الجمل من أجوبة القرّاء.
+  const story = m.buildStory(month, m.eggsPhrase);
+  t.same(
+    story.sections.map((s) => [s.key, s.sentences]).slice(0, 2),
+    [
+      [
+        'broiler',
+        [
+          'بدأت في هذا الشهر دورتان، وسُكّن فيه 2,000 طير.',
+          'وهلك 19 طيراً (نفق 18 واستُبعد 1) في 4 قاعات، أكثرها قاعة 3 (3 طيور).',
+          'وبقيت جولة واحدة من 31 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.',
+          'وصافي العلف المرسل إلى القاعات 1.7505 طن.',
+          'وبقي خارج هذا الرقم سطر علف واحد بلا وزن.',
+          'وسُجّل من الغاز 3 قناني.',
+          'وبيع 400 طير بوزن صافٍ 900 كغم.',
+          'وصُحّح العدد بنقص 5 طيور.',
+          'وأُغلقت دورة واحدة.',
+          'وسُجّل تأشيرا لقاح.',
+          'وفي 17/11/2026 كان في القاعات 2,982 طيراً.',
+        ],
+      ],
+      [
+        'layer',
+        [
+          'لم تبدأ في هذا الشهر دورة جديدة.',
+          'ونفق طيران في قاعتين، أكثرها قاعة البيّاض 2 وقاعة البيّاض (طير واحد في كلٍّ منهما).',
+          'وبقيت جولة واحدة من 25 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.',
+          'ولم يُرسَل إلى القاعات علف.',
+          'وسُجّل من الكاز 5 لترات.',
+          'وإنتاج البيض 113 كارتوناً و4 طبقات، بنسبة إنتاج 85.04٪، والمكسور منه طبقة واحدة و18 بيضة.',
+          'وسُوِّق كارتون واحد.',
+          'ورصيد البيض اليوم في قاعة البيّاض: 11 كارتوناً و7 طبقات و23 بيضة.',
+          'وأُغلقت دورة واحدة.',
+          'وفي 17/11/2026 كان في القاعات 2,992 طيراً.',
+        ],
+      ],
+    ],
+    'F7 الشهر الجاري من الأجوبة إلى الجمل: اللاحم ثمّ البيّاض',
+  );
+  t.same(
+    m.buildStory(m.storyFacts(day(nov(10))), m.eggsPhrase).sections[0].sentences,
+    [
+      'كان في القاعات في آخر اليوم 2,989 طيراً في قاعتين.',
+      'وهلك طيران (نفق 1 واستُبعد 1) في قاعتين، أكثرها قاعة 3 وقاعة 1 (طير واحد في كلٍّ منهما).',
+      'وصافي العلف المرسل إلى القاعات 250.5 كغم.',
+      'وسُجّل من الغاز قنينة واحدة.',
+      'وبيع 400 طير بوزن صافٍ 900 كغم.',
+      'وأُعطي لقاح نيوكاسل في قاعة 2.',
+      'ووُزنت عيّنة في قاعة 2: متوسّط وزن الطير 450.5 غم.',
+    ],
+    'F7 يومٌ ماضٍ من الأجوبة إلى الجمل',
+  );
+  t.same(
+    m.buildStory(m.storyFacts(answers()), m.eggsPhrase).sections.slice(2).map((s) => [s.key, s.sentences]),
+    [
+      [
+        'store',
+        [
+          'سُجّلت 3 عمليات شراء بمبلغ 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
+          'وأنتج المعمل 2.000 طن في وجبتين.',
+          'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
+          'والنافدة اليوم (رصيدها صفر أو أقلّ): برمكس انتاجي، ملح، وعلف بادئ.',
+          'والقليلة (عند حدّ قلّتها أو تحته): ذرة (50 كغم).',
+        ],
+      ],
+      [
+        'sales',
+        [
+          'سُجّلت 7 فواتير بيع بمبلغ 871,360 دينار: قُبض منه عند البيع 131,500 دينار، و739,860 دينار بالدين.',
+          'والباقي منها على الزبائن الآن 739,860 دينار.',
+          'وأكثر ما بيع: علف بادئ (1.0755 طن، 751,014 دينار)، علف نامي (110 كغم، 64,846 دينار)، وكاز (35 لتراً، 30,000 دينار).',
+        ],
+      ],
+      [
+        'money',
+        [
+          'دخل الصناديق 270,000 دينار وخرج منها 350,000 دينار، عدا التحويل بينها وأرصدة البداية.',
+          'وأرصدة الصناديق اليوم: الصندوق 5,460,000 دينار، مصرف مؤرشف سالب 300.50 دينار، ومحفظة 0 دينار، ومجموعها 5,459,699.50 دينار.',
+          'ولنا عند الناس اليوم 739,860 دينار، وعلينا لهم 150,000 دينار.',
+        ],
+      ],
+    ],
+    'F7 المخزن والمبيعات والمال من الأجوبة إلى الجمل',
+  );
+}
+
+// ─── X وL: أجوبة القاعدة الحقيقية تُعاد في load.ts نفسه (يكتبها supabase/tests/story.test) ──────────────────────────────────
+
+const real = existsSync(REAL) ? JSON.parse(readFileSync(REAL, 'utf8')) : null;
+const callKey = (fn, args) => `${fn} ${JSON.stringify(args ?? null)}`;
+const said = (m, facts) => m.buildStory(facts, m.eggsPhrase).sections.map((section) => [section.key, section.sentences]);
+
+/**
+ * loadStory الحقيقيّ على نداءات مسجّلة: النداء بمعاملاته يرجع نسخة جوابه، وما لم يُسجَّل يرمي (قراءة تعذّرت). `alter(fn, args, recorded)` يرمي ليُفشل
+ * نداءً، أو يرجع جواباً بديلاً، أو undefined للمسجَّل. ويُعدّ كلّ نداء (made) وأكثر الجاري معاً من كلّ دالّة (peak، مع `delay` وحده: الجواب بعد دورة).
+ */
+async function replay(m, calls, query, alter = () => undefined, delay = false) {
+  const made = [];
+  const running = new Map();
+  const peak = new Map();
+  const before = globalThis.__story;
+  globalThis.__story = {
+    replay: async (fn, args) => {
+      made.push(callKey(fn, args));
+      running.set(fn, (running.get(fn) ?? 0) + 1);
+      peak.set(fn, Math.max(peak.get(fn) ?? 0, running.get(fn)));
+      try {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, 0));
+        const recorded = calls.find((c) => callKey(c.fn, c.args) === callKey(fn, args));
+        const altered = alter(fn, args ?? null, recorded);
+        if (altered !== undefined) return clone(altered);
+        if (recorded === undefined) throw new Error(`no recorded ${callKey(fn, args)}`);
+        if ('error' in recorded) throw new Error(recorded.error);
+        return clone(recorded.value);
+      } finally {
+        running.set(fn, running.get(fn) - 1);
+      }
+    },
+  };
+  try {
+    return { result: await m.loadStory(query), made, peak };
+  } catch (error) {
+    return { error, made, peak };
+  } finally {
+    if (before === undefined) delete globalThis.__story;
+    else globalThis.__story = before;
+  }
+}
+
+/** نداءات تُفشَل بأسمائها (رسالة الخطأ اسم الدالّة). */
+const failing =
+  (...fns) =>
+  (fn) => {
+    if (fns.includes(fn)) throw new Error(fn);
+    return undefined;
+  };
+
+const TITLES = {
+  '{"mode":"day","anchor":"2026-11-18"}': 'ما جرى يوم 18/11/2026',
+  '{"mode":"month","anchor":null}': 'ما جرى في تشرين الثاني 2026',
+  '{"mode":"month","anchor":"2026-10-01"}': 'ما جرى في تشرين الأول 2026',
+};
+
+async function realSuite(m, t) {
+  if (real === null) return;
+  for (const sample of real.samples) {
+    const run = await replay(m, sample.calls, sample.query);
+    if (run.error !== undefined || run.result.kind !== 'story') {
+      t.ok(false, `X ${sample.name}: ${run.error?.stack ?? run.result.kind}`);
+      continue;
+    }
+    const f = run.result.facts;
+    t.same(
+      [f.from, f.to, f.today, m.buildStory(f, m.eggsPhrase).title],
+      [sample.period.from, sample.period.to, real.today, TITLES[JSON.stringify(sample.query)]],
+      `X ${sample.name}: المدّة ويوم الخادم والعنوان`,
+    );
+    t.same(said(m, f), sample.expected, `X ${sample.name}: أجوبة القاعدة الحقيقية في load.ts والمحلّلات والمختار والبنّاء = الجمل التي تثبتها القاعدة`);
+    t.same(
+      [...run.made].sort(),
+      sample.calls.map((c) => callKey(c.fn, c.args)).sort(),
+      `X ${sample.name}: النداءات هي التي سُجّلت بالضبط (لا زائد ولا ناقص)`,
+    );
+  }
+}
+
+async function loadSuite(m, t) {
+  if (real === null) return;
+  const sampleOf = (query) => real.samples.find((s) => JSON.stringify(s.query) === JSON.stringify(query));
+  const DAY = sampleOf({ mode: 'day', anchor: '2026-11-18' });
+  const MONTH = sampleOf({ mode: 'month', anchor: null });
+  const pool = real.samples.flatMap((s) => s.calls);
+  const TODAY_REAL = real.today;
+  const november = MONTH.calls.find((c) => c.fn === 'halls_history').value;
+  const sectionsOf = (sample, swaps) => sample.expected.map(([key, sentences]) => [key, swaps[key] ?? sentences]);
+  const story = async (calls, query, alter, label) => {
+    const run = await replay(m, calls, query, alter);
+    if (run.error !== undefined || run.result.kind !== 'story') {
+      t.ok(false, `${label}: ${run.error?.stack ?? run.result.kind}`);
+      return null;
+    }
+    return run;
+  };
+
+  // L1 المستقبل: يومٌ أو شهرٌ بعد يوم الخادم لا يُقرأ له شيء بعد الجولة الأولى (halls_history يجيب بشهر المرساة كالخادم).
+  for (const query of [
+    { mode: 'day', anchor: '2026-11-21' },
+    { mode: 'month', anchor: '2026-12-01' },
+  ]) {
+    const run = await replay(m, pool, query, (fn) => (fn === 'halls_history' ? november : undefined));
+    t.same(
+      [run.error?.message ?? null, run.result, [...run.made].sort()],
+      [null, { kind: 'future', today: TODAY_REAL, from: query.anchor }, ['flock_cycles null', 'flocks_overview null', callKey('halls_history', { p_month: query.anchor })]],
+      `L1 ${query.mode} ${query.anchor} بعد يوم الخادم: «لم يأتِ بعد» بلا قراءة للمدّة`,
+    );
+  }
+
+  // L2 «اليوم» يتبع يوم الخادم: المرساة null تُرسَل null، والمدّة يوم الخادم نفسه (ليس مستقبلاً)، وبلا خلاصة شهر.
+  {
+    const run = await story(pool, { mode: 'day', anchor: null }, undefined, 'L2');
+    if (run !== null) {
+      t.same(
+        [run.result.facts.from, run.result.facts.to, run.made.includes(callKey('halls_history', { p_month: null })), run.made.includes(callKey('day_balance_sections', { p_on: TODAY_REAL })), run.made.some((k) => k.startsWith('month_summary'))],
+        [TODAY_REAL, TODAY_REAL, true, true, false],
+        'L2 اليوم بلا مرساة: يوم الخادم، وhalls_history بـnull، والرصيد بيومه، وبلا month_summary',
+      );
+    }
+  }
+
+  // L3 القاعات تعذّرت وحدها: جملة واحدة مكانها والباقي كما هو (المدّة من المرساة الصريحة).
+  {
+    const run = await story(DAY.calls, DAY.query, failing('halls_history'), 'L3');
+    if (run !== null) {
+      t.same(
+        said(m, run.result.facts),
+        [['halls', ['تعذّرت قراءة القاعات، فلا يُذكر هنا ما جرى فيها.']], ...DAY.expected.filter(([key]) => key !== 'broiler' && key !== 'layer')],
+        'L3 halls_history تعذّر: «تعذّرت قراءة القاعات» والمخزن والمبيعات والمال كما هي',
+      );
+    }
+  }
+
+  // L4 وL5 يوم الخادم من الدورات حين تعذّر الاثنان الآخران، ومن ترتيب القاعات حين تعذّرت الدورات أيضاً.
+  for (const [id, fails] of [
+    ['L4', ['halls_history', 'flocks_overview']],
+    ['L5', ['halls_history', 'flock_cycles']],
+  ]) {
+    const run = await story(MONTH.calls, MONTH.query, failing(...fails), id);
+    if (run !== null) {
+      const f = run.result.facts;
+      t.same([f.today, f.from, f.to], [TODAY_REAL, '2026-11-01', TODAY_REAL], `${id} ${fails.join(' و')} تعذّرا: يوم الخادم من الثالث والشهر منه`);
+    }
+  }
+
+  // L6 الثلاثة تعذّرت: تُرمى علّة halls_history (الصفحة «تعذّر التحميل» بإعادة)، بلا قراءة للمدّة.
+  {
+    const run = await replay(m, MONTH.calls, MONTH.query, failing('halls_history', 'flock_cycles', 'flocks_overview'));
+    t.same([run.error?.message ?? 'resolved', [...run.made].sort()], ['halls_history', ['flock_cycles null', 'flocks_overview null', 'halls_history {"p_month":null}']], 'L6 لا يوم خادم: تُرمى علّة halls_history');
+  }
+
+  // L7 كلّ قراءة رقمٍ تعذّرت وبقي ترتيب القاعات والدورات: التقرير تعذّر كلّه (علّة رصيد المخزن)، لا تقريرٌ كلّه «تعذّر».
+  {
+    const numbers = ['halls_history', 'day_balance_sections', 'month_summary', 'sales_overview', 'sales_report', 'money_moves', 'report_cash_balances', 'report_accounts_summary'];
+    const run = await replay(m, MONTH.calls, MONTH.query, failing(...numbers));
+    t.eq(run.error?.message ?? 'resolved', 'day_balance_sections', 'L7 لم يُقرأ إلّا الترتيب والدورات (والأوراق): يُرمى');
+    const one = await story(MONTH.calls, MONTH.query, failing(...numbers.filter((fn) => fn !== 'report_accounts_summary')), 'L7b');
+    if (one !== null) {
+      t.same(said(m, one.result.facts).at(-1), ['money', ['تعذّرت قراءة حركة الصناديق.', 'وتعذّرت قراءة أرصدة الصناديق.', 'ولنا عند الناس اليوم 150,000 دينار، وعلينا لهم 400,000 دينار.']], 'L7b قراءة رقمٍ واحدة نجحت: تقرير يقول ما قرأ');
+    }
+  }
+
+  // L8 الأوراق تعذّرت (قائمة الدورات مقصوصة، أو ورقة واحدة، أو الدورات كلّها): الهلاكات بلا قاعاتها، وبلا غاز وكاز وتسويق ورصيد، وجملة «تعذّرت».
+  {
+    const broiler = [
+      'كان في القاعات في آخر اليوم 2,965 طيراً في قاعتين.',
+      'وهلك 4 طيور (نفق 3 واستُبعد 1).',
+      'وبقيت قاعة واحدة من قاعتين بلا جولة في هذا اليوم، فهلاكاتها غير معدودة.',
+      'وصافي العلف المرسل إلى القاعات 300 كغم.',
+      'ووُزنت عيّنة في قاعة 1: متوسّط وزن الطير 1,250.5 غم.',
+      'وتعذّرت قراءة أوراق القاعات، فلا يُذكر هنا ما يُقرأ منها: هلاكات كلّ قاعة والغاز والكاز.',
+    ];
+    const layer = [
+      'كان في القاعات في آخر اليوم 2,998 طيراً في قاعة واحدة.',
+      'ونفق طيران.',
+      'ولم يُرسَل إلى القاعات علف.',
+      'وإنتاج البيض 7 كراتين وطبقة واحدة، بنسبة إنتاج 85.00٪، والمكسور منه 3 بيضات.',
+      'وتعذّرت قراءة أوراق القاعات، فلا يُذكر هنا ما يُقرأ منها: هلاكات كلّ قاعة والغاز والكاز والتسويق ورصيد البيض.',
+    ];
+    const cycles = DAY.calls.find((c) => c.fn === 'flock_cycles').value;
+    const layerSheet = cycles.cycles.find((c) => c.kind === 'layer').id;
+    for (const [label, alter] of [
+      ['الدورات مقصوصة (more)', (fn) => (fn === 'flock_cycles' ? { ...cycles, more: true } : undefined)],
+      ['ورقة البيّاض وحدها', (fn, args) => (fn === 'hall_sheet' && args.p_flock === layerSheet ? failing(fn)(fn) : undefined)],
+      ['الدورات تعذّرت', failing('flock_cycles')],
+    ]) {
+      const run = await story(DAY.calls, DAY.query, alter, `L8 ${label}`);
+      if (run === null) continue;
+      t.same(said(m, run.result.facts), sectionsOf(DAY, { broiler, layer }), `L8 ${label}: الأوراق كلّها تعذّرت`);
+      if (label.includes('more')) t.eq(run.made.filter((k) => k.startsWith('hall_sheet')).length, 0, 'L8 الدورات مقصوصة: لا ورقة تُطلب');
+    }
+  }
+
+  // L9 الأوراق أربعاً أربعاً: عشر دورات قائمة تُقرأ أوراقها كلّها، ولا يجري منها أكثر من أربع معاً.
+  {
+    const cycles = MONTH.calls.find((c) => c.fn === 'flock_cycles').value;
+    const extra = Array.from({ length: 7 }, (_, i) => ({ ...cycles.cycles[0], id: `c${i}` }));
+    const sheet = MONTH.calls.find((c) => c.fn === 'hall_sheet').value;
+    const run = await replay(
+      m,
+      MONTH.calls,
+      MONTH.query,
+      (fn, args, recorded) => (fn === 'flock_cycles' ? { ...cycles, cycles: [...cycles.cycles, ...extra] } : fn === 'hall_sheet' && recorded === undefined ? sheet : undefined),
+      true,
+    );
+    t.same(
+      [run.error?.message ?? null, run.made.filter((k) => k.startsWith('hall_sheet')).length, run.peak.get('hall_sheet')],
+      [null, 10, 4],
+      'L9 عشر أوراق، أربعاً أربعاً',
+    );
+  }
+
+  // L10 قراءةٌ واحدة تعذّرت: جملتها «تعذّرت» مكان ما تقوله والباقي كما هو (كلّ قراءة تُستقرّ وحدها، والغائب لا صفر).
+  const monthStore = sectionsOf(MONTH, {}).find(([key]) => key === 'store')[1];
+  const monthSales = sectionsOf(MONTH, {}).find(([key]) => key === 'sales')[1];
+  const monthMoney = sectionsOf(MONTH, {}).find(([key]) => key === 'money')[1];
+  for (const [label, alter, swaps] of [
+    ['month_summary', failing('month_summary'), { store: ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'والنافدة اليوم (رصيدها صفر أو أقلّ): ملح.', 'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).'] }],
+    ['day_balance_sections', failing('day_balance_sections'), { store: [...monthStore.slice(0, 2), 'وتعذّرت قراءة رصيد المخزن.'] }],
+    ['sales_overview', failing('sales_overview'), { sales: ['تعذّرت قراءة المبيعات.'] }],
+    ['sales_report', failing('sales_report'), { sales: [...monthSales.slice(0, 2), 'وتعذّرت قراءة أكثر الموادّ بيعاً.'] }],
+    ...[null, 'transfer', 'opening'].map((cls) => [
+      `money_moves ${cls}`,
+      (fn, args) => (fn === 'money_moves' && args.p_class === cls ? failing(fn)(fn) : undefined),
+      { money: ['تعذّرت قراءة حركة الصناديق.', ...monthMoney.slice(1)] },
+    ]),
+    ['report_cash_balances', failing('report_cash_balances'), { money: [monthMoney[0], 'وتعذّرت قراءة أرصدة الصناديق.', monthMoney[2]] }],
+    ['report_accounts_summary', failing('report_accounts_summary'), { money: [...monthMoney.slice(0, 2), 'وتعذّرت قراءة الديون.'] }],
+  ]) {
+    const run = await story(MONTH.calls, MONTH.query, alter, `L10 ${label}`);
+    if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, swaps), `L10 ${label} تعذّر وحده`);
+  }
+
+  // L11 دورةٌ أُغلقت قبل المدّة لا تُطلب ورقتها (ولو طُلبت لتعذّرت: لم تُسجَّل).
+  {
+    const cycles = DAY.calls.find((c) => c.fn === 'flock_cycles').value;
+    const old = { ...cycles.cycles[0], id: 'closed-before', status: 'closed', placed_on: '2026-09-01', closed_on: '2026-10-15', through: '2026-10-15' };
+    const run = await story(DAY.calls, DAY.query, (fn) => (fn === 'flock_cycles' ? { ...cycles, cycles: [...cycles.cycles, old] } : undefined), 'L11');
+    if (run !== null) {
+      t.same([said(m, run.result.facts), run.made.includes(callKey('hall_sheet', { p_flock: 'closed-before' }))], [DAY.expected, false], 'L11 الدورة المغلقة قبل اليوم خارج الأوراق');
+    }
+  }
+}
+
+// ─── الطفرات ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const MUTANTS = [
+  { id: 'S1', file: 'story.ts', from: 'if (n === 2) return gen ? (forms.twoGen ?? forms.two) : forms.two;', to: 'if (n === 2) return forms.two;', why: 'المثنّى بعد «في» مرفوعاً' },
+  { id: 'S2', file: 'story.ts', from: "form === 'many' ? forms.many : forms.base", to: 'forms.many', why: '100 طيراً' },
+  { id: 'S3', file: 'story.ts', from: 'if (n === 1) return forms.one;', to: '', why: '«1 طير» بدل «طير واحد»' },
+  { id: 'S4', file: 'story.ts', from: 'const abs = amount < 0n ? -amount : amount;', to: 'const abs = amount;', why: 'السالب بإشارة مع «سالب»' },
+  { id: 'S5', file: 'story.ts', from: 'abs % FILS_PER_DINAR === 0n ? 0 : 2', to: '2', why: 'الدينار الصحيح بمرتبتين' },
+  { id: 'S6', file: 'story.ts', from: "fmtQty(qty < 0n ? -qty : qty, 'kg')", to: "fmtQty(qty, 'kg')", why: 'الراجع بإشارة' },
+  { id: 'S7', file: 'story.ts', from: "items.length === 2 ? t('story.list.two'", to: "items.length === 3 ? t('story.list.two'", why: '«أ، وب» لاثنين' },
+  { id: 'S8', file: 'story.ts', from: '(sites.get(ref.hall)?.size ?? 0) > 1', to: '(sites.get(ref.hall)?.size ?? 0) > 2', why: 'اسم قاعة في حقلين بلا حقله' },
+  { id: 'S9', file: 'story.ts', from: 'facts.to === facts.today', to: 'facts.from === facts.today', why: 'الشهر الجاري «في آخر الشهر»' },
+  { id: 'S10', file: 'story.ts', from: "current(facts) ? t('story.at.now', 'الآن')", to: "!current(facts) ? t('story.at.now', 'الآن')", why: 'اليوم الماضي «الآن»' },
+  { id: 'S11', file: 'story.ts', from: 'if (tied.length === 3)', to: 'if (tied.length >= 3)', why: 'أربع قاعات متعادلة بأسمائها' },
+  { id: 'S12', file: 'story.ts', from: "if (tied.length === 2) return t('story.dead.worst_two'", to: "if (tied.length === 0) return t('story.dead.worst_two'", why: 'قاعتان متعادلتان «منها»' },
+  { id: 'S13', file: 'story.ts', from: '  if (k.rounds === 0) {', to: '  if (k.rounds < 0) {', why: 'بلا جولة «لم يهلك»' },
+  { id: 'S14', file: 'story.ts', from: 'if (k.roundsExpected === 0 && k.rounds === 0) return [];', to: '', why: 'بلا جولة منتظرة «غير معروفة»' },
+  { id: 'S15', file: 'story.ts', from: 'const total = k.dead + k.culled;', to: 'const total = k.dead;', why: 'المستبعد خارج المجموع' },
+  { id: 'S16', file: 'story.ts', from: 'if (missing > 0) {', to: 'if (missing > 1) {', why: 'جولة واحدة ناقصة لا تُقال' },
+  { id: 'S17', file: 'story.ts', from: 'all: expectedRounds(k.roundsExpected)', to: 'all: rounds(k.roundsExpected)', why: 'المنتظرة مرفوعة بلا صفتها' },
+  { id: 'S18', file: 'story.ts', from: 'const weighed = k.feedKg !== null && (k.feedKg !== 0n || k.feedUnweighed === 0);', to: 'const weighed = k.feedKg !== null;', why: 'بلا وزن وحده «0 كغم»' },
+  { id: 'S19', file: 'story.ts', from: 'k.feedKg !== null && k.feedKg < 0n) out.push', to: 'k.feedKg !== null && k.feedKg > 0n) out.push', why: 'الراجع أكثر بلا جملته' },
+  { id: 'S20', file: 'story.ts', from: 'sheets.gas !== null && sheets.gas > 0', to: 'sheets.gas !== null', why: 'غاز مسجَّل صفراً يُذكر' },
+  { id: 'S21', file: 'story.ts', from: 'sheets.kerosene !== null && sheets.kerosene > 0', to: 'sheets.kerosene !== null', why: 'كاز مسجَّل صفراً يُذكر' },
+  { id: 'S22', file: 'story.ts', from: 'k.eggsBroken !== null && k.eggsBroken > 0', to: 'k.eggsBroken !== null', why: 'المكسور صفراً يُذكر' },
+  { id: 'S23', file: 'story.ts', from: 'if (!k.sheets.ok) return out;', to: 'if (!k.sheets.ok) return [...out, t("story.eggs.out.none", "ولم يُسجَّل تسويق.")];', why: 'أوراقٌ تعذّرت «لم يُسجَّل تسويق»' },
+  { id: 'S24', file: 'story.ts', from: 'sum + row.value', to: 'sum + Math.abs(row.value)', why: 'مجموع الأرصدة بلا إشارتها' },
+  { id: 'S25', file: 'story.ts', from: "return k.liveEnd > 0\n      ? t('story.live.now'", to: "return k.liveEnd >= 0\n      ? t('story.live.now'", why: '«الآن 0 طير»' },
+  { id: 'S26', file: 'story.ts', from: '    if (k.placed > 0) {', to: '    if (k.placed >= 0) {', why: '«سُكّن 0 طير»' },
+  { id: 'S27', file: 'story.ts', from: 'e.placed.length > 0', to: 'e.placed.length > 1', why: 'التسكين بلا قاعته' },
+  { id: 'S28', file: 'story.ts', from: '} else if (k.opened > 0) {', to: '} else if (k.opened > 1) {', why: 'دورة واحدة بدأت لا تُقال' },
+  { id: 'S29', file: 'story.ts', from: 'e.soldKg > 0n', to: 'e.soldKg >= 0n', why: 'بيع بلا وزن «0 كغم»' },
+  { id: 'S30', file: 'story.ts', from: 'birds(k.countDiff, true)', to: 'birds(k.countDiff)', why: '«بزيادة طيران»' },
+  { id: 'S31', file: 'story.ts', from: 'byVaccine.set(v.name, [...(byVaccine.get(v.name) ?? []), name(v)]);', to: 'byVaccine.set(v.name, [name(v)]);', why: 'اللقاح لا يجمع قاعاته' },
+  { id: 'S32', file: 'story.ts', from: 'avgG % 10n === 0n ? 0 : 1', to: '1', why: '«1,250.0 غم»' },
+  { id: 'S33', file: 'story.ts', from: 'if (!any) return [];', to: '', why: 'منشأة بلا فوج قطّ بقسم قاعات' },
+  { id: 'S34', file: 'story.ts', from: 'const NAMED_ITEMS = 6;', to: 'const NAMED_ITEMS = 7;', why: 'سبع موادّ بأسمائها' },
+  { id: 'S35', file: 'story.ts', from: 'else if (p.credit === 0n)', to: 'else if (p.credit === 1n)', why: 'شراء نقداً «و0 دينار بالدين»' },
+  { id: 'S36', file: 'story.ts', from: 'made.batches > 0', to: 'made.batches >= 0', why: '«أنتج المعمل 0 كغم»' },
+  { id: 'S37', file: 'story.ts', from: 'issued !== null && issued > 0', to: 'issued !== null', why: '«0 عملية صرف»' },
+  { id: 'S38', file: 'story.ts', from: 'gone.length === 0 && low.length === 0', to: 'gone.length === 0', why: 'قليلة مع «لم تكن قليلة»' },
+  { id: 'S39', file: 'story.ts', from: 'm.open !== null && m.credit > 0n', to: 'm.open !== null', why: 'نقدٌ كلّه «سُدّد دينها»' },
+  { id: 'S40', file: 'story.ts', from: "else if (m.cash === 0n) out.push(t('story.sales.credit'", to: "else if (m.cash === 1n) out.push(t('story.sales.credit'", why: 'دين كلّه «قُبض منه 0»' },
+  { id: 'S41', file: 'story.ts', from: 'if (qty !== null && row.revenue !== null)', to: 'if (qty !== null && row.revenue === 0n)', why: 'أكثر ما بيع بلا مبلغه' },
+  { id: 'S42', file: 'story.ts', from: "items.count > 0 ? t('story.birds'", to: "true ? t('story.birds'", why: 'الطيور أوّلاً بـ«و»' },
+  { id: 'S43', file: 'story.ts', from: 'else if (m.paidNow === 0n)', to: 'else if (m.paidNow === 1n)', why: 'طيور بالدين «قُبض منه 0»' },
+  { id: 'S44', file: 'story.ts', from: 'if (items.voided > 0)', to: 'if (items.voided > 1)', why: 'فاتورة ملغاة واحدة لا تُقال' },
+  { id: 'S45', file: 'story.ts', from: '} else if (outflow === 0n)', to: '} else if (outflow === 1n)', why: 'داخل وحده «خرج 0»' },
+  { id: 'S46', file: 'story.ts', from: 'boxes.value.boxes.length === 1', to: 'boxes.value.boxes.length === 0', why: 'صندوق واحد بلا رصيده' },
+  { id: 'S47', file: 'story.ts', from: 'else if (payable === 0n)', to: 'else if (payable === 1n)', why: 'لنا وحده «علينا 0»' },
+  { id: 'S48', file: 'story.ts', from: 'storeSection(facts), salesSection(facts), moneySection(facts)', to: 'salesSection(facts), storeSection(facts), moneySection(facts)', why: 'الأقسام بغير ترتيبها' },
+  { id: 'S49', file: 'story.ts', from: "{ day: fmtDay(from) }", to: '{ day: from }', why: 'العنوان بتاريخ الآلة' },
+  { id: 'S50', file: 'story.ts', from: 'k.hdep !== null\n        ?', to: 'false\n        ?', why: 'البيض بلا نسبته' },
+  { id: 'S51', file: 'story.ts', from: 'const two = missing === 2;', to: 'const two = false;', why: 'قاعتان أو جولتان باقيتان بضمير المفرد «ها»' },
+  { id: 'S52', file: 'story.ts', from: "{ missing: halls(missing), all: halls(k.roundsExpected, true) }", to: "{ missing: halls(missing, true), all: halls(k.roundsExpected, true) }", why: 'الباقية فاعلاً بصيغة الجرّ («وبقيت قاعتين»)' },
+  { id: 'S53', file: 'story.ts', from: "'وبقيت {missing} من {all} في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.'", to: "'ولم تُسجَّل {missing} من {all} في أيّام هذا الشهر، فهلاكات أيّامها غير معدودة.'", why: 'الجملة القديمة: «لم تُسجَّل جولة واحدة» تُقرأ «ولا جولة»' },
+  { id: 'F1', file: 'facts.ts', from: "if (history.month !== `${a.from.slice(0, 7)}-01`) return NOT_READ;", to: '', why: 'جوابٌ لشهر آخر يُصدَّق' },
+  { id: 'F2', file: 'facts.ts', from: 'if (!days.some((day) => day.flocks > 0)) return null;', to: 'if (days.length === 0) return null;', why: 'نوعٌ بلا فوج قائم حاضر' },
+  { id: 'F3', file: 'facts.ts', from: 'rounds: days.reduce((sum, day) => sum + day.rounds, 0),', to: 'rounds: days.length,', why: 'جولات الشهر عدد أيّامه' },
+  { id: 'F4', file: 'facts.ts', from: 'roundsExpected: days.reduce((sum, day) => sum + day.roundsExpected, 0),', to: 'roundsExpected: days.length,', why: 'المنتظرة عدد الأيّام' },
+  { id: 'F5', file: 'facts.ts', from: 'day.flocks > top ? day.flocks : top', to: 'day.flocks', why: 'الأفواج آخر يوم لا أكبرها' },
+  { id: 'F6', file: 'facts.ts', from: 'feedKg: feedRecorded ? month.feedKg : null,', to: 'feedKg: month.feedKg,', why: 'علف لم يُسجَّل «0 كغم»' },
+  { id: 'F7', file: 'facts.ts', from: 'eggsTotal: eggsRecorded ? month.eggsTotal : null,', to: 'eggsTotal: month.eggsTotal,', why: 'بيض لم يُسجَّل صفراً' },
+  { id: 'F8', file: 'facts.ts', from: 'eggsBroken: brokenRecorded ? month.eggsBroken : null,', to: 'eggsBroken: month.eggsBroken,', why: 'مكسور لم يُسجَّل صفراً' },
+  { id: 'F9', file: 'facts.ts', from: '  for (const event of entry.events) {\n    if (!inPeriod(event.on, a)) continue;', to: '  for (const event of entry.events) {', why: 'أحداث الشهر كلّه في اليوم' },
+  { id: 'F10', file: 'facts.ts', from: '    for (const day of sheet.days) {\n      if (!inPeriod(day.on, a)) continue;', to: '    for (const day of sheet.days) {', why: 'أيّام الورقة كلّها' },
+  { id: 'F11', file: 'facts.ts', from: 'if (sheet.flock.kind !== kind) continue;', to: '', why: 'أوراق النوع الآخر' },
+  { id: 'F12', file: 'facts.ts', from: 'if (day.dead > 0) dead.set(', to: 'if (day.dead >= 0) dead.set(', why: 'قاعة بلا هلاكات تُذكر' },
+  { id: 'F13', file: 'facts.ts', from: 'const key = JSON.stringify([place.site, place.hall]);', to: 'const key = sheet.flock.id;', why: 'القاعة بفوجين سطران' },
+  { id: 'F14', file: 'facts.ts', from: '(value === null ? sum : (sum ?? 0) + value)', to: '(value === null ? (sum ?? 0) : (sum ?? 0) + value)', why: 'غير المسجَّل صفراً' },
+  { id: 'F15', file: 'facts.ts', from: 'if (day.on === a.to && day.eggsBalance !== null)', to: 'if (day.eggsBalance !== null)', why: 'رصيد كلّ يوم لا آخره' },
+  { id: 'F16', file: 'facts.ts', from: 'return rx - ry;', to: 'return ry - rx;', why: 'جدول الحقل مقلوباً' },
+  { id: 'F17', file: 'facts.ts', from: 'return rx === undefined ? 1 : -1;', to: 'return rx === undefined ? -1 : 1;', why: 'المحذوفة قبل الحاضرة' },
+  { id: 'F18', file: 'facts.ts', from: 'return naturalCompare(x.site, y.site) || naturalCompare(x.hall, y.hall);', to: 'return 0;', why: 'بلا جدول الحقل بترتيب الأوراق' },
+  { id: 'F19', file: 'facts.ts', from: 'export const TOP_ITEMS = 3;', to: 'export const TOP_ITEMS = 4;', why: 'أربع موادّ' },
+  { id: 'F20', file: 'facts.ts', from: 'return x.revenue > y.revenue ? -1 : 1;', to: 'return x.revenue > y.revenue ? 1 : -1;', why: 'الأصغر أوّلاً' },
+  { id: 'F21', file: 'facts.ts', from: 'return x.revenue === null ? 1 : -1;', to: 'return x.revenue === null ? -1 : 1;', why: 'بلا مبلغ أوّلاً' },
+  { id: 'F22', file: 'facts.ts', from: 'return naturalCompare(x.label, y.label);', to: 'return 0;', why: 'التعادل بترتيب الخادم' },
+  { id: 'F23', file: 'facts.ts', from: "section.rows.filter((row) => row.state === 'out')", to: "section.rows.filter((row) => row.state !== null)", why: 'القليلة نافدة' },
+  { id: 'F24', file: 'facts.ts', from: ' - a.flow.value.opening.inflow', to: '', why: 'أرصدة البداية داخلة' },
+  { id: 'F25', file: 'facts.ts', from: ' - a.flow.value.transfer.outflow', to: '', why: 'التحويل خارج' },
+  { id: 'F26', file: 'facts.ts', from: '!(box.archived && box.closing === 0n)', to: '!box.archived', why: 'المؤرشف برصيد يُخفى' },
+  { id: 'F27', file: 'facts.ts', from: 'month.value.project.feedIssue ? month.value.project.feedIssue.issues : null', to: '(month.value.project.feedIssue?.issues ?? 0)', why: 'بلا صرف «0»' },
+  { id: 'L1', file: 'load.ts', from: 'if (from > today) return', to: 'if (from >= today) return', why: '«اليوم» مستقبلاً' },
+  { id: 'L2', file: 'load.ts', from: 'const to = end > today ? today : end;', to: 'const to = end;', why: 'الشهر الجاري حتى آخره لا حتى يوم الخادم' },
+  { id: 'L3', file: 'load.ts', from: 'monthDays(monthOf(from)).at(-1)', to: 'monthDays(monthOf(from)).at(0)', why: 'الشهر الماضي يومه الأوّل وحده' },
+  { id: 'L4', file: 'load.ts', from: "(query.mode === 'day' ? today : `${monthOf(today)}-01`)", to: '(today)', why: 'هذا الشهر من يوم الخادم لا من أوّله' },
+  { id: 'L5', file: 'load.ts', from: 'cycles.read.ok ? cycles.read.value.today : ', to: '', why: 'يوم الخادم لا يُؤخذ من الدورات' },
+  { id: 'L6', file: 'load.ts', from: 'order.read.ok ? order.read.value.today : null', to: 'null', why: 'يوم الخادم لا يُؤخذ من ترتيب القاعات' },
+  { id: 'L7', file: 'load.ts', from: 'if (today === null) throw history.reason;', to: "if (today === null) throw new Error('none');", why: 'علّةٌ غير علّة القاعات' },
+  { id: 'L8', file: 'load.ts', from: "if (cycles.more) throw new Error('flock_cycles.more');", to: '', why: 'قائمة مقصوصة تُعدّ كاملة' },
+  { id: 'L9', file: 'load.ts', from: 'cycle.placedOn <= to && cycle.through >= from', to: 'cycle.placedOn <= to', why: 'ورقة دورة أُغلقت قبل المدّة' },
+  { id: 'L10', file: 'load.ts', from: 'cycle.placedOn <= to && ', to: '', why: 'ورقة دورة بدأت بعد المدّة' },
+  { id: 'L11', file: 'load.ts', from: 'const SHEETS_AT_ONCE = 4;', to: 'const SHEETS_AT_ONCE = 10;', why: 'الأوراق كلّها معاً' },
+  { id: 'L12', file: 'load.ts', from: 'wanted.slice(start, start + SHEETS_AT_ONCE)', to: 'wanted.slice(start, start + 1)', why: 'ورقة من كلّ أربع' },
+  { id: 'L13', file: 'load.ts', from: 'reads.every((entry) => !entry.read.ok)', to: 'reads.some((entry) => !entry.read.ok)', why: 'قراءة واحدة تعذّرت تُسقط التقرير' },
+  { id: 'L14', file: 'load.ts', from: 'if (reads.every((entry) => !entry.read.ok)) throw stock.reason;', to: '', why: 'تقريرٌ كلّه «تعذّر»' },
+  { id: 'L15', file: 'load.ts', from: 'const reads = [history, stock,', to: 'const reads = [order, history, stock,', why: 'الترتيب وحده يُعدّ قراءة' },
+  { id: 'L16', file: 'load.ts', from: 'all.read.ok && transfer.read.ok && opening.read.ok', to: 'all.read.ok && transfer.read.ok', why: 'حركةٌ وأرصدة البداية تعذّرت' },
+  { id: 'L17', file: 'load.ts', from: 'monthLabel: monthLabel(monthOf(from)),', to: 'monthLabel: monthLabel(monthOf(today)),', why: 'الشهر الماضي باسم الجاري' },
+  { id: 'L18', file: 'load.ts', from: "query.mode === 'month' ? settle(loadMonthSummary(from)) : Promise.resolve(null)", to: 'settle(loadMonthSummary(from))', why: 'اليوم بخلاصة شهر' },
+  { id: 'L19', file: 'load.ts', from: 'settle(loadDayBalanceSections(to))', to: 'settle(loadDayBalanceSections(from))', why: 'الرصيد أوّل المدّة' },
+  { id: 'L20', file: 'load.ts', from: "cls: 'transfer'", to: "cls: 'opening'", why: 'التحويل لا يُطرح' },
+  { id: 'L21', file: 'load.ts', from: 'settle(loadHallsHistory(query.anchor))', to: 'settle(loadHallsHistory(null))', why: 'الشهر الماضي بقاعات الجاري' },
+];
+
+export default async function (t) {
+  t.ok(real !== null, 'fixtures/story-0042.json موجودة (يكتبها supabase/tests/story.test بـSTORY_SAMPLES_OUT=1)');
+  const p = await parsers();
+  const suite = async (m, h) => {
+    builderSuite(m, h);
+    mapperSuite(m, p, h);
+    await realSuite(m, h);
+    await loadSuite(m, h);
+  };
+  await suite(await logic(), t);
+  let caught = 0;
+  for (const mutant of MUTANTS) {
+    let m;
+    try {
+      m = await logic(mutant);
+    } catch (error) {
+      t.ok(false, `${mutant.id} لا تنطبق: ${error.message}`);
+      continue;
+    }
+    const probe = createHarness();
+    try {
+      await suite(m, probe.t);
+    } catch {
+      probe.t.ok(false, 'crashed');
+    }
+    const hit = probe.result().failures.length > 0;
+    if (hit) caught += 1;
+    t.ok(hit, `${mutant.id} (${mutant.why}) يمسكها الفحص`);
+  }
+  console.log(`  story: ${caught} of ${MUTANTS.length} mutants caught`);
+}

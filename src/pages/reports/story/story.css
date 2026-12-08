@@ -1,0 +1,26 @@
+/* حامل أنماط التقرير الرسميّ في صفحة «التقرير المكتوب»: official.css نفسه يُدمج هنا عند البناء (@import)، فيخرج في StoryPage-*.css (خارج التثبيت المسبق
+   بالاسم) كـdayReport.css في حزمة المخزون، لا في حزمةٍ مشتركة مع حزمة القاعات. وأنماط الفقرة هنا بأسماء story- (لا صنف Tailwind جديد في CSS الإقلاع). */
+@import '../../../components/ui/official.css';
+
+/* القسم: شريط اسمه ثمّ فقرة جمله، والفقرة بخطّ أكبر من نصّ الصفحة وبين سطورها فسحة للقراءة؛ وعلى الورق بخطّ الورقة. */
+.story-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.story-text {
+  font-size: 1.0625rem;
+  line-height: 1.9;
+  padding: 0 0.25rem;
+  overflow-wrap: break-word;
+}
+@media print {
+  .story-text {
+    font-size: 12pt;
+    line-height: 1.75;
+  }
+}
+[data-capture] .story-text {
+  font-size: 1rem;
+  line-height: 1.8;
+}

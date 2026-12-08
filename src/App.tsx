@@ -74,7 +74,7 @@ function AppRoutes() {
           <Route path="/inventory/*" element={<StockRoutes />} />
           <Route path="/sales/*" element={<SalesRoutes />} />
           <Route path="/accounts/*" element={<AccountsRoutes />} />
-          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/*" element={<ReportsPage />} />
           <Route path="/staff" element={<StaffPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/settings" element={<SettingsPage />} />
