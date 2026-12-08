@@ -72,7 +72,14 @@ export default function CyclesPage() {
       ) : data ? (
         <>
           {data.more ? <Notice tone="info" title={t('halls.cycles.more', 'تُعرض أحدث 500 دورة.')} /> : null}
-          <DataTable caption={t('halls.cycles.title', 'تقارير الدورات')} columns={columns} rows={data.cycles} rowKey={(row) => row.id} empty={t('halls.cycles.empty', 'لا دورات بعد.')} />
+          <DataTable
+            caption={t('halls.cycles.title', 'تقارير الدورات')}
+            columns={columns}
+            rows={data.cycles}
+            rowKey={(row) => row.id}
+            empty={t('halls.cycles.empty', 'لا دورات بعد.')}
+            exportScope={data.more ? t('halls.cycles.more', 'تُعرض أحدث 500 دورة.') : undefined}
+          />
         </>
       ) : (
         <p role="status" className="text-sm text-ink-muted" data-action="cycles-loading">

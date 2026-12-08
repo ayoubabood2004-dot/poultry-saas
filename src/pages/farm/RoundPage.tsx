@@ -404,6 +404,7 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
               <DeadFix to={hallPath(kind, halls.get(op.flockId) ?? '')} action="review-sheet-fix" />
             ) : null}
             <DataTable
+              exportable={false}
               caption={visit ? t('round.review.visit_table', 'زيارتك والمحفوظة') : t('round.review.table', 'جولتك والمحفوظ في الخادم')}
               columns={[
                 { key: 'field', header: t('round.review.field', 'الخانة'), cell: (field) => (op.fn === 'set_flock_dead' && partOf(field.key) === null ? t('round.dead.title', 'الهلاكات') : field.label) },

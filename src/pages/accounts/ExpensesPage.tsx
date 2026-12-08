@@ -1,5 +1,6 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { useCallback, useId, useMemo, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button, IconButton } from '../../components/ui/Button';
@@ -457,6 +458,16 @@ export default function ExpensesPage() {
   const all = report.data ? [report.data, ...(pages.key === key ? pages.list : [])] : [];
   const rows = all.flatMap((page) => page.rows);
   const next = all.at(-1)?.next ?? null;
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync).
+  const exportAll = async () => {
+    const list = pages.key === key ? [...pages.list] : [];
+    for (let after = next; after; ) {
+      const page = await cash.loadExpenses(period.from, period.to, divisionId || null, after);
+      list.push(page);
+      after = page.next;
+    }
+    flushSync(() => setPages({ key, list }));
+  };
   const loadMore = () => {
     if (!next) return;
     setMore({ busy: true, error: null });
@@ -535,6 +546,11 @@ export default function ExpensesPage() {
     });
   }
   const totals = report.data?.totals ?? null;
+  // نطاق الجدولين في التصدير: المدّة كما تُكتب فوقهما، والوحدة المختارة.
+  const shownKind = divisionId ? divisionKind.get(divisionId) : undefined;
+  const exportScope = report.data
+    ? [expenseSpanLabel(report.data.from, report.data.to), shownKind ? divisionLabel(shownKind) : divisionId ? '' : t('expense.division.all', 'كل الوحدات')].filter(Boolean).join(' · ')
+    : undefined;
   const categoryColumns: Column<cash.ExpenseTotals['byCategory'][number]>[] = [
     { key: 'name', header: t('expense.category', 'التصنيف'), cell: (row) => row.name },
     { key: 'amount', header: t('expense.col.amount', 'المبلغ (دينار)'), kind: 'number', cell: (row) => <Num><MoneyText amount={row.amount} /></Num> },
@@ -577,8 +593,8 @@ export default function ExpensesPage() {
               title={t('expense.scoped', 'المجاميع لبعض الوحدات فقط: {visible} من {total}.', { visible: fmtInt(report.data.divisions.visible), total: fmtInt(report.data.divisions.total) })}
             />
           ) : null}
-          <DataTable caption={t('expense.by_category', 'المصاريف حسب التصنيف')} columns={categoryColumns} rows={totals.byCategory} rowKey={(row) => row.categoryId} empty={t('expense.empty', 'لا مصاريف في هذه المدّة.')} />
-          <DataTable caption={t('expense.list', 'المصاريف')} columns={columns} rows={rows} rowKey={(row) => row.id} empty={t('expense.empty', 'لا مصاريف في هذه المدّة.')} />
+          <DataTable caption={t('expense.by_category', 'المصاريف حسب التصنيف')} columns={categoryColumns} rows={totals.byCategory} rowKey={(row) => row.categoryId} empty={t('expense.empty', 'لا مصاريف في هذه المدّة.')} exportScope={exportScope} />
+          <DataTable caption={t('expense.list', 'المصاريف')} columns={columns} rows={rows} rowKey={(row) => row.id} empty={t('expense.empty', 'لا مصاريف في هذه المدّة.')} exportScope={exportScope} exportAll={exportAll} />
           {next ? (
             <Button variant="secondary" busy={more.busy} onClick={loadMore} data-action="more-expenses">
               {t('stock.board.more', 'المزيد')}

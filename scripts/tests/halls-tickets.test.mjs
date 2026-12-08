@@ -114,7 +114,11 @@ export default async function (t) {
       const index = readFileSync(path.join(ROOT, 'src', 'lib', 'repo', 'index.ts'), 'utf8');
       t.same([write.PAGE_MODULES.has('weighTickets'), write.PAGE_MODULES.has('flockClose'), index.includes('weighTickets'), index.includes('flockClose')], [true, true, false, false], 'S weighTickets وflockClose وحدتا صفحات، وrepo/index لا يصدّرهما');
       const vite = readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
-      const storesAdmin = vite.split('\n').find((line) => line.includes("'assets/stores-admin-[hash].js'")) ?? '';
+      // كلّ قواعد الاسم stores-admin (أوّلها حزمة التصدير، المرحلة ٢ «ت»، قبل قاعدة المداخل الديناميكية).
+      const storesAdmin = vite
+        .split('\n')
+        .filter((line) => line.includes("'assets/stores-admin-[hash].js'"))
+        .join('\n');
       const accounts = vite.split('\n').find((line) => line.includes("'assets/accounts-office-[hash].js'")) ?? '';
       t.same([storesAdmin.includes('weighTicket|allocation'), storesAdmin.includes('weighTickets'), accounts.includes('domain\\/amountWords\\.ts')], [true, true, true], 'S الحزم المشتركة بين المستثناة بأسماء مستثناة: المرآة وتوزيعها stores-admin، والمبلغ كتابةً accounts-office');
       const shared = readFileSync(path.join(ROOT, 'src', 'pages', 'farm', 'shared.tsx'), 'utf8');

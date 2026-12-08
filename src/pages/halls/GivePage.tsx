@@ -187,7 +187,7 @@ export function LinesTable({ request, caption }: { request: GiveRequest; caption
       },
     },
   ];
-  return <DataTable caption={caption} columns={columns} rows={lines} rowKey={(line) => (line.kind === 'issue' ? line.lineId : line.id)} empty={t('give.lines.empty', 'لا سطور.')} />;
+  return <DataTable exportable={false} caption={caption} columns={columns} rows={lines} rowKey={(line) => (line.kind === 'issue' ? line.lineId : line.id)} empty={t('give.lines.empty', 'لا سطور.')} />;
 }
 
 // ─── النموذج ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -348,6 +348,7 @@ function TotalsTable({ totals }: { totals: readonly Total[] }) {
   const decimals = columnDecimals(totals.flatMap((total) => [total.total, total.have]), 3) as 0 | 1 | 2 | 3;
   return (
     <DataTable
+      exportable={false}
       caption={t('give.totals', 'مجموع كلّ مادّة وما عندك منها')}
       columns={[
         { key: 'item', header: t('give.col.item', 'المادّة'), wrap: true, cell: (total: Total) => total.name },
@@ -828,7 +829,7 @@ function GiveForm({ flockId }: { flockId: string }) {
           ) : null}
           {showGrid && targets.length > 1 ? (
             <>
-              <DataTable caption={t('give.grid', 'الكمية لكلّ قاعة')} columns={gridColumns} rows={targets} rowKey={(target) => target.flockId} empty={t('give.grid.empty', 'لا قاعات.')} />
+              <DataTable exportable={false} caption={t('give.grid', 'الكمية لكلّ قاعة')} columns={gridColumns} rows={targets} rowKey={(target) => target.flockId} empty={t('give.grid.empty', 'لا قاعات.')} />
               {gridErrors.length ? (
                 <p role="alert" className="text-sm text-danger-700 dark:text-danger-300">
                   {gridErrors[0]}

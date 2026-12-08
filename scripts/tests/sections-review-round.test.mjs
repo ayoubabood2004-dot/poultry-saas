@@ -18,7 +18,7 @@ const STUBS = {
   hallSheet: `export * from ${REAL_SHEET}; import { parseFeedSent as __sent } from ${REAL_SHEET};
     export const sendFlockFeed = async (request) => __sent(await globalThis.__farm.call('sendFlockFeed', [request]));`,
   hallAdmin: ADMIN.map((n) => `export const ${n} = (...a) => globalThis.__farm.call('${n}', a);`).join(' '),
-  session: 'export const useSession = () => globalThis.__farm.session;',
+  session: 'export const useSession = () => globalThis.__farm.session; export const sessionStore = { get: () => globalThis.__farm?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__farm.toasts.push(spec); }; export function Toaster() { return null; }',
   home: 'export const loadHomeSummary = () => globalThis.__farm.call("loadHomeSummary", []);',
 };

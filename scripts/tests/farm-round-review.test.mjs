@@ -36,7 +36,7 @@ const STUBS = {
     export const flockDayTransport = { currentUserId: async () => globalThis.__r36.userId, send: (op) => globalThis.__r36.send(op), lookup: async () => null };`,
   hallSheet: `export * from ${REAL_SHEET}; import { parseFeedSent as __sent } from ${REAL_SHEET};
     export const sendFlockFeed = async (request) => __sent(await globalThis.__r36.call('sendFlockFeed', [request]));`,
-  session: 'export const useSession = () => globalThis.__r36.session;',
+  session: 'export const useSession = () => globalThis.__r36.session; export const sessionStore = { get: () => globalThis.__r36?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__r36.toasts.push(spec); }; export function Toaster() { return null; }',
   home: 'export const loadHomeSummary = () => globalThis.__r36.call("loadHomeSummary", []);',
   // حزمة القاعات كما يحمّلها المتصفّح: الحقيقية، أو فشل تحميلها بلا نت (chunkDown).

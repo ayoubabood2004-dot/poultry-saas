@@ -3,7 +3,7 @@ import { balanceSide, runLedger, type LedgerEntry, type LedgerLine } from '../..
 import type { Fils } from '../../domain/money';
 import { fmtDay, fmtMoney } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { DataTable, Num, type Column } from './DataTable';
+import { DataTable, Num, type Column, type TableExport } from './DataTable';
 
 // كشف الحساب الكلاسيكي اللي اختاره المالك (2026-10-24): التاريخ | المستند | البيان | عليه | له | الرصيد.
 // خانة الجهة الفارغة تبقى فارغة مثل الدفتر الورقي (مو «0»)، والرصيد رقمه على خانة الآحاد وجهته بالطرف الثاني.
@@ -78,8 +78,11 @@ export function LedgerTable({
   opening = 0n,
   decimals = 0,
   sides = partySides(),
+  exporting,
 }: {
   caption: string;
+  /** نطاق الكشف في التصدير (المدّة). */
+  exporting?: TableExport;
   entries: readonly LinkedEntry[];
   /** الرصيد قبل أوّل سطر: سطر «رصيد سابق» إذا مو صفر. */
   opening?: Fils;
@@ -128,6 +131,7 @@ export function LedgerTable({
       rowKey={(row, index) => (row.opening ? 'opening' : `${index}-${row.doc}`)}
       empty={t('ledger.empty', 'لا توجد قيود بعد.')}
       totalLabel={t('ledger.total', 'المجموع')}
+      {...exporting}
     />
   );
 }

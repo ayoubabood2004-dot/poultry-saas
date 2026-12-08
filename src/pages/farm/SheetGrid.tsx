@@ -1552,7 +1552,7 @@ function BatchDialog({ batch, label, onCancel, onConfirm }: { batch: Batch; labe
             {t('sheet.grid.batch.outside', 'وقيم خارج الورقة (بعد آخر يوم أو آخر عمود) لا تُلصق: {n}.', { n: fmtInt(batch.outside) })}
           </p>
         ) : null}
-        <DataTable caption={title} columns={columns} rows={batch.entries} rowKey={(entry) => entry.key} size="sm" empty={t('sheet.grid.batch.empty', 'لا خانات.')} />
+        <DataTable exportable={false} caption={title} columns={columns} rows={batch.entries} rowKey={(entry) => entry.key} size="sm" empty={t('sheet.grid.batch.empty', 'لا خانات.')} />
       </div>
     </Dialog>
   );

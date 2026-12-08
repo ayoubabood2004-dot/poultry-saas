@@ -127,14 +127,14 @@ export function InvoiceLinesTable({ invoice, caption, money = true }: { invoice:
     { key: 'qty', header: t('sales.col.qty', 'الكمية'), kind: 'number', cell: (line) => <Num>{lineQtyText(line.unitQty)}</Num> },
     { key: 'unit', header: t('sales.col.unit', 'الوحدة'), cell: (line) => lineUnitLabel(line) },
   ];
-  if (!money) return <DataTable caption={caption} columns={columns} rows={lines} rowKey={(line) => line.lineId} empty="" />;
+  if (!money) return <DataTable exportable={false} caption={caption} columns={columns} rows={lines} rowKey={(line) => line.lineId} empty="" />;
   const priceDecimals = lines.some((line) => line.unitPrice % FILS_PER_DINAR !== 0n) ? 2 : 0;
   columns.push(
     { key: 'price', header: t('sales.col.price', 'السعر'), kind: 'number', cell: (line) => <Num>{fmtMoney(line.unitPrice, priceDecimals)}</Num> },
     { key: 'amount', header: t('sales.col.amount', 'المبلغ'), kind: 'number', cell: (line) => <Num>{fmtMoney(line.gross, 0)}</Num>, total: <Num>{fmtMoney(invoice.grossTotal, 0)}</Num> },
   );
   const footers = invoice.discountTotal > 0n ? [{ key: 'discount', label: t('invoice.col.discount', 'الخصم'), cells: { amount: <Num>{minus(invoice.discountTotal)}</Num> } }] : [];
-  return <DataTable caption={caption} columns={columns} rows={lines} rowKey={(line) => line.lineId} empty="" totalLabel={t('sales.report.total', 'المجموع')} footers={footers} />;
+  return <DataTable exportable={false} caption={caption} columns={columns} rows={lines} rowKey={(line) => line.lineId} empty="" totalLabel={t('sales.report.total', 'المجموع')} footers={footers} />;
 }
 
 /**

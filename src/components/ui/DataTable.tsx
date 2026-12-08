@@ -1,4 +1,8 @@
-import { Fragment, useCallback, useRef, type ReactNode, type TableHTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
+import { Fragment, useCallback, useRef, useState, type ReactNode, type TableHTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react';
+import { t } from '../../lib/i18n';
+import { quietly } from '../../lib/pwa/recovery';
+import { Button } from './Button';
+import { toast } from './Toast';
 import './datatable.css';
 
 // الجدول الوحيد بالنظام (قانون المالك للجداول، docs/DECISIONS.md 2026-10-24): شبكة كلاسيكية مثل إكسل،
@@ -187,25 +191,15 @@ function hitsControl(target: unknown, row: unknown): boolean {
   return false;
 }
 
-export function DataTable<Row>({
-  caption,
-  columns,
-  rows,
-  rowKey,
-  empty,
-  totalLabel,
-  footers = [],
-  subRow,
-  size = 'md',
-  tight = false,
-  onRowClick,
-  rowTone,
-  variant,
-  title,
-  titleLevel = 2,
-  grid,
-  headRows,
-}: {
+/**
+ * ما يصدّره شريط الجدول (عقد المرحلة ٢ «ت»، كلمة المالك 2026-12-05: «ملف اكسل وملف بي دي اف لكل شيء»): إكسل (lib/export/xlsx) أو PDF (ورقة رسمية بـ
+ * reportPdf). الشريط يحمّل حزمة التصدير بـimport() عند الضغط وحده (lib/export/run.ts): حزمتها مستثناة من التثبيت المسبق بالاسم (stores-admin)، وهنا
+ * الزرّان وحالة الانشغال وجملة «بلا اتصال» فقط.
+ */
+export type ExportKind = 'xlsx' | 'pdf';
+
+/** خصائص الجدول (DataTable)؛ الشريط يمرّرها كلّها إلى حزمة التصدير (العنوان والنطاق وتحميل الكلّ). */
+export interface DataTableProps<Row> {
   /** وصف الجدول لقارئ الشاشة. */
   caption: string;
   columns: readonly Column<Row>[];
@@ -251,7 +245,58 @@ export function DataTable<Row>({
    * للعمل بلا نت (حجم التثبيت المسبق، درس 2026-11-24). وبلاه الرأس سطر واحد كما كان.
    */
   headRows?: (parts: HeadParts<Row>) => ReactNode;
-}) {
+  /**
+   * شريط «إكسل» و«PDF» فوق الجدول (الافتراض نعم). false لجدولٍ هو نموذج إدخال (ما يُكتب ولم يُحفظ) أو جزءٌ من مستند له تصديره (سطور الفاتورة في صفحة
+   * الفاتورة، وقسما الرصيد اليوميّ يصدّرهما «إكسل» الصفحة معاً)؛ وبلا شريط الجدول كما كان حرفاً.
+   */
+  exportable?: boolean;
+  /**
+   * نطاق الجدول في الملفّ حين لا يقوله عنوانه: المدّة أو اليوم أو الفلتر أو البحث كما في الشاشة، أو «أوّل 50 من 300» لقائمة بصفحات لا يُحمَّل باقيها.
+   * يُكتب سطراً ثانياً تحت العنوان مع عنوان الصفحة واسم المنشأة ووقت التصدير.
+   */
+  exportScope?: string;
+  /**
+   * قائمة بصفحات («حمّل المزيد») يحمّل التصدير باقيها بالقارئ نفسه: يُنادى قبل القراءة ويرجع بعد أن يرسم الجدول الصفوف كلّها (flushSync)، فالملفّ للقائمة
+   * كلّها لا لما حُمّل منها.
+   */
+  exportAll?: () => Promise<void>;
+}
+
+/** تصدير جدولٍ يرسمه مكوّنٌ لصفحته (PartiesTable وDebtsTable…): الصفحة تعطيه النطاق وتحميل الكلّ فيمرّرهما إلى DataTable كما هما. */
+export type TableExport = Pick<DataTableProps<unknown>, 'exportScope' | 'exportAll'>;
+
+/** ما يقرؤه التصدير من خصائص الجدول: العنوان والنطاق وتحميل الكلّ، والأعمدة بمفاتيحها وأنواعها وحدها. */
+export interface ExportSource extends Pick<DataTableProps<never>, 'caption' | 'title' | 'exportScope' | 'exportAll'> {
+  columns: readonly Pick<Column<never>, 'key' | 'kind'>[];
+}
+
+/**
+ * شريط التصدير، وعليه خصائص الجدول في آخر رسمٍ ثُبّت (ref): حزمة التصدير تقرأ منها العنوان والنطاق والأعمدة ساعة قراءة الصفوف، لا ساعة الضغط (فلترٌ أو بحثٌ
+ * في الصفحة يُعاد رسمه في الجدول نفسه أثناء تحميل الحزمة أو باقي الصفحات: سطر النطاق والصفوف من رسمٍ واحد).
+ */
+export type ExportBar = HTMLDivElement & { props?: ExportSource };
+
+export function DataTable<Row>(props: DataTableProps<Row>) {
+  const {
+    caption,
+    columns,
+    rows,
+    rowKey,
+    empty,
+    totalLabel,
+    footers = [],
+    subRow,
+    size = 'md',
+    tight = false,
+    onRowClick,
+    rowTone,
+    variant,
+    title,
+    titleLevel = 2,
+    grid,
+    headRows,
+    exportable = true,
+  } = props;
   const official = variant === 'official';
   const sized = tight && size === 'lg' ? LG_TIGHT : SIZES[size];
   const observer = useRef<ResizeObserver | null>(null);
@@ -259,6 +304,42 @@ export function DataTable<Row>({
     observer.current?.disconnect();
     observer.current = box ? pageFrame(box) : null;
   }, []);
+  // التصدير الجاري: الزرّ الجاري مشغولٌ (aria-busy) يقول «يُجهَّز…»، والزرّان معطّلان حتى ينتهي (React لا ينادي onClick لزرٍّ معطّل، فضغطة ثانية لا تبدأ
+  // تصديراً ثانياً).
+  const [busy, setBusy] = useState<ExportKind | null>(null);
+  // الشريط: زرّان مكتوبان بارتفاع الإصبع (h-11) في طرفه، ولا يُطبع ولا يُصوَّر (print:hidden). والضغطة تستورد حزمة التصدير استيراداً اختياريّاً (quietly،
+  // درس 2026-11-11): بلا نت وهي غير محمّلة جملةٌ تقول ذلك، لا تعافٍ من القشرة القديمة. وتعطيها ما ضُغط (الجدول يُقرأ من الصفحة بجوار شريطه، لا من حالة
+  // React) وخصائص الجدول ساعة الضغط (تحميل الكلّ)، وفي آخر رسمٍ على الشريط نفسه (ExportBar: العنوان والنطاق، وأنواع الأعمدة من columns، ساعة قراءة
+  // الصفوف)؛ والتصدير لا يرمي: فشله يقوله تنبيهه. وكلّ ذلك بأقلّ بايتات: الحزمة محفوظة للعمل بلا نت، ونموّ التثبيت المسبق كلّه بسقف (عقد المرحلة ٢ «ت»:
+  // 700 بايت).
+  const bar = exportable && (
+    <div
+      ref={(node: ExportBar | null) => {
+        if (node) node.props = props;
+      }}
+      className="mb-1.5 flex justify-end gap-2 print:hidden"
+    >
+      {(['xlsx', 'pdf'] as const).map((kind) => (
+        <Button
+          key={kind}
+          variant="secondary"
+          busy={busy === kind}
+          disabled={!!busy}
+          onClick={(event) => {
+            setBusy(kind);
+            quietly(() => import('../../lib/export/run'))
+              .then(
+                (exporter) => exporter.default(kind, event.target, props),
+                () => toast({ tone: 'warning', title: t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') }),
+              )
+              .finally(() => setBusy(null));
+          }}
+        >
+          {busy === kind ? t('export.busy', 'يُجهَّز…') : kind === 'pdf' ? 'PDF' : t('export.xlsx', 'إكسل')}
+        </Button>
+      ))}
+    </div>
+  );
   const firstTotal = columns.findIndex(hasTotal);
   // «المجموع» ياخذ مكان الأعمدة النصّية قبل أوّل مجموع؛ مجموع بأوّل عمود كان يختفي بصمت.
   if (totalLabel !== undefined && firstTotal === 0) throw new Error('datatable_total_label_needs_leading_text_column');
@@ -381,8 +462,17 @@ export function DataTable<Row>({
   // الرسميّ: شريط العنوان خارج إطار التمرير (يبقى ظاهراً حين يُمرَّر الجدول أفقيّاً في الهاتف)، والإطار overflow-auto بحدّ ارتفاعه كالعاديّ (ورقة القاعة
   // تمرّره إلى صفّ اليوم، والرأس ثابت فيه) ما لم يكن جزءاً من الصفحة (pageFrame). والشريط عنوانٌ لقارئ الشاشة بمستواه (مراجعة 0036 R3: يُتنقَّل إليه
   // بالعناوين كما كانت h2 وh3 قبله)، وcaption الجدول اسمه كما كان.
+  // وشريط التصدير فوق الشريط الملوّن داخل .ofc (عمودٌ مرن)؛ وفوق العاديّ بغلافٍ يضيق (min-w-0) فلا يعرّض الجدولُ العريض خليّة شبكة أو عموداً مرناً هو فيه،
+  // وبلا شريط الإطار كما كان حرفاً بلا غلاف.
+  // بالطباعة كل الصفوف بلا تمرير (FOUNDATION ٧٨٨): print.css بشاشات الحسابات يشيل حدّ الارتفاع من overflow-auto.
+  const plain = (
+    <div ref={frame} className="max-h-[70dvh] overflow-auto rounded-lg border border-line bg-surface-1">
+      {table}
+    </div>
+  );
   return official ? (
     <div className="ofc">
+      {bar}
       <div className="ofc-band" role="heading" aria-level={titleLevel}>
         {title ?? caption}
       </div>
@@ -390,10 +480,12 @@ export function DataTable<Row>({
         {table}
       </div>
     </div>
-  ) : (
-    // بالطباعة كل الصفوف بلا تمرير (FOUNDATION ٧٨٨): print.css بشاشات الحسابات يشيل حدّ الارتفاع من overflow-auto.
-    <div ref={frame} className="max-h-[70dvh] overflow-auto rounded-lg border border-line bg-surface-1">
-      {table}
+  ) : bar ? (
+    <div className="min-w-0">
+      {bar}
+      {plain}
     </div>
+  ) : (
+    plain
   );
 }

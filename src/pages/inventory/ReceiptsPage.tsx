@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { BackButton } from '../../components/ui/BackButton';
@@ -777,7 +778,7 @@ export function ReceiptPreviewPanel({ preview, approved, onToggle }: { preview: 
         <Notice key={`problem-${i}`} tone="danger" title={problem.hint} />
       ))}
       {preview.lines.flatMap((line) => [line.problem, line.warning].filter((x) => x !== null).map((x, k) => <Notice key={`${line.lineId}:${k}`} tone={x === line.problem ? 'danger' : 'warning'} title={x?.hint ?? ''} />))}
-      <DataTable caption={t('receipt.preview.lots', 'الوجبات التي ستدخل المخزن')} columns={columns} rows={preview.lines} rowKey={(line) => line.lineId} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
+      <DataTable exportable={false} caption={t('receipt.preview.lots', 'الوجبات التي ستدخل المخزن')} columns={columns} rows={preview.lines} rowKey={(line) => line.lineId} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
       {preview.money ? (
         <ul className="flex flex-col gap-1 text-sm">
           <li>
@@ -1274,6 +1275,17 @@ export function ReceiptsList() {
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)؛ وتبديل «اعرض» أثناءه يرمي ما حُمّل كـ«المزيد».
+  const exportAll = async () => {
+    const filter = draftsOnly;
+    const list: typeof pages.list = [];
+    for (let after = next; after; ) {
+      const page = await purchasing.listReceipts(after, filter);
+      list.push(page);
+      after = page.next;
+    }
+    flushSync(() => setPages((current) => (current.draftsOnly === filter ? { draftsOnly: filter, list: [...current.list, ...list] } : current)));
+  };
   const stores = setup.data ? storesOf(setup.data) : [];
   const names = new Map(stores.map((s) => [s.id, s.name]));
   const canDraft = workspace ? can(workspace.role, 'receipt.draft') : false;
@@ -1332,7 +1344,15 @@ export function ReceiptsList() {
         <LoadFailed what={t('receipt.list.what', 'مستندات الاستلام')} error={first.error} onRetry={first.retry} />
       ) : first.data ? (
         <>
-          <DataTable caption={t('stock.receipts', 'الاستلام من المورّدين')} columns={columns} rows={loaded} rowKey={(doc) => doc.id} empty={draftsOnly ? t('receipt.list.drafts_empty', 'لا أوراق بانتظار المبالغ.') : t('receipt.list.empty', 'لا استلام بعد.')} />
+          <DataTable
+            caption={t('stock.receipts', 'الاستلام من المورّدين')}
+            columns={columns}
+            rows={loaded}
+            rowKey={(doc) => doc.id}
+            empty={draftsOnly ? t('receipt.list.drafts_empty', 'لا أوراق بانتظار المبالغ.') : t('receipt.list.empty', 'لا استلام بعد.')}
+            exportScope={draftsOnly ? t('receipt.awaiting', 'بانتظار المبالغ') : undefined}
+            exportAll={exportAll}
+          />
           <PageFooter shown={loaded.length} total={first.data.total} next={next !== null} busy={more.busy} error={more.error} what={t('receipt.list.what', 'مستندات الاستلام')} onMore={loadMore} action="more-receipts" />
         </>
       ) : null}

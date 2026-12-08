@@ -23,7 +23,7 @@ const STUBS = {
   flocks: `export * from ${REAL_FLOCKS}; import { parseOverview as __parseOverview } from ${REAL_FLOCKS}; ${OVERRIDES.map((n) => `export const ${n} = (...a) => globalThis.__hp.call('${n}', a);`).join(' ')}
     export const loadOverview = async () => __parseOverview(await globalThis.__hp.call('loadOverviewJson', []));
     export const flockDayTransport = { currentUserId: async () => globalThis.__hp.userId, send: (op) => globalThis.__hp.send(op), lookup: async () => null };`,
-  session: 'export const useSession = () => globalThis.__hp.session;',
+  session: 'export const useSession = () => globalThis.__hp.session; export const sessionStore = { get: () => globalThis.__hp?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__hp.toasts.push(spec); }; export function Toaster() { return null; }',
   // حزمة القاعات: صفحة القاعة وشاشة الفوج منها (خارج التثبيت المسبق)، الحقيقيّتان؛ وتذكير اللقاحات وبطاقة البيع والإغلاق ونافذة تعديل الفوج
   // فارغة هنا (لها فحوصها). وhallsOffline يُفشل تحميلها كما بلا نت (H9).

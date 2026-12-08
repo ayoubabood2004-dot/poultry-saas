@@ -114,7 +114,7 @@ export function RevaluePreviewPanel({ preview }: { preview: RevaluePreview }) {
       {preview.problems.map((problem, i) => (
         <Notice key={`problem-${i}`} tone="danger" title={problem.hint} />
       ))}
-      <DataTable caption={t('revalue.family', 'وجبة السطر وما انتقل منها')} columns={columns} rows={rows} rowKey={(lot) => lot.lotId} empty={t('revalue.family.empty', 'لم يبقَ من وجبة السطر شيء؛ الفرق كلّه مصروف.')} />
+      <DataTable exportable={false} caption={t('revalue.family', 'وجبة السطر وما انتقل منها')} columns={columns} rows={rows} rowKey={(lot) => lot.lotId} empty={t('revalue.family.empty', 'لم يبقَ من وجبة السطر شيء؛ الفرق كلّه مصروف.')} />
       <ul className="flex flex-col gap-1 text-sm">
         {preview.diff !== null ? (
           <li>
@@ -347,7 +347,7 @@ export function PriceCorrectionPanel({ receipt, lines, totals }: { receipt: Rece
     { key: 'reason', header: t('revalue.reason', 'سبب التصحيح'), cell: (row) => row.reason },
     { key: 'status', header: t('stock.doc.status', 'الحالة'), cell: (row) => (row.status === 'posted' ? t('revalue.status.posted', 'محفوظ نهائياً') : t('revalue.status.void', 'ملغى')) },
     {
-      key: 'action',
+      key: 'actions',
       header: t('org.col.actions', 'إجراءات'),
       cell: (row) =>
         row.status === 'posted' ? (
@@ -364,7 +364,7 @@ export function PriceCorrectionPanel({ receipt, lines, totals }: { receipt: Rece
     <section className="card flex flex-col gap-3 p-4" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="font-semibold">{t('revalue.section', 'تصحيح سعر الشراء')}</h2>
       <p className="text-sm text-ink-muted">{t('revalue.section.hint', 'بعد ما سُحب من الوجبة: حصّة المتبقّي من الفرق تدخل الوجبات، وحصّة المسحوب مصروف «فرق سعر شراء»، والأوراق المحفوظة لا يُعاد تسعيرها.')}</p>
-      <DataTable caption={t('receipt.lines', 'سطور الاستلام')} columns={lineColumns} rows={lines} rowKey={(line) => line.id} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
+      <DataTable exportable={false} caption={t('receipt.lines', 'سطور الاستلام')} columns={lineColumns} rows={lines} rowKey={(line) => line.id} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
       {opened ? (
         <RevalueForm
           key={opened.id}

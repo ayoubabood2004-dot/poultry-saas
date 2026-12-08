@@ -1,10 +1,11 @@
 import { HandCoins, Landmark, Plus, Receipt, Wallet } from 'lucide-react';
 import { useCallback, useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { DataTable, Num, type Column, type FooterRow } from '../../components/ui/DataTable';
+import { DataTable, Num, type Column, type FooterRow, type TableExport } from '../../components/ui/DataTable';
 import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
@@ -50,6 +51,8 @@ export interface PartiesTableProps {
   /** الوحدة المختارة بالفلتر: تذييل «المجموع» بأرقامها، أو بأرقام المشروع للكل. */
   divisionId: string | null;
   actions?: (row: PartyBalanceRow) => ReactNode;
+  /** التصدير: نطاق القائمة (الوحدة والبحث) وتحميل كلّ صفحاتها. */
+  exporting?: TableExport;
 }
 
 /**
@@ -71,7 +74,7 @@ export function summaryFooters(summary: AccountsSummary | null, bookIds: readonl
   return [row('receivable', t('home.accounts.receivable', 'لنا عند الناس')), row('payable', t('home.accounts.payable', 'علينا للناس'))];
 }
 
-export function PartiesTable({ page, rows, summary, divisionId, actions }: PartiesTableProps) {
+export function PartiesTable({ page, rows, summary, divisionId, actions, exporting }: PartiesTableProps) {
   const columns: Column<PartyBalanceRow>[] = [
     { key: 'name', header: t('party.name.col', 'الجهة'), sticky: true, cell: (row) => <Link className="font-medium text-brand-700 dark:text-brand-200" to={`/accounts/parties/${row.partyId}?back=/accounts/parties`}>{partyName(row)}</Link> },
     { key: 'phone', header: t('party.phone', 'الهاتف'), cell: (row) => (row.phone ? <bdi dir="ltr">{fmtPhone(row.phone)}</bdi> : '—') },
@@ -92,6 +95,7 @@ export function PartiesTable({ page, rows, summary, divisionId, actions }: Parti
       rowKey={(row) => row.partyId}
       empty={t('accounts.parties.empty', 'لا جهة بهذا البحث.')}
       footers={summaryFooters(summary, page.books.map((book) => book.id), divisionId)}
+      {...exporting}
     />
   );
 }
@@ -214,6 +218,24 @@ export default function AccountsPage() {
       )
       .finally(() => setLoadingMore(false));
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync) فيقرأها الملفّ، والنطاق الوحدة والبحث و«كل الجهات».
+  const exportAll = async () => {
+    if (divisionId === undefined) return;
+    let loaded = extra?.rows ?? [];
+    for (let after = next; after; ) {
+      const page = await parties.loadPartyBalances({ from, to: null, divisionId, nonzero: !all, sort, search: deferred, after });
+      loaded = [...loaded, ...page.rows];
+      after = page.next;
+    }
+    flushSync(() => setMore({ key, rows: loaded, next: null }));
+  };
+  const exportScope = [
+    divisionFilterLabel(filter),
+    deferred.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: deferred.trim() }) : '',
+    all ? t('accounts.all', 'كل الجهات') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const header = (
     <PageHeader
@@ -335,7 +357,7 @@ export default function AccountsPage() {
         </p>
       ) : (
         <>
-          <PartiesTable page={first.data} rows={rows} summary={summary.data} divisionId={divisionId ?? null} actions={rowActions} />
+          <PartiesTable page={first.data} rows={rows} summary={summary.data} divisionId={divisionId ?? null} actions={rowActions} exporting={{ exportScope, exportAll }} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span>{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(rows.length), total: fmtInt(first.data.total ?? rows.length) })}</span>
             {next ? (

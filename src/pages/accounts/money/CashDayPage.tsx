@@ -70,6 +70,7 @@ export function DayBook({ data }: { data: MoneyMoves }) {
       rowKey={(line) => (line.kind === 'move' ? line.move.moveId : 'opening')}
       empty=""
       totalLabel={t('cashday.total', 'مجموع اليوم')}
+      exportScope={t('export.scope.day', 'يوم {day}', { day: fmtDay(data.from) })}
     />
   );
 }

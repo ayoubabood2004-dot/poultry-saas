@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -10,6 +10,37 @@ const appVersion = `${pkg.version}+${Date.now().toString(36)}`;
 const APP_NAME = 'نظام الدواجن';
 const APP_SHORT_NAME = 'الدواجن';
 const SURFACE_LIGHT = '#f3f8fd';
+
+/** حزمة الجدول المحفوظة (DataTable) التي يستورد شريطها حزمة التصدير (المرحلة ٢ «ت»). */
+const TABLE_CHUNK = /^assets\/DataTable-[\w-]+\.js$/;
+
+/**
+ * استيراد حزمة التصدير من حزمة الجدول بلا قائمة تحميل مسبق (المرحلة ٢ «ت»). resolveDependencies (تحت) يشيل منها الحزم، ويبقى فيها CSS الإقلاع وحده: حزمة
+ * التصدير تستورد من حزمة الإقلاع، وVite لا يدع ملفّ CSS يُشال من القائمة. وCSS الإقلاع محمَّلٌ دائماً (index.html يربطه)، فكتابته في الحزمة المحفوظة (جدول
+ * أسماء ونداؤه، نحو 130 بايتاً) بلا نفع؛ هنا يُشال بعد أن يكتب Vite الحزمة. والبناء يفشل بصوت إن بقي في القائمة غير CSS الإقلاع أو تغيّر شكل ما يكتبه
+ * Vite: لا يُشال بصمت ملفّ CSS تحتاجه حزمة التصدير (CSS حزمة كسولة لا يُحمَّل إلّا من هذه القائمة).
+ */
+function tablePreloadFree(): Plugin {
+  return {
+    name: 'table-preload-free',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const boot = new Set<string>();
+        for (const file of Object.values(bundle)) if (file.type === 'chunk' && file.isEntry) file.viteMetadata?.importedCss.forEach((css) => boot.add(css));
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'chunk' || !TABLE_CHUNK.test(file.fileName) || !file.code.includes('__vite__mapDeps')) continue;
+          const head = /^const __vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=(\[[^\]]*\])\)\)\)=>i\.map\(i=>d\[i\]\);\n/.exec(file.code);
+          const deps = head ? (JSON.parse(head[1] ?? '[]') as string[]) : [];
+          if (!head || !deps.every((dep) => boot.has(dep))) this.error(`${file.fileName}: قائمة التحميل المسبق فيها غير CSS الإقلاع (${deps.join('، ')}) أو تغيّر شكلها`);
+          file.code = file.code.slice(head[0].length).replace(/__vite__mapDeps\(\[[\d,]*\]\)/g, '[]');
+          if (file.code.includes('__vite__mapDeps')) this.error(`${file.fileName}: نداءٌ لقائمة التحميل المسبق بقي بعد شيلها`);
+        }
+      },
+    },
+  };
+}
 
 export default defineConfig({
   define: {
@@ -22,7 +53,14 @@ export default defineConfig({
     // <link rel="modulepreload"> (الإقلاع ملف JS واحد)، والتحميل المسبق للحزم الكسولة باقٍ: مساعد Vite (__vitePreload) يكتشف دعم
     // modulepreload ويرجع إلى rel=preload حيث لا يُدعم (detectScriptRel)، بدل polyfill يجلب الروابط نفسها بـfetch. المقيس: الإقلاع 283
     // بايتاً gzip أصغر.
-    modulePreload: { polyfill: false },
+    // وتصدير الجداول (المرحلة ٢ «ت»): شريط كلّ جدول يستورد حزمة التصدير (lib/export/run، باسم stores-admin تحت) بـimport() ساعة الضغط من حزمة
+    // الجدول المحفوظة؛ وقائمة ما يُحمَّل معها مسبقاً (حزمتها وما تستورده) كانت تُكتب أسماءً في حزمة الجدول فتكبر التثبيت المسبق بلا نفع للعمل بلا نت (الحزم
+    // مستثناة). فالقائمة فارغة هنا وحدها، وحزمة التصدير تجلب ما تستورده حين تُحمَّل (ضغطة تنتظر طلباً ثانياً). وCSS لا يُشال هنا (Vite لا يدعه):
+    // أنماط الورقة (lib/export/paper.css) تُستورد بـimport() من حزمة التصدير نفسها، وCSS الإقلاع الباقي يشيله tablePreloadFree.
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_file, deps, { hostId }) => (TABLE_CHUNK.test(hostId) ? [] : deps),
+    },
     rollupOptions: {
       output: {
         // الحزمة المشتركة لشاشتي البيانات الأساسية (المرحلة 1 WP2، بيها repo/inventory.ts) والحزم المشتركة لشاشات الحسابات (WP3:
@@ -42,19 +80,30 @@ export default defineConfig({
         // تدخل التثبيت المسبق.
         // و«رتّب القاعات» (0041): منطق الترتيب بالسحب (domain/arrange) وخطّافه (lib/arrangeDrag: السحب على النافذة كلّها والتركيز بعد السهم) تستوردهما
         // نافذتا «رتّب» في حزمتي المخزن والقاعات المستثناتين، فالحزمة المشتركة بينهما باسم stores-admin صراحةً كذلك.
+        // و«إكسل وPDF لكلّ جدول» (المرحلة ٢ «ت»): حزمة التصدير (lib/export: القراءة وإكسل والورقة والإرسال) مدخلٌ ديناميكيّ يستورده شريط كلّ جدول ساعة
+        // الضغط، وأنماط ورقتها (lib/export/paper.css) مدخلٌ ديناميكيّ منها؛ اسمهما stores-admin (القاعدة قبل اسم المدخل الديناميكيّ) فيبقيان خارج التثبيت
+        // المسبق، وملفّ CSS الأنماط باسمه أيضاً (assetFileNames). والتصدير يحتاج الخادم أوّل مرّة (الشريط يقول ذلك بلا نت).
         chunkFileNames: (chunk) => {
           const ids = chunk.moduleIds.map((id) => id.replace(/\\/g, '/'));
+          if (ids.some((id) => /\/src\/lib\/export\//.test(id))) return 'assets/stores-admin-[hash].js';
           if (chunk.isDynamicEntry) return 'assets/[name]-[hash].js';
           if (ids.some((id) => /\/src\/(lib\/repo\/(inventory|purchases|flockIssues|weighTickets)|domain\/(stores|weighTicket|allocation|arrange)|lib\/(storeLabels|arrangeDrag))\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/node_modules\/html-to-image\/|\/src\/pages\/halls\/reportImage\.ts$/.test(id))) return 'assets/stores-admin-[hash].js';
           if (ids.some((id) => /\/src\/(lib\/repo\/(parties|cash)\.ts|domain\/amountWords\.ts|pages\/accounts\/[^/]+\.tsx|components\/ui\/(LedgerTable|MoneyInput|SideToggle|DayField)\.tsx)$/.test(id))) return 'assets/accounts-office-[hash].js';
           return 'assets/[name]-[hash].js';
         },
+        // الافتراض نفسه (assets/[name]-[hash][extname]) إلّا CSS حزمة التصدير (أنماط الورقة، lib/export/paper.css): باسم stores-admin كحزمتها. وVite
+        // ينادي هذه الدالّة لنفسه بأصلٍ بلا originalFileNames (مجلّد CSS، getCssAssetDirname)، فغيابها ممكن رغم النوع.
+        assetFileNames: (asset) => {
+          const sources: readonly string[] | undefined = asset.originalFileNames;
+          return (sources ?? []).some((file) => /^src\/lib\/export\//.test(file.replace(/\\/g, '/'))) ? 'assets/stores-admin-[hash][extname]' : 'assets/[name]-[hash][extname]';
+        },
       },
     },
   },
   plugins: [
     react(),
+    tablePreloadFree(),
     VitePWA({
       // التحديث بإذن الشاشة: ماكو إعادة تحميل تمسح نموذجاً. التسجيل بـworkbox-window مباشرةً
       // (src/lib/pwa/update.ts)، لأن مستمع virtual:pwa-register يعيد التحميل بكل نافذة بلا شرط.
@@ -96,7 +145,8 @@ export default defineConfig({
         globIgnores: [
           '**/ItemsPage-*.js',
           '**/OrgSettingsPage-*.js',
-          '**/stores-admin-*.js',
+          // و«إكسل وPDF لكلّ جدول» (المرحلة ٢ «ت»): حزمة التصدير وملفّ CSS أنماط ورقتها بالاسم نفسه.
+          '**/stores-admin-*.{js,css}',
           '**/AccountsRoutes-*.{js,css}',
           '**/accounts-office-*.{js,css}',
           // WP4: المخزون بمسار واحد (اللوحات وبطاقة المادّة والافتتاح والتحويل، StockRoutes)، بنفس القاعدة.

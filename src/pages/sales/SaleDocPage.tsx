@@ -145,7 +145,7 @@ function PageLines({ invoice, wide, voided }: { invoice: SaleInvoice; wide: bool
   if (!money) {
     return (
       <div className="sale-table">
-        <DataTable caption={caption} columns={columns} rows={invoice.lines} rowKey={(line) => line.lineId} empty="" />
+        <DataTable exportable={false} caption={caption} columns={columns} rows={invoice.lines} rowKey={(line) => line.lineId} empty="" />
       </div>
     );
   }
@@ -167,6 +167,7 @@ function PageLines({ invoice, wide, voided }: { invoice: SaleInvoice; wide: bool
   return (
     <div className="sale-table">
       <DataTable
+        exportable={false}
         caption={caption}
         columns={columns}
         rows={invoice.lines}
@@ -200,7 +201,7 @@ function PageLegs({ invoice }: { invoice: SaleInvoice }) {
     <section className="sale-section" data-action="sale-legs">
       <h2 className="sale-section-title">{t('saledoc.legs.title', 'المدفوع عند البيع')}</h2>
       <div className="sale-table">
-        <DataTable caption={t('saledoc.legs.caption', 'المدفوع عند البيع للفاتورة {doc}', { doc: invoice.docNo })} columns={columns} rows={invoice.payments} rowKey={(leg) => String(leg.legNo)} empty="" />
+        <DataTable exportable={false} caption={t('saledoc.legs.caption', 'المدفوع عند البيع للفاتورة {doc}', { doc: invoice.docNo })} columns={columns} rows={invoice.payments} rowKey={(leg) => String(leg.legNo)} empty="" />
       </div>
     </section>
   );

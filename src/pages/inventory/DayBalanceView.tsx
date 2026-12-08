@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronLeft, ChevronRight, FileDown, NotebookPen, Palette, Printer } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, FileDown, NotebookPen, Palette, Printer, Sheet } from 'lucide-react';
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -15,6 +15,7 @@ import { parseDayText } from '../../lib/dayText';
 import { describeError, RejectedError, UnknownOutcomeError } from '../../lib/errors';
 import { columnDecimals, fmtDay, fmtInt, fmtQtyCell } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { quietly } from '../../lib/pwa/recovery';
 import * as dayBalance from '../../lib/repo/dayBalance';
 import type { DayBalanceSections, DayNote, DayNoteResult, DayRow, DaySection, DaySectionKey, Named } from '../../lib/repo/dayBalance';
 import { shownColor, type StoreColors } from '../../lib/repo/storeMarks';
@@ -505,6 +506,8 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
   const rootRef = useRef<HTMLElement>(null);
   // ملفّ PDF: يُجهَّز ثمّ يُرسل؛ وإن رفض المتصفّح فتح المشاركة بعد التجهيز (الضغطة «قديمة») يبقى جاهزاً لضغطة «أرسله» (كصورة تقرير القاعات).
   const [making, setMaking] = useState(false);
+  // «إكسل»: حزمة التصدير في الطريق أو الملفّ يُصنع.
+  const [sheeting, setSheeting] = useState(false);
   const [ready, setReady] = useState<{ key: string; data: DayBalanceSections; file: File; title: string } | null>(null);
   // الملفّ الجاهز لما يُعرض وحده: لا يبقى لعرضٍ آخر (رجع المستخدم أو انتقل بالأسهم)، ولا بعد قراءة جديدة لما يُعرض (ملاحظة حُفظت، أو تجاوز يوم الخادم
   // منتصف الليل في عرض «اليوم»): يُرسل ما على الشاشة لا ما كان قبلها (مراجعة 2026-11-27).
@@ -559,6 +562,30 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
         },
       }
     : undefined;
+  // «إكسل» (عقد المرحلة ٢ «ت»): جدولا القسمين ورقتان في ملفّ واحد (exportBook) بحزمة التصدير تُستورد ساعة الضغط؛ الجداول من الورقة نفسها بمفتاح
+  // كلّ قسم (data-key) وأنواع أعمدتها من أعمدة الرسم نفسها، والنطاق رأس الورقة (اليوم وعدد موادّ كلّ قسم). وPDF كما كان.
+  const sendXlsx = () => {
+    const root = rootRef.current;
+    if (!data || !root || sheeting) return;
+    const shown = sections.map((section) => ({ key: section.key, columns: dayColumns(section.rows, data.on, here, onNote, state.loading, look) }));
+    setSheeting(true);
+    void quietly(() => import('../../lib/export/run'))
+      .then(
+        (exporter) => {
+          const tables = exporter.keyedTables(root);
+          return exporter.exportBook(
+            shown.flatMap(({ key, columns }) => {
+              const table = tables.get(key);
+              return table ? [{ table, kinds: exporter.kindsOf(columns), title: sectionTitle(key) }] : [];
+            }),
+            title,
+            '',
+          );
+        },
+        () => toast({ tone: 'warning', title: t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') }),
+      )
+      .finally(() => setSheeting(false));
+  };
   const afterSave = (title: string) => {
     setOpen(null);
     toast({ tone: 'success', title });
@@ -597,6 +624,10 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
             <Button variant="secondary" busy={making} onClick={() => void sendPdf()} disabled={!printable} data-action="share-day">
               <FileDown aria-hidden="true" className="size-5" />
               {t('dayb.pdf.send', 'أرسل PDF')}
+            </Button>
+            <Button variant="secondary" busy={sheeting} onClick={sendXlsx} disabled={!printable} data-action="xlsx-day">
+              <Sheet aria-hidden="true" className="size-5" />
+              {sheeting ? t('export.busy', 'يُجهَّز…') : t('export.xlsx', 'إكسل')}
             </Button>
             {canArrange && data ? (
               <Button variant="secondary" onClick={() => setOpen({ kind: 'colors' })} disabled={state.loading} data-action="day-colors">
@@ -661,6 +692,7 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
               ) : null}
               {/* sm: بالهاتف الملاحظات بلا عرض أدنى فيأخذ اسم المادّة ما بقي (كورقة القاعة)، ومن 640 كالباقي. */}
               <DataTable
+                exportable={false}
                 variant="official"
                 size="sm"
                 title={sectionTitle(section.key)}

@@ -16,7 +16,7 @@ const STUBS = {
   repo: "const r = (name) => (...args) => globalThis.__invite.call('members.' + name, args); export const addMember = r('addMember'); export const inviteCode = r('inviteCode'); export const loadStaff = r('loadStaff'); export const setMemberRole = r('setMemberRole'); export const archiveMember = r('archiveMember');",
   scopes: "const r = (name) => (...args) => globalThis.__invite.call('scopes.' + name, args); export const addMemberV2 = r('addMemberV2'); export const setMemberScopesV2 = r('setMemberScopesV2'); export const loadScopeTargets = r('loadScopeTargets');",
   toast: "export const toast = (...args) => globalThis.__invite.call('toast', args);",
-  session: 'export const useSession = () => globalThis.__invite.session; export const session = { refresh: async () => {} };',
+  session: 'export const useSession = () => globalThis.__invite.session; export const sessionStore = { get: () => globalThis.__invite?.session ?? { status: "loading" } }; export const session = { refresh: async () => {} };',
 };
 
 const stubs = {

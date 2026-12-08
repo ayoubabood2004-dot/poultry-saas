@@ -632,7 +632,7 @@ function FrozenView({ request, busy, failure, onRetry }: { request: ProduceReque
       />
       <p className="text-sm text-ink-muted">{t('mill.produce.frozen_sent', 'هذا ما أُرسل، ويُعاد كما هو:')}</p>
       <div data-action="frozen-lines">
-        <DataTable caption={t('mill.produce.frozen_caption', 'موادّ الطلب المرسَل وكمياتها')} columns={columns} rows={request.lines} rowKey={(line) => line.itemId} empty={t('mill.detail.empty', 'لا مواد في هذه النسخة بعد.')} />
+        <DataTable exportable={false} caption={t('mill.produce.frozen_caption', 'موادّ الطلب المرسَل وكمياتها')} columns={columns} rows={request.lines} rowKey={(line) => line.itemId} empty={t('mill.detail.empty', 'لا مواد في هذه النسخة بعد.')} />
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {request.producedOn ? (
@@ -1543,6 +1543,7 @@ export default function ProducePage() {
                 : t('mill.produce.hint_first', 'أوّل إنتاج لهذه الخلطة: اكتب كمية كلّ مادّة، وتُقترح كميات هذا الإنتاج في المرّة القادمة.')}
           </p>
           <DataTable
+            exportable={false}
             caption={t('mill.produce.caption_v4', 'موادّ هذا الإنتاج بترتيب الخلطة: الكمية التي تُسحب، وما عندك في المخزن')}
             columns={columns}
             rows={rows}

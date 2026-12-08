@@ -164,13 +164,25 @@ export default async function (t) {
   }
   const before = JSON.parse(readFileSync(PLAIN_FIXTURE, 'utf8'));
   t.same(Object.keys(now), Object.keys(before), 'P اللقطات نفسها');
-  for (const [name, html] of Object.entries(before)) t.eq(now[name], html, `P الجدول العاديّ «${name}» بالعلامات نفسها حرفاً حرفاً كما قبل 0036`);
-  for (const [name, props] of Object.entries(cases)) t.eq(render({ ...props, variant: 'plain' }), before[name], `P variant="plain" صراحةً = بلا variant («${name}»)`);
+  // وشريط التصدير (المرحلة ٢ «ت»): فوق الجدول بغلافٍ يضيق، والجدول تحته بالعلامات نفسها حرفاً؛ وبلا شريط (exportable={false}) الجدول كما قبل 0036 بلا غلاف.
+  const underBar = (html) =>
+    html.match(/^<div class="min-w-0"><div class="mb-1\.5 flex justify-end gap-2 print:hidden"><button [^>]*>إكسل<\/button><button [^>]*>PDF<\/button><\/div>(.*)<\/div>$/su)?.[1] ?? null;
+  for (const [name, html] of Object.entries(before)) t.eq(underBar(now[name]), html, `P الجدول العاديّ «${name}» بالعلامات نفسها حرفاً حرفاً كما قبل 0036 (تحت شريط التصدير)`);
+  for (const [name, props] of Object.entries(cases)) {
+    t.eq(render({ ...props, exportable: false }), before[name], `P وبلا شريط التصدير (exportable={false}) «${name}» كما قبل 0036 حرفاً بلا غلاف`);
+    t.eq(render({ ...props, variant: 'plain' }), now[name], `P variant="plain" صراحةً = بلا variant («${name}»)`);
+  }
 
   // ── O: الجدول الرسميّ ────────────────────────────────────────────────────────────────────────────────────────────
   const official = (name, extra = {}) => render({ ...cases[name], variant: 'official', ...extra });
   {
-    const html = official('sheet_md');
+    // البنية بلا شريط التصدير كما كانت؛ والشريط (الافتراض، المرحلة ٢ «ت») أوّل ما في .ofc فوق شريط العنوان، وما بعده حرفاً كما بلاه.
+    const html = official('sheet_md', { exportable: false });
+    t.eq(
+      official('sheet_md').replace(/^<div class="ofc"><div class="mb-1\.5 flex justify-end gap-2 print:hidden"><button [^>]*>إكسل<\/button><button [^>]*>PDF<\/button><\/div>/u, '<div class="ofc">'),
+      html,
+      'O1 شريط التصدير (الافتراض) أوّل ما في .ofc فوق شريط العنوان، وما بعده كما بلا شريط حرفاً',
+    );
     const outer = html.match(/^<div class="([^"]*)">/u)?.[1];
     const band = html.match(/^<div class="ofc"><div class="ofc-band" role="heading" aria-level="2">([^<]*)<\/div>/u)?.[1];
     const frame = html.match(/<\/div><div class="([^"]*)"><table/u)?.[1];
@@ -398,9 +410,16 @@ export default async function (t) {
       .map(([file]) => file);
     t.same(users.filter((file) => !carriers.includes(file) && !stockCarriers.includes(file)), [], `G1 كلّ من يستعمل variant="official" يحمل official.css: OfficialReport في القاعات، أو dayReport.css في المخزون (${users.join('، ')})`);
     t.same(
-      [files.filter(([, text]) => /official\.css'/u.test(text) && !/@import/u.test(text)).map(([file]) => file), cssCarriers],
-      [['src/components/ui/OfficialReport.tsx'], ['src/pages/inventory/dayReport.css']],
-      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وحده',
+      [files.filter(([, text]) => /official\.css'/u.test(text) && !/@import/u.test(text)).map(([file]) => file), [...cssCarriers].sort()],
+      [['src/components/ui/OfficialReport.tsx'], ['src/lib/export/paper.css', 'src/pages/inventory/dayReport.css']],
+      'G2 official.css يستورده OfficialReport وحده (لا DataTable: حزمته محفوظة مسبقاً)، ويدمجه dayReport.css وأنماط ورقة التصدير (paper.css) وحدهما',
+    );
+    // وأنماط ورقة التصدير (المرحلة ٢ «ت») يستوردها run.ts وحده بـimport() ساعة صنع الورقة، فتخرج مع حزمة التصدير (stores-admin، خارج التثبيت المسبق)
+    // لا مع حزمة الجدول المحفوظة.
+    t.same(
+      files.filter(([, text]) => /paper\.css'/u.test(code(text))).map(([file, text]) => [file, /import\('\.\/paper\.css'\)/u.test(code(text)), /^import '[^']*paper\.css';$/mu.test(text)]),
+      [['src/lib/export/run.ts', true, false]],
+      'G2 أنماط ورقة التصدير (paper.css) يستوردها run.ts وحده بـimport()، لا استيراداً ثابتاً',
     );
     t.same(
       carriers.filter((file) => !/^src\/pages\/halls\/|^src\/pages\/farm\/FlockPage\.tsx$/u.test(file)),
@@ -425,7 +444,7 @@ export default async function (t) {
   const restore = installDom();
   try {
     const STUBS = {
-      session: 'export const useSession = () => globalThis.__of.session;',
+      session: 'export const useSession = () => globalThis.__of.session; export const sessionStore = { get: () => globalThis.__of?.session ?? { status: "loading" } };',
       Toast: 'export const toast = () => {}; export function Toaster() { return null; }',
     };
     const w = await bundle(

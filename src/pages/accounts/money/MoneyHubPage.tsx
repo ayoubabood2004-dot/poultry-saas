@@ -157,7 +157,7 @@ export function TodayCard({ day, today }: { day: MoneyOverview['day']; today: st
   ];
   return (
     <Card title={t('hub.today', 'اليوم {day}', { day: fmtDay(today) })} icon={<Receipt aria-hidden="true" className={ICON} />} action="hub-today">
-      <DataTable caption={t('hub.today.caption', 'ما دخل وما خرج اليوم بأصنافه')} columns={columns} rows={counted} rowKey={(row) => row.cls} empty={t('hub.today.empty', 'لا دخل ولا خرج اليوم.')} totalLabel={t('ledger.total', 'المجموع')} />
+      <DataTable exportScope={t('export.scope.day', 'يوم {day}', { day: fmtDay(today) })} caption={t('hub.today.caption', 'ما دخل وما خرج اليوم بأصنافه')} columns={columns} rows={counted} rowKey={(row) => row.cls} empty={t('hub.today.empty', 'لا دخل ولا خرج اليوم.')} totalLabel={t('ledger.total', 'المجموع')} />
       {outside.map((row) => (
         <p key={row.cls} className="text-xs text-ink-muted" data-action="hub-today-outside">
           {t('hub.today.outside', '{label} خارج المجموع: دخل {in}، وخرج {out}.', { label: classLabel(row.cls), in: fmtDinar(row.inflow), out: fmtDinar(row.outflow) })}

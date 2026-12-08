@@ -40,7 +40,7 @@ const STUBS = {
     export const sendFlockFeed = async (request) => __sent(await globalThis.__eg.call('send_flock_feed', [request]));
     export const voidSheetFeed = (...a) => globalThis.__eg.call('void_flock_issue', a);
     export const decideFlockReject = (...a) => globalThis.__eg.call('decide_flock_reject', a);`,
-  session: 'export const useSession = () => globalThis.__eg.session;',
+  session: 'export const useSession = () => globalThis.__eg.session; export const sessionStore = { get: () => globalThis.__eg?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__eg.toasts.push(spec); }; export function Toaster() { return null; }',
   FlockCard: 'export default function FlockCard() { return null; }',
   hallsChunk: `import FlockPage, { HallPage } from './src/pages/farm/FlockPage.tsx';

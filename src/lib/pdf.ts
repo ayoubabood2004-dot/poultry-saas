@@ -7,6 +7,15 @@
 /** الورقة A4 بالنقاط (1/72 بوصة)، والحاشية 10 مم كالطباعة (@page في صفحات التقارير). */
 export const A4 = { width: 595.28, height: 841.89, margin: 28.35 } as const;
 
+/**
+ * عرض الصفحة المصوَّرة (بنقاط CSS) الذي تصير الورقة عنده أفقيّة (A4 بالعرض، عقد المرحلة ٢ «ت»: جدولٌ أعرض من A4 قائماً): 1,050 = 720 × عرض الأفقيّة
+ * ÷ عرض القائمة بين الحاشيتين، فالخطّ على الأفقيّة بحجمه على القائمة بعرض 720 (IMAGE_WIDTH). وما دونه قائمٌ كما كان حرفاً.
+ */
+export const LANDSCAPE_WIDTH = 1050;
+
+/** أبعاد الورقة بالنقاط: بالعرض (الطول والعرض متبادلان) للأفقيّة. */
+const sheet = (landscape: boolean) => (landscape ? { width: A4.height, height: A4.width } : A4);
+
 /** صورة JPEG وأبعادها بالنقاط الضوئية. */
 export interface PdfImage {
   bytes: Uint8Array;
@@ -21,12 +30,13 @@ export interface PdfPage {
   head: readonly [number, number] | null;
 }
 
-/** تخطيط الملفّ: عرض الصفحة المصوَّرة وارتفاعها بنقاط CSS، وشرائح الصفحات، والعنوان. */
+/** تخطيط الملفّ: عرض الصفحة المصوَّرة وارتفاعها بنقاط CSS، وشرائح الصفحات، والعنوان، واتّجاه الورقة (الافتراض من العرض: أفقيّة من LANDSCAPE_WIDTH). */
 export interface PdfLayout {
   cssWidth: number;
   cssHeight: number;
   pages: readonly PdfPage[];
   title?: string;
+  landscape?: boolean;
 }
 
 /** جدولٌ في الصورة بنقاط CSS من أعلاها: صفّ أسماء أعمدته (thead) من أعلاه إلى أسفله، وأسفل الجدول كلّه. */
@@ -37,10 +47,11 @@ export interface PdfTable {
 }
 
 /** مقياس الصورة على الورقة: نقطة PDF لكلّ نقطة CSS، فعرض الصورة كلّه في عرض الورقة بين الحاشيتين. */
-export const pdfScale = (cssWidth: number): number => (A4.width - 2 * A4.margin) / cssWidth;
+export const pdfScale = (cssWidth: number, landscape = cssWidth >= LANDSCAPE_WIDTH): number => (sheet(landscape).width - 2 * A4.margin) / cssWidth;
 
 /** ما تسعه الصفحة الواحدة من ارتفاع الصفحة المصوَّرة بنقاط CSS. */
-export const pageCapacity = (cssWidth: number): number => (A4.height - 2 * A4.margin) / pdfScale(cssWidth);
+export const pageCapacity = (cssWidth: number, landscape = cssWidth >= LANDSCAPE_WIDTH): number =>
+  (sheet(landscape).height - 2 * A4.margin) / pdfScale(cssWidth, landscape);
 
 /**
  * شرائح الصفحات: من أعلى الصورة إلى أسفلها، كلّ صفحة تنتهي عند أبعد حدٍّ مسموح (breaks: أسفل كلّ صفّ وكلّ قسم بنقاط CSS من أعلى الصورة) لا يتجاوز
@@ -132,10 +143,12 @@ const ascii = (text: string): Uint8Array => {
  * مزاحةً حتى يقع أعلى ما يُقصّ منها على أعلى مستطيله.
  */
 export function imagePdf(image: PdfImage, layout: PdfLayout): Uint8Array {
-  const scale = pdfScale(layout.cssWidth);
+  const landscape = layout.landscape ?? layout.cssWidth >= LANDSCAPE_WIDTH;
+  const paper = sheet(landscape);
+  const scale = pdfScale(layout.cssWidth, landscape);
   const drawnWidth = layout.cssWidth * scale;
   const drawnHeight = layout.cssHeight * scale;
-  const top = A4.height - A4.margin;
+  const top = paper.height - A4.margin;
   const pages: readonly PdfPage[] = layout.pages.length ? layout.pages : [{ from: 0, to: layout.cssHeight, head: null }];
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -179,7 +192,7 @@ export function imagePdf(image: PdfImage, layout: PdfLayout): Uint8Array {
     const pageId = 5 + index * 2;
     const headHeight = page.head ? (page.head[1] - page.head[0]) * scale : 0;
     const content = [...(page.head ? slice(page.head[0], page.head[1], top) : []), ...slice(page.from, page.to, top - headHeight)].join('\n');
-    object(pageId, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(A4.width)} ${num(A4.height)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents ${pageId + 1} 0 R >>`);
+    object(pageId, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(paper.width)} ${num(paper.height)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents ${pageId + 1} 0 R >>`);
     stream(pageId + 1, '', ascii(content));
   });
   const count = 5 + pages.length * 2;

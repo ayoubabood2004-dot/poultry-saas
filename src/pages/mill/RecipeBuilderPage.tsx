@@ -510,6 +510,7 @@ export default function RecipeBuilderPage() {
           disabled={locked}
         />
         <DataTable
+          exportable={false}
           caption={t('mill.builder.caption_v4', 'موادّ الخلطة الجديدة بترتيبها ونوع كلّ مادّة')}
           columns={columns}
           rows={view}
@@ -536,6 +537,7 @@ export default function RecipeBuilderPage() {
           </p>
           {ratesView.length ? (
             <DataTable
+              exportable={false}
               caption={t('mill.rates.caption', 'تكاليف الخلطة لكلّ طنّ بفئة المصروف')}
               columns={rateColumns}
               rows={ratesView}

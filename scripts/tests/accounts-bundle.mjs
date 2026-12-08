@@ -12,7 +12,7 @@ const recorded = (names) => names.map((name) => `export const ${name} = (...args
 const STUBS = {
   // capture: الشاشة تنادي قراءتها مرّة (بلا انتظار) حتى معطياتها تنسجّل؛ الرفض (القاعدة غير مربوطة) ينبلع.
   load: "export function useLoad(load, key = '') { const g = globalThis.__accounts; if (g.capture) { try { Promise.resolve(load()).catch(() => {}); } catch {} } const state = g.loads[key]; return { data: state?.data ?? null, error: state?.error ?? null, loading: !state, retry() {} }; }",
-  session: 'export const useSession = () => globalThis.__accounts.session;',
+  session: 'export const useSession = () => globalThis.__accounts.session; export const sessionStore = { get: () => globalThis.__accounts?.session ?? { status: "loading" } };',
   portal: 'export const createPortal = (node) => node;',
   parties: `export * from ${REPO('parties')}; ${recorded(['loadAccountsSummary', 'loadPartyBalances', 'loadStatement'])}`,
   cash: `export * from ${REPO('cash')}; ${recorded(['loadCashBalances', 'loadCashStatement'])}`,

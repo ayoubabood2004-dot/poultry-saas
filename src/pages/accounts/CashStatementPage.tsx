@@ -60,7 +60,15 @@ export function cashEntries(statement: CashStatement, back: string | null = null
 }
 
 export function CashLedger({ statement, back = null }: { statement: CashStatement; back?: string | null }) {
-  return <LedgerTable caption={t('cash.statement.of', 'كشف {name}', { name: statement.account.name })} entries={cashEntries(statement, back)} opening={statement.broughtForward} sides={cashSides()} />;
+  return (
+    <LedgerTable
+      caption={t('cash.statement.of', 'كشف {name}', { name: statement.account.name })}
+      entries={cashEntries(statement, back)}
+      opening={statement.broughtForward}
+      sides={cashSides()}
+      exporting={{ exportScope: t('export.scope.period', 'من {from} إلى {to}', { from: fmtDay(statement.from), to: fmtDay(statement.to) }) }}
+    />
+  );
 }
 
 export default function CashStatementPage() {
@@ -129,7 +137,7 @@ export default function CashStatementPage() {
           <CashLedger statement={statement.data} back={`${location.pathname}${location.search}`} />
           {voids.length ? (
             <div data-print="hide">
-              <DataTable caption={t('cash.voids', 'حركات تُلغى من الصندوق')} columns={columns} rows={voids} rowKey={(line) => line.moveId} empty="" />
+              <DataTable exportable={false} caption={t('cash.voids', 'حركات تُلغى من الصندوق')} columns={columns} rows={voids} rowKey={(line) => line.moveId} empty="" />
             </div>
           ) : null}
         </>

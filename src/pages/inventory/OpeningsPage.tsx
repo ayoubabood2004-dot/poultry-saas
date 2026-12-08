@@ -522,7 +522,7 @@ export function OpeningsList() {
         <LoadFailed what={t('opening.list.what', 'أوراق الرصيد عند البداية')} error={docs.first.error} onRetry={docs.first.retry} />
       ) : docs.first.data ? (
         <>
-          <DataTable caption={t('stock.openings', 'الرصيد عند البداية')} columns={columns} rows={docs.rows} rowKey={(doc) => doc.id} empty={t('opening.list.empty', 'لا أوراق رصيد عند البداية بعد.')} />
+          <DataTable caption={t('stock.openings', 'الرصيد عند البداية')} columns={columns} rows={docs.rows} rowKey={(doc) => doc.id} empty={t('opening.list.empty', 'لا أوراق رصيد عند البداية بعد.')} exportAll={docs.exportAll} />
           <PageFooter shown={docs.rows.length} total={docs.total} next={docs.next !== null} busy={docs.more.busy} error={docs.more.error} what={t('opening.list.what', 'أوراق الرصيد عند البداية')} onMore={docs.loadMore} action="more-openings" />
         </>
       ) : null}

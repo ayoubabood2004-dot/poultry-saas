@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Boxes, Building2, ClipboardCheck, ClipboardList, PackageMinus, PackagePlus, Plus, Warehouse, type LucideIcon } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DayField, postingDay } from '../../components/ui/DayField';
 import { Field } from '../../components/ui/Field';
@@ -357,7 +358,19 @@ export function useDocPages(kind: inventory.StockDocKind) {
       },
     );
   };
-  return { first, rows, next, total: first.data?.total ?? null, more, loadMore, reload };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync) فيقرأها الملفّ؛ وإعادة القراءة أثناءه (الجيل) تُفشله.
+  const exportAll = async () => {
+    const asked = generation.current;
+    const loaded: inventory.DocPage[] = [];
+    for (let after = next; after; ) {
+      const page = await inventory.listStockDocs(kind, after);
+      if (asked !== generation.current) throw new Error('export_stale');
+      loaded.push(page);
+      after = page.next;
+    }
+    flushSync(() => setPages((current) => [...current, ...loaded]));
+  };
+  return { first, rows, next, total: first.data?.total ?? null, more, loadMore, reload, exportAll };
 }
 
 // ─── المحاولة بمرجع ثابت (FOUNDATION ٥١٩، §2.2) ─────────────────────────────────────────────────────────────────

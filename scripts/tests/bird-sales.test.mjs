@@ -246,7 +246,11 @@ export default async function (t) {
       const index = readFileSync(path.join(ROOT, 'src', 'lib', 'repo', 'index.ts'), 'utf8');
       t.same([write.PAGE_MODULES.has('birdSales'), index.includes('birdSales')], [true, false], 'S birdSales وحدة صفحات، وrepo/index لا يصدّرها');
       const vite = readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
-      const storesAdmin = vite.split('\n').find((line) => line.includes("'assets/stores-admin-[hash].js'")) ?? '';
+      // كلّ قواعد الاسم stores-admin (أوّلها حزمة التصدير، المرحلة ٢ «ت»، قبل قاعدة المداخل الديناميكية).
+      const storesAdmin = vite
+        .split('\n')
+        .filter((line) => line.includes("'assets/stores-admin-[hash].js'"))
+        .join('\n');
       const office = vite.split('\n').find((line) => line.includes("'assets/accounts-office-[hash].js'")) ?? '';
       t.same([storesAdmin.includes('weighTicket|allocation'), storesAdmin.includes('weighTickets'), office.includes('domain\\/amountWords\\.ts')], [true, true, true], 'S المرآة وrepo/weighTickets (حزمتا القاعات والمخزون) باسم stores-admin، والمبلغ كتابةً (المخزون والحسابات) باسم accounts-office');
       const names = [

@@ -1133,7 +1133,7 @@ function VaccinesView() {
                 ? t('halls.vac.conflict_end', ' نهاية الدورة المحفوظة الآن: {saved}، وفي تعديلك: {mine}.', { saved: endWord(savedOpen ? null : savedEnd), mine: endWord(open ? null : endAge) })
                 : ''}
             </Notice>
-            <DataTable caption={t('halls.vac.diff', 'الفرق بين تعديلك والجدول المحفوظ الآن')} columns={diffColumns} rows={diffRows} rowKey={(row) => row.key} empty={t('halls.vac.diff_none', 'الأيام نفسها، والفرق في نهاية الدورة وحدها.')} />
+            <DataTable exportable={false} caption={t('halls.vac.diff', 'الفرق بين تعديلك والجدول المحفوظ الآن')} columns={diffColumns} rows={diffRows} rowKey={(row) => row.key} empty={t('halls.vac.diff_none', 'الأيام نفسها، والفرق في نهاية الدورة وحدها.')} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={reapply} disabled={state.loading} data-action="reapply">
                 {t('halls.vac.reapply', 'اعتمد تعديلي على الجدول الجديد')}
@@ -1219,7 +1219,7 @@ function VaccinesView() {
         )}
         {summary.length ? (
           <div data-action="program-summary">
-            <DataTable caption={t('halls.vac.summary', 'مواعيد كلّ لقاح')} columns={summaryColumns} rows={summary} rowKey={(row) => row.vaccine.id} empty="—" />
+            <DataTable exportable={!dirty} caption={t('halls.vac.summary', 'مواعيد كلّ لقاح')} columns={summaryColumns} rows={summary} rowKey={(row) => row.vaccine.id} empty="—" />
           </div>
         ) : null}
         {frozen ? (

@@ -96,7 +96,7 @@ function SentLines({ pending, caption }: { pending: ClosePending; caption: strin
     { key: 'action', header: t('halls.close.col.action', 'المصير'), cell: (line) => actionLabel(line.action) },
     { key: 'store', header: t('halls.close.col.store', 'المخزن'), cell: (line) => (line.warehouseId ? (pending.names[line.warehouseId] ?? dash()) : dash()) },
   ];
-  return <DataTable caption={caption} columns={columns} rows={pending.request.lines} rowKey={(line) => line.itemId} empty={t('halls.close.no_lines', 'لا باقٍ: كلّ ما نزل للقاعة يُحسب مستهلَكاً.')} />;
+  return <DataTable exportable={false} caption={caption} columns={columns} rows={pending.request.lines} rowKey={(line) => line.itemId} empty={t('halls.close.no_lines', 'لا باقٍ: كلّ ما نزل للقاعة يُحسب مستهلَكاً.')} />;
 }
 
 /**
@@ -552,7 +552,7 @@ function CloseView({ flockId }: { flockId: string }) {
           {feed.givenUnweighed > 0 ? t('halls.close.estimate_unweighed', ' وسطور بلا وزن خارج الكيلو: {n}.', { n: feed.givenUnweighed }) : ''}
         </p>
         <p className="text-sm text-ink-muted">{t('halls.close.items_hint', 'اكتب الباقي الفعليّ لكلّ مادّة بوحدتها، واختر مصيره. المادّة بلا باقٍ تُحسب مستهلَكة كلّها.')}</p>
-        <DataTable caption={t('halls.close.items', 'ما نزل للقاعة وباقيه')} columns={itemColumns} rows={form.items} rowKey={(item) => item.itemId} empty={t('halls.close.no_items', 'لم ينزل للقاعة شيء من المخازن في هذه الدورة.')} />
+        <DataTable exportable={false} caption={t('halls.close.items', 'ما نزل للقاعة وباقيه')} columns={itemColumns} rows={form.items} rowKey={(item) => item.itemId} empty={t('halls.close.no_items', 'لم ينزل للقاعة شيء من المخازن في هذه الدورة.')} />
         {lineErrors.map((error) => (
           <p key={error} role="alert" className="text-sm text-danger-700 dark:text-danger-300">
             {error}

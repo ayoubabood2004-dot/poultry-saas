@@ -1,5 +1,6 @@
 import { Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { BackButton } from '../../components/ui/BackButton';
@@ -708,7 +709,7 @@ function RefreshTable({ lines }: { lines: readonly RefreshedLine[] }) {
             cell: (line) => (line.docs.length === 0 ? '—' : line.docs.map((doc) => refreshDocText(doc, line.baseUnit)).join(t('list.separator', '، '))),
           },
         ];
-        return <DataTable key={unit} caption={t('count.refresh.caption_in', 'إعادة الحساب ({unit})', { unit: label })} columns={columns} rows={rows} rowKey={(line) => line.lineId} empty={t('count.lines.empty', 'لم يُعدّ شيء بعد.')} />;
+        return <DataTable exportable={false} key={unit} caption={t('count.refresh.caption_in', 'إعادة الحساب ({unit})', { unit: label })} columns={columns} rows={rows} rowKey={(line) => line.lineId} empty={t('count.lines.empty', 'لم يُعدّ شيء بعد.')} />;
       })}
     </>
   );
@@ -1017,6 +1018,7 @@ function CountReview({
       ) : null}
       {byUnit(data.lines).map(({ unit, rows }) => (
         <DataTable
+          exportable={!submitted}
           key={unit}
           caption={t('count.review_in', 'مراجعة الجرد ({unit})', { unit: baseUnitLabel(unit) })}
           columns={columnsFor(unit, rows)}
@@ -1293,6 +1295,16 @@ export function CountsList() {
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync) فيقرأها الملفّ.
+  const exportAll = async () => {
+    const list: counts.CountPage[] = [];
+    for (let after = next; after; ) {
+      const page = await counts.listCounts(after, waiting ? 'submitted' : null);
+      list.push(page);
+      after = page.next;
+    }
+    flushSync(() => setPages((current) => ({ key, list: [...(current.key === key ? current.list : []), ...list] })));
+  };
   const stores = setup.data ? storesOf(setup.data) : [];
   const names = new Map(stores.map((s) => [s.id, s.name]));
   const counter = workspace ? can(workspace.role, 'count.enter') : false;
@@ -1326,7 +1338,15 @@ export function CountsList() {
         <LoadFailed what={t('count.list.what', 'الجرود')} error={first.error} onRetry={first.retry} />
       ) : first.data ? (
         <>
-          <DataTable caption={t('stock.counts', 'الجرد')} columns={columns} rows={rows} rowKey={(doc) => doc.id} empty={waiting ? t('count.list.none_waiting', 'لا جرد بانتظار المراجعة.') : t('count.list.empty', 'لا جرود بعد.')} />
+          <DataTable
+            caption={t('stock.counts', 'الجرد')}
+            columns={columns}
+            rows={rows}
+            rowKey={(doc) => doc.id}
+            empty={waiting ? t('count.list.none_waiting', 'لا جرد بانتظار المراجعة.') : t('count.list.empty', 'لا جرود بعد.')}
+            exportScope={waiting ? t('count.list.waiting', 'بانتظار المراجعة فقط') : undefined}
+            exportAll={exportAll}
+          />
           <PageFooter shown={rows.length} total={first.data.total} next={next !== null} busy={more.busy} error={more.error} what={t('count.list.what', 'الجرود')} onMore={loadMore} action="more-counts" />
         </>
       ) : null}

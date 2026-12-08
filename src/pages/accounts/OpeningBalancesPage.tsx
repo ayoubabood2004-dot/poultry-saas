@@ -208,7 +208,7 @@ export default function OpeningBalancesPage() {
         </p>
       ) : (
         <>
-          <DataTable caption={t('openings.title', 'الأرصدة عند البداية')} columns={columns} rows={rows} rowKey={(row) => row.partyId} empty={t('openings.empty', 'لا جهات بعد؛ أضفها من صفحة الحسابات.')} />
+          <DataTable exportable={false} caption={t('openings.title', 'الأرصدة عند البداية')} columns={columns} rows={rows} rowKey={(row) => row.partyId} empty={t('openings.empty', 'لا جهات بعد؛ أضفها من صفحة الحسابات.')} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span>{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(rows.length), total: fmtInt(first.data.total ?? rows.length) })}</span>
             {next ? (

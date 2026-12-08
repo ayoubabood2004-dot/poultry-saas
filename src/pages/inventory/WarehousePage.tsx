@@ -1,10 +1,11 @@
 import { ChevronLeft, Plus } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { BackButton } from '../../components/ui/BackButton';
 import { Button } from '../../components/ui/Button';
-import { DataTable, Num, type Column } from '../../components/ui/DataTable';
+import { DataTable, Num, type Column, type TableExport } from '../../components/ui/DataTable';
 import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { MoneyText } from '../../components/ui/MoneyText';
@@ -159,7 +160,7 @@ function ItemCardRow({ row, warehouseId, costs, buy }: { row: StockRow; warehous
 }
 
 /** جدول القسم بالحاسوب: المادّة والمتاح والمنتهي وسعر البيع وقيمة المتاح وقيمة البيع والتنبيه، و«اشترِ كمية» لمن يشتري. */
-export function SectionTable({ section, warehouseId, costs, buy }: { section: Section; warehouseId: string; costs: boolean; buy?: (row: StockRow) => boolean }) {
+export function SectionTable({ section, warehouseId, costs, buy, exporting }: { section: Section; warehouseId: string; costs: boolean; buy?: (row: StockRow) => boolean; exporting?: TableExport }) {
   const rows = section.rows;
   const columns: Column<StockRow>[] = [
     {
@@ -205,12 +206,12 @@ export function SectionTable({ section, warehouseId, costs, buy }: { section: Se
     );
   }
   columns.push({ key: 'alerts', header: t('stock.col.alerts', 'تنبيه'), wrap: true, cell: (row) => <span className="text-warn-800 dark:text-warn-200">{alerts(row)}</span> });
-  if (buy && rows.some(buy)) columns.push({ key: 'buy', header: t('org.col.actions', 'إجراءات'), cell: (row) => (buy(row) ? <BuyLink itemId={row.itemId} back={`/inventory/store/${warehouseId}`} /> : null) });
-  return <DataTable caption={t('stores.section.caption', 'مواد قسم {name}', { name: section.name })} columns={columns} rows={rows} rowKey={(row) => row.itemId} empty={t('stock.board.none', 'لا مواد.')} />;
+  if (buy && rows.some(buy)) columns.push({ key: 'actions', header: t('org.col.actions', 'إجراءات'), cell: (row) => (buy(row) ? <BuyLink itemId={row.itemId} back={`/inventory/store/${warehouseId}`} /> : null) });
+  return <DataTable caption={t('stores.section.caption', 'مواد قسم {name}', { name: section.name })} columns={columns} rows={rows} rowKey={(row) => row.itemId} empty={t('stock.board.none', 'لا مواد.')} {...exporting} />;
 }
 
 /** قسم تصنيف قابل للطيّ: العنوان بعدد مواده ومجموع قيمتها لأدوار الكلفة. */
-export function SectionBlock({ section, warehouseId, costs, buy }: { section: Section; warehouseId: string; costs: boolean; buy?: (row: StockRow) => boolean }) {
+export function SectionBlock({ section, warehouseId, costs, buy, exporting }: { section: Section; warehouseId: string; costs: boolean; buy?: (row: StockRow) => boolean; exporting?: TableExport }) {
   const total = costs ? sectionValue(section.rows) : null;
   return (
     <details open className="card p-4">
@@ -229,7 +230,7 @@ export function SectionBlock({ section, warehouseId, costs, buy }: { section: Se
         ))}
       </div>
       <div className="hidden pt-4 sm:block">
-        <SectionTable section={section} warehouseId={warehouseId} costs={costs} buy={buy} />
+        <SectionTable section={section} warehouseId={warehouseId} costs={costs} buy={buy} exporting={exporting} />
       </div>
     </details>
   );
@@ -286,14 +287,29 @@ export function FeedStoreNotice({ store, stores }: { store: { kind: WarehouseKin
 }
 
 /** جسم الصفحة من صفوفه (دالّة عرض صافية، تنفحص بلا متصفّح). */
-export function WarehouseBody({ sections, warehouseId, costs, searching, buy }: { sections: readonly Section[]; warehouseId: string; costs: boolean; searching: boolean; buy?: (row: StockRow) => boolean }) {
+export function WarehouseBody({
+  sections,
+  warehouseId,
+  costs,
+  searching,
+  buy,
+  exporting,
+}: {
+  sections: readonly Section[];
+  warehouseId: string;
+  costs: boolean;
+  searching: boolean;
+  buy?: (row: StockRow) => boolean;
+  /** التصدير: البحث نطاقاً، وتحميل باقي صفحات المخزن (جدول كلّ قسم بموادّه كلّها). */
+  exporting?: TableExport;
+}) {
   if (sections.length === 0) {
     return <Notice tone="info" title={searching ? t('items.empty', 'لا موادّ بهذا البحث.') : t('stores.items.empty', 'لا مواد في هذا المخزن بعد.')} />;
   }
   return (
     <div className="flex flex-col gap-4">
       {sections.map((section) => (
-        <SectionBlock key={section.id || 'none'} section={section} warehouseId={warehouseId} costs={costs} buy={buy} />
+        <SectionBlock key={section.id || 'none'} section={section} warehouseId={warehouseId} costs={costs} buy={buy} exporting={exporting} />
       ))}
     </div>
   );
@@ -333,6 +349,18 @@ export default function WarehousePage() {
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)، فجدول القسم بموادّه كلّها؛ والبحث نطاقه.
+  const exportAll = async () => {
+    const loaded: typeof pages = [];
+    for (let after = next; after; ) {
+      const board = await inventory.loadStockOnHand(warehouseId, after);
+      loaded.push({ rows: board.rows, next: board.next });
+      after = board.next;
+    }
+    flushSync(() => setPages((current) => [...current, ...loaded]));
+  };
+  const exportScope = search.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: search.trim() }) : undefined;
 
   // «رصيد العلف» (0025): كلّ الصفحات وترتيب العلائق بقراءة واحدة، والقائمة واحدة لا أقسام.
   const feedKind = (card?.kind ?? first.data?.warehouse.kind) === 'feed';
@@ -385,7 +413,7 @@ export default function WarehousePage() {
         <LoadFailed what={t('stores.feed.what', 'رصيد العلف')} error={feed.error} onRetry={feed.retry} />
       ) : feedKind && feed.data ? (
         <>
-          <WarehouseBody sections={sections} warehouseId={warehouseId} costs={costs} searching={search.trim() !== ''} buy={buy} />
+          <WarehouseBody sections={sections} warehouseId={warehouseId} costs={costs} searching={search.trim() !== ''} buy={buy} exporting={{ exportScope }} />
           <PageFooter
             shown={feed.data.board.rows.length}
             total={feed.data.board.total}
@@ -403,7 +431,7 @@ export default function WarehousePage() {
         </p>
       ) : (
         <>
-          <WarehouseBody sections={sections} warehouseId={warehouseId} costs={costs} searching={search.trim() !== ''} buy={buy} />
+          <WarehouseBody sections={sections} warehouseId={warehouseId} costs={costs} searching={search.trim() !== ''} buy={buy} exporting={{ exportScope, exportAll }} />
           <PageFooter
             shown={rows.length}
             total={first.data.total}

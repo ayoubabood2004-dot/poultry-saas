@@ -48,7 +48,7 @@ const STUBS = {
     export const sendFlockFeed = async (request) => __sent(await globalThis.__sg.call('send_flock_feed', [request]));
     export const voidSheetFeed = (...a) => globalThis.__sg.call('void_flock_issue', a);
     export const decideFlockReject = async (...a) => globalThis.__sg.call('decide_flock_reject', a);`,
-  session: 'export const useSession = () => globalThis.__sg.session;',
+  session: 'export const useSession = () => globalThis.__sg.session; export const sessionStore = { get: () => globalThis.__sg?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__sg.toasts.push(spec); }; export function Toaster() { return null; }',
   FlockCard: 'export default function FlockCard() { return null; }',
   hallsChunk: `import FlockPage, { HallPage } from './src/pages/farm/FlockPage.tsx';
@@ -1087,9 +1087,15 @@ export default async function (t) {
       ];
       const rows = [{ name: 'أ', note: 'س', qty: '4' }, { name: 'ب', note: 'ص', qty: '5' }];
       const plain = { caption: 'ج', columns, rows, rowKey: (r) => r.name, empty: 'لا', totalLabel: 'المجموع', rowTone: (r) => (r.name === 'أ' ? 'mark' : 'warn'), footers: [{ key: 'f', label: 'ذيل', cells: { qty: '1' } }], subRow: (r) => (r.name === 'ب' ? 'تفصيل' : null), onRowClick: () => {} };
-      const out = ['sm', 'md', 'lg'].map((size) => T.renderToStaticMarkup(T.h(T.DataTable, { ...plain, size })));
-      out.push(T.renderToStaticMarkup(T.h(T.DataTable, { caption: 'ج', columns, rows: [], rowKey: (r) => r.name, empty: 'لا' })));
-      t.eq(createHash('sha256').update(out.join('\n')).digest('hex'), PLAIN_MARKUP_SHA256, 'G18 DataTable بلا grid: النصّ كما كان على 94f1503 حرفاً (كلّ الأحجام والثابت والتذييل والتفصيل والصفّ الملوَّن والفارغ)');
+      // وبلا شريط التصدير (المرحلة ٢ «ت»، exportable={false}) الجدول كما كان حرفاً؛ والشريط (الافتراض) غلافٌ فوقه لا يغيّر الجدول.
+      const cases = [...['sm', 'md', 'lg'].map((size) => ({ ...plain, size })), { caption: 'ج', columns, rows: [], rowKey: (r) => r.name, empty: 'لا' }];
+      const out = cases.map((props) => T.renderToStaticMarkup(T.h(T.DataTable, { ...props, exportable: false })));
+      t.eq(createHash('sha256').update(out.join('\n')).digest('hex'), PLAIN_MARKUP_SHA256, 'G18 DataTable بلا grid ولا شريط التصدير: النصّ كما كان على 94f1503 حرفاً (كلّ الأحجام والثابت والتذييل والتفصيل والصفّ الملوَّن والفارغ)');
+      t.same(
+        cases.map((props) => T.renderToStaticMarkup(T.h(T.DataTable, props)).match(/^<div class="min-w-0"><div class="mb-1\.5 flex justify-end gap-2 print:hidden">(?:<button [^>]*>[^<]*<\/button>){2}<\/div>(.*)<\/div>$/su)?.[1] ?? null),
+        out,
+        'G18 وبشريط التصدير (الافتراض): الجدول تحته حرفاً كما بلاه',
+      );
       const grid = T.renderToStaticMarkup(
         T.h(T.DataTable, {
           ...plain,

@@ -1,8 +1,9 @@
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../../components/PageHeader';
 import { Button } from '../../../components/ui/Button';
-import { DataTable, Num, type Column } from '../../../components/ui/DataTable';
+import { DataTable, Num, type Column, type TableExport } from '../../../components/ui/DataTable';
 import { Field } from '../../../components/ui/Field';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
 import { Notice } from '../../../components/ui/Notice';
@@ -64,7 +65,22 @@ export function movesLines(rows: readonly MoneyMove[], days: ReadonlyMap<Day, Mo
 
 const strong = (node: ReactNode) => <span className="font-semibold">{node}</span>;
 
-export function MovesTable({ running, lines, totals, closing, back }: { running: boolean; lines: readonly MovesLine[]; totals: MoneyMoves['totals']; closing: Fils | null; back: string }) {
+export function MovesTable({
+  running,
+  lines,
+  totals,
+  closing,
+  back,
+  exporting,
+}: {
+  running: boolean;
+  lines: readonly MovesLine[];
+  totals: MoneyMoves['totals'];
+  closing: Fils | null;
+  back: string;
+  /** التصدير: نطاق الحركة (المدّة والفلاتر) وتحميل كلّ صفحاتها. */
+  exporting?: TableExport;
+}) {
   const values: Fils[] = [totals.inflow, totals.outflow];
   for (const line of lines) {
     if (line.kind === 'move') values.push(line.move.inflow, line.move.outflow, ...(line.move.balance === null ? [] : [line.move.balance]));
@@ -152,6 +168,7 @@ export function MovesTable({ running, lines, totals, closing, back }: { running:
       rowKey={(line) => (line.kind === 'move' ? line.move.moveId : `day-${line.day.onDate}`)}
       empty={t('moves.empty', 'لا حركة نقدية بهذه المدّة والفلاتر.')}
       totalLabel={t('moves.total', 'مجموع المدّة')}
+      {...exporting}
     />
   );
 }
@@ -230,6 +247,17 @@ export default function MoneyMovesPage() {
         },
       )
       .finally(() => setLoadingMore(false));
+  };
+
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync).
+  const exportAll = async () => {
+    const pages = [...extra];
+    for (let after = merged?.next ?? null; after; ) {
+      const page = await money.loadMoneyMoves({ from, to, accountId, cls, partyId, after });
+      pages.push(page);
+      after = page.next;
+    }
+    flushSync(() => setMore({ key, pages }));
   };
 
   const header = (
@@ -321,7 +349,24 @@ export default function MoneyMovesPage() {
         <>
           <MovesStats data={first.data} />
           {first.data.running ? null : <p className="text-sm text-ink-muted">{t('moves.no_balance', 'لا رصيد جارياً مع فلتر النوع أو الجهة: الأرقام لما يطابق الفلتر وحده.')}</p>}
-          <MovesTable running={first.data.running} lines={lines} totals={first.data.totals} closing={first.data.closing} back={here} />
+          <MovesTable
+            running={first.data.running}
+            lines={lines}
+            totals={first.data.totals}
+            closing={first.data.closing}
+            back={here}
+            exporting={{
+              exportScope: [
+                t('export.scope.period', 'من {from} إلى {to}', { from: fmtDay(first.data.from), to: fmtDay(first.data.to) }),
+                accountId ? (boxOptions.find((box) => box.id === accountId)?.name ?? '') : t('moves.box.all', 'كلّ الصناديق'),
+                cls ? classLabel(cls) : t('moves.class.all', 'كلّ الأنواع'),
+                partyId ? t('moves.party.chosen', 'الجهة: {name}', { name: partyName ?? t('moves.party.some', 'جهة محدّدة') }) : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              exportAll,
+            }}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span data-action="moves-count">{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(merged.rows.length), total: fmtInt(first.data.totals.count) })}</span>
             {merged.next ? (

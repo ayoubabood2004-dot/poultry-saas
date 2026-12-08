@@ -1,10 +1,11 @@
 import { Pencil } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { BackButton, backTarget } from '../../components/ui/BackButton';
 import { Button } from '../../components/ui/Button';
-import { DataTable, Num, type Column } from '../../components/ui/DataTable';
+import { DataTable, Num, type Column, type TableExport } from '../../components/ui/DataTable';
 import { Segmented } from '../../components/ui/Segmented';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { MoneyInput, parseMoneyText } from '../../components/ui/MoneyInput';
@@ -59,7 +60,7 @@ function LotSource({ lot }: { lot: LotRow }) {
 }
 
 /** دفعات المادّة. values = null لدور بلا كلفة: عمودا القيمة وكلفة الوحدة ما ينبنون أصلاً. */
-export function LotsTable({ lots, values, baseUnit, unitLabel }: { lots: readonly LotRow[]; values: ReadonlyMap<string, LotValue> | null; baseUnit: BaseUnit; unitLabel?: string }) {
+export function LotsTable({ lots, values, baseUnit, unitLabel, exporting }: { lots: readonly LotRow[]; values: ReadonlyMap<string, LotValue> | null; baseUnit: BaseUnit; unitLabel?: string; exporting?: TableExport }) {
   const decimals = qtyDecimals(lots.map((lot) => lot.qtyLeft), baseUnit);
   const columns: Column<LotRow>[] = [
     { key: 'source', header: t('stock.lot.source', 'المصدر'), wrap: true, cell: (lot) => <LotSource lot={lot} /> },
@@ -102,7 +103,7 @@ export function LotsTable({ lots, values, baseUnit, unitLabel }: { lots: readonl
       },
     );
   }
-  return <DataTable caption={t('stock.lots.caption', 'الوجبات المتبقّية بترتيب السحب')} columns={columns} rows={lots} rowKey={(lot) => lot.lotId} empty={t('stock.lots.empty', 'لا وجبات متبقّية.')} />;
+  return <DataTable caption={t('stock.lots.caption', 'الوجبات المتبقّية بترتيب السحب')} columns={columns} rows={lots} rowKey={(lot) => lot.lotId} empty={t('stock.lots.empty', 'لا وجبات متبقّية.')} {...exporting} />;
 }
 
 /**
@@ -145,7 +146,7 @@ export const movesShiftedText = (): string => t('stock.moves.shifted', 'رُحّ
  * مادة»): التاريخ | المستند | البيان | داخل | خارج | الرصيد، ويّا قيمة الحركة والرصيد القيمي لأدوار الكلفة. خانة الجهة
  * الفارغة تبقى فارغة مثل الدفتر الورقي، والبيان من الخادم (0014) يقول من أين جاءت الحركة أو إلى أين ذهبت.
  */
-export function MovesTable({ moves, baseUnit, unitLabel }: { moves: readonly MoveRow[]; baseUnit: BaseUnit; unitLabel?: string }) {
+export function MovesTable({ moves, baseUnit, unitLabel, exporting }: { moves: readonly MoveRow[]; baseUnit: BaseUnit; unitLabel?: string; exporting?: TableExport }) {
   const decimals = qtyDecimals(moves.flatMap((move) => [move.qty, move.running]), baseUnit);
   const unit = unitLabel ?? baseUnitLabel(baseUnit);
   const costs = moves.some((move) => move.money !== null);
@@ -173,7 +174,7 @@ export function MovesTable({ moves, baseUnit, unitLabel }: { moves: readonly Mov
       { key: 'running_value', header: t('stock.move.running_value', 'الرصيد بالقيمة'), kind: 'number', cell: (move) => (move.money ? <Num>{fmtMoney(move.money.runningValue)}</Num> : '—') },
     );
   }
-  return <DataTable caption={t('stock.moves.caption', 'دفتر المادّة برصيد جارٍ')} columns={columns} rows={moves} rowKey={(move) => move.moveId} empty={t('stock.moves.empty', 'لا حركات.')} />;
+  return <DataTable caption={t('stock.moves.caption', 'دفتر المادّة برصيد جارٍ')} columns={columns} rows={moves} rowKey={(move) => move.moveId} empty={t('stock.moves.empty', 'لا حركات.')} {...exporting} />;
 }
 
 interface More {
@@ -320,7 +321,7 @@ function purchasesEmpty(made: boolean): string {
 }
 
 /** جدول المشتريات: التاريخ ورقم الاستلام والمورّد والمخزن والكمية بوحدتيها والأسعار والمتبقّي. بلا كلفة: بلا أعمدة مال. */
-export function PurchasesTable({ rows, costs, made = false }: { rows: readonly PurchaseRow[]; costs: boolean; made?: boolean }) {
+export function PurchasesTable({ rows, costs, made = false, exporting }: { rows: readonly PurchaseRow[]; costs: boolean; made?: boolean; exporting?: TableExport }) {
   const columns: Column<PurchaseRow>[] = [
     { key: 'day', header: t('ledger.date', 'التاريخ'), sticky: true, cell: (row) => fmtDay(row.receivedOn) },
     {
@@ -358,7 +359,7 @@ export function PurchasesTable({ rows, costs, made = false }: { rows: readonly P
     );
   }
   columns.push(...qtyColumns(rows, (row) => row.qtyLeft, (unit) => t('purchases.col.left', 'المتبقّي من الوجبة ({unit})', { unit })));
-  return <DataTable caption={t('purchases.caption', 'مشتريات المادّة، الأحدث أوّلاً')} columns={columns} rows={rows} rowKey={(row) => row.lotId} empty={purchasesEmpty(made)} />;
+  return <DataTable caption={t('purchases.caption', 'مشتريات المادّة، الأحدث أوّلاً')} columns={columns} rows={rows} rowKey={(row) => row.lotId} empty={purchasesEmpty(made)} {...exporting} />;
 }
 
 /**
@@ -585,6 +586,24 @@ function PurchasesTab({
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي المشتريات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)؛ و«المزيد» مشغولٌ أثناءه فلا تُلصق صفحةٌ مرّتين.
+  const exportAll = async () => {
+    if (more.busy) throw new Error('export_busy');
+    setMore({ busy: true, error: null });
+    try {
+      const list: ItemPurchases[] = [];
+      for (let after = next; after; ) {
+        const page = await inventory.loadItemPurchases(itemId, warehouseId || null, after);
+        list.push(page);
+        after = page.next;
+      }
+      flushSync(() => setPages([...pages, ...list]));
+    } finally {
+      setMore({ busy: false, error: null });
+    }
+  };
+  // نطاق الجدول: المادّة (عنوان الصفحة لا يسمّيها) والمخزن أو كلّ المخازن.
+  const exportScope = [data.item.name, data.warehouse?.name ?? t('export.scope.stores', 'كلّ مخازنك')].join(' · ');
   const lastCost = rows[0]?.money?.unitCost ?? null;
   return (
     <div className="flex flex-col gap-3">
@@ -602,7 +621,7 @@ function PurchasesTab({
         {rows.length === 0 ? <li className="card p-4 text-center text-sm text-ink-muted">{purchasesEmpty(made)}</li> : null}
       </ul>
       <div className="hidden sm:block">
-        <PurchasesTable rows={rows} costs={costs} made={made} />
+        <PurchasesTable rows={rows} costs={costs} made={made} exporting={{ exportScope, exportAll }} />
       </div>
       <PageFooter shown={rows.length} total={data.total} next={Boolean(next)} busy={more.busy} error={more.error} what={t('purchases.what', 'مشتريات المادّة')} onMore={loadMore} action="more-purchases" />
     </div>
@@ -610,7 +629,7 @@ function PurchasesTab({
 }
 
 /** تبويبا «الوجبات المتبقّية» و«الحركات» (الموجودان كما هما) ومعلومات المادّة: الحركات ما تنقرا إلا بتبويبها. */
-function Card({ itemId, warehouseId, costs, only }: { itemId: string; warehouseId: string; costs: boolean; only: 'lots' | 'moves' }) {
+function Card({ itemId, warehouseId, place, costs, only }: { itemId: string; warehouseId: string; place: string; costs: boolean; only: 'lots' | 'moves' }) {
   const loadLots = useCallback(() => inventory.loadItemLots(itemId, warehouseId), [itemId, warehouseId]);
   const loadMoves = useCallback(() => (only === 'moves' ? inventory.loadItemMoves(itemId, warehouseId) : Promise.resolve(null)), [itemId, warehouseId, only]);
   const loadValues = useCallback(() => (costs ? inventory.loadItemLotValues(itemId, warehouseId) : Promise.resolve(null)), [itemId, warehouseId, costs]);
@@ -664,6 +683,46 @@ function Card({ itemId, warehouseId, costs, only }: { itemId: string; warehouseI
       (error: unknown) => setMoreMoves({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الوجبات (وقيمها) أو الحركات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)؛ و«المزيد» مشغولٌ أثناءه فلا تُلصق
+  // صفحةٌ مرّتين، والحركات المنزاحة (appendMovesPage) تُقرأ من أوّلها كـ«المزيد» ويُعاد التصدير بعدها. والنطاق المادّة والمخزن.
+  const exportScope = [item.name, place].filter(Boolean).join(' · ');
+  const exportLots = async () => {
+    if (moreLots.busy) throw new Error('export_busy');
+    setMoreLots({ busy: true, error: null });
+    try {
+      const loaded: typeof lotPages = [];
+      for (let after = lastLots?.next ?? null; after; ) {
+        const [page, pageValues] = await Promise.all([inventory.loadItemLots(itemId, warehouseId, after), costs ? inventory.loadItemLotValues(itemId, warehouseId, after) : Promise.resolve(null)]);
+        loaded.push({ lots: page, values: pageValues });
+        after = page.next;
+      }
+      flushSync(() => setLotPages([...lotPages, ...loaded]));
+    } finally {
+      setMoreLots({ busy: false, error: null });
+    }
+  };
+  const exportMoves = async () => {
+    if (moreMoves.busy) throw new Error('export_busy');
+    setMoreMoves({ busy: true, error: null });
+    try {
+      let list = moves.data ? [moves.data, ...movePages] : [];
+      for (let after = list.at(-1)?.next ?? null; after !== null; ) {
+        const page = await inventory.loadItemMoves(itemId, warehouseId, after);
+        const joined = appendMovesPage(list, page);
+        if (!joined) {
+          setMovePages([]);
+          moves.retry();
+          toast({ tone: 'info', title: movesShiftedText() });
+          throw new Error('export_stale');
+        }
+        list = joined;
+        after = page.next;
+      }
+      flushSync(() => setMovePages(list.slice(1)));
+    } finally {
+      setMoreMoves({ busy: false, error: null });
+    }
+  };
   return (
     <div className="flex flex-col gap-4">
       <dl className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-4">
@@ -692,7 +751,7 @@ function Card({ itemId, warehouseId, costs, only }: { itemId: string; warehouseI
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">{t('stock.lots.title', 'الوجبات')}</h2>
         {costs && values.error ? <LoadFailed what={t('stock.values.what', 'قيم المخزون')} error={values.error} onRetry={values.retry} /> : null}
-        <LotsTable lots={allLots.flatMap((page) => page.rows)} values={lotValues} baseUnit={item.baseUnit} unitLabel={unitName(item.baseUnit, named)} />
+        <LotsTable lots={allLots.flatMap((page) => page.rows)} values={lotValues} baseUnit={item.baseUnit} unitLabel={unitName(item.baseUnit, named)} exporting={{ exportScope, exportAll: exportLots }} />
         <PageFooter
           shown={allLots.reduce((sum, page) => sum + page.rows.length, 0)}
           total={lots.data.total}
@@ -712,7 +771,7 @@ function Card({ itemId, warehouseId, costs, only }: { itemId: string; warehouseI
           <LoadFailed what={t('stock.moves.what', 'حركات المادّة')} error={moves.error} onRetry={moves.retry} />
         ) : moves.data ? (
           <>
-            <MovesTable moves={allMoves.flatMap((page) => page.rows)} baseUnit={item.baseUnit} unitLabel={unitName(item.baseUnit, named)} />
+            <MovesTable moves={allMoves.flatMap((page) => page.rows)} baseUnit={item.baseUnit} unitLabel={unitName(item.baseUnit, named)} exporting={{ exportScope, exportAll: exportMoves }} />
             <PageFooter
               shown={allMoves.reduce((sum, page) => sum + page.rows.length, 0)}
               total={moves.data.total}
@@ -832,7 +891,7 @@ export default function ItemCardPage() {
           onSaved={onSavedPrice}
         />
       ) : warehouseId ? (
-        <Card key={warehouseId} itemId={itemId} warehouseId={warehouseId} costs={costs} only={tab} />
+        <Card key={warehouseId} itemId={itemId} warehouseId={warehouseId} place={stores.find((store) => store.id === warehouseId)?.name ?? ''} costs={costs} only={tab} />
       ) : setup.data ? (
         <Notice tone="info" title={t('stock.card.pick', 'اختر المخزن لعرض وجبات المادّة وحركاتها.')} />
       ) : null}

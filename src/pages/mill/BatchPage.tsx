@@ -955,6 +955,7 @@ export default function BatchPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">{t('mill.batch.materials', 'المواد')}</h2>
         <DataTable
+          exportable={!editInputs}
           caption={t('mill.batch.caption', 'مواد الدفعة وما يُسحب من كلّ واحدة')}
           columns={columns}
           rows={rows}
@@ -984,6 +985,7 @@ export default function BatchPage() {
                 : t('mill.costs.posted_hint', 'حُمّل كلّ سطر من المصاريف المسجّلة بفئته، ودخل مع المواد في كلفة العلف.')}
           </p>
           <DataTable
+            exportable={!editCosts}
             caption={t('mill.costs.caption', 'تكاليف الدفعة ومن أين تُحمَّل')}
             columns={costColumns}
             rows={costRows}

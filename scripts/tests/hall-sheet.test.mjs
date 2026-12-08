@@ -42,7 +42,7 @@ const STUBS = {
     export const voidSheetFeed = (...a) => globalThis.__hs.call('void_flock_issue', a);
     import * as __S from ${REAL_SHEET}; const __outcome = (answer) => (__S.rejectOutcome ? __S.rejectOutcome(answer) : answer);
     export const decideFlockReject = async (...a) => __outcome(await globalThis.__hs.call('decide_flock_reject', a));`,
-  session: 'export const useSession = () => globalThis.__hs.session;',
+  session: 'export const useSession = () => globalThis.__hs.session; export const sessionStore = { get: () => globalThis.__hs?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__hs.toasts.push(spec); }; export function Toaster() { return null; }',
   // بطاقة البيع والإغلاق (0028) لها فحوصها؛ هنا فارغة فلا تقرأ الخادم.
   FlockCard: 'export default function FlockCard() { return null; }',
@@ -1387,14 +1387,17 @@ export default async function (t) {
       await mount(`/broiler/hall/${H7}`);
       const frame = ancestor(sheetTable(), (n2) => classOf(n2).split(' ').includes('ofc-frame'));
       const outer = frame?.parentNode ?? null;
+      // وشريط التصدير (المرحلة ٢ «ت») أوّل ما في .ofc فوق شريط العنوان: «إكسل» و«PDF».
+      const [bar, band] = outer ? [...outer.children] : [];
       t.same(
         [
           outer ? classOf(outer) : null,
-          outer?.children[0] ? [classOf(outer.children[0]), outer.children[0].getAttribute('role'), outer.children[0].getAttribute('aria-level'), outer.children[0].getAttribute('aria-hidden'), outer.children[0].textContent] : null,
+          bar ? [classOf(bar), bar.textContent] : null,
+          band ? [classOf(band), band.getAttribute('role'), band.getAttribute('aria-level'), band.getAttribute('aria-hidden'), band.textContent] : null,
           classOf(frame).includes('overflow-auto'),
         ],
-        ['ofc', ['ofc-band', 'heading', '2', null, 'هلاكات قاعة (7)'], true],
-        'O2 عنوان الورقة «هلاكات قاعة (7)» شريطُ الجدول الملوّن فوق إطاره عنواناً من المستوى الثاني (مراجعة 0036 R3؛ والإطار يُمرَّر إلى اليوم حين لا تسعه الصفحة كما كان)',
+        ['ofc', ['mb-1.5 flex justify-end gap-2 print:hidden', 'إكسلPDF'], ['ofc-band', 'heading', '2', null, 'هلاكات قاعة (7)'], true],
+        'O2 عنوان الورقة «هلاكات قاعة (7)» شريطُ الجدول الملوّن فوق إطاره عنواناً من المستوى الثاني (مراجعة 0036 R3؛ والإطار يُمرَّر إلى اليوم حين لا تسعه الصفحة كما كان)، وفوقه شريط التصدير',
       );
     });
   } finally {

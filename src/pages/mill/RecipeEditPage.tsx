@@ -328,6 +328,7 @@ function EditForm({
           disabled={locked}
         />
         <DataTable
+          exportable={false}
           caption={t('mill.edit.caption', 'موادّ الخلطة بعد التعديل بترتيبها ونوع كلّ مادّة')}
           columns={columns}
           rows={view}

@@ -54,8 +54,9 @@ export function CashTable({ balances, actions }: { balances: CashBalances; actio
       total: <Num>{fmtMoney(balances.total.closing, 0)}</Num>,
     },
     {
-      // يومية اليوم (0024): وارد الصندوق وصادره ليوم واحد، تُطبع بتوقيع أمين الصندوق.
-      key: 'day',
+      // يومية اليوم (0024): وارد الصندوق وصادره ليوم واحد، تُطبع بتوقيع أمين الصندوق. رابطٌ لا بيان: مفتاحه actions-day فيُترك في التصدير (عمود
+      // الأفعال الثاني في الجدول، lib/export/run kindsOf).
+      key: 'actions-day',
       header: t('cash.col.day', 'اليومية'),
       cell: (box) => (
         <Link className="text-brand-700 dark:text-brand-200" to={`/accounts/cash/${box.accountId}/day`} data-action="cash-day">

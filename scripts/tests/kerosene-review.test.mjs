@@ -167,7 +167,7 @@ const STUBS = {
     export const voidSheetFeed = (...a) => globalThis.__hs.call('void_flock_issue', a);
     import * as __S from ${REAL_SHEET}; const __outcome = (answer) => (__S.rejectOutcome ? __S.rejectOutcome(answer) : answer);
     export const decideFlockReject = async (...a) => __outcome(await globalThis.__hs.call('decide_flock_reject', a));`,
-  session: 'export const useSession = () => globalThis.__hs.session;',
+  session: 'export const useSession = () => globalThis.__hs.session; export const sessionStore = { get: () => globalThis.__hs?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__hs.toasts.push(spec); }; export function Toaster() { return null; }',
   FlockCard: 'export default function FlockCard() { return null; }',
   hallsChunk: `import FlockPage, { HallPage } from './src/pages/farm/FlockPage.tsx';

@@ -703,7 +703,7 @@ function ShelfLines({ lines, busy, onRemove }: { lines: readonly ShelfLine[]; bu
     { key: 'entered', header: t('transfer.col.entered', 'كما كُتبت'), cell: (line) => shelfQtyText(line) },
     { key: 'state', header: t('shelf.col.state', 'الحالة'), cell: (line) => (line.rejected ? (line.rejected.hint ?? line.rejected.code) : t('shelf.line.waiting', 'ينتظر الرفع')) },
   ];
-  return <DataTable caption={t('shelf.lines.caption', 'سطور الورقة على هذا الجهاز')} columns={columns} rows={rows} rowKey={(line) => line.id || `${line.index}`} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />;
+  return <DataTable exportable={false} caption={t('shelf.lines.caption', 'سطور الورقة على هذا الجهاز')} columns={columns} rows={rows} rowKey={(line) => line.id || `${line.index}`} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />;
 }
 
 /**
@@ -957,7 +957,7 @@ function DeviceLines({ from, to, lines, onChange }: { from: StoreRef; to: StoreR
       }}
       data-enter="own"
     >
-      <DataTable caption={t('shelf.lines.caption', 'سطور الورقة على هذا الجهاز')} columns={columns} rows={lines.map((line, n) => ({ ...line, key: `${n}` }))} rowKey={(line) => line.key} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
+      <DataTable exportable={false} caption={t('shelf.lines.caption', 'سطور الورقة على هذا الجهاز')} columns={columns} rows={lines.map((line, n) => ({ ...line, key: `${n}` }))} rowKey={(line) => line.key} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
       <ItemPicker
         id={`${id}-item`}
         label={t('stock.col.item', 'المادّة')}
@@ -1141,7 +1141,7 @@ export function TransfersList() {
         <LoadFailed what={t('transfer.list.what', 'التحويلات')} error={docs.first.error} onRetry={docs.first.retry} />
       ) : docs.first.data ? (
         <>
-          <DataTable caption={t('stock.transfers', 'التحويلات')} columns={columns} rows={docs.rows} rowKey={(doc) => doc.id} empty={t('transfer.list.empty', 'لا تحويلات بعد.')} />
+          <DataTable caption={t('stock.transfers', 'التحويلات')} columns={columns} rows={docs.rows} rowKey={(doc) => doc.id} empty={t('transfer.list.empty', 'لا تحويلات بعد.')} exportAll={docs.exportAll} />
           <PageFooter shown={docs.rows.length} total={docs.total} next={docs.next !== null} busy={docs.more.busy} error={docs.more.error} what={t('transfer.list.what', 'التحويلات')} onMore={docs.loadMore} action="more-transfers" />
         </>
       ) : null}

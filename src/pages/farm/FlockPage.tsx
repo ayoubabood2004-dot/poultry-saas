@@ -1018,7 +1018,8 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
       ),
     },
     {
-      key: 'void',
+      // زرّ «ألغِ» وحده: عمود أفعال (actions) يُترك في التصدير.
+      key: 'actions',
       header: t('sheet.feed.col.void', 'تصحيح'),
       cell: (line) =>
         line.canVoid && sheet.canWrite ? (

@@ -96,7 +96,7 @@ function VoidList({ book, onVoid }: { book: StatementBook; onVoid: (book: Statem
   ];
   return (
     <div data-print="hide">
-      <DataTable caption={t('statement.voids', 'حركات تُلغى من {book}', { book: bookLabel(book) })} columns={columns} rows={lines} rowKey={(line) => line.entryId} empty="" />
+      <DataTable exportable={false} caption={t('statement.voids', 'حركات تُلغى من {book}', { book: bookLabel(book) })} columns={columns} rows={lines} rowKey={(line) => line.entryId} empty="" />
     </div>
   );
 }

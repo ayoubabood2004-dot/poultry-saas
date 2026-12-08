@@ -127,7 +127,7 @@ export function HallsTable({
       total: totals.share === undefined || totals.share === null ? dash() : <Num>{fmtMoney(totals.share, 0)}</Num>,
     });
   }
-  return <DataTable caption={caption} columns={columns} rows={rows} rowKey={(row) => row.key} empty={dash()} totalLabel={t('birds.total', 'المجموع')} />;
+  return <DataTable exportable={false} caption={caption} columns={columns} rows={rows} rowKey={(row) => row.key} empty={dash()} totalLabel={t('birds.total', 'المجموع')} />;
 }
 
 // ─── ورقة الفاتورة (A5) ─────────────────────────────────────────────────────────────────────────────────────────

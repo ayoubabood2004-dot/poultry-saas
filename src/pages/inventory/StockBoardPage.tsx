@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -35,8 +36,11 @@ export function alerts(row: StockRow): string {
   return out.join(t('list.separator', '، '));
 }
 
-/** جداول اللوحة بوحدة الأساس. values = null لدور بلا كلفة: عمود القيمة ما يتبنى أصلاً. */
-export function BoardTables({ board, values, warehouseId }: { board: StockBoard; values: ReadonlyMap<string, StockValue> | null; warehouseId: string }) {
+/**
+ * جداول اللوحة بوحدة الأساس. values = null لدور بلا كلفة: عمود القيمة ما يتبنى أصلاً. والتصدير باسم المخزن نطاقاً (لا يُكتب في عنوان الصفحة)
+ * وexportAll يحمّل باقي صفحاته.
+ */
+export function BoardTables({ board, values, warehouseId, exportAll }: { board: StockBoard; values: ReadonlyMap<string, StockValue> | null; warehouseId: string; exportAll?: () => Promise<void> }) {
   const units = UNIT_ORDER.filter((unit) => board.rows.some((row) => row.baseUnit === unit));
   if (units.length === 0) return <Notice tone="info" title={t('stock.board.empty', 'لا رصيد في هذا المخزن.')} />;
   return (
@@ -77,7 +81,15 @@ export function BoardTables({ board, values, warehouseId }: { board: StockBoard;
         return (
           <section key={unit} className="flex flex-col gap-2" aria-label={unitName}>
             <h3 className="font-semibold">{t('stock.board.unit', 'بوحدة {unit}', { unit: unitName })}</h3>
-            <DataTable caption={t('stock.board.caption', 'رصيد المخزن بوحدة {unit}', { unit: unitName })} columns={columns} rows={rows} rowKey={(row) => row.itemId} empty={t('stock.board.none', 'لا مواد.')} />
+            <DataTable
+              caption={t('stock.board.caption', 'رصيد المخزن بوحدة {unit}', { unit: unitName })}
+              columns={columns}
+              rows={rows}
+              rowKey={(row) => row.itemId}
+              empty={t('stock.board.none', 'لا مواد.')}
+              exportScope={board.warehouse.name}
+              exportAll={exportAll}
+            />
           </section>
         );
       })}
@@ -121,7 +133,23 @@ export interface Loaded<T> {
  * جسم لوحة المخزن من حالات قراءتها (دالّة صافية للعرض، تنفحص بلا متصفّح): الفشل LoadFailed مو جدول فارغ (FOUNDATION ٧٩٨)، والقيم
  * ومجموعها لدور الكلفة بس، والمجموع من الخادم.
  */
-export function BoardBody({ first, rows, values, totals, costs, warehouseId }: { first: Loaded<StockBoard>; rows: readonly StockRow[]; values: Loaded<ReadonlyMap<string, StockValue> | null>; totals: Loaded<StockTotals | null>; costs: boolean; warehouseId: string }) {
+export function BoardBody({
+  first,
+  rows,
+  values,
+  totals,
+  costs,
+  warehouseId,
+  exportAll,
+}: {
+  first: Loaded<StockBoard>;
+  rows: readonly StockRow[];
+  values: Loaded<ReadonlyMap<string, StockValue> | null>;
+  totals: Loaded<StockTotals | null>;
+  costs: boolean;
+  warehouseId: string;
+  exportAll?: () => Promise<void>;
+}) {
   if (first.error) return <LoadFailed what={t('stock.board.what', 'رصيد المخزن')} error={first.error} onRetry={first.retry} />;
   if (!first.data) return <p role="status" className="text-sm text-ink-muted">{t('page.loading', 'جارٍ الفتح…')}</p>;
   const board: StockBoard = { ...first.data, rows };
@@ -142,7 +170,7 @@ export function BoardBody({ first, rows, values, totals, costs, warehouseId }: {
           <ValueTotals totals={totals.data} />
         ) : null
       ) : null}
-      <BoardTables board={board} values={costs ? (values.data ?? null) : null} warehouseId={warehouseId} />
+      <BoardTables board={board} values={costs ? (values.data ?? null) : null} warehouseId={warehouseId} exportAll={exportAll} />
     </>
   );
 }
@@ -185,9 +213,19 @@ function WarehouseBoard({ warehouseId, costs }: { warehouseId: string; costs: bo
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات وقيمها بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)؛ والمادّة المكرّرة تُعرض مرّة (distinctRows).
+  const exportAll = async () => {
+    const loaded: typeof pages = [];
+    for (let after = last?.next ?? null; after; ) {
+      const page = await nextBoardPage(warehouseId, after, costs);
+      loaded.push(page);
+      after = page.board.next;
+    }
+    flushSync(() => setPages((current) => [...current, ...loaded]));
+  };
   return (
     <div className="flex flex-col gap-4">
-      <BoardBody first={first} rows={distinctRows(all.flatMap((page) => page.rows))} values={allValues} totals={totals} costs={costs} warehouseId={warehouseId} />
+      <BoardBody first={first} rows={distinctRows(all.flatMap((page) => page.rows))} values={allValues} totals={totals} costs={costs} warehouseId={warehouseId} exportAll={exportAll} />
       {last?.next ? (
         <Button variant="secondary" busy={more.busy} onClick={loadMore} data-action="more-stock">
           {t('stock.board.more', 'المزيد')}

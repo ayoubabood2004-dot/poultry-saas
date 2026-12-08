@@ -1,8 +1,9 @@
 import { useCallback, useDeferredValue, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/PageHeader';
 import { Button } from '../../../components/ui/Button';
-import { DataTable, Num, type Column } from '../../../components/ui/DataTable';
+import { DataTable, Num, type Column, type TableExport } from '../../../components/ui/DataTable';
 import { Field } from '../../../components/ui/Field';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
 import { MoneyInput, parseMoneyText } from '../../../components/ui/MoneyInput';
@@ -117,8 +118,11 @@ export function DebtsTable({
   rows,
   back,
   onPay,
+  exporting,
 }: {
   data: Pick<DebtsOverview, 'side' | 'books' | 'totals'>;
+  /** التصدير: نطاق القائمة (الفلاتر) وتحميل كلّ صفحاتها. */
+  exporting?: TableExport;
   rows: readonly DebtRow[];
   /** طريق الرجوع من الكشف إلى القائمة. */
   back: string;
@@ -243,6 +247,7 @@ export function DebtsTable({
       rowKey={(row) => row.partyId}
       empty={t('debts.empty', 'لا جهة بهذه الفلاتر.')}
       totalLabel={t('debts.total.label', 'المجموع ({parties})', { parties: partiesText(data.totals.parties) })}
+      {...exporting}
     />
   );
 }
@@ -313,6 +318,24 @@ export default function DebtsPage() {
       )
       .finally(() => setLoadingMore(false));
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)، والنطاق الفلاتر كما في الشاشة.
+  const exportAll = async () => {
+    let loaded = extra?.rows ?? [];
+    for (let after = next; after; ) {
+      const page = await query(after);
+      loaded = [...loaded, ...page.rows];
+      after = page.next;
+    }
+    flushSync(() => setMore({ key: pagesKey, rows: loaded, next: null }));
+  };
+  const exportScope = [
+    filterOptions(books.data ?? []).find((option) => option.value === filter)?.label ?? '',
+    min !== null ? t('export.scope.min', 'الحدّ الأدنى للرصيد {amount} دينار', { amount: moneyText(min) }) : '',
+    deferredSearch.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: deferredSearch.trim() }) : '',
+    over90 ? t('debts.over90', 'أكثر من 90 يوماً فقط') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const header = <PageHeader title={t('debts.title', 'الذمم')} subtitle={t('debts.subtitle', 'لمن لنا وعلى من، وكم، ومنذ متى: كلّ حساب برصيده بلا مقاصّة بين حسابين.')} />;
   if (first.error instanceof NotConnectedError) {
     const { title, detail } = describeError(first.error);
@@ -403,7 +426,7 @@ export default function DebtsPage() {
         </p>
       ) : (
         <>
-          <DebtsTable data={first.data} rows={rows} back={back} onPay={canPay ? setPaying : null} />
+          <DebtsTable data={first.data} rows={rows} back={back} onPay={canPay ? setPaying : null} exporting={{ exportScope, exportAll }} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span data-action="debts-count">{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(rows.length), total: fmtInt(first.data.totals.parties) })}</span>
             {next ? (

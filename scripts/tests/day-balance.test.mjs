@@ -11,7 +11,7 @@
 // S7 الملاحظة في أيّ قسم: النصّ واليوم والنسخة التي رآها، والمسح، وnote_changed، والطول، وout_of_scope؛ S10 الطباعة: الورقة الرسمية (رسالة الزبون
 // 2026-11-26: «ترتيب رسمي… وبالاعلى الاسماء الدالة») برأسها وشبكة بياناتها وجداولها الرسمية بشريط اسم كلّ قسم وصفّ أسماء أعمدته وتذييلها، وA4 بالطول؛
 // S11 «أرسل PDF» يرسل ملفّ PDF لا نصّاً (الرسالة نفسها: «لازم يروح على شكل بي دي اف»)، وما رفضه المتصفّح جاهزٌ بضغطة، وبلا مشاركة يُنزَّل، والفشل
-// يُقال؛ S12 المشاهد بلا ملاحظة، والفراغ بلا طباعة ولا إرسال؛ S14 رفض day_in_future بتلميحه وزرّ «اليوم»؛ S15 القشرة
+// يُقال؛ S11-xlsx «إكسل» (عقد المرحلة ٢ «ت»): ورقة لكلّ قسم معروض بنطاقه وخلاياه، ويُرسل كملفّ PDF، والمشغول والفشل بلا نت؛ S12 المشاهد بلا ملاحظة، والفراغ بلا طباعة ولا إرسال؛ S14 رفض day_in_future بتلميحه وزرّ «اليوم»؛ S15 القشرة
 // print:hidden؛ S16 «حركات المادّة» صارت دفتر المادّة (0041، فحوصه في item-ledger-screens)؛ وR مراجعة 0022 العدائية فيما بقي من الصفحة؛
 // B بطاقات المخزن بأقسامها: «مواد العلف» و«العلف» دائماً بعدد كلّ منهما، و«أخرى» إن لم يكن فارغاً، والبحث عبر الأقسام، و«أضف مادّة» داخل القسم
 // بنوعه (مادّة للمعمل أو علف جاهز) حتى createItem.
@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { descendants, fire, installDom, settle } from './dom.mjs';
+import * as xlsx from './xlsx-read.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const F = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'day-balance-0022.json'), 'utf8'));
@@ -38,6 +39,8 @@ const STUBS = {
   Toast: 'export const toast = (spec) => { globalThis.__db.toasts.push(spec); }; export function Toaster() { return null; }',
   // صورة الورقة: toJpeg يسجّل النسخة وخياراتها ويجيب بما يضعه الفحص (JPEG حقيقيّ صغير)؛ وtoBlob (صور القاعات والمبيعات) لا يُنادى هنا.
   image: 'export const toBlob = () => Promise.reject(new Error("toBlob_unused")); export const toJpeg = (node, options) => globalThis.__db.toJpeg(node, options);',
+  // «إكسل» الرصيد اليوميّ يستورد حزمة التصدير بـquietly الحقيقيّة؛ وexportOffline يُفشل الاستيراد نفسه كما يفشل بلا نت أوّل مرّة (الحزمة هنا محزومة معها).
+  recovery: `import { quietly as quietlyReal } from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export * from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export const quietly = (load) => quietlyReal(globalThis.__db?.exportOffline ? () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')) : load);`,
 };
 // repo الحقيقي يبني النداء ويقرأ الجواب؛ core بديل له وحده يسجّل النداء ويجيب.
 const CORE_FOR = /src\/lib\/repo\/(?:dayBalance|purchases)\.ts$/u;
@@ -52,6 +55,7 @@ const stubs = {
   setup(b) {
     b.onResolve({ filter: /\/lib\/session$|\/lib\/repo\/(inventory|purchasing|counts|mill)$|\/Toast$/ }, (args) => ({ path: args.path.split('/').at(-1), namespace: 'db-stub' }));
     b.onResolve({ filter: /^html-to-image$/ }, () => ({ path: 'image', namespace: 'db-stub' }));
+    b.onResolve({ filter: /\/lib\/pwa\/recovery$/ }, (args) => (/DayBalanceView\.tsx$/u.test(args.importer.replace(/\\/g, '/')) ? { path: 'recovery', namespace: 'db-stub' } : undefined));
     b.onLoad({ filter: /.*/, namespace: 'db-stub' }, (args) => ({ contents: STUBS[args.path], resolveDir: ROOT, loader: 'js' }));
     b.onResolve({ filter: /^\.\/core$/ }, (args) => (CORE_FOR.test(args.importer.replace(/\\/g, '/')) ? { path: 'core', namespace: 'db-core' } : undefined));
     b.onLoad({ filter: /.*/, namespace: 'db-core' }, () => ({ contents: CORE, resolveDir: ROOT, loader: 'js' }));
@@ -363,7 +367,7 @@ export default async function (t) {
       t.same(headersIn(section('other')), ['ت', 'المادّة', 'الرصيد', 'الوحدة', 'الملاحظات'], 'S2 other: وحدات مختلفة: «الرصيد» بلا وحدة وعمود «الوحدة»');
       t.same(rowsIn(section('other')).map((row) => row[3]), rowsOf(OWN, 'other').map((row) => UNIT[row.base_unit]), 'S2 other: وحدة كلّ مادّة في عمودها');
       t.same([byAction('day-category').length, byAction('day-store').length, byAction('include-items').length, byAction('new-category').length, all().filter((n) => n.localName === 'select').length], [0, 0, 0, 0, 0], 'S2: لا اختيار تصنيف ولا مخزن ولا «أدرج مواد» ولا «تصنيف جديد» (بلا قوائم)');
-      const small = [...byAction('day-prev'), ...byAction('day-next'), ...byAction('day-pick'), ...byAction('day-today'), ...byAction('print-day'), ...byAction('share-day')].filter((n) => !classOf(n).includes('h-11'));
+      const small = [...byAction('day-prev'), ...byAction('day-next'), ...byAction('day-pick'), ...byAction('day-today'), ...byAction('print-day'), ...byAction('share-day'), ...byAction('xlsx-day')].filter((n) => !classOf(n).includes('h-11'));
       t.same([small.length, byAction('edit-note').every((n) => classOf(n).includes('size-11'))], [0, true], 'S2: كلّ أزرار الصفحة بارتفاع الإصبع (44)');
     });
     await step('S2-hidden', async () => {
@@ -753,6 +757,186 @@ export default async function (t) {
         }
         t.same(ratios, [2, 1], 'S11: مقياس الصورة 2 لتقرير قصير، و1 (لا كسريّ) لتقرير لا يسع 2 حدّ نقاط اللوحة');
       });
+      // ── S11-xlsx: «إكسل» (عقد المرحلة ٢ «ت») ───────────────────────────────────────────────────────────────────────
+      // جداول الأقسام المعروضة أوراقٌ في ملفّ واحد بأسمائها وترتيبها، وسطر كلّ ورقة الثاني عنوان الصفحة ورأس الورقة (اليوم وعدد موادّ كلّ قسم، بلا
+      // «طُبع في») ثمّ المنشأة ووقت التصدير، وخلاياها ما في جدولها؛ ويُرسل كما يُرسل ملفّ PDF؛ وPDF كما كان: «إكسل» لا يصوّر شيئاً.
+      const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      /** الملفّ مقروءاً بقارئ مستقلّ عن الكاتب (xlsx-read): أسماء الأوراق، وخلايا كلّ ورقة بمراجعها (الرقم رقماً والنصّ نصّاً)، ومشكلات القراءة. */
+      const readBook = async (file) => {
+        const book = xlsx.open(new Uint8Array(await file.arrayBuffer()));
+        const names = xlsx.kids(xlsx.find(book.trees['xl/workbook.xml'], 'sheets'), 'sheet').map((sheet) => sheet.attrs.name);
+        const sheets = names.map((_, index) =>
+          Object.fromEntries(
+            [...xlsx.sheetCells(book.trees[`xl/worksheets/sheet${index + 1}.xml`]).cells].map(([ref, cell]) => [ref, cell.type === 'inlineStr' ? cell.text : cell.v === null ? null : Number(cell.v)]),
+          ),
+        );
+        return { names, sheets, problems: [...book.problems, ...book.broken] };
+      };
+      /** الورقة من صفّها الثالث (رؤوس الأعمدة ثمّ الصفوف): كلّ صفّ قيمه بترتيب أعمدته. */
+      const gridOf = (sheet) => {
+        const rows = new Map();
+        for (const [ref, value] of Object.entries(sheet)) {
+          const [, col, row] = /^([A-Z]+)(\d+)$/u.exec(ref);
+          if (Number(row) >= 3) rows.set(Number(row), [...(rows.get(Number(row)) ?? []), [col, value]]);
+        }
+        const byColumn = ([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+        return [...rows.keys()].sort((a, b) => a - b).map((row) => rows.get(row).sort(byColumn).map(([, value]) => value));
+      };
+      /** بداية السطر الثاني: عنوان الصفحة، ثمّ رأس الورقة (اليوم وعدد موادّ كلّ قسم)، ثمّ المنشأة، ثمّ «صُدِّر في» بوقته. */
+      const scopeOf = (sample, counts) => `المخزن · التاريخ: ${fmt(sample.on)} · ${counts} · مشروع الدواجن · صُدِّر في `;
+      const nameOf = (sample) => new RegExp(`^${title(sample).replaceAll('/', '-')} \\d{4}-\\d{2}-\\d{2}\\.xlsx$`, 'u');
+      await step('S11-xlsx', async () => {
+        const shared = [];
+        const shots = [];
+        sharing(shared);
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        globalThis.__db.toJpeg = async (node) => {
+          shots.push(node);
+          return JPEG;
+        };
+        await mount(urlAt(OWN));
+        const button = byAction('xlsx-day')[0];
+        t.same([button?.textContent, disabled(button), button?.parentNode === byAction('share-day')[0]?.parentNode], ['إكسل', false, true], 'S11-xlsx: «إكسل» بجانب «أرسل PDF»');
+        await click(button);
+        await settle();
+        const [sent] = shared;
+        const file = sent?.files?.[0];
+        const book = file ? await readBook(file) : null;
+        t.same(
+          [shared.length, sent?.title, sent?.text, nameOf(OWN).test(file?.name ?? ''), file?.type, book?.problems, book?.names],
+          [1, title(OWN), undefined, true, XLSX_TYPE, [], [TITLES.feed_materials, TITLES.feed, TITLES.other]],
+          `S11-xlsx: نافذة المشاركة بملفّ إكسل واحد باسم التقرير بتاريخه («19-11-2026») ويوم التصدير (${file?.name})، بورقة لكلّ قسم معروض باسمه وترتيبه`,
+        );
+        const [materials, feed, other] = book?.sheets ?? [];
+        const counts = `${TITLES.feed_materials}: 4 موادّ · ${TITLES.feed}: 3 موادّ · ${TITLES.other}: مادّتان`;
+        t.same(
+          (book?.sheets ?? []).map((sheet) => [sheet.A1, (sheet.A2 ?? '').startsWith(scopeOf(OWN, counts)), /صُدِّر في \d{2}\/\d{2}\/\d{4} الساعة \d{2}:\d{2}$/u.test(sheet.A2 ?? '')]),
+          [
+            [TITLES.feed_materials, true, true],
+            [TITLES.feed, true, true],
+            [TITLES.other, true, true],
+          ],
+          `S11-xlsx: كلّ ورقة بعنوان قسمها، وسطرها الثاني عنوان الصفحة ورأس الورقة ثمّ المنشأة ووقت التصدير: «${materials?.A2}»`,
+        );
+        t.same(
+          [materials, feed, other].map((sheet) => (sheet ? gridOf(sheet) : null)),
+          [
+            [
+              ['ت', 'المادّة', 'الرصيد (كغم)', 'الملاحظات'],
+              [1, 'ذرة صفراء', 69448, null],
+              [2, 'كسبة صويا', 12500.5, 'ناقصة كيسين عن الفاتورة'],
+              [3, 'ملح طعام', '-', null],
+              [4, 'حجر كلس', 850.25, null],
+            ],
+            [
+              ['ت', 'المادّة', 'الرصيد (كغم)', 'الملاحظات'],
+              [1, 'علف بادئ', 3200, 'أُرسل نصفه إلى القاعة 2'],
+              [2, 'علف نامي', '-', null],
+              [3, 'علف ناهي', 15000, null],
+            ],
+            [
+              ['ت', 'المادّة', 'الرصيد', 'الوحدة', 'الملاحظات'],
+              [1, 'مضادّ حيوي', 12.5, 'لتر', null],
+              [2, 'قناني ماء', 40, 'قطعة', 'مكسورة 3'],
+            ],
+          ],
+          'S11-xlsx: خلايا كلّ ورقة ما في جدولها: الرؤوس بوحدتها أو عمود «الوحدة»، وت والرصيد أرقامٌ تُجمع، والصفر «-» كما يُرى، والملاحظة بلا زرّ كتابتها',
+        );
+        t.same(
+          [shots.length, globalThis.__db.toasts.length, byAction('xlsx-day')[0]?.textContent, disabled(byAction('xlsx-day')[0]), byAction('day-pdf-send-ready').length],
+          [0, 0, 'إكسل', false, 0],
+          'S11-xlsx: «إكسل» لا يصوّر شيئاً (PDF كما كان)، وبعد الإرسال بلا رسالة والزرّ يعود',
+        );
+      });
+      await step('S11-xlsx-busy', async () => {
+        // نافذة المشاركة مفتوحة: الزرّ مشغولٌ معطّل، وضغطةٌ ثانية لا تصنع ملفّاً ثانياً؛ وبعد الإرسال يعود.
+        const shared = [];
+        let finish = () => {};
+        setNavigator({
+          onLine: true,
+          canShare: (data) => Array.isArray(data?.files) && data.files.length === 1,
+          share: (data) =>
+            new Promise((resolve) => {
+              shared.push(data);
+              finish = resolve;
+            }),
+        });
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        await mount(urlAt(OWN));
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const busy = byAction('xlsx-day')[0];
+        t.same([shared.length, busy?.getAttribute('aria-busy'), disabled(busy), busy?.textContent], [1, 'true', true, 'يُجهَّز…'], 'S11-xlsx: أثناء الإرسال الزرّ مشغولٌ معطّل يقول «يُجهَّز…»');
+        await click(busy);
+        await settle();
+        finish();
+        await settle();
+        t.same([shared.length, byAction('xlsx-day')[0]?.getAttribute('aria-busy'), disabled(byAction('xlsx-day')[0]), byAction('xlsx-day')[0]?.textContent], [1, null, false, 'إكسل'], 'S11-xlsx: فلا تصنع الضغطة الثانية ملفّاً ثانياً، وبعد الإرسال يعود «إكسل»');
+      });
+      await step('S11-xlsx-blocked', async () => {
+        const shared = [];
+        const refuse = { now: true };
+        sharing(shared, () => (refuse.now ? Object.assign(new Error('late'), { name: 'NotAllowedError' }) : null));
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        await mount(urlAt(OWN));
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const ready = globalThis.__db.toasts.at(-1);
+        t.same(
+          [shared.length, ready?.tone, /^الملفّ جاهز: الرصيد اليومي بتاريخ .+\.xlsx$/u.test(ready?.title ?? ''), ready?.action?.label],
+          [0, 'warning', true, 'أرسل الملفّ'],
+          'S11-xlsx: المتصفّح رفض فتح المشاركة بعد التجهيز: الملفّ جاهز بـ«أرسل الملفّ»',
+        );
+        refuse.now = false;
+        ready?.action?.run();
+        await settle();
+        t.same([shared.length, shared[0]?.files?.[0]?.type], [1, XLSX_TYPE], 'S11-xlsx: «أرسل الملفّ» يرسله بضغطة جديدة');
+      });
+      await step('S11-xlsx-download', async () => {
+        downloads.length = 0;
+        setNavigator({ onLine: true });
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        await mount(urlAt(OWN));
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const name = downloads[0]?.download ?? '';
+        t.same(
+          [downloads.map((d) => [d.tag, d.href]), nameOf(OWN).test(name), globalThis.__db.toasts.at(-1)?.title],
+          [[['a', 'blob:pdf']], true, `نُزِّل الملفّ: ${name}`],
+          'S11-xlsx: بلا مشاركة بالملفّات يُنزَّل ويُقال اسمه',
+        );
+      });
+      await step('S11-xlsx-offline', async () => {
+        // حزمة التصدير لم تصل (أوّل مرّة بلا نت، وهي خارج التثبيت المسبق): يُقال ذلك ولا يُرسل شيء، والزرّ يعود.
+        const shared = [];
+        sharing(shared);
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        await mount(urlAt(OWN));
+        globalThis.__db.exportOffline = true;
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        t.same(
+          [shared.length, globalThis.__db.toasts.at(-1)?.tone, globalThis.__db.toasts.at(-1)?.title, disabled(byAction('xlsx-day')[0])],
+          [0, 'warning', 'التصدير يحتاج اتصالاً أوّل مرّة', false],
+          'S11-xlsx: بلا حزمة التصدير: «التصدير يحتاج اتصالاً أوّل مرّة» والزرّ يعود',
+        );
+      });
+      await step('S11-xlsx-two', async () => {
+        // «أخرى» فارغة لا تُعرض فلا ورقة لها؛ والقسم الفارغ ورقةٌ برؤوس أعمدته وحدها، وسطرها يقول «لا موادّ».
+        const shared = [];
+        sharing(shared);
+        fresh(MANAGER, {}, { day_balance_sections: answer(H.no_other) });
+        await mount(urlAt(H.no_other));
+        await click(byAction('xlsx-day')[0]);
+        await settle();
+        const book = shared[0]?.files?.[0] ? await readBook(shared[0].files[0]) : null;
+        const counts = `${TITLES.feed_materials}: مادّتان · ${TITLES.feed}: لا موادّ`;
+        t.same(
+          [book?.names, (book?.sheets ?? []).map((sheet) => (sheet.A2 ?? '').startsWith(scopeOf(H.no_other, counts))), book?.sheets[1] ? gridOf(book.sheets[1]) : null],
+          [[TITLES.feed_materials, TITLES.feed], [true, true], [['ت', 'المادّة', 'الرصيد', 'الملاحظات']]],
+          'S11-xlsx: ورقتان للقسمين الدائمين بلا «أخرى» الفارغة، والقسم الفارغ برؤوسه وحدها وسطره «لا موادّ»',
+        );
+      });
       const NEW_NOTE = 'وصل حمل ذرة بعد الظهر';
       const withNote = (sample) => {
         const next = clone(sample);
@@ -857,13 +1041,13 @@ export default async function (t) {
     await step('S12-viewer', async () => {
       fresh(VIEWER, {}, { day_balance_sections: answer(H.viewer) });
       await mount(urlAt(H.viewer));
-      t.same([sectionTitles(), byAction('edit-note').length, byAction('print-day').length, byAction('share-day').length, text().includes('ملاحظة الأمين')], [[TITLES.feed_materials, TITLES.feed], 0, 1, 1, true], 'S12: من لا يكتب الملاحظة: الجداول والملاحظات والطباعة والإرسال، بلا زرّ ملاحظة');
+      t.same([sectionTitles(), byAction('edit-note').length, byAction('print-day').length, byAction('share-day').length, byAction('xlsx-day').length, text().includes('ملاحظة الأمين')], [[TITLES.feed_materials, TITLES.feed], 0, 1, 1, 1, true], 'S12: من لا يكتب الملاحظة: الجداول والملاحظات والطباعة والإرسال و«إكسل»، بلا زرّ ملاحظة');
     });
     await step('S12-empty', async () => {
       fresh(MANAGER, {}, { day_balance_sections: answer(H.empty) });
       await mount(urlAt(H.empty));
       t.same([sectionTitles(), rowsIn(section('feed_materials')), rowsIn(section('feed'))], [[TITLES.feed_materials, TITLES.feed], [['لا موادّ علف بعد.']], [['لا علف بعد.']]], 'S12: بلا موادّ: الجدولان بجملتيهما و«أخرى» غائبة');
-      t.same([disabled(byAction('print-day')[0]), disabled(byAction('share-day')[0])], [true, true], 'S12: ولا شيء يُطبع أو يُرسل');
+      t.same([disabled(byAction('print-day')[0]), disabled(byAction('share-day')[0]), disabled(byAction('xlsx-day')[0])], [true, true, true], 'S12: ولا شيء يُطبع أو يُرسل أو يُصدَّر');
     });
 
     // ── S14: الرفض ─────────────────────────────────────────────────────────────────────────────────────────────────

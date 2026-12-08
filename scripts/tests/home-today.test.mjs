@@ -24,7 +24,7 @@ const REAL_FLOCKS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'repo', 'flocks
 const STUBS = {
   // الحقول: الملف الحقيقي (parseOverview وغيره) ويّا قراءة واحدة بديلة، حتى loadOverviewKept ونسخة الجهاز يشتغلون كما هم.
   flocks: `export * from ${REAL_FLOCKS}; export const loadOverviewJson = () => globalThis.__home.call('loadOverviewJson', []);`,
-  session: 'export const useSession = () => globalThis.__home.session;',
+  session: 'export const useSession = () => globalThis.__home.session; export const sessionStore = { get: () => globalThis.__home?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__home.toasts.push(spec); }; export function Toaster() { return null; }',
   home: `export const loadHomeSummary = () => globalThis.__home.call('loadHomeSummary', []);
     export const countDraftReceipts = () => globalThis.__home.call('countDraftReceipts', []);`,

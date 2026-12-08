@@ -87,8 +87,9 @@ export function ReportHeader({
         {title}
       </Title>
       {children}
+      {/* data-export-scope: شبكة البيانات نطاقُ كلّ جدول في التقرير حين يُصدَّر (lib/export/run pageScope: «القاعة: …» «الشهر: …»). */}
       {info.length ? (
-        <dl className="ofc-info" style={columns} data-action="report-info">
+        <dl className="ofc-info" style={columns} data-action="report-info" data-export-scope="">
           {info.map((item) => (
             <div key={item.key} data-info={item.key}>
               <dt>{item.label}</dt>

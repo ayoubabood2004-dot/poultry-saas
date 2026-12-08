@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { BackButton } from '../../components/ui/BackButton';
@@ -607,6 +608,16 @@ export function UsesList() {
       (error: unknown) => setMore({ busy: false, error }),
     );
   };
+  // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync)، و«اعرض» يُطبَّق عليها كما في الشاشة.
+  const exportAll = async () => {
+    const list: typeof pages = [];
+    for (let after = next; after; ) {
+      const page = await uses.listUses(after);
+      list.push(page);
+      after = page.next;
+    }
+    flushSync(() => setPages((current) => [...current, ...list]));
+  };
   const stores = setup.data ? storesOf(setup.data) : [];
   const names = new Map(stores.map((s) => [s.id, s.name]));
   const categories = setup.data ? setup.data.expenseCategories : [];
@@ -654,6 +665,8 @@ export function UsesList() {
             rows={rows}
             rowKey={(doc) => doc.id}
             empty={onlyAwaiting ? t('use.list.awaiting_empty', 'لا أوراق بانتظار المراجعة فيما عُرض.') : t('use.list.empty', 'لا صرف بعد.')}
+            exportScope={onlyAwaiting ? t('use.awaiting', 'بانتظار المراجعة') : undefined}
+            exportAll={exportAll}
           />
           <PageFooter shown={loaded.length} total={first.data.total} next={next !== null} busy={more.busy} error={more.error} what={t('use.list.what', 'مستندات الصرف')} onMore={loadMore} action="more-uses" />
         </>

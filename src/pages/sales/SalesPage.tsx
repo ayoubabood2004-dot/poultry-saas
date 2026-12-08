@@ -118,7 +118,26 @@ function salePath(id: string, listSearch: string): string {
  * فواتير المدّة: بالهاتف الزبون (وتحته الرقم واليوم صغيرين) | الصافي | الباقي الآن | الحالة، فالمال في الشاشة بلا تمرير جانبي؛ وفي الشاشة العريضة الموادّ
  * والمدفوع أيضاً. الصفّ كلّه يفتح الفاتورة (والاسم رابطها للوحة المفاتيح). والمجاميع من الخادم ما دامت القائمة كاملة (بلا بحث ولا تصفية)، وإلّا عدد ما يظهر.
  */
-function SalesList({ data, rows, filtered, wide, listSearch, empty, stale }: { data: SalesOverview; rows: readonly SaleRow[]; filtered: boolean; wide: boolean; listSearch: string; empty: string; stale: boolean }) {
+function SalesList({
+  data,
+  rows,
+  filtered,
+  wide,
+  listSearch,
+  empty,
+  stale,
+  exportScope,
+}: {
+  data: SalesOverview;
+  rows: readonly SaleRow[];
+  filtered: boolean;
+  wide: boolean;
+  listSearch: string;
+  empty: string;
+  stale: boolean;
+  /** نطاق التصدير: التصفية والزبون والبحث، و«آخر 1,000» حين لا تُعرض كلّها. */
+  exportScope?: string;
+}) {
   const navigate = useNavigate();
   const money = data.rows.every((row) => row.money !== null) && data.totals.money !== null;
   const totals = money && !filtered ? data.totals.money : null;
@@ -183,13 +202,14 @@ function SalesList({ data, rows, filtered, wide, listSearch, empty, stale }: { d
         empty={empty}
         onRowClick={(row) => navigate(salePath(row.id, listSearch))}
         {...(totals && rows.length ? { totalLabel: t('sales.total', 'مجموع المحفوظ') } : {})}
+        exportScope={exportScope}
       />
     </div>
   );
 }
 
 /** تقرير المبيعات بالتجميع؛ «حسب الزبون» و«حسب اليوم» صفّهما يفتح فواتيره (onOpen). */
-function ReportTable({ data, costs, onOpen }: { data: SalesReport; costs: boolean; onOpen: ((row: SalesReportRow) => void) | null }) {
+function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; costs: boolean; onOpen: ((row: SalesReportRow) => void) | null; exportScope?: string }) {
   const label = data.group === 'party' ? t('saleslist.col.customer', 'الزبون') : data.group === 'item' ? t('sales.col.item', 'المادّة') : t('ledger.date', 'التاريخ');
   const money = data.totals.revenue !== null;
   const columns: Column<SalesReportRow>[] = [
@@ -224,6 +244,7 @@ function ReportTable({ data, costs, onOpen }: { data: SalesReport; costs: boolea
         empty={t('sales.empty', 'لا بيع في هذه المدّة.')}
         {...(onOpen ? { onRowClick: onOpen } : {})}
         {...(data.rows.length ? { totalLabel: t('sales.report.total', 'المجموع') } : {})}
+        exportScope={exportScope}
       />
     </div>
   );
@@ -368,6 +389,7 @@ function BirdsList({ data, from, to }: { data: BirdSalesSection; from: string; t
       rowKey={(row) => row.id}
       empty={t('birds.list.empty', 'لا فاتورة طيور في هذه المدّة.')}
       {...(data.rows.length ? { totalLabel: t('birds.list.total', 'مجموع المرحَّل') } : {})}
+      exportScope={data.more ? t('birds.more', 'تُعرض آخر 1,000 فاتورة طيور؛ والمجاميع للمدّة كلّها.') : undefined}
     />
   );
 }
@@ -391,7 +413,7 @@ function BirdsSection({ data, from, to }: { data: BirdSalesSection; from: string
 }
 
 /** فواتير الطيور المرحَّلة مجمَّعة بالتجميع نفسه (بالمادّة: صفّ واحد «دجاج لحم حيّ»). */
-function BirdGroupsTable({ data, group }: { data: BirdSalesGroups; group: SalesGroup }) {
+function BirdGroupsTable({ data, group, exportScope }: { data: BirdSalesGroups; group: SalesGroup; exportScope?: string }) {
   if (!data.rows.length) return null;
   const label = group === 'party' ? t('saleslist.col.customer', 'الزبون') : group === 'item' ? t('sales.col.item', 'المادّة') : t('ledger.date', 'التاريخ');
   const kg = kgDecimals([...data.rows.map((row) => row.netKg), data.totals.netKg]);
@@ -413,6 +435,7 @@ function BirdGroupsTable({ data, group }: { data: BirdSalesGroups; group: SalesG
       rowKey={(row) => row.key}
       empty=""
       totalLabel={t('sales.report.total', 'المجموع')}
+      exportScope={exportScope}
     />
   );
 }
@@ -585,7 +608,11 @@ export default function SalesPage() {
   const ready = from !== null && to !== null;
   const loadList = useCallback((): Promise<SalesWithBirds | null> => (ready && view === 'list' ? birdSales.loadSales(from, to) : Promise.resolve(null)), [ready, view, from, to]);
   const list = useLoad(loadList, `${from}|${to}|${view}`);
-  const loadReport = useCallback((): Promise<SalesReportWithBirds | null> => (ready && view !== 'list' ? birdSales.loadSalesReport(from, to, view) : Promise.resolve(null)), [ready, view, from, to]);
+  // التقرير يحمل مدّته (لا يرسلها الخادم): المعروض أثناء قراءة مدّة أخرى يُصدَّر بمدّته هو.
+  const loadReport = useCallback(
+    (): Promise<(SalesReportWithBirds & { from: Day; to: Day }) | null> => (ready && view !== 'list' ? birdSales.loadSalesReport(from, to, view).then((data) => ({ ...data, from, to })) : Promise.resolve(null)),
+    [ready, view, from, to],
+  );
   const report = useLoad(loadReport, `${from}|${to}|${view}`);
   const shownList = useKept(list);
   const shownReport = useKept(report);
@@ -670,6 +697,16 @@ export default function SalesPage() {
           ? t('saleslist.empty.void', 'لا فاتورة ملغاة في هذه المدّة.')
           : t('sales.empty', 'لا بيع في هذه المدّة.');
   const shownParty = party === null ? null : (partyName ?? shownList?.rows.find((row) => row.partyId === party)?.partyName ?? '');
+  // نطاق التصدير كما في الشاشة: تصفية الفواتير والزبون والبحث، و«آخر 1,000» حين لا تُعرض كلّها (قارئها بلا صفحات)؛ ومدّة التقرير.
+  const listScope = [
+    show === 'open' ? t('saleslist.show.open', 'عليها باقٍ') : show === 'void' ? t('saleslist.show.void', 'ملغاة') : '',
+    shownParty !== null ? t('saleslist.party_on', 'فواتير «{party}»', { party: shownParty }) : '',
+    query.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: query.trim() }) : '',
+    shownList?.more ? t('sales.more', 'تُعرض آخر 1,000 فاتورة؛ والمجاميع للمدّة كلّها.') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const reportScope = shownReport ? t('export.scope.period', 'من {from} إلى {to}', { from: fmtDay(shownReport.from), to: fmtDay(shownReport.to) }) : undefined;
   // المعروض لمدّة غير المطلوبة (قراءة الجديدة في الطريق أو فشلت): يخفت ويُقال.
   const listStale = Boolean(shownList && ready && (shownList.from !== from || shownList.to !== to));
 
@@ -799,7 +836,7 @@ export default function SalesPage() {
                   : t('saleslist.found', '{shown} من {all}', { shown: invoicesText(rows.length), all: invoicesText(shownList.rows.length) })}
               </p>
             ) : null}
-            <SalesList data={shownList} rows={rows} filtered={filtered} wide={wide} listSearch={location.search} empty={empty} stale={listStale} />
+            <SalesList data={shownList} rows={rows} filtered={filtered} wide={wide} listSearch={location.search} empty={empty} stale={listStale} exportScope={listScope} />
             {shownList.more ? <p className="text-sm text-ink-muted">{t('sales.more', 'تُعرض آخر 1,000 فاتورة؛ والمجاميع للمدّة كلّها.')}</p> : null}
             {shownList.birds && !filtered ? <BirdsSection data={shownList.birds} from={shownList.from} to={shownList.to} /> : null}
           </>
@@ -815,8 +852,8 @@ export default function SalesPage() {
               {view === 'party' ? t('saleslist.report.party_hint', 'اضغط الزبون لترى فواتيره.') : t('saleslist.report.day_hint', 'اضغط اليوم لترى فواتيره.')}
             </p>
           ) : null}
-          <ReportTable data={shownReport} costs={costs} onOpen={view === 'party' || view === 'day' ? openReportRow : null} />
-          {shownReport.birds ? <BirdGroupsTable data={shownReport.birds} group={view} /> : null}
+          <ReportTable data={shownReport} costs={costs} onOpen={view === 'party' || view === 'day' ? openReportRow : null} exportScope={reportScope} />
+          {shownReport.birds ? <BirdGroupsTable data={shownReport.birds} group={view} exportScope={reportScope} /> : null}
         </>
       ) : failure ? null : (
         <p role="status" className="text-sm text-ink-muted">

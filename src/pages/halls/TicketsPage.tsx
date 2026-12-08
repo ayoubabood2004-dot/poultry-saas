@@ -97,7 +97,7 @@ function PeriodForm({ from, to, onApply }: { from: Day | null; to: Day | null; o
   );
 }
 
-function TicketsTable({ list, here }: { list: TicketList; here: string }) {
+function TicketsTable({ list, here, exportScope }: { list: TicketList; here: string; exportScope?: string }) {
   const kg = kgDecimals([...list.rows.map((row) => row.netKg), list.totals.netKg]);
   const columns: Column<TicketRow>[] = [
     {
@@ -161,6 +161,7 @@ function TicketsTable({ list, here }: { list: TicketList; here: string }) {
       rowKey={(row) => row.id}
       empty={t('halls.tickets.empty', 'لا تذاكر بهذا الشرط.')}
       totalLabel={t('halls.tickets.total', 'المجموع ({tickets} غير ملغاة)', { tickets: ticketsCount(list.totals.count) })}
+      exportScope={exportScope}
     />
   );
 }
@@ -189,6 +190,14 @@ export default function TicketsPage() {
   if (backParam !== null && back === backParam) hereParams.set('back', backParam);
   const query = hereParams.toString();
   const here = `/halls/tickets${query ? `?${query}` : ''}`;
+  // نطاق التصدير كما في الشاشة: الحالة والمدّة المختارتان، و«المعروض أحدث 500» حين لا تُعرض كلّها (القارئ بلا صفحات).
+  const exportScope = [
+    status !== 'all' ? filterLabel(status) : '',
+    from !== null && to !== null ? t('export.scope.period', 'من {from} إلى {to}', { from: fmtDay(from), to: fmtDay(to) }) : '',
+    list?.more ? t('halls.tickets.more', 'المعروض أحدث 500 تذكرة؛ ضيّق المدّة لترى ما قبلها.') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(search);
     for (const [key, value] of Object.entries(patch)) {
@@ -219,7 +228,7 @@ export default function TicketsPage() {
       ) : list ? (
         <>
           {list.more ? <Notice tone="info" title={t('halls.tickets.more', 'المعروض أحدث 500 تذكرة؛ ضيّق المدّة لترى ما قبلها.')} /> : null}
-          <TicketsTable list={list} here={here} />
+          <TicketsTable list={list} here={here} exportScope={exportScope} />
         </>
       ) : (
         <p role="status" className="text-sm text-ink-muted" data-action="tickets-loading">

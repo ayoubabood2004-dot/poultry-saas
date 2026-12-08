@@ -1,10 +1,11 @@
 import { Plus, X } from 'lucide-react';
 import { useCallback, useDeferredValue, useId, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button, IconButton } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { DataTable, Num, type Column } from '../../components/ui/DataTable';
+import { DataTable, Num, type Column, type TableExport } from '../../components/ui/DataTable';
 import { Dialog } from '../../components/ui/Dialog';
 import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
@@ -210,7 +211,18 @@ function minColumns(rows: readonly ItemRow[]): Column<ItemRow>[] {
   }));
 }
 
-export function ItemsTable({ rows, categories, onOpen }: { rows: readonly ItemRow[]; categories: OrgSetup['itemCategories']; onOpen?: (item: ItemRow, action: 'edit' | 'units' | 'archive') => void }) {
+export function ItemsTable({
+  rows,
+  categories,
+  onOpen,
+  exporting,
+}: {
+  rows: readonly ItemRow[];
+  categories: OrgSetup['itemCategories'];
+  onOpen?: (item: ItemRow, action: 'edit' | 'units' | 'archive') => void;
+  /** التصدير: البحث و«المؤرشفة أيضاً» نطاقاً، وتحميل كلّ صفحات المواد (عقد المرحلة ٢ «ت»: «قائمة الموادّ» كلّها). */
+  exporting?: TableExport;
+}) {
   const names = new Map(categories.map((category) => [category.id, category.name]));
   const columns: Column<ItemRow>[] = [
     { key: 'name', header: t('items.col.name', 'المادّة'), wrap: true, cell: (item) => (item.archived ? t('items.archived.name', '{name} (مؤرشفة)', { name: item.name }) : item.name) },
@@ -243,7 +255,7 @@ export function ItemsTable({ rows, categories, onOpen }: { rows: readonly ItemRo
       ),
     });
   }
-  return <DataTable caption={t('items.caption', 'المواد')} columns={columns} rows={rows} rowKey={(item) => item.id} empty={t('items.empty', 'لا موادّ بهذا البحث.')} />;
+  return <DataTable caption={t('items.caption', 'المواد')} columns={columns} rows={rows} rowKey={(item) => item.id} empty={t('items.empty', 'لا موادّ بهذا البحث.')} {...exporting} />;
 }
 
 export function ItemForm({ form, setForm, categories, errors, id, isNew = false }: { form: ItemFormState; setForm: (form: ItemFormState) => void; categories: OrgSetup['itemCategories']; errors: ReturnType<typeof fieldsOf>['errors']; id: string; isNew?: boolean }) {
@@ -679,6 +691,20 @@ export default function ItemsPage() {
       .finally(() => setLoadingMore(false));
   };
 
+  // التصدير: باقي صفحات المواد بالقارئ نفسه ثمّ تُرسم كلّها (flushSync) فيقرأها الملفّ.
+  const exportAll = async () => {
+    let loaded = extra?.rows ?? [];
+    for (let after = next; after; ) {
+      const page = await inventory.listItems({ search: deferred, archived, after });
+      loaded = [...loaded, ...page.rows];
+      after = page.next;
+    }
+    flushSync(() => setMore({ key, rows: loaded, next: null }));
+  };
+  const exportScope = [deferred.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: deferred.trim() }) : '', archived ? t('items.show_archived', 'المؤرشفة أيضاً') : '']
+    .filter(Boolean)
+    .join(' · ');
+
   const header = (
     <PageHeader
       title={t('items.title', 'المواد')}
@@ -731,7 +757,7 @@ export default function ItemsPage() {
         </p>
       ) : (
         <>
-          <ItemsTable rows={rows} categories={setup.data.itemCategories} onOpen={manage ? (item, kind) => setDialog({ kind, item }) : undefined} />
+          <ItemsTable rows={rows} categories={setup.data.itemCategories} onOpen={manage ? (item, kind) => setDialog({ kind, item }) : undefined} exporting={{ exportScope, exportAll }} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span>{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(rows.length), total: fmtInt(first.data.total ?? rows.length) })}</span>
             {next ? (

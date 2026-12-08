@@ -1,9 +1,10 @@
 import { HandCoins } from 'lucide-react';
 import { useCallback, useDeferredValue, useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/PageHeader';
 import { Button } from '../../../components/ui/Button';
-import { DataTable, type Column, type FooterRow } from '../../../components/ui/DataTable';
+import { DataTable, type Column, type FooterRow, type TableExport } from '../../../components/ui/DataTable';
 import { Field } from '../../../components/ui/Field';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
 import { Notice } from '../../../components/ui/Notice';
@@ -82,6 +83,7 @@ export function RegisterTable({
   searching,
   canReceive,
   onOpen,
+  exporting,
 }: {
   page: Pick<Page, 'totals'>;
   rows: readonly RegisterRow[];
@@ -92,6 +94,8 @@ export function RegisterTable({
   /** «سند قبض» لكلّ صفّ لمن يسجّل القبض. */
   canReceive: boolean;
   onOpen: (row: RegisterRow) => void;
+  /** التصدير: البحث نطاقاً، وتحميل كلّ صفحات السجلّ (عقد المرحلة ٢ «ت»: «سجلّ العملاء» كلّه). */
+  exporting?: TableExport;
 }) {
   const { totals } = page;
   const columns: Column<RegisterRow>[] = [
@@ -158,6 +162,7 @@ export function RegisterTable({
         totalLabel={t('register.total.label', 'المجموع ({parties})', { parties: partiesText(totals.parties) })}
         footers={footers}
         onRowClick={onOpen}
+        {...exporting}
       />
     </>
   );
@@ -221,6 +226,16 @@ export default function RegisterPage() {
       )
       .finally(() => setLoadingMore(false));
   };
+  // التصدير: باقي صفحات السجلّ بالقارئ نفسه ثمّ تُرسم كلّها (flushSync) فيقرأها الملفّ.
+  const exportAll = async () => {
+    let loaded = extra?.rows ?? [];
+    for (let after = next; after; ) {
+      const page = await query(after);
+      loaded = [...loaded, ...page.rows];
+      after = page.next;
+    }
+    flushSync(() => setMore({ key, rows: loaded, next: null }));
+  };
   const header = (
     <PageHeader
       title={t('register.title', 'سجلّ العملاء')}
@@ -275,7 +290,15 @@ export default function RegisterPage() {
         </p>
       ) : (
         <>
-          <RegisterTable page={first.data} rows={rows} back={back} searching={deferred.trim() !== ''} canReceive={canReceive} onOpen={(row) => navigate(statementPath(row.partyId, back))} />
+          <RegisterTable
+            page={first.data}
+            rows={rows}
+            back={back}
+            searching={deferred.trim() !== ''}
+            canReceive={canReceive}
+            onOpen={(row) => navigate(statementPath(row.partyId, back))}
+            exporting={{ exportScope: deferred.trim() ? t('export.scope.search', 'البحث: «{text}»', { text: deferred.trim() }) : undefined, exportAll }}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             <span data-action="register-count">{t('items.count', '{shown} من المجموع {total}', { shown: fmtInt(rows.length), total: fmtInt(first.data.totals.parties) })}</span>
             {next ? (

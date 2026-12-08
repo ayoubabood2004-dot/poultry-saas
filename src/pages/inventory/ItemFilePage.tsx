@@ -281,6 +281,7 @@ export function PurchasesList({ file, onPrice }: { file: ItemFile; onPrice?: (ro
       rowKey={(row) => row.lineId}
       empty={file.canRecord ? t('file.empty.record', 'لا شراء لهذه المادّة بعد. سجّل أوّل شراء من «سجّل شراء».') : t('file.empty', 'لا شراء لهذه المادّة بعد.')}
       {...(totals ? { totalLabel: t('file.total', 'المجموع') } : {})}
+      exportScope={file.more ? t('file.more', 'تُعرض آخر 200 عملية شراء.') : undefined}
     />
   );
 }

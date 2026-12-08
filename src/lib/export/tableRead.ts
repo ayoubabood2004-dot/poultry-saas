@@ -20,13 +20,26 @@ const BLOCK = new Set(['br', 'div', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'ta
 /** أصناف Tailwind تصفّ أبناء العنصر صناديق كلٌّ وحده (وهو نفسه صندوق)؛ وblock صندوقٌ وحده. */
 const CONTAINERS = ['flex', 'inline-flex', 'grid', 'inline-grid'];
 
-const children = (node: Node): Element[] => Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
-const range = (from: number, count: number): number[] => Array.from({ length: count }, (_, index) => from + index);
+export const children = (node: Node): Element[] => Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
+export const range = (from: number, count: number): number[] => Array.from({ length: count }, (_, index) => from + index);
 
 /**
- * نصّ الخلية كما يُرى: textContent بلا sr-only (إلّا ما يظهر بعد حدّ شاشة: sm:not-sr-only) ولا الأزرار ولا المخفيّ ولا ما لا يُطبع (print:hidden: الملفّ
- * ورقةٌ كالمطبوع)، وبين الصناديق مسافة (الكتلة وأبناء
- * flex وgrid): «13/11/2026» فوق «اليوم» تُقرأ «13/11/2026 اليوم» لا «13/11/2026اليوم».
+ * ما لا يُرى في الملفّ (إكسل وورقة PDF معاً، paper.ts): الأزرار والرسوم والنماذج، والمخفيّ، وما لا يُطبع (print:hidden: الملفّ ورقةٌ كالمطبوع)، ونصّ
+ * قارئ الشاشة sr-only إلّا ما يظهر بعد حدّ شاشة (sm:not-sr-only).
+ */
+export function unseen(element: Element): boolean {
+  const classes = (element.getAttribute('class') ?? '').split(/\s+/u);
+  return (
+    UNSEEN.has(element.localName) ||
+    element.getAttribute('hidden') !== null ||
+    classes.includes('print:hidden') ||
+    (classes.includes('sr-only') && !classes.some((name) => name.endsWith(':not-sr-only')))
+  );
+}
+
+/**
+ * نصّ الخلية كما يُرى: textContent بلا ما لا يُرى (unseen)، وبين الصناديق مسافة (الكتلة وأبناء flex وgrid): «13/11/2026» فوق «اليوم» تُقرأ
+ * «13/11/2026 اليوم» لا «13/11/2026اليوم».
  */
 function textOf(node: Node, container = false): string {
   let out = '';
@@ -34,15 +47,8 @@ function textOf(node: Node, container = false): string {
     if (child.nodeType === 3) out += child.nodeValue ?? '';
     if (child.nodeType !== 1) continue;
     const element = child as Element;
+    if (unseen(element)) continue;
     const classes = (element.getAttribute('class') ?? '').split(/\s+/u);
-    if (
-      UNSEEN.has(element.localName) ||
-      element.getAttribute('hidden') !== null ||
-      classes.includes('print:hidden') ||
-      (classes.includes('sr-only') && !classes.some((name) => name.endsWith(':not-sr-only')))
-    ) {
-      continue;
-    }
     const lays = classes.some((name) => CONTAINERS.includes(name));
     const inner = textOf(element, lays);
     out += container || lays || BLOCK.has(element.localName) || classes.includes('block') ? ` ${inner} ` : inner;
@@ -71,7 +77,7 @@ function span(cell: Element, name: 'colSpan' | 'rowSpan'): number {
   return value >= 1 ? Math.min(value, 1000) : 1;
 }
 
-interface Slot {
+export interface Slot {
   cell: Element;
   row: number;
   col: number;
@@ -80,7 +86,7 @@ interface Slot {
 }
 
 /** خلايا قسم بمواضعها (نموذج جداول HTML): كلّ خلية في أوّل عمود فارغ من صفّها، وامتدادها يحجز ما بعدها وما تحتها داخل القسم. */
-function place(rows: readonly Element[]): Slot[] {
+export function place(rows: readonly Element[]): Slot[] {
   const taken = rows.map(() => [] as boolean[]);
   const slots: Slot[] = [];
   rows.forEach((tr, row) => {

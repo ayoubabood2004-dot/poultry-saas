@@ -78,7 +78,7 @@ function PreviewTable({ rows, totals }: { rows: readonly PreviewRow[]; totals: {
     { key: 'share', header: t('invoice.col.share', 'من خصم الفاتورة'), kind: 'number', cell: (row) => money0(row.share), total: money0(totals.shares) },
     { key: 'net', header: t('invoice.col.net', 'الصافي'), kind: 'number', cell: (row) => money0(row.net), total: money0(totals.total) },
   ];
-  return <DataTable caption={t('invoice.preview.caption', 'ملخّص الفاتورة قبل الحفظ')} columns={columns} rows={rows} rowKey={(row) => row.key} empty="" totalLabel={t('sales.report.total', 'المجموع')} />;
+  return <DataTable exportable={false} caption={t('invoice.preview.caption', 'ملخّص الفاتورة قبل الحفظ')} columns={columns} rows={rows} rowKey={(row) => row.key} empty="" totalLabel={t('sales.report.total', 'المجموع')} />;
 }
 
 // ─── عدّاد السطر ───────────────────────────────────────────────────────────────────────────────────────────────────

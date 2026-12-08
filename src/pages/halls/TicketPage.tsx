@@ -1092,13 +1092,13 @@ function StalePanel({
           <h2 className="font-semibold" data-action="ticket-stale-server">
             {t('halls.ticket.stale.server', 'في الخادم — يوم {day}، ووزن الفارغ {kg}', { day: fmtDay(server.onDate), kg: kgCell(server.emptyKg) })}
           </h2>
-          <DataTable caption={t('halls.ticket.stale.server_table', 'نسخة الخادم')} columns={columns} rows={serverRows} rowKey={(row) => row.key} empty={dash()} />
+          <DataTable exportable={false} caption={t('halls.ticket.stale.server_table', 'نسخة الخادم')} columns={columns} rows={serverRows} rowKey={(row) => row.key} empty={dash()} />
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="font-semibold" data-action="ticket-stale-mine">
             {t('halls.ticket.stale.mine', 'ما كتبته — يوم {day}، ووزن الفارغ {kg}', { day: mineDay === null ? dash() : fmtDay(mineDay), kg: kgCell(weightOf(mine.empty, KG_200T).value) })}
           </h2>
-          <DataTable caption={t('halls.ticket.stale.mine_table', 'نسختك')} columns={columns} rows={typedRows(mine, hallName)} rowKey={(row) => row.key} empty={dash()} />
+          <DataTable exportable={false} caption={t('halls.ticket.stale.mine_table', 'نسختك')} columns={columns} rows={typedRows(mine, hallName)} rowKey={(row) => row.key} empty={dash()} />
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -1136,7 +1136,7 @@ function UnsavedCopy({ ticket, copy, onWiped }: { ticket: WeighTicket; copy: Dev
       <h2 className="font-semibold" data-action="ticket-unsaved-head">
         {t('halls.ticket.unsaved_head', 'ما كتبته في هذا الجهاز — يوم {day}، ووزن الفارغ {kg}', { day: day === null ? dash() : fmtDay(day), kg: kgCell(weightOf(copy.form.empty, KG_200T).value) })}
       </h2>
-      <DataTable caption={t('halls.ticket.unsaved_table', 'ما كُتب في هذا الجهاز')} columns={stopColumns()} rows={typedRows(copy.form, hallName)} rowKey={(row) => row.key} empty={dash()} />
+      <DataTable exportable={false} caption={t('halls.ticket.unsaved_table', 'ما كُتب في هذا الجهاز')} columns={stopColumns()} rows={typedRows(copy.form, hallName)} rowKey={(row) => row.key} empty={dash()} />
       <div>
         <Button size="sm" variant="secondary" onClick={() => setConfirming(true)} data-action="ticket-wipe">
           {t('halls.ticket.wipe', 'امحُ ما في هذا الجهاز')}

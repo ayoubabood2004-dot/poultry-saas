@@ -3,6 +3,7 @@
 // أعمدته فتسعتها أقلّ بارتفاعه، ولا تكرار بعد آخر الجدول؛ J أبعاد JPEG من مقطع SOF (الأساسيّ والتدريجيّ) وnull لما سواه؛ F بنية الملفّ: الرأس والتذييل،
 // وجدول الإحالات يشير إلى كلّ كائن بالبايت، والصفحات بعددها، والعنوان UTF-16BE، والصورة كما هي، ومحتوى الصفحة بالأرقام المحسوبة (قصٌّ ثمّ الصورة مزاحةً)
 // وصفّ الأسماء المكرَّر فوق الشريحة. (فُتح الملفّ الناتج من البناء الحقيقي بـpoppler — pdfinfo وpdftoppm — صفحاتٍ A4 صحيحة؛ هنا البنية بلا قارئ خارجيّ.)
+import { createHash } from 'node:crypto';
 import { loadSrc } from './load-src.mjs';
 
 // JPEG حقيقيّ بثلاث نقاط عرضاً وأربع ارتفاعاً: أساسيّ (SOF0) وتدريجيّ (SOF2)، من Pillow.
@@ -110,5 +111,53 @@ export default async function (t) {
   t.ok(text.includes('/MediaBox [0 0 595.28 841.89]') && text.includes('/Resources << /XObject << /Im0 4 0 R >> >> /Contents 6 0 R'), 'F8 كلّ صفحة A4 تشير إلى الصورة الواحدة وإلى محتواها');
   const untitled = latin(p.imagePdf({ bytes: jpeg, pixelWidth: 3, pixelHeight: 4 }, { cssWidth: 720, cssHeight: 960, pages: [] }));
   t.same([untitled.includes('/Title'), untitled.includes('/Count 1 >>')], [false, true], 'F9 بلا عنوان ولا شرائح: بلا /Title وصفحة واحدة للصورة كلّها');
+  // ── L: الورقة الأفقيّة (عقد المرحلة ٢ «ت»: جدولٌ أعرض من A4 قائماً يُصدَّر على A4 بالعرض) ──────────────────────────────────────────────
+  // L1 القائمة كما كانت حرفاً: بصمة أربعة ملفّات (720 بشرائح وبلاها، و560 عرض السند، و1,049 أعرض عرضٍ قائم) كما صنعها pdf.ts قبل الأفقيّة (813f8b9).
+  const portrait = [
+    [{ bytes: jpeg, pixelWidth: 1440, pixelHeight: 3860 }, { cssWidth: 720, cssHeight: 1930, pages, title: 'الرصيد اليومي' }],
+    [{ bytes: jpeg, pixelWidth: 3, pixelHeight: 4 }, { cssWidth: 720, cssHeight: 960, pages: [] }],
+    [{ bytes: jpeg, pixelWidth: 1120, pixelHeight: 1500 }, { cssWidth: 560, cssHeight: 750, pages: [page(0, 750)], title: 'سند قبض' }],
+    [{ bytes: jpeg, pixelWidth: 2098, pixelHeight: 3000 }, { cssWidth: 1049, cssHeight: 1500, pages: [page(0, 1200), page(1200, 1500, [40, 70])], title: 'أعرض قائمة' }],
+  ];
+  const digest = createHash('sha256');
+  for (const [image, layout] of portrait) digest.update(p.imagePdf(image, layout));
+  t.eq(digest.digest('hex'), '052cd42ff5f5d6a07eb6b6e4dee7becab5512a3099386ec72522dd5f57745421', 'L1 الورقة القائمة (دون 1,050) بايتاتها كما قبل الأفقيّة حرفاً');
+  const across = (841.89 - 2 * 28.35) / 1050;
+  t.same(
+    [p.LANDSCAPE_WIDTH, Math.abs(p.pdfScale(1050) - across) < 1e-12, Math.abs(p.pageCapacity(1050) - (595.28 - 2 * 28.35) / across) < 1e-9, p.pdfScale(1049) === (595.28 - 2 * 28.35) / 1049],
+    [1050, true, true, true],
+    'L2 من عرض 1,050: المقياس عرض A4 بالعرض بين الحاشيتين ÷ العرض، والسعة ارتفاعها ÷ المقياس؛ وما دونه قائمٌ',
+  );
+  const wide = latin(p.imagePdf({ bytes: jpeg, pixelWidth: 2100, pixelHeight: 1400 }, { cssWidth: 1050, cssHeight: 700, pages: [page(0, 700)], title: 'جدول عريض' }));
+  const wideOffsets = [...wide.slice(Number(/startxref\n(\d+)\n%%EOF\n$/u.exec(wide)?.[1])).matchAll(/^(\d{10}) 00000 n \n/gmu)].map((match) => Number(match[1]));
+  const wideContent = /stream\n([\s\S]*?)\nendstream/u.exec(wide.slice(wideOffsets[5]))?.[1];
+  const wideWidth = 1050 * across;
+  const wideHeight = 700 * across;
+  const wideTop = 595.28 - 28.35;
+  t.same(
+    [
+      wide.includes('/MediaBox [0 0 841.89 595.28]'),
+      wide.includes('/MediaBox [0 0 595.28 841.89]'),
+      wideContent,
+    ],
+    [
+      true,
+      false,
+      ['q', `${round2(28.35)} ${round2(wideTop - wideHeight)} ${round2(wideWidth)} ${round2(wideHeight)} re W n`, `${round2(wideWidth)} 0 0 ${round2(wideHeight)} ${round2(28.35)} ${round2(wideTop - wideHeight)} cm`, '/Im0 Do', 'Q'].join('\n'),
+    ],
+    'L3 عرض 1,050: الصفحة A4 بالعرض (841.89 × 595.28)، والصورة بعرضها بين الحاشيتين تحت الحاشية العليا للورقة الأفقيّة',
+  );
+  const forced = [
+    latin(p.imagePdf({ bytes: jpeg, pixelWidth: 3, pixelHeight: 4 }, { cssWidth: 1050, cssHeight: 1400, pages: [], landscape: false })),
+    latin(p.imagePdf({ bytes: jpeg, pixelWidth: 3, pixelHeight: 4 }, { cssWidth: 720, cssHeight: 960, pages: [], landscape: true })),
+  ];
+  t.same(
+    forced.map((one) => [one.includes('/MediaBox [0 0 595.28 841.89]'), one.includes('/MediaBox [0 0 841.89 595.28]')]),
+    [
+      [true, false],
+      [false, true],
+    ],
+    'L4 landscape صريحاً يغلب العرض: قائمةٌ بعرض 1,050، وأفقيّةٌ بعرض 720',
+  );
   t.ok(!/[eE][+-]?\d/u.test(text.slice(text.indexOf('5 0 obj'), startxref).replace(/\/Type|\/Page|\/Parent|\/Resources|\/XObject|\/Contents|endobj|endstream|stream/gu, '')), 'F10 لا صيغة أُسّية في أرقام الصفحات (PDF لا يقرؤها)');
 }

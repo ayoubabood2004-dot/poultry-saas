@@ -354,7 +354,7 @@ export function ReturnPreviewPanel({ preview, approved, onToggle }: { preview: S
         <Notice key={`problem-${i}`} tone="danger" title={problem.hint} />
       ))}
       {preview.lines.flatMap((line) => [line.problem, line.warning].filter((x) => x !== null).map((x, k) => <Notice key={`${line.lineId}:${k}`} tone={x === line.problem ? 'danger' : 'warning'} title={x?.hint ?? ''} />))}
-      <DataTable caption={t('return.preview.lines', 'ما يرجع إلى المورّد')} columns={columns} rows={preview.lines} rowKey={(line) => line.lineId} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
+      <DataTable exportable={false} caption={t('return.preview.lines', 'ما يرجع إلى المورّد')} columns={columns} rows={preview.lines} rowKey={(line) => line.lineId} empty={t('transfer.lines.empty', 'لا سطور بعد.')} />
       {preview.money ? (
         <ul className="flex flex-col gap-1 text-sm">
           <li>

@@ -160,9 +160,10 @@ export function TicketPaper({ ticket, orgName }: { ticket: WeighTicket; orgName:
           ) : null}
         </p>
       ) : null}
-      <DataTable caption={t('halls.ticket.paper.table', 'قاعات التذكرة')} columns={columns} rows={ticket.stops} rowKey={(stop) => stop.id} empty={dash()} totalLabel={t('halls.ticket.total', 'المجموع')} />
+      <DataTable exportable={false} caption={t('halls.ticket.paper.table', 'قاعات التذكرة')} columns={columns} rows={ticket.stops} rowKey={(stop) => stop.id} empty={dash()} totalLabel={t('halls.ticket.total', 'المجموع')} />
       {weighings.length ? (
         <DataTable
+          exportable={false}
           caption={t('halls.ticket.paper.weighings', 'وزنات ميزان الأقفاص')}
           columns={[
             { key: 'hall', header: t('halls.ticket.col.hall', 'القاعة'), cell: (row) => row.hallName },

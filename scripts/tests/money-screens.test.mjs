@@ -33,7 +33,7 @@ const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
 const DEFINE = { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"', 'process.env.NODE_ENV': '"production"' };
 
 // الجلسة بديلة لكلّ مستورِد، وcore بديل لملفّات repo وحدها: call يسجّله globalThis.__money.rpc، والملفّ الحقيقي يبني الطلب ويقرأ الجواب.
-const SESSION_STUB = 'export const useSession = () => globalThis.__money.session;';
+const SESSION_STUB = 'export const useSession = () => globalThis.__money.session; export const sessionStore = { get: () => globalThis.__money?.session ?? { status: "loading" } };';
 const CORE = `import { RejectedError, ZeroRowsError } from ${ERRORS};
 export const call = (fn, args) => globalThis.__money.rpc(fn, args);
 export const send = async () => { throw new Error('send_not_expected'); };

@@ -141,7 +141,7 @@ export function DocItems({ line }: { line: StatementLine }) {
   const footers: FooterRow[] = spec.footers.map((footer) => ({ key: footer.key, label: footer.label, cells: footer.amount === null ? {} : { amount: amount(footer.amount) } }));
   return (
     <div className="flex flex-col gap-1.5 py-1" data-action="doc-items" data-entry={line.entryId}>
-      <DataTable caption={t('stmt.items.caption', 'موادّ {doc}', { doc: line.docNo ?? docType(line) })} columns={columns} rows={items} rowKey={(item) => item.key} empty="" footers={footers} />
+      <DataTable exportable={false} caption={t('stmt.items.caption', 'موادّ {doc}', { doc: line.docNo ?? docType(line) })} columns={columns} rows={items} rowKey={(item) => item.key} empty="" footers={footers} />
       {spec.note ? (
         <p className="paper-note" data-action="doc-note">
           {spec.note}
@@ -192,6 +192,7 @@ export function StatementTable({ statement, book, mode, back }: { statement: Par
   return (
     <>
       <DataTable
+        exportable={false}
         caption={t('stmt.caption', 'كشف حساب {book}', { book: bookLabel(book) })}
         columns={columns}
         rows={rows}
@@ -223,6 +224,7 @@ export function OpenItemsTable({ book, back, receipts }: { book: StatementBook; 
   ];
   return (
     <DataTable
+      exportable={false}
       caption={t('stmt.open.caption', 'المفتوح اليوم في {book}', { book: bookLabel(book) })}
       columns={columns}
       rows={book.openItems}
@@ -256,7 +258,7 @@ function AgingTable({ book }: { book: StatementBook }) {
     })),
     { key: 'total', header: t('stmt.aging.total', 'المجموع'), kind: 'number', cell: () => money(total) },
   ];
-  return <DataTable caption={t('stmt.aging.caption', 'أعمار الرصيد اليوم في {book}', { book: bookLabel(book) })} columns={columns} rows={[{ key: 'row' }]} rowKey={(row) => row.key} empty="" />;
+  return <DataTable exportable={false} caption={t('stmt.aging.caption', 'أعمار الرصيد اليوم في {book}', { book: bookLabel(book) })} columns={columns} rows={[{ key: 'row' }]} rowKey={(row) => row.key} empty="" />;
 }
 
 /** ذيل الحساب: الرصيد الختامي رقماً وكتابةً بجهته، وأعمار المفتوح اليوم، والمفتوح (في المختصر والتفصيلي). */

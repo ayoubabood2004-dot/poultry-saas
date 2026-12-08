@@ -43,7 +43,7 @@ const STUBS = {
     export const sendFlockFeed = async (request) => __sent(await globalThis.__farm.call('sendFlockFeed', [request]));`,
   // إدارة القاعات (hallAdmin: خارج flocks.ts لحجم التثبيت المسبق) عبر البديل نفسه.
   hallAdmin: ADMIN.map((n) => `export const ${n} = (...a) => globalThis.__farm.call('${n}', a);`).join(' '),
-  session: 'export const useSession = () => globalThis.__farm.session;',
+  session: 'export const useSession = () => globalThis.__farm.session; export const sessionStore = { get: () => globalThis.__farm?.session ?? { status: "loading" } };',
   Toast: 'export const toast = (spec) => { globalThis.__farm.toasts.push(spec); }; export function Toaster() { return null; }',
   home: 'export const loadHomeSummary = () => globalThis.__farm.call("loadHomeSummary", []);',
 };

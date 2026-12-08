@@ -870,6 +870,7 @@ export default function RecipePage() {
               {t('mill.rates.hint', 'أيدي عاملة أو كهرباء أو نقل: مبلغ لكلّ طنّ يُحسب على كلّ دفعة بكميتها، ويُحمَّل عند الإنتاج من مصروف مسجّل بفئته.')}
             </p>
             <DataTable
+              exportable={!canRates}
               caption={t('mill.rates.caption', 'تكاليف الخلطة لكلّ طنّ بفئة المصروف')}
               columns={rateColumns}
               rows={rates}

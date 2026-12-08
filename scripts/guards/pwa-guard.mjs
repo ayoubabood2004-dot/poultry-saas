@@ -31,7 +31,8 @@ const SERVICE_WORKER = [/^sw\.js$/, /^workbox-[\w-]+\.js$/];
 export const EXCLUDED_BY_NAME = [
   { name: 'ItemsPage', pattern: /^assets\/ItemsPage-[\w-]+\.js$/ },
   { name: 'OrgSettingsPage', pattern: /^assets\/OrgSettingsPage-[\w-]+\.js$/ },
-  { name: 'stores-admin', pattern: /^assets\/stores-admin-[\w-]+\.js$/ },
+  // والمرحلة ٢ «ت»: حزمة التصدير (إكسل وPDF لكلّ جدول) وملفّ CSS أنماط ورقتها بالاسم نفسه.
+  { name: 'stores-admin', pattern: /^assets\/stores-admin-[\w-]+\.(js|css)$/ },
   // المرحلة 1 WP3: قسم الحسابات بمسار واحد (الجهات والكشف وأرصدة الافتتاح والصناديق وكشفها)، وحزمته المشتركة إن انقسمت.
   { name: 'AccountsRoutes', pattern: /^assets\/AccountsRoutes-[\w-]+\.(js|css)$/ },
   { name: 'accounts-office', pattern: /^assets\/accounts-office-[\w-]+\.(js|css)$/ },

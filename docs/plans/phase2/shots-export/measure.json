@@ -1,0 +1,469 @@
+[
+  {
+    "file": "register-1366-light.png",
+    "target": "register",
+    "view": "desktop",
+    "scheme": "light",
+    "width": 1366,
+    "height": 768,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": [],
+    "exports": [
+      {
+        "kind": "xlsx",
+        "name": "سجلّ العملاء لكلّ جهة لنا وله وما تبقى 2026-12-03.xlsx",
+        "bytes": 15065,
+        "ms": 480,
+        "toasts": [
+          "نُزِّل الملفّ: سجلّ العملاء لكلّ جهة لنا وله وما تبقى 2026-12-03.xlsx"
+        ],
+        "nameAsToast": true,
+        "book": {
+          "names": [
+            "سجلّ العملاء- لكلّ جهة لنا وله"
+          ],
+          "sheets": [
+            {
+              "name": "سجلّ العملاء- لكلّ جهة لنا وله",
+              "A1": "سجلّ العملاء: لكلّ جهة لنا وله وما تبقى",
+              "A2": "كلّ الصفحات · مزرعة النور · صُدِّر في 03/12/2026 الساعة 10:00",
+              "header": [
+                "الجهة",
+                "لنا",
+                "له",
+                "ما تبقى"
+              ],
+              "rows": 15
+            }
+          ],
+          "problems": []
+        }
+      },
+      {
+        "kind": "pdf",
+        "name": "سجلّ العملاء لكلّ جهة لنا وله وما تبقى 2026-12-03.pdf",
+        "bytes": 210016,
+        "ms": 823,
+        "toasts": [
+          "نُزِّل الملفّ: سجلّ العملاء لكلّ جهة لنا وله وما تبقى 2026-12-03.xlsx",
+          "نُزِّل الملفّ: سجلّ العملاء لكلّ جهة لنا وله وما تبقى 2026-12-03.pdf"
+        ],
+        "nameAsToast": true,
+        "pdf": {
+          "ok": true,
+          "pages": 1,
+          "box": [
+            595.28,
+            841.89
+          ],
+          "pixels": [
+            1440,
+            1157
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "register-1366-dark.png",
+    "target": "register",
+    "view": "desktop",
+    "scheme": "dark",
+    "width": 1366,
+    "height": 768,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "register-390-light.png",
+    "target": "register",
+    "view": "phone",
+    "scheme": "light",
+    "width": 390,
+    "height": 941,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "register-390-dark.png",
+    "target": "register",
+    "view": "phone",
+    "scheme": "dark",
+    "width": 390,
+    "height": 941,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "day-balance-1366-light.png",
+    "target": "day-balance",
+    "view": "desktop",
+    "scheme": "light",
+    "width": 1366,
+    "height": 1639,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 3,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 106,
+        "action": "xlsx-day"
+      }
+    ],
+    "errors": [],
+    "exports": [
+      {
+        "kind": "xlsx",
+        "name": "الرصيد اليومي بتاريخ 19-11-2026 2026-11-21.xlsx",
+        "bytes": 19153,
+        "ms": 447,
+        "toasts": [
+          "نُزِّل الملفّ: الرصيد اليومي بتاريخ 19-11-2026 2026-11-21.xlsx"
+        ],
+        "nameAsToast": true,
+        "book": {
+          "names": [
+            "رصيد مواد العلف",
+            "رصيد العلف",
+            "أخرى"
+          ],
+          "sheets": [
+            {
+              "name": "رصيد مواد العلف",
+              "A1": "رصيد مواد العلف",
+              "A2": "المخزن · التاريخ: 19/11/2026 · رصيد مواد العلف: 4 موادّ · رصيد العلف: 3 موادّ · أخرى: مادّتان · مزرعة النور · صُدِّر في 21/11/2026 الساعة 10:00",
+              "header": [
+                "ت",
+                "المادّة",
+                "الرصيد (كغم)",
+                "الملاحظات"
+              ],
+              "rows": 7
+            },
+            {
+              "name": "رصيد العلف",
+              "A1": "رصيد العلف",
+              "A2": "المخزن · التاريخ: 19/11/2026 · رصيد مواد العلف: 4 موادّ · رصيد العلف: 3 موادّ · أخرى: مادّتان · مزرعة النور · صُدِّر في 21/11/2026 الساعة 10:00",
+              "header": [
+                "ت",
+                "المادّة",
+                "الرصيد (كغم)",
+                "الملاحظات"
+              ],
+              "rows": 6
+            },
+            {
+              "name": "أخرى",
+              "A1": "أخرى",
+              "A2": "المخزن · التاريخ: 19/11/2026 · رصيد مواد العلف: 4 موادّ · رصيد العلف: 3 موادّ · أخرى: مادّتان · مزرعة النور · صُدِّر في 21/11/2026 الساعة 10:00",
+              "header": [
+                "ت",
+                "المادّة",
+                "الرصيد",
+                "الوحدة",
+                "الملاحظات"
+              ],
+              "rows": 5
+            }
+          ],
+          "problems": []
+        }
+      }
+    ]
+  },
+  {
+    "file": "day-balance-1366-dark.png",
+    "target": "day-balance",
+    "view": "desktop",
+    "scheme": "dark",
+    "width": 1366,
+    "height": 1639,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 3,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 106,
+        "action": "xlsx-day"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "day-balance-390-light.png",
+    "target": "day-balance",
+    "view": "phone",
+    "scheme": "light",
+    "width": 390,
+    "height": 1948,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 3,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 106,
+        "action": "xlsx-day"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "day-balance-390-dark.png",
+    "target": "day-balance",
+    "view": "phone",
+    "scheme": "dark",
+    "width": 390,
+    "height": 1948,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 3,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 106,
+        "action": "xlsx-day"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "hall-sheet-1366-light.png",
+    "target": "hall-sheet",
+    "view": "desktop",
+    "scheme": "light",
+    "width": 1366,
+    "height": 1351,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": [],
+    "exports": [
+      {
+        "kind": "xlsx",
+        "name": "قاعة البيّاض (2) شهر 2026-12 2026-12-05.xlsx",
+        "bytes": 17256,
+        "ms": 449,
+        "toasts": [
+          "نُزِّل الملفّ: قاعة البيّاض (2) شهر 2026-12 2026-12-05.xlsx"
+        ],
+        "nameAsToast": true,
+        "book": {
+          "names": [
+            "قاعة البيّاض (2) شهر ⁦2026-12⁩"
+          ],
+          "sheets": [
+            {
+              "name": "قاعة البيّاض (2) شهر ⁦2026-12⁩",
+              "A1": "قاعة البيّاض (2) شهر ⁦2026-12⁩",
+              "A2": "قاعة 2 · مزرعة النور · صُدِّر في 05/12/2026 الساعة 09:00",
+              "header": [
+                "العمر",
+                "التاريخ",
+                "العدد",
+                "الهلاكات",
+                "العلف (كغم)",
+                "الغاز",
+                "الكاز (لتر)",
+                "الإنتاج",
+                null,
+                "التسويق",
+                null,
+                "الرصيد",
+                null,
+                "الملاحظات"
+              ],
+              "rows": 11
+            }
+          ],
+          "problems": []
+        }
+      },
+      {
+        "kind": "pdf",
+        "name": "قاعة البيّاض (2) شهر 2026-12 2026-12-05.pdf",
+        "bytes": 216290,
+        "ms": 1243,
+        "toasts": [
+          "نُزِّل الملفّ: قاعة البيّاض (2) شهر 2026-12 2026-12-05.xlsx",
+          "نُزِّل الملفّ: قاعة البيّاض (2) شهر 2026-12 2026-12-05.pdf"
+        ],
+        "nameAsToast": true,
+        "pdf": {
+          "ok": true,
+          "pages": 1,
+          "box": [
+            841.89,
+            595.28
+          ],
+          "pixels": [
+            2100,
+            903
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "hall-sheet-1366-dark.png",
+    "target": "hall-sheet",
+    "view": "desktop",
+    "scheme": "dark",
+    "width": 1366,
+    "height": 1351,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "hall-sheet-390-light.png",
+    "target": "hall-sheet",
+    "view": "phone",
+    "scheme": "light",
+    "width": 390,
+    "height": 1390,
+    "pageScroll": false,
+    "dark": false,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "file": "hall-sheet-390-dark.png",
+    "target": "hall-sheet",
+    "view": "phone",
+    "scheme": "dark",
+    "width": 390,
+    "height": 1390,
+    "pageScroll": false,
+    "dark": true,
+    "tables": 1,
+    "exportButtons": [
+      {
+        "text": "إكسل",
+        "h": 44,
+        "w": 78,
+        "action": null
+      },
+      {
+        "text": "PDF",
+        "h": 44,
+        "w": 73,
+        "action": null
+      }
+    ],
+    "errors": []
+  }
+]

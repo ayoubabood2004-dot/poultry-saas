@@ -775,11 +775,12 @@ function ReportView({ flockId }: { flockId: string }) {
         </h1>
         {report && flock ? (
           <>
-            <p className="text-ink-muted" data-action="rep-flock">
+            {/* data-export-scope: السطران نطاقُ كلّ جدول في التقرير حين يُصدَّر (lib/export/run pageScope). */}
+            <p className="text-ink-muted" data-action="rep-flock" data-export-scope="">
               {t('halls.rep.flock_line', 'فوج {kind} سُكّن يوم {day}، بعدد {count}.', { kind: kindLabel(flock.kind), day: fmtDay(flock.placedOn), count: flock.placedCount })}
               {flock.closedOn !== null ? t('halls.rep.closed', ' أُغلق يوم {day}.', { day: fmtDay(flock.closedOn) }) : ''}
             </p>
-            <p className="text-ink-muted" data-action="rep-through">
+            <p className="text-ink-muted" data-action="rep-through" data-export-scope="">
               {age !== null
                 ? t('halls.rep.through', 'التقرير حتى {day} (العمر: {age}).', { day: fmtDay(report.through), age: daysText(age) })
                 : t('halls.rep.through_only', 'التقرير حتى {day}.', { day: fmtDay(report.through) })}

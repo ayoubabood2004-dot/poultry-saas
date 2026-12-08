@@ -318,7 +318,7 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
               {t('rcpt.no_books.detail', 'لا حركة لها في حساباتك؛ سجّل قبضها من «قبضت من جهة».')}
             </Notice>
           ) : (
-            <DataTable caption={t('rcpt.remaining.caption', 'ما تبقى على الجهة لكلّ حساب حتى اليوم')} columns={columns} rows={books} rowKey={(row) => row.bookId} empty={t('file.none', '—')} />
+            <DataTable exportable={false} caption={t('rcpt.remaining.caption', 'ما تبقى على الجهة لكلّ حساب حتى اليوم')} columns={columns} rows={books} rowKey={(row) => row.bookId} empty={t('file.none', '—')} />
           )
         ) : null}
       </section>
