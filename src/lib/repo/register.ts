@@ -140,6 +140,14 @@ const scaled = (row: Row, field: string, scale: number): bigint => {
   return parsed ? toScale(parsed, scale) : fail(field);
 };
 const optScaled = (row: Row, field: string, scale: number): bigint | null => (row[field] === null || row[field] === undefined ? null : scaled(row, field, scale));
+/** غير سالب («لنا» و«له» ومجاميعهما في العقد، والكيلو الباقي): السالب جواب بغير شكله؛ والمبلغ بلا إشارة unsigned أعلاه (سجلّ العملاء). */
+const nonNegative = (value: bigint, field: string): bigint => (value >= 0n ? value : fail(field));
+const optUnsigned = (row: Row, field: string): bigint | null => (row[field] === null || row[field] === undefined ? null : unsigned(row, field));
+/** رقم موجب بمراتبه أو null (كمية السطر وسعره ومبلغه وسعر الصرف). */
+const optPositive = (row: Row, field: string, scale: number): bigint | null => {
+  const value = optScaled(row, field, scale);
+  return value === null || value > 0n ? value : fail(field);
+};
 /** عدد صحيح بإشارته (رصيد بيض الوجبة قد يكون سالباً). */
 const signedInt = (row: Row, field: string): number => {
   const value = row[field];
@@ -171,7 +179,7 @@ export type CurrencyTotals = Readonly<Record<Currency, Totals | null>>;
 const totalsOf = (value: unknown, field: string): Totals | null => {
   if (value === null || value === undefined) return null;
   const row = object(value, field);
-  return { owedToUs: minor(row, 'owed_to_us'), owedByUs: minor(row, 'owed_by_us'), balance: minor(row, 'balance') };
+  return { owedToUs: unsigned(row, 'owed_to_us'), owedByUs: unsigned(row, 'owed_by_us'), balance: minor(row, 'balance') };
 };
 const currencyTotals = (value: unknown): CurrencyTotals => {
   const row = object(value, 'totals');
@@ -404,12 +412,12 @@ function sheetLine(value: unknown): SheetLine {
   return {
     id: str(row, 'id'),
     direction: direction as Direction,
-    qty: optScaled(row, 'qty', QTY_SCALE),
+    qty: optPositive(row, 'qty', QTY_SCALE),
     qtyUnit: row.qty_unit === null || row.qty_unit === undefined ? null : oneOf(row, 'qty_unit', QTY_UNITS),
-    price: optScaled(row, 'price', PRICE_SCALE),
+    price: optPositive(row, 'price', PRICE_SCALE),
     priceUnit: row.price_unit === null || row.price_unit === undefined ? null : oneOf(row, 'price_unit', PRICE_UNITS),
-    amount: optScaled(row, 'amount', MINOR_SCALE),
-    rate: optScaled(row, 'rate', RATE_SCALE),
+    amount: optPositive(row, 'amount', MINOR_SCALE),
+    rate: optPositive(row, 'rate', RATE_SCALE),
     converted: optScaled(row, 'converted', MINOR_SCALE),
     item: item ? { id: str(item, 'id'), name: str(item, 'name'), baseUnit: str(item, 'base_unit') } : null,
     store: flag(row, 'store'),
@@ -445,15 +453,15 @@ function sheetRow(value: unknown): SheetRow {
     docKind: optStr(row, 'doc_kind'),
     docId: optStr(row, 'doc_id'),
     docNo: optStr(row, 'doc_no'),
-    debit: optMinor(row, 'debit'),
-    credit: optMinor(row, 'credit'),
+    debit: optUnsigned(row, 'debit'),
+    credit: optUnsigned(row, 'credit'),
     balance: minor(row, 'balance'),
     pending: flag(row, 'pending'),
     status: oneOf(row, 'status', ['live', 'void', 'reversal'] as const),
     reverses: optStr(row, 'reverses'),
     reversed: flag(row, 'reversed'),
     reason: optStr(row, 'reason'),
-    rate: optScaled(row, 'rate', RATE_SCALE),
+    rate: optPositive(row, 'rate', RATE_SCALE),
     converted: optMinor(row, 'converted'),
     line: row.line === null || row.line === undefined ? null : sheetLine(row.line),
     transfer:
@@ -488,11 +496,11 @@ export function parseAccountSheet(value: unknown): AccountSheet {
     today: day(json, 'today'),
     from: optDay(json, 'from'),
     summary: {
-      debit: minor(summary, 'debit'),
-      credit: minor(summary, 'credit'),
+      debit: unsigned(summary, 'debit'),
+      credit: unsigned(summary, 'credit'),
       balance: minor(summary, 'balance'),
       pending: whole(summary, 'pending'),
-      pendingQty: { egg: whole(pendingQty, 'egg'), chick: whole(pendingQty, 'chick'), kg: scaled(pendingQty, 'kg', QTY_SCALE), bag: whole(pendingQty, 'bag') },
+      pendingQty: { egg: whole(pendingQty, 'egg'), chick: whole(pendingQty, 'chick'), kg: nonNegative(scaled(pendingQty, 'kg', QTY_SCALE), 'kg'), bag: whole(pendingQty, 'bag') },
       converted: optMinor(summary, 'converted'),
       unrated: whole(summary, 'unrated'),
       openingExists: flag(summary, 'opening_exists'),
