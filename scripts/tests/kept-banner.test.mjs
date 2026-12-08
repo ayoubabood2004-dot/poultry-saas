@@ -5,7 +5,10 @@
 //    (ج) وقت الشريط أقدم نسخةٍ مرسومة الآن، لا أقدم ما رُئي في المسار.
 //    (د) قراءةٌ تبدأ بعد انتظار في load() (سند القبض: كشف الزبون بعد الصناديق) تحمل محاولتها، فتسقط نسختها حين يُغادَر الزبون إلى غيره والمسار
 //    نفسه (?party=).
-// N3 قراءةٌ بطيئة من زيارة سابقة نجحت لا تُسقط شريط الزيارة التي ترسم النسخة (من useLoad، وقراءةٌ بلا محاولة بقاعدة الزيارة).
+//    (هـ) محاولةٌ فشلت أو تُركت قبل أن تصل يسقط ما عرضته من نسخ، ونسخةٌ تصل بعد أن تُركت محاولتها لا تُعرض. (و) والمدّة التي قبلها في
+//    untilToday (تُقرأ بعد انتظار حين لا نسخة للافتراضية) تحمل محاولة القارئ كذلك.
+// N3 قراءةٌ بطيئة من زيارة سابقة نجحت لا تُسقط شريط الزيارة التي ترسم النسخة (من useLoad، وقراءةٌ بلا محاولة بقاعدة الزيارة)؛ (ب) ولا قراءةُ
+//    قارئٍ آخر للمفتاح نفسه من الخادم وقارئٌ ما زال يرسم نسخته؛ (ج) ولا نجاحُ محاولةٍ تُركت في الزيارة نفسها والقارئ نفسه يرسم النسخة الآن.
 // N4 قراءةٌ من الخادم وحده في الطريق (freshly أو «أعد المحاولة» في صفحة أخرى) لا تجعل أوّل قراءة لصفحة أخرى بلا نسخة؛ و«أعد المحاولة» نفسها
 //    تبقى من الخادم وحده.
 import 'fake-indexeddb/auto';
@@ -43,6 +46,7 @@ const screens = () =>
       "export { onlineStore } from './src/lib/online.ts';",
       "export { fmtMoment } from './src/lib/format.ts';",
       "export { default as ReceiptPage } from './src/pages/accounts/register/ReceiptPage.tsx';",
+      "export { untilToday } from './src/pages/accounts/shared.tsx';",
     ],
     { loader: 'tsx', plugins: [stubs] },
   );
@@ -136,6 +140,39 @@ export default async function (t) {
       const [search] = m.useSearchParams();
       return m.h('div', null, m.h(Halls, { site: 'two-a', probe: 'a' }), m.h(Halls, { site: search.get('b') ?? 'b-1', probe: 'b' }));
     }
+    const pairs = new Map();
+    const pairFor = (k) => {
+      if (!pairs.has(k)) pairs.set(k, () => Promise.all([m.loadSiteHallOrder(`${k}-1`), m.loadSiteHallOrder(`${k}-2`)]));
+      return pairs.get(k);
+    };
+    // قارئٌ واحد بقراءتين في load() واحدة، ومفتاحه في الاستعلام والمسار ثابت.
+    function PairPage() {
+      const [search] = m.useSearchParams();
+      const k = search.get('k') ?? 'e';
+      const { data, error, retry } = m.useLoad(pairFor(k), k);
+      if (error) return m.h('div', { 'data-probe': 'failed' }, m.h(m.LoadFailed, { what: 'ترتيب القاعات', error, onRetry: retry }));
+      if (!data) return m.h('p', { 'data-probe': 'loading' }, '…');
+      return m.h('p', { 'data-probe': 'pair' }, data.map((order) => order.halls.map((hall) => hall.name).join('، ')).join(' + '));
+    }
+    const fallbacks = new Map();
+    const fallbackFor = (k) => {
+      // بلا untilToday (قبلها) يفشل القسم وحده ولا يسقط الشجرة.
+      if (!fallbacks.has(k)) fallbacks.set(k, () => (m.untilToday ? m.untilToday(`${k}-new`, `${k}-old`, (site) => m.loadSiteHallOrder(site)) : Promise.reject(new Error('no_untilToday'))));
+      return fallbacks.get(k);
+    };
+    // العرض الافتراضيّ ببديله (accounts/shared untilToday): الأولى بلا نسخة فتُقرأ التي قبلها بعد انتظار؛ ومفتاحه في الاستعلام والمسار ثابت.
+    function FallbackPage() {
+      const [search] = m.useSearchParams();
+      const k = search.get('k') ?? 'x';
+      const { data } = m.useLoad(fallbackFor(k), k);
+      if (!data) return m.h('p', { 'data-probe': 'loading' }, '…');
+      return m.h('p', { 'data-probe': 'fallback' }, data.halls.map((hall) => hall.name).join('، '));
+    }
+    // قارئان للمفتاح نفسه في زيارة واحدة: الثاني يظهر بـ?two=1 (المسار نفسه).
+    function SamePage() {
+      const [search] = m.useSearchParams();
+      return m.h('div', null, m.h(Halls, { site: 'z', probe: 'a' }), search.get('two') ? m.h(Halls, { site: 'z', probe: 'b' }) : null);
+    }
     function Grab() {
       globalThis.__ks.navigate = m.useNavigate();
       return null;
@@ -157,6 +194,9 @@ export default async function (t) {
             m.h(m.Route, { path: '/two', element: m.h(TwoPage) }),
             m.h(m.Route, { path: '/other', element: m.h('p', { 'data-probe': 'other' }, 'صفحة أخرى') }),
             m.h(m.Route, { path: '/accounts/receipt/new', element: m.h(m.ReceiptPage) }),
+            m.h(m.Route, { path: '/pair', element: m.h(PairPage) }),
+            m.h(m.Route, { path: '/same', element: m.h(SamePage) }),
+            m.h(m.Route, { path: '/fallback', element: m.h(FallbackPage) }),
           ),
         ),
       );
@@ -330,6 +370,64 @@ export default async function (t) {
       await reset();
     });
 
+    // ── N2 (هـ): محاولةٌ فشلت أو تُركت قبل أن تصل يسقط ما عرضته، ونسخةٌ تصل بعد أن تُركت محاولتها لا تُعرض ──
+    await section('N2e', async () => {
+      const shownKeys = () => m.shownStore.get().shown.map((entry) => entry.key);
+      const kinds = () => probes().map((node) => node.getAttribute('data-probe'));
+      for (const site of ['e-1', 'f-1', 'i-1']) await readNow(`/halls/site/${site}`, [SHO(site)]);
+      // (1) فشلت: e-1 من نسختها (تعذّر الخادم)، ثمّ e-2 بلا نسخة يتعذّر: «تعذّر التحميل»، ولا شيء مرسوم من نسخة.
+      server.modes.push('fail', 'hold-fail');
+      await mount('/pair?k=e', () => waitFor(() => server.holds.length === 1));
+      t.ok(await waitFor(() => shownKeys().includes(SHO('e-1'))), 'N2هـ ضابط: e-1 من نسختها والقراءة الثانية في الطريق');
+      server.holds.shift()?.();
+      await quiet();
+      t.same([kinds(), bannerState(), shownKeys()], [['failed'], null, []], 'N2هـ: محاولةٌ فشلت لا يبقى ممّا عرضته شيء (الصفحة «تعذّر التحميل» بلا شريط)');
+      await unmount();
+      // (2) تُركت: f-1 من نسختها وf-2 في الطريق، ثمّ مفتاحٌ آخر في المسار نفسه وقراءتاه في الطريق.
+      server.modes.push('fail', 'hold');
+      await mount('/pair?k=f', () => waitFor(() => server.holds.length === 1));
+      t.ok(await waitFor(() => shownKeys().includes(SHO('f-1'))), 'N2هـ ضابط: f-1 من نسختها وf-2 في الطريق');
+      server.modes.push('hold', 'hold');
+      await jump('/pair?k=h');
+      t.ok(await waitFor(() => server.holds.length === 3), 'N2هـ ضابط: قراءتا h في الطريق');
+      t.same([drawn(), bannerState(), shownKeys()], ['loading:…', null, []], 'N2هـ: محاولةٌ تُركت قبل أن تصل لا يبقى ممّا عرضته شيء');
+      while (server.holds.length) server.holds.shift()?.();
+      await quiet();
+      await unmount();
+      // (3) نسخة i-1 تصل بعد أن تُركت محاولتها (تعذّر الخادم بعد الانتقال إلى j).
+      server.modes.push('hold-fail', 'hold');
+      await mount('/pair?k=i', () => waitFor(() => server.holds.length === 2));
+      server.modes.push('hold', 'hold');
+      await jump('/pair?k=j');
+      t.ok(await waitFor(() => server.holds.length === 4), 'N2هـ ضابط: قراءتا j في الطريق');
+      server.holds.shift()?.();
+      await quiet();
+      t.same([drawn(), bannerState(), shownKeys()], ['loading:…', null, []], 'N2هـ: نسخةٌ وصلت بعد أن تُركت محاولتها لا تُعرض');
+      while (server.holds.length) server.holds.shift()?.();
+      await quiet();
+      await reset();
+    });
+
+    // ── N2 (و): المدّة التي قبلها في untilToday تُقرأ بعد انتظار وتحمل محاولة القارئ: تسقط نسختها حين يصل جوابٌ بعدها في المسار نفسه ──
+    await section('N2f', async () => {
+      await readNow('/halls/site/x-old', [SHO('x-old')]);
+      goOffline(m);
+      await mount('/fallback?k=x');
+      t.same(
+        [drawn(), bannerState(), m.shownStore.get().shown.map((entry) => entry.key)],
+        ['fallback:قاعة x-old', 'offline', [SHO('x-old')]],
+        'N2و ضابط: لا نسخة للمدّة الافتراضية فتُعرض نسخة التي قبلها',
+      );
+      goOnline(m);
+      await go('/fallback?k=y');
+      t.same(
+        [drawn(), bannerState(), m.shownStore.get().shown.length],
+        ['fallback:قاعة y-new', null, 0],
+        `N2و: مفتاحٌ آخر قُرئ من الخادم في المسار نفسه: لا يبقى في الشريط نسخة المدّة التي قبلها («${bannerText()}»)`,
+      );
+      await reset();
+    });
+
     // ── N3: قراءةٌ بطيئة من زيارة سابقة تنجح بعد أن عرضت الزيارة التالية النسخة: الشريط باقٍ ──
     await section('N3', async () => {
       await readNow('/halls/site/s-3', [SHO('s-3')]);
@@ -382,6 +480,43 @@ export default async function (t) {
       // وقراءةٌ ناجحة في الزيارة نفسها تُسقطه (ما عُرض صار من الخادم).
       await m.call('site_hall_order', { p_site: 's-u' });
       t.same(m.shownStore.get().shown, [], 'N3: وقراءة ناجحة في الزيارة نفسها تُسقطه');
+      await reset();
+    });
+
+    // ── N3 (ب): قارئان للمفتاح نفسه في زيارة واحدة: الثاني قرأه من الخادم والأوّل ما زال يرسم نسخته ──
+    await section('N3b', async () => {
+      await readNow('/same', [SHO('z')]);
+      clock += 60 * 60_000;
+      server.mode = 'fail';
+      await mount('/same');
+      t.same([drawn(), bannerState()], ['a:قاعة z', 'cut'], 'N3ب ضابط: الأوّل من نسخته');
+      server.mode = 'ok';
+      suffix = ' الجديدة';
+      await go('/same?two=1');
+      t.same(
+        [drawn(), bannerState(), m.shownStore.get().shown.map((entry) => entry.key)],
+        ['a:قاعة z | b:قاعة z الجديدة', 'cut', [SHO('z')]],
+        'N3ب: قراءة الثاني من الخادم لا تُسقط نسخة الأوّل وهو يرسمها',
+      );
+      await reset();
+    });
+
+    // ── N3 (ج): محاولةٌ تُركت في الزيارة نفسها ثمّ نجحت، والقارئ نفسه يرسم نسخة المفتاح نفسه من محاولةٍ بعدها ──
+    await section('N3c', async () => {
+      await readNow('/halls/site/n-1', [SHO('n-1')]);
+      server.modes.push('hold');
+      await mount('/keep?site=n-1', () => waitFor(() => server.holds.length === 1));
+      await go('/keep?site=n-2');
+      server.mode = 'fail';
+      await go('/keep?site=n-1');
+      t.same([drawn(), bannerState()], ['halls:قاعة n-1', 'cut'], 'N3ج ضابط: n-1 من نسختها والمحاولة الأولى ما زالت في الطريق');
+      server.holds.shift()?.();
+      await quiet();
+      t.same(
+        [drawn(), bannerState(), m.shownStore.get().shown.map((entry) => entry.key)],
+        ['halls:قاعة n-1', 'cut', [SHO('n-1')]],
+        'N3ج: نجاح المحاولة التي تُركت لا يُسقط نسخة المحاولة التي ترسمها الصفحة الآن',
+      );
       await reset();
     });
 

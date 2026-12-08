@@ -195,9 +195,9 @@ export default async function (t) {
       goOffline(m);
       from = await page();
       t.same(
-        [text().includes(NO_COPY), shownPeriod(), sent('party_statement_v2', from).length],
-        [false, `من ${fmt('2026-01-01')} إلى ${fmt('2026-12-08')}`, 0],
-        'د١ كشف الجهة: بلا اتصال صباح الغد يُفتح من نسخة الأمس بمدّتها (حتى يوم نسختها لا يوم الجهاز)',
+        [text().includes(NO_COPY), shownPeriod(), periodInputs(), sent('party_statement_v2', from).length],
+        [false, `من ${fmt('2026-01-01')} إلى ${fmt('2026-12-08')}`, [fmt('2026-01-01'), fmt('2026-12-08')], 0],
+        'د١ كشف الجهة: بلا اتصال صباح الغد يُفتح من نسخة الأمس بمدّتها (حتى يوم نسختها لا يوم الجهاز، في رأس الكشف وفي خانتي المدّة)',
       );
 
       // عاد الاتصال: المفتاح نفسه، والمدّة حتى يوم الخادم الجديد.
@@ -211,8 +211,8 @@ export default async function (t) {
       goOffline(m);
       await page();
       t.same(
-        [text().includes(NO_COPY), shownPeriod()],
-        [false, `من ${fmt('2026-01-01')} إلى ${fmt('2026-12-09')}`],
+        [text().includes(NO_COPY), shownPeriod(), periodInputs()],
+        [false, `من ${fmt('2026-01-01')} إلى ${fmt('2026-12-09')}`, [fmt('2026-01-01'), fmt('2026-12-09')]],
         'د٢ كشف الجهة: صباح أوّل سنة بلا اتصال يعرض آخر ما قُرئ (سنة 2026 بمدّتها)، لا «لم تُقرأ هذه الصفحة»',
       );
 

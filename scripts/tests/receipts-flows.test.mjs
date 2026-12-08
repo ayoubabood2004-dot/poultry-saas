@@ -431,14 +431,20 @@ export default async function (t) {
       await settle();
       await click(byAction('save-amounts')[0]);
       const saving = [release !== null, m.dirtyStore.get()];
+      // والخانات مفتوحة أثناء الحفظ: مبلغٌ أُرجع إلى المحفوظ والحفظ في الطريق لا يجعلها نظيفة (كتابةٌ لم يُعرف جوابها لا يُعاد تركيب الصفحة فوقها).
+      type(lineTotal('l-1'), '2350000');
+      await settle();
+      const backWhileSaving = m.dirtyStore.get();
+      type(lineTotal('l-1'), '2400000');
+      await settle();
       release?.();
       await settle();
       await settle();
       const saved = [m.dirtyStore.get(), lineTotal('l-1')?.value];
       t.same(
-        [clean, typed, ...undone, ...saving, ...saved],
-        [false, true, false, '2350000', true, true, false, '2400000'],
-        'R15: النافذة «فيها ما لم يُحفظ» ما دام في لوحة المبالغ مبلغٌ مكتوب أو حفظه جارٍ، ونظيفة بعد التراجع وبعد الحفظ',
+        [clean, typed, ...undone, ...saving, backWhileSaving, ...saved],
+        [false, true, false, '2350000', true, true, true, false, '2400000'],
+        'R15: النافذة «فيها ما لم يُحفظ» ما دام في لوحة المبالغ مبلغٌ مكتوب أو حفظه جارٍ (ولو أُرجع المبلغ أثناءه)، ونظيفة بعد التراجع وبعد الحفظ',
       );
       type(lineTotal('l-1'), '2500000');
       await settle();
