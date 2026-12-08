@@ -13,7 +13,7 @@ import { HallSheetShapeError, UNITS, day, feedArgs, hallSheetArgs, oneOf, optSca
 // بأرقام غربية بلا فواصل، والغياب null لا صفر؛ وشكل غريب يرمي HallSheetShapeError فلا تُعرض ورقة ناقصة. ملف كسول تستورده صفحات القاعات وحدها.
 
 // سلك العلف وأدوات المحلّل في sheetFeed (يحتاجها ناقل الطابور بلا هذا الملف)، وتُصدَّر من هنا كما كانت.
-export { HallSheetShapeError, feedArgs, parseFeedSent, type FeedSend, type FeedSent } from './sheetFeed';
+export { HallSheetShapeError, feedArgs, hallSheetArgs, parseFeedSent, type FeedSend, type FeedSent } from './sheetFeed';
 
 const list = (value: unknown, field: string): Row[] => {
   if (!Array.isArray(value)) throw new HallSheetShapeError(field);
