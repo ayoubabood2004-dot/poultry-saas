@@ -5,6 +5,7 @@ import { loadCashBalances } from '../../../lib/repo/cash';
 import { loadDayBalanceSections } from '../../../lib/repo/dayBalance';
 import { loadOverview } from '../../../lib/repo/flocks';
 import { loadFlockCycles, loadHallsHistory, type FlockCycles } from '../../../lib/repo/hallReports';
+import { holdRun } from '../../../lib/keptOwner';
 import { loadHallSheet, type HallSheet } from '../../../lib/repo/hallSheet';
 import { loadMoneyMoves, loadMonthSummary } from '../../../lib/repo/money';
 import { loadAccountsSummary } from '../../../lib/repo/parties';
@@ -54,19 +55,25 @@ export function coversPeriod(cycles: FlockCycles, from: Day): boolean {
   return from > oldest;
 }
 
-/** ورقة كلّ فوج قام في المدّة (من التسكين حتى الإغلاق أو اليوم)؛ وقائمة مقصوصة قد يغيب عنها فوجٌ في المدّة: تعذّرت. */
-async function loadSheets(cycles: FlockCycles | null, from: Day, to: Day): Promise<HallSheet[]> {
+type Held = ReturnType<typeof holdRun>;
+
+/** ورقة كلّ فوج قام في المدّة (من التسكين حتى الإغلاق أو اليوم)؛ وقائمة مقصوصة قد يغيب عنها فوجٌ في المدّة: تعذّرت. وكلّ دفعة في محاولة القارئ (held). */
+async function loadSheets(cycles: FlockCycles | null, from: Day, to: Day, held: Held): Promise<HallSheet[]> {
   if (cycles === null) throw new Error('flock_cycles');
   if (!coversPeriod(cycles, from)) throw new Error('flock_cycles.more');
   const wanted = cycles.cycles.filter((cycle) => cycle.placedOn <= to && cycle.through >= from);
   const sheets: HallSheet[] = [];
   for (let start = 0; start < wanted.length; start += SHEETS_AT_ONCE) {
-    sheets.push(...(await Promise.all(wanted.slice(start, start + SHEETS_AT_ONCE).map((cycle) => loadHallSheet(cycle.id)))));
+    sheets.push(...(await held(() => Promise.all(wanted.slice(start, start + SHEETS_AT_ONCE).map((cycle) => loadHallSheet(cycle.id))))));
   }
   return sheets;
 }
 
 export async function loadStory(query: StoryQuery): Promise<StoryResult> {
+  // محاولة القارئ (useLoad) لما يبدأ بعد أوّل انتظار: الجولة الثانية والأوراق بعد الأربع. فكلّ نسخة جهازٍ يعرضها التقرير مربوطةٌ بقارئه، وتسقط من
+  // الشريط حين يصل جوابٌ بعدها؛ ويوم التقرير وشهره في الاستعلام والمسار واحد، فبلاها بقي شريط اليوم السابق بعد أن قُرئ غيره من الخادم (مراجعة «ن» N2،
+  // scripts/tests/kept-story-run).
+  const held = holdRun();
   const [history, cycles, order] = await Promise.all([settle(loadHallsHistory(query.anchor)), settle(loadFlockCycles()), settle(loadOverview())]);
   const today = history.read.ok ? history.read.value.today : cycles.read.ok ? cycles.read.value.today : order.read.ok ? order.read.value.today : null;
   if (today === null) throw history.reason;
@@ -74,19 +81,21 @@ export async function loadStory(query: StoryQuery): Promise<StoryResult> {
   if (from > today) return { kind: 'future', today, from };
   const end = query.mode === 'day' ? from : (monthDays(monthOf(from)).at(-1) ?? from);
   const to = end > today ? today : end;
-  const [sheets, stock, counts, month, sales, top, all, transfer, opening, boxes, owed] = await Promise.all([
-    settle(loadSheets(cycles.read.ok ? cycles.read.value : null, from, to)),
-    settle(loadDayBalanceSections(to)),
-    settle(loadStoryCounts(from, to)),
-    query.mode === 'month' ? settle(loadMonthSummary(from)) : Promise.resolve(null),
-    settle(loadSales(from, to)),
-    settle(loadSalesReport(from, to, 'item')),
-    settle(loadMoneyMoves({ from, to, limit: 1 })),
-    settle(loadMoneyMoves({ from, to, cls: 'transfer', limit: TRANSFER_ROWS })),
-    settle(loadMoneyMoves({ from, to, cls: 'opening', limit: 1 })),
-    settle(loadCashBalances(from, to)),
-    settle(loadAccountsSummary(from, to)),
-  ]);
+  const [sheets, stock, counts, month, sales, top, all, transfer, opening, boxes, owed] = await held(() =>
+    Promise.all([
+      settle(loadSheets(cycles.read.ok ? cycles.read.value : null, from, to, held)),
+      settle(loadDayBalanceSections(to)),
+      settle(loadStoryCounts(from, to)),
+      query.mode === 'month' ? settle(loadMonthSummary(from)) : Promise.resolve(null),
+      settle(loadSales(from, to)),
+      settle(loadSalesReport(from, to, 'item')),
+      settle(loadMoneyMoves({ from, to, limit: 1 })),
+      settle(loadMoneyMoves({ from, to, cls: 'transfer', limit: TRANSFER_ROWS })),
+      settle(loadMoneyMoves({ from, to, cls: 'opening', limit: 1 })),
+      settle(loadCashBalances(from, to)),
+      settle(loadAccountsSummary(from, to)),
+    ]),
+  );
   // الترتيب ليس رقماً: تقريرٌ لم يُقرأ منه إلّا ترتيب القاعات تعذّر كلّه.
   const reads = [history, stock, counts, month, sales, top, all, transfer, opening, boxes, owed].filter((entry) => entry !== null);
   if (reads.every((entry) => !entry.read.ok)) throw stock.reason;
