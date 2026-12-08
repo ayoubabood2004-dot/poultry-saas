@@ -11,6 +11,7 @@ import { Field } from '../../components/ui/Field';
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { toast } from '../../components/ui/Toast';
+import { localDay } from '../../domain/dates';
 import { decimalText } from '../../domain/decimal';
 import { parseMoney, type Fils } from '../../domain/money';
 import { can } from '../../domain/permissions';
@@ -979,7 +980,8 @@ export default function RecipePage() {
         ) : null}
       </div>
 
-      <RecipeHistorySection recipeId={data.id} recipeName={data.name} />
+      {/* مدّة «السجلّ» الافتراضية من يوم الخادم في جواب items_overview (مراجعة «ن» N6)، وإن تعذّرت قراءته فمن يوم الجهاز كما كانت. */}
+      <RecipeHistorySection recipeId={data.id} recipeName={data.name} today={stock.today ?? (stock.error ? localDay() : null)} />
 
       {adding ? (
         <AddMaterialsDialog

@@ -8,6 +8,7 @@ import { cashSides, LedgerTable, type LinkedEntry } from '../../components/ui/Le
 import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { toast } from '../../components/ui/Toast';
+import { localDay } from '../../domain/dates';
 import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError } from '../../lib/errors';
 import { fmtDay, fmtMoney } from '../../lib/format';
@@ -17,7 +18,7 @@ import type { CashLine, CashStatement } from '../../lib/repo/cash';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
 import { A4_PORTRAIT, docHref, withBack } from './money/shared';
-import { cashKindLabel, cashMoveKindLabel, defaultPeriod, PeriodFilter, VoidDialog } from './shared';
+import { cashKindLabel, cashMoveKindLabel, defaultPeriod, PeriodFilter, untilToday, VoidDialog, yearBefore, type AskedPeriod } from './shared';
 
 // كشف الصندوق (خطّة المرحلة 1 WP3، Q12): نفس الجدول الكلاسيكي بستّة أعمدة، و«وارد | صادر» بدل «عليه | له»، ورصيد جارٍ من
 // المدوَّر (من الخادم)، والسالب بإشارته؛ والطباعة بكل الصفوف؛ وإلغاء الرصيد الافتتاحي والنقل للمدير (القبض والدفع من كشف الجهة).
@@ -76,10 +77,16 @@ export default function CashStatementPage() {
   const location = useLocation();
   const session = useSession();
   const allowed = session.status === 'ready' ? can(session.workspace.role, 'void') : false;
-  const [period, setPeriod] = useState(defaultPeriod);
+  // الافتراضيّ من أوّل سنة الجهاز حتى يوم الخادم (to = null، untilToday): مفتاحٌ واحد كلّ يوم، فيُفتح الكشف بلا نت صباح الغد من نسخة الأمس.
+  const [period, setPeriod] = useState<AskedPeriod>(() => ({ from: defaultPeriod().from, to: null }));
   const [voiding, setVoiding] = useState<CashLine | null>(null);
-  const load = useCallback(() => cash.loadCashStatement(id, period.from, period.to), [id, period]);
-  const statement = useLoad(load, `${id}|${period.from}|${period.to}`);
+  const load = useCallback(
+    () => (period.to === null ? untilToday(period.from, yearBefore(period.from), (from) => cash.loadCashStatement(id, from, null)) : cash.loadCashStatement(id, period.from, period.to)),
+    [id, period],
+  );
+  const statement = useLoad(load, `${id}|${period.from}|${period.to ?? ''}`);
+  // المدّة المعروضة: من الجواب (أيّام نسخته بلا نت)، وقبله المطلوبة حتى يوم الجهاز.
+  const shown = statement.data ? { from: statement.data.from, to: statement.data.to } : { from: period.from, to: period.to ?? localDay() };
   const account = statement.data?.account ?? null;
   const header = (
     <PageHeader
@@ -125,7 +132,7 @@ export default function CashStatementPage() {
       <Link to="/accounts/cash" className="text-sm text-brand-700 dark:text-brand-200" data-print="hide">
         {t('cash.back', 'عُد إلى الصناديق')}
       </Link>
-      <PeriodFilter from={period.from} to={period.to} onApply={setPeriod} />
+      <PeriodFilter key={`${shown.from}|${shown.to}`} from={shown.from} to={shown.to} onApply={setPeriod} />
       {statement.error ? (
         <LoadFailed what={t('cash.statement', 'كشف الصندوق')} error={statement.error} onRetry={statement.retry} />
       ) : !statement.data ? (

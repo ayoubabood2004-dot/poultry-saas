@@ -137,16 +137,26 @@ function VersionDetails({ version, first }: { version: HistoryVersion; first: bo
   );
 }
 
-/** «السجلّ» بمدّته وجدوله ومجاميعه وطباعته. */
-export function RecipeHistorySection({ recipeId, recipeName }: { recipeId: string; recipeName: string }) {
+/**
+ * «السجلّ» بمدّته وجدوله ومجاميعه وطباعته. today: يوم الخادم من جوابٍ تقرؤه الصفحة (items_overview، ويوم نسخته بلا نت)، وnull قبل وصوله: المدّة
+ * الافتراضية آخر 90 يوماً حتى يومه لا يوم الجهاز (مراجعة «ن» N6)، فمفتاح نسخة السجلّ واحدٌ ما دام اليوم نفسه، ويُفتح بلا نت صباح الغد من نسخة الأمس.
+ * ويبقى: صفحةٌ أخرى قرأت items_overview في يومٍ بعد آخر قراءة للخلطة تجعل يوم نسخته أحدث من نسخة السجلّ، فلا تُفتح المدّة الافتراضية بلا نت.
+ */
+export function RecipeHistorySection({ recipeId, recipeName, today: serverToday }: { recipeId: string; recipeName: string; today: Day | null }) {
   const id = useId();
-  const [today] = useState(() => localDay());
-  const [fromText, setFromText] = useState(() => fmtDay(addDays(today, -DEFAULT_DAYS)));
-  const [toText, setToText] = useState(() => fmtDay(today));
+  // آخر يومٍ وصل يبقى أثناء قراءة items_overview من جديد (useLoad يرجّع null أثناءها)، فلا تفرغ الخانتان.
+  const [today, setToday] = useState<Day | null>(serverToday);
+  if (serverToday !== null && serverToday !== today) setToday(serverToday);
+  // ما كتبه المستخدم في الخانتين؛ null: الافتراضيّ، يتبع اليوم.
+  const [typed, setTyped] = useState<{ from: string; to: string } | null>(null);
+  const fromText = typed?.from ?? (today ? fmtDay(addDays(today, -DEFAULT_DAYS)) : '');
+  const toText = typed?.to ?? (today ? fmtDay(today) : '');
   const from = parseDayText(fromText);
   const to = parseDayText(toText);
   const problem =
-    from === null || to === null
+    typed === null && today === null
+      ? null
+      : from === null || to === null
       ? t('mill.history.period_bad', 'اكتب أوّل المدّة وآخرها يوم/شهر/سنة، مثل 01/11/2026.')
       : from > to
         ? t('mill.history.period_order', 'أوّل المدّة بعد آخرها.')
@@ -245,7 +255,7 @@ export function RecipeHistorySection({ recipeId, recipeName }: { recipeId: strin
             autoComplete="off"
             placeholder={t('mill.weigh.expiry_placeholder', 'يوم/شهر/سنة')}
             value={fromText}
-            onChange={(event) => setFromText(event.target.value)}
+            onChange={(event) => setTyped({ from: event.target.value, to: toText })}
             data-action="history-from"
           />
         </Field>
@@ -258,7 +268,7 @@ export function RecipeHistorySection({ recipeId, recipeName }: { recipeId: strin
             autoComplete="off"
             placeholder={t('mill.weigh.expiry_placeholder', 'يوم/شهر/سنة')}
             value={toText}
-            onChange={(event) => setToText(event.target.value)}
+            onChange={(event) => setTyped({ from: fromText, to: event.target.value })}
             data-action="history-to"
           />
         </Field>
