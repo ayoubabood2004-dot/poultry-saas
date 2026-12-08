@@ -11,7 +11,7 @@ const STORE = 'copies';
 /** الحدّ لكلّ صاحب (يُقاس: ورقة قاعة لحم بستّة وأربعين يوماً ~22 ألف حرف، وبيّاض بستّمئة يوم ~315 ألفاً)، والأقدم يُحذف أوّلاً. */
 export const LIMITS = { copies: 400, chars: 25_000_000 };
 
-/** النسخة: الجواب الخام (json) قبل أيّ محلّل، ووقت قراءته على الجهاز، وطول نصّه (للحدّ بلا قراءة النسخ كلّها). */
+/** النسخة: الجواب الخام (json) قبل أيّ محلّل، ووقت بدء طلبه على الجهاز، وطول نصّه (للحدّ بلا قراءة النسخ كلّها). */
 export interface Copy {
   key: string;
   owner: string;
@@ -62,9 +62,9 @@ export async function findCopy(db: IDBDatabase, key: string): Promise<Copy | nul
 }
 
 /** مفاتيح نسخ الصاحب بعمرها وحجمها، الأقدم أوّلاً (مؤشّر مفاتيح على فهرس العمر). */
-function ages(tx: IDBTransaction, owner: string): Promise<{ key: string; size: number }[]> {
+function ages(tx: IDBTransaction, owner: string): Promise<{ key: string; at: number; size: number }[]> {
   return new Promise((resolve, reject) => {
-    const found: { key: string; size: number }[] = [];
+    const found: { key: string; at: number; size: number }[] = [];
     const request = tx
       .objectStore(STORE)
       .index('age')
@@ -75,8 +75,8 @@ function ages(tx: IDBTransaction, owner: string): Promise<{ key: string; size: n
         resolve(found);
         return;
       }
-      const [, , size] = cursor.key as [string, number, number];
-      found.push({ key: String(cursor.primaryKey), size });
+      const [, at, size] = cursor.key as [string, number, number];
+      found.push({ key: String(cursor.primaryKey), at, size });
       cursor.continue();
     };
     request.onerror = () => reject(request.error ?? new Error('idb_cursor_failed'));
@@ -85,17 +85,22 @@ function ages(tx: IDBTransaction, owner: string): Promise<{ key: string; size: n
 
 /**
  * يكتب النسخة ويحذف الأقدم فوق الحدّ لصاحبها في المعاملة نفسها. المعاملة تُفتح متزامنةً لحظة النداء (بلا انتظار قبلها): من يفحص الصاحب ثمّ ينادي هذا
- * في اللحظة نفسها مرتّبٌ مع المسح (dropCopies) الذي يمنع ثمّ يفتح معاملته.
+ * في اللحظة نفسها مرتّبٌ مع المسح (dropCopies) الذي يمنع ثمّ يفتح معاملته. ونسخةٌ محفوظة بدأ طلبها بعد طلب هذه تبقى (مراجعة «ن» N5: جوابٌ متأخّر
+ * لطلبٍ أقدم، كالتسخين البطيء بعد قراءة الصفحة، لا يكتب فوق الأحدث)، إلّا أن يكون وقتها لم يأتِ بعدُ (ساعة جهازٍ رجعت) فلا تمنع كلّ حفظٍ بعدها.
+ * والجديدة لا تُحذف لأجل الحدّ في معاملتها.
  */
 export function putCopy(db: IDBDatabase, copy: Copy): void {
   transact(db, STORE, 'readwrite', async (tx) => {
     const store = tx.objectStore(STORE);
-    await requestResult(store.put(copy));
     const kept = await ages(tx, copy.owner);
-    let count = kept.length;
-    let chars = kept.reduce((sum, entry) => sum + entry.size, 0);
+    const old = kept.find((entry) => entry.key === copy.key);
+    if (old && old.at > copy.at && old.at <= Date.now()) return;
+    await requestResult(store.put(copy));
+    let count = kept.length + (old ? 0 : 1);
+    let chars = kept.reduce((sum, entry) => sum + entry.size, copy.size - (old?.size ?? 0));
     for (const entry of kept) {
       if (count <= LIMITS.copies && chars <= LIMITS.chars) break;
+      if (entry === old) continue;
       store.delete(entry.key);
       count -= 1;
       chars -= entry.size;

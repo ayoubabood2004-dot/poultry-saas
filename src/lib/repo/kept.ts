@@ -48,9 +48,10 @@ export const keyOf = (owner: string, name: string, args: unknown): string => `${
 
 /**
  * يحفظ النسخة إن بقي الصاحب والحقبة كما كانا لحظة بدء القراءة (keptStore يحذف الأقدم فوق الحدّ في المعاملة نفسها). الفحص وفتح المعاملة في اللحظة
- * نفسها: مسحٌ (purgeKept) يمنع ثمّ يفتح معاملته، فإمّا يمسح هذه بعدها وإمّا لا تُكتب. فشل الحفظ صامت: القراءة نفسها نجحت.
+ * نفسها: مسحٌ (purgeKept) يمنع ثمّ يفتح معاملته، فإمّا يمسح هذه بعدها وإمّا لا تُكتب. فشل الحفظ صامت: القراءة نفسها نجحت. at: لحظة بدء الطلب لا وصول
+ * جوابه (مراجعة «ن» N5): جوابٌ متأخّر لطلبٍ بدأ قبل نسخةٍ محفوظة لا يكتب فوقها (keptStore putCopy) ولا يأخذ وقتاً أحدث منها.
  */
-function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json: unknown): void {
+function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json: unknown, at: number): void {
   let size: number;
   try {
     size = JSON.stringify(json)?.length ?? 0;
@@ -58,7 +59,7 @@ function save(db: IDBDatabase, stamp: KeptStamp, key: string, name: string, json
     return; // swallow-ok: جوابٌ لا يصير نصّاً لا يُنسخ، والقراءة نفسها عُرضت
   }
   if (!sameOwner(stamp)) return;
-  const copy: Copy = { key, owner: stamp.owner, name, at: Date.now(), size, json };
+  const copy: Copy = { key, owner: stamp.owner, name, at, size, json };
   putCopy(db, copy);
 }
 
@@ -157,6 +158,7 @@ async function kept<T>(stamp: KeptStamp, name: string, args: unknown, read: () =
     throw new NoCopyError();
   }
   let value: T;
+  const started = Date.now();
   try {
     value = await read();
   } catch (error) {
@@ -170,7 +172,7 @@ async function kept<T>(stamp: KeptStamp, name: string, args: unknown, read: () =
   if (verdict === 'serve') return (await serve())?.value ?? value;
   if (verdict === 'keep') {
     if (stamp.mode !== 'warm') settle(key);
-    save(db, stamp, key, name, raw(value));
+    save(db, stamp, key, name, raw(value), started);
   }
   return value;
 }
