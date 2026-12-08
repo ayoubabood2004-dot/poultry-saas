@@ -1,5 +1,5 @@
 import { CloudOff, Send } from 'lucide-react';
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -10,7 +10,7 @@ import { Notice } from '../../components/ui/Notice';
 import { localDay } from '../../domain/dates';
 import { parseDecimal, toScale } from '../../domain/decimal';
 import type { Milli } from '../../domain/money';
-import { MAX_EGGS, readEggs, type EggsTextError } from '../../domain/eggs';
+import { readEggs, type EggsTextError } from '../../domain/eggs';
 import { readGasAdd, readVisit, type FlockKind, type GasAddError } from '../../domain/flocks';
 import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
@@ -54,7 +54,7 @@ import { farmPath, farmTitle, hallLabel, hallPath, roundLazies, useOverview, use
 // - العلف: بطاقات أعلاف «رصيد العلف» بـ«عندك» وإرسال فوريّ لليوم (RoundFeed، يحتاج اتصالاً)، وفوقها «أُرسل اليوم».
 // - الغاز (اختياريّ): «قناني أُرسلت الآن» تُضاف إلى مجموع اليوم (add_flock_gas، بالطابور بلا نت)، وتحتها مجموع اليوم.
 // - وللبيّاض البيض (عقد 0042، رسالة المالك 2026-12-05): «الإنتاج» كارتوناً وطبقة يُضاف زيارةً (save_flock_visit بالبيض وحده، eggs_total بالبيض)، و«المكسور»
-//   بيضاً معه، و«التسويق» كارتوناً وطبقة يُضاف إلى تسويق اليوم (add_flock_eggs_out بالطابور)؛ وتحت كلّ خانة «اليوم حتى الآن» بالكارتون والطبقة، والرصيد الآن.
+//   بيضاً معه؛ و«التسويق» يُعرض ولا يُكتب (عقد 0044: يُكتب من «الحسابات» ببيع البيض من قاعاته)؛ وتحت كلّ خانة «اليوم حتى الآن» بالكارتون والطبقة، والرصيد الآن.
 // زرّ «احفظ الجولة» واحد ثابت أسفل الشاشة يسمّي عدد القاعات، يحفظ ما كُتب لكلّ قاعة بالطابور ثمّ يرفعه بالرافع الواحد (roundUploads)؛ والعلف ليس منه (زرّه
 // في بطاقته). Enter في خانة ينقل إلى الخانة نفسها في القاعة التالية (لا حفظ). وفوقها تذكير لقاحات النوع، وتحتها رفّ «جولات تحتاج مراجعة». وخرجت من
 // الجولة «كلّ القاعات» (الخانة الواحدة والاختيار والصرف للمختارة) و«زيارات اليوم» (التصحيح من ورقة القاعة)، والدواء من «أضف للقاعة» في كلّ بطاقة.
@@ -73,9 +73,6 @@ interface RoundEntry {
   prodCartons: string;
   prodTrays: string;
   eggsBroken: string;
-  /** تسويق البيض (0042): كراتين وطبقات تُضاف بيضاً إلى تسويق اليوم. */
-  outCartons: string;
-  outTrays: string;
 }
 
 type EntryField = keyof RoundEntry;
@@ -93,10 +90,10 @@ interface SentToday {
   lines: FlockSummary['feedToday'];
 }
 
-const EMPTY_ENTRY: RoundEntry = { dead: '', dead1: '', dead2: '', dead3: '', dead4: '', gas: '', prodCartons: '', prodTrays: '', eggsBroken: '', outCartons: '', outTrays: '' };
-const ENTRY_FIELDS: EntryField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'prodCartons', 'prodTrays', 'eggsBroken', 'outCartons', 'outTrays'];
+const EMPTY_ENTRY: RoundEntry = { dead: '', dead1: '', dead2: '', dead3: '', dead4: '', gas: '', prodCartons: '', prodTrays: '', eggsBroken: '' };
+const ENTRY_FIELDS: EntryField[] = ['dead', 'dead1', 'dead2', 'dead3', 'dead4', 'gas', 'prodCartons', 'prodTrays', 'eggsBroken'];
 /** خانات بيض البيّاض في الجولة (0042). */
-const EGG_FIELDS: EntryField[] = ['prodCartons', 'prodTrays', 'eggsBroken', 'outCartons', 'outTrays'];
+const EGG_FIELDS: EntryField[] = ['prodCartons', 'prodTrays', 'eggsBroken'];
 const typed = (value: string): boolean => value.trim() !== '';
 /** كُتبت هلاكات القاعة: خانتها، أو خانة قسم من أقسامها في قاعة مقسومة. */
 const deadTyped = (flock: FlockSummary, entry: RoundEntry): boolean => {
@@ -533,24 +530,23 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
         {error.message}
       </p>
     ) : null;
-  // الإنتاج والتسويق (0042) كارتوناً وطبقة: عنوان المجموعة وخانتاها، وتحتهما «اليوم حتى الآن» بالكارتون والطبقة.
-  const eggPair = (part: 'prod' | 'out', title: string, eggs: number | null, note?: ReactNode) => (
-    <div className="flex min-w-0 flex-col gap-1" role="group" aria-labelledby={`${id}-${part}`} data-action={`round-${part}`}>
-      <p id={`${id}-${part}`} className="text-sm font-semibold">
-        {title}
+  // الإنتاج (0042) كارتوناً وطبقة: عنوان المجموعة وخانتاها، وتحتهما «اليوم حتى الآن» بالكارتون والطبقة.
+  const prodPair = (eggs: number | null) => (
+    <div className="flex min-w-0 flex-col gap-1" role="group" aria-labelledby={`${id}-prod`} data-action="round-prod">
+      <p id={`${id}-prod`} className="text-sm font-semibold">
+        {t('round.eggs.prod', 'الإنتاج')}
       </p>
       {entry ? (
         <div className="grid grid-cols-2 gap-3">
-          {input(`${part}Cartons`, t('round.eggs.cartons', 'كارتون'))}
-          {input(`${part}Trays`, t('round.eggs.trays', 'طبقة'))}
+          {input('prodCartons', t('round.eggs.cartons', 'كارتون'))}
+          {input('prodTrays', t('round.eggs.trays', 'طبقة'))}
         </div>
       ) : null}
-      <p className={entry ? 'text-xs text-ink-muted' : 'text-sm'} data-action="round-so-far" data-field={part}>
+      <p className={entry ? 'text-xs text-ink-muted' : 'text-sm'} data-action="round-so-far" data-field="prod">
         {t('round.so_far', 'اليوم حتى الآن: {n}', { n: eggs === null ? '—' : eggsPhrase(eggs) })}
       </p>
-      {note}
-      {errorFor(`${part}Cartons`)}
-      {errorFor(`${part}Trays`)}
+      {errorFor('prodCartons')}
+      {errorFor('prodTrays')}
     </div>
   );
   const late = entry !== null && entered && deadTyped(row.flock, entry);
@@ -652,7 +648,7 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
             <section className={SECTION_CLASS} data-action="round-eggs">
               <h3 className="font-semibold">{t('round.eggs.title', 'البيض')}</h3>
               {/* الإنتاج كارتوناً وطبقة (0042): يُرسل بيضاً في زيارة تُضاف إلى إنتاج اليوم. */}
-              {eggPair('prod', t('round.eggs.prod', 'الإنتاج'), total.eggsTotal)}
+              {prodPair(total.eggsTotal)}
               {/* المكسور بيضاً كما كان. */}
               <div className="flex min-w-0 flex-col gap-1" data-action="round-broken">
                 {entry ? input('eggsBroken', t('round.eggs.broken_eggs', 'المكسور (بيض)')) : <p className="text-sm font-semibold">{t('round.eggs.broken_eggs', 'المكسور (بيض)')}</p>}
@@ -661,23 +657,27 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
                 </p>
                 {errorFor('eggsBroken')}
               </div>
-              {/* التسويق كارتوناً وطبقة (0042): يُضاف إلى تسويق اليوم (add_flock_eggs_out) بالطابور. */}
-              {eggPair(
-                'out',
-                t('round.eggs.out', 'التسويق'),
-                row.eggsOut.eggs,
-                row.eggsOut.unsure > 0 ? (
+              {/* التسويق يُعرض ولا يُكتب (عقد 0044، كلمة المالك): يُكتب من «الحسابات» ببيع البيض من قاعاته؛ ومجموع اليوم كما تراه الجولة. */}
+              <div className="flex min-w-0 flex-col gap-1" data-action="round-out">
+                <p className="text-sm font-semibold">{t('round.eggs.out', 'التسويق')}</p>
+                <p className="text-sm" data-action="round-so-far" data-field="out">
+                  {t('round.so_far', 'اليوم حتى الآن: {n}', { n: row.eggsOut.eggs === null ? '—' : eggsPhrase(row.eggsOut.eggs) })}
+                </p>
+                <p className="text-xs text-ink-muted" data-action="round-out-hint">
+                  {t('round.eggs.out_accounts', 'من «الحسابات»')}
+                </p>
+                {row.eggsOut.unsure > 0 ? (
                   <p className="text-xs text-ink-muted" data-action="round-out-unsure">
                     {t('round.eggs.out_unsure', 'ولم يُعرف بعد مصير تسويق أُرسل من هذا الجهاز: {eggs}.', { eggs: eggsPhrase(row.eggsOut.unsure) })}
                   </p>
-                ) : null,
-              )}
+                ) : null}
+              </div>
               {row.balance ? (
                 <div className="flex flex-col gap-1" data-action="round-eggs-balance">
                   <p className="font-semibold">{t('round.eggs.balance', 'الرصيد الآن: {eggs}', { eggs: eggsPhrase(row.balance.eggs) })}</p>
                   {row.balance.eggs < 0 ? (
                     <p className="text-sm text-warn-800 dark:text-warn-200" data-action="round-eggs-negative">
-                      {t('round.eggs.negative', 'الرصيد سالب: راجع رصيد البيض السابق أو التسويق في صفحة القاعة.')}
+                      {t('round.eggs.negative', 'الرصيد سالب: راجع رصيد البيض السابق في صفحة القاعة، أو التسويق في «الحسابات».')}
                     </p>
                   ) : null}
                   {row.balance.other ? (
@@ -917,23 +917,6 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
           nextErrors[row.flock.id] = { field: 'gas', message: gasErrorText(gasRead.error, row.gas.cylinders) };
           continue;
         }
-        // التسويق (0042): يُضاف إلى تسويق اليوم، من بيضة إلى 10,000,000 (الخادم يرفض الصفر bad_value)، ومجموع اليوم بعده لا يتجاوز الحدّ (eggs_out_over).
-        const out = kind === 'layer' ? readEggs(entry.outCartons, entry.outTrays) : { eggs: null };
-        if ('error' in out) {
-          nextErrors[row.flock.id] = { field: out.part === 'cartons' ? 'outCartons' : 'outTrays', message: eggsTextError(out.error) };
-          continue;
-        }
-        if (out.eggs === 0) {
-          nextErrors[row.flock.id] = { field: typed(entry.outCartons) ? 'outCartons' : 'outTrays', message: t('round.error.out_zero', 'اكتب التسويق كارتوناً أو طبقة على الأقلّ، أو اترك الخانتين فارغتين.') };
-          continue;
-        }
-        if (out.eggs !== null && (row.eggsOut.eggs ?? 0) + out.eggs > MAX_EGGS) {
-          nextErrors[row.flock.id] = {
-            field: typed(entry.outCartons) ? 'outCartons' : 'outTrays',
-            message: t('round.error.eggs_out_over', 'مجموع تسويق اليوم لا يتجاوز 10,000,000 بيضة، والمسجّل الآن {eggs}.', { eggs: eggsPhrase(row.eggsOut.eggs ?? 0) }),
-          };
-          continue;
-        }
         sent.push({ row, from: inputs.length });
         const base = { flockId: row.flock.id, day: today, baseVersion: null } as const;
         if (read.values.dead !== null) inputs.push({ ...base, fn: 'set_flock_dead', payload: split ? { dead: read.values.dead, parts: split.parts } : { dead: read.values.dead } });
@@ -946,7 +929,6 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
             payload: { visitId: crypto.randomUUID(), recordedAt, dead: null, culled: null, feed_kg: null, eggs_total: read.values.eggs_total, eggs_cracked: null, eggs_broken: read.values.eggs_broken, note: null, void: false },
           });
         }
-        if (out.eggs !== null) inputs.push({ ...base, fn: 'add_flock_eggs_out', payload: { eggs_out_add: out.eggs } });
       }
       setErrors(nextErrors);
       // كلّها أو لا شيء: فشل كتابة في منتصفها (التخزين ممتلئ) لا يُبقي قاعات في الطابور وخاناتها مكتوبة، فلا تُرسل ثانيةً بالضغطة التالية.

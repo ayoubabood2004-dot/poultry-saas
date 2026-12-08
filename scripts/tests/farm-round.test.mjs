@@ -730,14 +730,15 @@ export default async function (t) {
       const layers = () => ({ today: TODAY, sites: [site('s-2', 'layer', [hall('h-9', 'قاعة البيّاض', flock('f-l', 'layer', { live: 1000, live_start_today: 1000, fcr: null, today: dayRow({ eggs_total: 400, dead_entered: false }) }))])], feed_items: [] });
       const { sent } = fresh(owner('u-n10'), { loadOverviewJson: layers });
       await mount('/layers/round');
-      // 0042: الإنتاج والتسويق كارتوناً وطبقة، والمكسور بيضاً؛ و«اليوم حتى الآن» بالكارتون والطبقة (400 = كارتون وطبقة و10 بيضات).
+      // 0042: الإنتاج كارتوناً وطبقة، والمكسور بيضاً؛ و«اليوم حتى الآن» بالكارتون والطبقة (400 = كارتون وطبقة و10 بيضات). والتسويق منذ 0044 للعرض
+      // (عقد 0044 البند 7): «اليوم حتى الآن» بلا خانتي كارتون وطبقة.
       t.same(
         [
           ['-prodCartons', '-prodTrays', '-eggsBroken', '-outCartons', '-outTrays'].map((suffix) => Boolean(inCard('f-l', suffix))),
           descendants(card('f-l') ?? body()).filter((n) => n.getAttribute('data-action') === 'round-so-far').map((n) => n.textContent),
         ],
-        [[true, true, true, true, true], ['اليوم حتى الآن: كارتون واحد وطبقة واحدة و10 بيضات', 'اليوم حتى الآن: —', 'اليوم حتى الآن: —']],
-        'N10 خانات البيض الخمس و«اليوم حتى الآن» للإنتاج والمكسور والتسويق',
+        [[true, true, true, false, false], ['اليوم حتى الآن: كارتون واحد وطبقة واحدة و10 بيضات', 'اليوم حتى الآن: —', 'اليوم حتى الآن: —']],
+        'N10 خانات البيض الثلاث (الإنتاج كارتوناً وطبقة والمكسور) و«اليوم حتى الآن» للإنتاج والمكسور والتسويق؛ ولا خانة للتسويق (0044)',
       );
       type(inCard('f-l', '-prodTrays'), '24');
       await settle();

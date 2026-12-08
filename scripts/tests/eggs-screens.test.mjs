@@ -15,6 +15,9 @@
 // X عيّنات القاعدة الحقيقية (fixtures/eggs-0042.json من supabase/tests/eggs.test.mjs بـEGGS_SAMPLES_OUT على هجرة 0042؛ غيابها يُفشل الملفّ لا يتخطّاه):
 //   كلّ عيّنة بالمحلّلات الحقيقية وبالناقل الحقيقي، وورقة البيّاض منها بأوراق أشهرها وسطر مجموع كلّ شهر وسطر «رصيد سابق» (وجبة بعمر 0)، والجملة السالبة،
 //   وورقة اللحم كما كانت، وتقرير الشهر، وجدول الحقل والجولة من ملخّص الفوج؛ والمركون بمفاتيحه الثلاثة (eggs_out وeggs_out_add وeggs_opening).
+// ومنذ 0044 (عقد 0044 البند 7، كلمة المالك «التسويق يُعرض ولا يُكتب»): خانة التسويق في الورقة للعرض بتلميح «من «الحسابات»» وعنوانها يقوله، وبطاقة الجولة
+//   بلا خانتيه؛ فحالات كتابة التسويق من الشاشتين صارت فحوصاً لامتناعها، وما بقي من منطقها المشترك (F3 في خانات البيض) يُفحص على الإنتاج، وما في طابور
+//   الجهاز من قبل (تطبيقٌ قبل التحديث) يُعرض «بانتظار الرفع» ويرتفع ويُراجَع كما كان (S4 وS6 وV1 وV2 وV6 وR رفّ المراجعة).
 import 'fake-indexeddb/auto';
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -141,11 +144,6 @@ const ISO = (month) => `\u{2066}${month}\u{2069}`;
 const click = async (node, rounds = 60) => {
   if (node) fire(node, 'click', { button: 0, detail: 1 });
   await settle(rounds);
-};
-const type = (input, value) => {
-  if (!input) return;
-  input.value = value;
-  fire(input, 'input');
 };
 const tableBy = (caption) => all().find((n) => n.localName === 'table' && n.children.some((c) => c.localName === 'caption' && c.textContent === caption)) ?? null;
 const section = (table, name) => table?.children.find((c) => c.localName === name) ?? null;
@@ -894,7 +892,9 @@ export default async function (t) {
     };
     const ops = (sent) => sent.map((op) => [op.fn, op.day, op.payload, op.baseVersion]);
     const ownerTable = () => tableBy(`قاعة البيّاض (2) شهر ${ISO('2026-12')}`);
-    const HEADS = ['العمر', 'التاريخ', 'العدد', 'الهلاكات', 'العلف (كغم)', 'الغاز', 'الكاز (لتر)', 'الإنتاج', 'التسويق', 'الرصيد', 'الملاحظات', 'كارتون', 'طبقة', 'كارتون', 'طبقة', 'كارتون', 'طبقة'];
+    // التسويق للعرض منذ 0044: عنوانه يقول من أين يُكتب، ولمسة خانته (أو كتابتها أو مسحها) تقول الجملة.
+    const HEADS = ['العمر', 'التاريخ', 'العدد', 'الهلاكات', 'العلف (كغم)', 'الغاز', 'الكاز (لتر)', 'الإنتاج', 'التسويق (من «الحسابات»)', 'الرصيد', 'الملاحظات', 'كارتون', 'طبقة', 'كارتون', 'طبقة', 'كارتون', 'طبقة'];
+    const OUT_HINT = 'التسويق من «الحسابات»: يُكتب هناك ببيع البيض من قاعاته، وهنا للعرض.';
     const queueOf = async (userId) => {
       const db = await m.openOutbox();
       const who = owner(userId);
@@ -910,7 +910,7 @@ export default async function (t) {
       t.same(
         [Boolean(table), headers(table), byAction('sheet-month').map((n) => [n.textContent, n.getAttribute('aria-selected')])],
         [true, HEADS, [[`شهر ${ISO('2026-12')}`, 'true']]],
-        'S1 «قاعة البيّاض (2) شهر 2026-12» كورقة المالك: العمر | التاريخ | العدد | الهلاكات | العلف | الغاز | الكاز | الإنتاج | التسويق | الرصيد | الملاحظات، والبيض «كارتون | طبقة» تحت عناوينه؛ وورقة الشهر مختارة',
+        'S1 «قاعة البيّاض (2) شهر 2026-12» كورقة المالك: العمر | التاريخ | العدد | الهلاكات | العلف | الغاز | الكاز | الإنتاج | التسويق (من «الحسابات»، 0044) | الرصيد | الملاحظات، والبيض «كارتون | طبقة» تحت عناوينه؛ وورقة الشهر مختارة',
       );
       t.same(
         bodyRows(table).map(cells),
@@ -948,34 +948,36 @@ export default async function (t) {
         await click(byAction('cell-done', dialog ?? body())[0], 120);
         return [Boolean(dialog), current];
       };
-      const opened = [
-        await write(TODAY, 'cell-prod-trays', 'الإنتاج (طبقة) — يوم 05/12/2026 (العمر 549)', ['5']),
-        await write('2026-12-03', 'cell-out-cartons', 'التسويق (كارتون) — يوم 03/12/2026', ['1', '2']),
-        await write('2026-12-04', 'cell-out-trays', 'التسويق (طبقة) — يوم 04/12/2026', ['6']),
-        await write('2026-12-02', 'cell-out-cartons', 'التسويق (كارتون) — يوم 02/12/2026', ['0']),
-        await write('2026-11-30', 'cell-bal-cartons', 'الرصيد (كارتون) — رصيد البيض قبل التسكين', ['2']),
-      ];
+      const opened = [await write(TODAY, 'cell-prod-trays', 'الإنتاج (طبقة) — يوم 05/12/2026 (العمر 549)', ['5'])];
+      // التسويق للعرض (0044): لمسة خانتيه لا تفتح ورقة، والسبب جملة تقول من أين يُكتب (كانت 12 كارتوناً و6 طبقات والصفر يمسح).
+      const outTaps = [];
+      for (const [on, action] of [['2026-12-03', 'cell-out-cartons'], ['2026-12-04', 'cell-out-trays'], ['2026-12-02', 'cell-out-cartons']]) {
+        await tap(cellIn(ownerTable(), on, action));
+        outTaps.push([anyDialog(), textOf('grid-message')]);
+      }
+      opened.push(await write('2026-11-30', 'cell-bal-cartons', 'الرصيد (كارتون) — رصيد البيض قبل التسكين', ['2']));
       t.same(
-        opened,
+        [opened, outTaps],
         [
-          [true, 'المسجّل الآن: 25 كارتوناً وطبقتان'],
-          [true, 'لم يُسجَّل شيء لهذا اليوم بعد.'],
-          [true, 'المسجّل الآن: 60 كارتوناً'],
-          [true, 'المسجّل الآن: 20 كارتوناً'],
-          [true, 'المسجّل الآن: كارتون واحد و4 طبقات'],
+          [
+            [true, 'المسجّل الآن: 25 كارتوناً وطبقتان'],
+            [true, 'المسجّل الآن: كارتون واحد و4 طبقات'],
+          ],
+          [
+            [false, OUT_HINT],
+            [false, OUT_HINT],
+            [false, OUT_HINT],
+          ],
         ],
-        'S2 لمسة الخانة تفتح ورقتها بالبيض المسجّل كلّه جملةً (والرصيد السابق في سطر «رصيد سابق»)',
+        'S2 لمسة خانة الإنتاج أو الرصيد السابق تفتح ورقتها بالبيض المسجّل كلّه جملةً (والرصيد السابق في سطر «رصيد سابق»)؛ وخانة التسويق للعرض (0044): لا ورقة، وجملتها «من «الحسابات»»',
       );
       t.same(
         ops(sent),
         [
           ['save_flock_day', TODAY, { eggs_total: 9150 }, 1],
-          ['set_flock_eggs_out', '2026-12-03', { eggs_out: 4320 }, null],
-          ['set_flock_eggs_out', '2026-12-04', { eggs_out: 21780 }, 2],
-          ['set_flock_eggs_out', '2026-12-02', { eggs_out: null }, 1],
           ['set_flock_eggs_opening', OWNER.flock.placed_on, { eggs_opening: 840 }, 1],
         ],
-        'S2 الإنتاج save_flock_day {eggs_total} بنسخة صفّ اليوم (5 طبقات مع الـ25 كارتوناً = 9,150)، والتسويق set_flock_eggs_out بنسخة صفّه (12 كارتوناً = 4,320؛ و6 طبقات مع الـ60 كارتوناً؛ والصفر يمسح)، والرصيد السابق set_flock_eggs_opening يوم التسكين بنسخته (كارتونان و4 طبقات = 840)',
+        'S2 الإنتاج save_flock_day {eggs_total} بنسخة صفّ اليوم (5 طبقات مع الـ25 كارتوناً = 9,150)، والرصيد السابق set_flock_eggs_opening يوم التسكين بنسخته (كارتونان و4 طبقات = 840)؛ ولا set_flock_eggs_out من الورقة (0044)',
       );
       // الرصيد والعدد والعمر والتاريخ للقراءة: لا ورقة تُفتح، والسبب جملة.
       await tap(cellIn(ownerTable(), '2026-12-03', 'cell-bal-cartons'));
@@ -984,7 +986,7 @@ export default async function (t) {
       await tap(cellIn(ownerTable(), '2026-11-30', 'cell-prod-cartons'));
       t.same(
         [balDialog, balWhy, anyDialog(), textOf('grid-message'), sent.length],
-        [false, 'الرصيد يُحسب: الرصيد السابق والإنتاج ناقص المكسور والتسويق.', false, 'سطر «رصيد سابق»: يُكتب فيه رصيد البيض قبل التسكين وحده.', 5],
+        [false, 'الرصيد يُحسب: الرصيد السابق والإنتاج ناقص المكسور والتسويق.', false, 'سطر «رصيد سابق»: يُكتب فيه رصيد البيض قبل التسكين وحده.', 2],
         'S2 الرصيد للقراءة بسببه، وسطر «رصيد سابق» لا يُكتب فيه غير الرصيد السابق',
       );
     });
@@ -1063,15 +1065,14 @@ export default async function (t) {
     });
 
     await step('S4 الرصيد يتبع ما على الجهاز', async () => {
+      // تسويقٌ في طابور الجهاز من قبل 0044 (كتبته الورقة قبل أن يصير للعرض، أو تطبيقٌ قديم): يُعرض «بانتظار الرفع» والرصيد يتبعه كما كان.
       const { userId } = fresh(setup());
+      const db = await m.openOutbox();
+      await m.saveRound(db, owner(userId), { fn: 'set_flock_eggs_out', flockId: OF, day: '2026-12-03', payload: { eggs_out: 3600 }, baseVersion: null });
+      db.close();
       m.onlineStore.set(false);
       await mount(`/layers/hall/${OWNER.flock.hall_id}`);
       await pencil();
-      await tap(cellIn(ownerTable(), '2026-12-03', 'cell-out-cartons'));
-      const dialog = dialogTitled('التسويق (كارتون) — يوم 03/12/2026');
-      await click(key(dialog, '1'), 5);
-      await click(key(dialog, '0'), 5);
-      await click(byAction('cell-done', dialog ?? body())[0], 120);
       const table = ownerTable();
       t.same(
         [
@@ -1088,21 +1089,19 @@ export default async function (t) {
           'رصيد البيض سالب من يوم 04/12/2026: راجع الرصيد السابق أو التسويق حتى ذلك اليوم.',
           [['set_flock_eggs_out', '2026-12-03', { eggs_out: 3600 }, null]],
         ],
-        'S4 بلا اتصال: تسويق 10 كراتين على الجهاز «بانتظار الرفع»، والرصيد من يومه فما بعده بعده (37 ← 27 كارتوناً، و04/12 سالب 7 كراتين وطبقتين بجملته)',
+        'S4 بلا اتصال: تسويق 10 كراتين في طابور الجهاز (من قبل 0044) «بانتظار الرفع»، والرصيد من يومه فما بعده بعده (37 ← 27 كارتوناً، و04/12 سالب 7 كراتين وطبقتين بجملته)',
       );
     });
 
     await step('S6 أوّل يوم سالب', async () => {
-      // يومان سالبان بعد تسويقٍ على الجهاز: الجملة تقول أوّلهما (يوم يبدأ منه المراجعة)، لا آخرهما.
-      fresh(setup());
+      // يومان سالبان بعد تسويقٍ في طابور الجهاز (من قبل 0044): الجملة تقول أوّلهما (يوم يبدأ منه المراجعة)، لا آخرهما.
+      const { userId } = fresh(setup());
+      const db = await m.openOutbox();
+      await m.saveRound(db, owner(userId), { fn: 'set_flock_eggs_out', flockId: TF, day: '2026-12-02', payload: { eggs_out: 3600 }, baseVersion: null });
+      db.close();
       m.onlineStore.set(false);
       await mount(`/layers/hall/${TWO.flock.hall_id}`);
       await pencil();
-      await tap(cellIn(tableBy(`قاعة البيّاض (5) شهر ${ISO('2026-12')}`), '2026-12-02', 'cell-out-cartons'));
-      const dialog = dialogTitled('التسويق (كارتون) — يوم 02/12/2026');
-      await click(key(dialog, '1'), 5);
-      await click(key(dialog, '0'), 5);
-      await click(byAction('cell-done', dialog ?? body())[0], 120);
       const dec = tableBy(`قاعة البيّاض (5) شهر ${ISO('2026-12')}`);
       t.same(
         [bodyRows(dec).map((tr) => cells(tr).slice(11, 13)), textOf('sheet-eggs-negative')],
@@ -1110,7 +1109,7 @@ export default async function (t) {
           [['0', '2'], ['-1', '-6'], ['-3', '-1'], ['-3', '-1'], ['5', '6'], ['5', '6']],
           'رصيد البيض سالب من يوم 01/12/2026: راجع الرصيد السابق أو التسويق حتى ذلك اليوم.',
         ],
-        'S6 تسويق 10 كراتين يوم 02/12 على الجهاز: 02/12 و03/12 سالبان أيضاً (−1,110 = −3 و−1)، و04/12 يعود موجباً (1,980)؛ والجملة من أوّل يوم سالب 01/12',
+        'S6 تسويق 10 كراتين يوم 02/12 في طابور الجهاز (من قبل 0044): 02/12 و03/12 سالبان أيضاً (−1,110 = −3 و−1)، و04/12 يعود موجباً (1,980)؛ والجملة من أوّل يوم سالب 01/12',
       );
     });
 
@@ -1133,7 +1132,7 @@ export default async function (t) {
       );
       await pencil();
       await tap(cellIn(table, '2026-12-03', 'cell-out-cartons'));
-      t.same([anyDialog(), textOf('grid-message')], [false, 'التسويق والرصيد السابق يحتاجان تحديث الخادم.'], 'S5 التسويق لا يُكتب قبل 0042 (لا دالّة له)، بجملته');
+      t.same([anyDialog(), textOf('grid-message')], [false, OUT_HINT], 'S5 التسويق لا يُكتب من الورقة ولو قبل 0042 (0044: من «الحسابات»)، بجملته');
       await tap(cellIn(table, '2026-12-03', 'cell-prod-cartons'));
       const dialog = dialogTitled('الإنتاج (كارتون) — يوم 03/12/2026');
       await click(key(dialog, '2'), 5);
@@ -1190,7 +1189,7 @@ export default async function (t) {
         ],
         'X3 نوفمبر (أوّل الوجبة، سُكّنت بعمر 0): «رصيد سابق» قبل يوم التسكين بلا عمر بالرصيد السابق (2,400) والعدد المسكَّن، ويوم 0 رصيده الرصيد السابق، والمشعور لا يُطرح (14/11)، والتسويق الممسوح (27/11) فارغ، ومجموعه من months',
       );
-      // كلّ خانة إلى عمليتها بنسخ العيّنة: الرصيد السابق بنسخته 4، والتسويق على يومٍ مُسح بنسخة صفّه (2)، والإنتاج بنسخة اليوم.
+      // كلّ خانة إلى عمليتها بنسخ العيّنة: الرصيد السابق بنسخته 4، والإنتاج بنسخة اليوم؛ والتسويق للعرض (0044).
       await pencil();
       const hints = [];
       const write = async (table, date, action, title, digits) => {
@@ -1202,25 +1201,31 @@ export default async function (t) {
         await click(byAction('cell-done', dialog ?? body())[0], 120);
         return current;
       };
-      const opened = [
-        await write(tableBy(caption('2026-11')), '2026-11-12', 'cell-bal-trays', 'الرصيد (طبقة) — رصيد البيض قبل التسكين', ['9']),
-        await write(tableBy(caption('2026-11')), '2026-11-27', 'cell-out-cartons', 'التسويق (كارتون) — يوم 27/11/2026', ['1']),
-      ];
+      const opened = [await write(tableBy(caption('2026-11')), '2026-11-12', 'cell-bal-trays', 'الرصيد (طبقة) — رصيد البيض قبل التسكين', ['9'])];
+      // التسويق للعرض (0044): يومٌ مُسح (27/11) ويومٌ بما لا يكمل طبقة (02/12) لا تُفتح ورقتهما (كانا 360 بنسخة صفّه 2، و1,360).
+      await tap(cellIn(tableBy(caption('2026-11')), '2026-11-27', 'cell-out-cartons'));
+      const outSaid = [[anyDialog(), textOf('grid-message')]];
       await tabTo('2026-12');
-      opened.push(await write(tableBy(caption('2026-12')), '2026-12-02', 'cell-out-cartons', 'التسويق (كارتون) — يوم 02/12/2026', ['3']));
+      await tap(cellIn(tableBy(caption('2026-12')), '2026-12-02', 'cell-out-cartons'));
+      outSaid.push([anyDialog(), textOf('grid-message')]);
+      // وتلميح F3 في كراتين الإنتاج: يومٌ بلا ما لا يكمل طبقة (02/12: 810) ويومٌ به (01/12: 820)؛ والكراتين نفسها لا تكتب شيئاً.
+      opened.push(await write(tableBy(caption('2026-12')), '2026-12-02', 'cell-prod-cartons', 'الإنتاج (كارتون) — يوم 02/12/2026', ['2']));
+      opened.push(await write(tableBy(caption('2026-12')), '2026-12-01', 'cell-prod-cartons', 'الإنتاج (كارتون) — يوم 01/12/2026', ['2']));
       opened.push(await write(tableBy(caption('2026-12')), '2026-12-03', 'cell-prod-trays', 'الإنتاج (طبقة) — يوم 03/12/2026', ['3']));
       t.same(
-        [opened, ops(sent)],
+        [opened, outSaid, ops(sent)],
         [
-          ['المسجّل الآن: 6 كراتين و8 طبقات', 'لم يُسجَّل شيء لهذا اليوم بعد.', 'المسجّل الآن: كارتونان و9 طبقات و10 بيضات', 'المسجّل الآن: كارتونان وطبقتان و25 بيضة'],
+          ['المسجّل الآن: 6 كراتين و8 طبقات', 'المسجّل الآن: كارتونان و3 طبقات', 'المسجّل الآن: كارتونان و3 طبقات و10 بيضات', 'المسجّل الآن: كارتونان وطبقتان و25 بيضة'],
+          [
+            [false, OUT_HINT],
+            [false, OUT_HINT],
+          ],
           [
             ['set_flock_eggs_opening', '2026-11-13', { eggs_opening: 2430 }, 4],
-            ['set_flock_eggs_out', '2026-11-27', { eggs_out: 360 }, 2],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1360 }, 1],
             ['save_flock_day', '2026-12-03', { eggs_total: 835 }, 1],
           ],
         ],
-        'X3 الرصيد السابق 6 كراتين و9 طبقات (2,430) يوم التسكين بنسخته 4، والتسويق على يوم مُسح بنسخة صفّه 2 (لا null)، وكارتونات التسويق مع طبقاته وما لا يكمل طبقة كما تُرى (3 و9 و10 بيضات = 1,360؛ مراجعة 0042 F3: كان يُشال فيصير 1,350)، والإنتاج بنسخة اليوم (2 و3 و25 بيضة = 835)',
+        'X3 الرصيد السابق 6 كراتين و9 طبقات (2,430) يوم التسكين بنسخته 4، والإنتاج بنسخة اليوم (2 و3 و25 بيضة = 835)، والكراتين نفسها لا تُرسل شيئاً؛ والتسويق للعرض (0044): لا ورقة ولا set_flock_eggs_out، وجملتها «من «الحسابات»»',
       );
       t.same(
         hints,
@@ -1564,19 +1569,22 @@ export default async function (t) {
 
     await step('R الجولة', async () => {
       globalThis.Date = FixedDate;
-      const { sent } = fresh(setup(), { send: async (op) => (op.fn === 'add_flock_eggs_out' ? { kind: 'saved', version: 1, eggsOut: { on: TODAY, eggs: op.payload.eggs_out_add, version: 1 } } : { kind: 'saved', version: 1 }) });
+      const { sent } = fresh(setup());
       await mount('/layers/round');
       t.same(
         [soFarIn(OF, 'prod'), soFarIn(OF, 'out'), balanceIn(OF), balanceIn(TF)],
         ['اليوم حتى الآن: 25 كارتوناً وطبقتان', 'اليوم حتى الآن: —', 'الرصيد الآن: 28 كارتوناً', 'الرصيد الآن: 15 كارتوناً و6 طبقات'],
         'R «اليوم حتى الآن» للإنتاج والتسويق، والرصيد الآن بالكارتون والطبقة',
       );
-      type(inCard(OF, '-outCartons'), '2');
-      type(inCard(OF, '-outTrays'), '3');
-      await settle();
+      // التسويق للعرض في الجولة (0044): لا خانتا كارتون وطبقة، وتلميحه يقول من أين يُكتب؛ والحفظ بلا شيء مكتوب لا يُرسل شيئاً (كانت 810 بيضة add_flock_eggs_out).
+      t.same(
+        [Boolean(inCard(OF, '-outCartons')), Boolean(inCard(OF, '-outTrays')), card(OF) ? byAction('round-out-hint', card(OF)).map((n) => n.textContent) : null],
+        [false, false, ['من «الحسابات»']],
+        'R التسويق للعرض (0044): لا خانة كارتون ولا طبقة له في الجولة، وتلميحه «من «الحسابات»»',
+      );
       fire(byAction('round-save')[0] ?? body(), 'click');
       await settle(150);
-      t.same(ops(sent), [['add_flock_eggs_out', TODAY, { eggs_out_add: 810 }, null]], 'R التسويق كارتونان و3 طبقات = 810 بيضة يُضاف إلى تسويق اليوم (add_flock_eggs_out بلا نسخة)، ولا زيارة ولا هلاكات معه');
+      t.same(ops(sent), [], 'R ولا add_flock_eggs_out من الجولة (0044)');
     });
 
     await step('R الرصيد السالب', async () => {
@@ -1631,18 +1639,21 @@ export default async function (t) {
       clock = new RealDate(2026, 11, 3, 9, 0).getTime();
       globalThis.Date = FixedDate;
       const RF = REAL.flock_summary_layer.id;
-      const { sent } = fresh(realSetup(), { send: async (op) => (op.fn === 'add_flock_eggs_out' ? { kind: 'saved', version: 2, eggsOut: { on: RL.today, eggs: 500 + op.payload.eggs_out_add, version: 2 } } : { kind: 'saved', version: 1 }) });
+      const { sent } = fresh(realSetup());
       await mount('/layers/round');
       t.same(
         [soFarIn(RF, 'prod'), soFarIn(RF, 'out'), balanceIn(RF)],
         ['اليوم حتى الآن: كارتونان وطبقتان و25 بيضة', 'اليوم حتى الآن: كارتون واحد و4 طبقات و20 بيضة', 'الرصيد الآن: 11 كارتوناً و7 طبقات و23 بيضة'],
         'X8 الجولة: إنتاج اليوم 805 = كارتونان وطبقتان و25 بيضة، وتسويقه 500 = كارتون و4 طبقات و20 بيضة، والرصيد الآن 4,193 = 11 كارتوناً و7 طبقات و23 بيضة',
       );
-      type(inCard(RF, '-outCartons'), '1');
-      await settle();
+      t.same(
+        [Boolean(inCard(RF, '-outCartons')), Boolean(inCard(RF, '-outTrays')), card(RF) ? byAction('round-out-hint', card(RF)).map((n) => n.textContent) : null],
+        [false, false, ['من «الحسابات»']],
+        'X8 التسويق في الجولة للعرض (0044) بقيمته الحقيقية: لا خانة له، وتلميحه «من «الحسابات»»',
+      );
       fire(byAction('round-save')[0] ?? body(), 'click');
       await settle(150);
-      t.same(ops(sent), [['add_flock_eggs_out', RL.today, { eggs_out_add: 360 }, null]], 'X8 كارتون في الجولة = 360 بيضة تُضاف إلى تسويق يوم العيّنة (add_flock_eggs_out بلا نسخة)');
+      t.same(ops(sent), [], 'X8 ولا add_flock_eggs_out من الجولة (كان كارتون = 360 بيضة)');
     });
 
     // ── V: مراجعة 0042 على الشاشات الحقيقية ─────────────────────────────────────────────────────────────────────────────────
@@ -1660,31 +1671,31 @@ export default async function (t) {
       await click(byAction('cell-done', dialog ?? body())[0], 120);
       return current;
     };
-    const outTitle = `التسويق (كارتون) — يوم ${m.fmtDay(TODAY)}`;
 
-    await step('V1 تصحيح الورقة بعد إضافة الجولة (F1)', async () => {
-      // بلا اتصال: الورقة 10 كراتين، ثمّ الجولة تضيف كارتونين لليوم نفسه، ثمّ الورقة تصحّح إلى 5: الخانة 5 والطابور بترتيب الكتابة (كانت 7، والخادم 2,520).
+    await step('V1 تصحيح التسويق بعد إضافة الجولة في الطابور (F1)', async () => {
+      // منذ 0044 لا تكتب الورقة ولا الجولة التسويق؛ وما في طابور الجهاز من قبل (الورقة 10 كراتين، ثمّ الجولة كارتونين، ثمّ الورقة تصحّح إلى 5 بعد أن رأت
+      // الكارتونين) يُعرض ويرتفع كما كان: الخانة 5 لا 7، والخادم 1,800 (كانت 2,520). وخانة التسويق لا تُكتب: لمستها تقول من أين يُكتب.
       const { userId } = fresh(setup());
+      const db = await m.openOutbox();
+      const stamp = owner(userId);
+      const out = (eggs, seen) => ({ fn: 'set_flock_eggs_out', flockId: OF, day: TODAY, payload: { eggs_out: eggs }, baseVersion: null, ...(seen ? { seen } : {}) });
+      await m.saveRound(db, stamp, out(3600));
+      const added = await m.saveRound(db, stamp, { fn: 'add_flock_eggs_out', flockId: OF, day: TODAY, payload: { eggs_out_add: 720 }, baseVersion: null });
+      await m.saveRound(db, stamp, out(1800, [added.id]));
       m.onlineStore.set(false);
       await mount(`/layers/hall/${OWNER.flock.hall_id}`);
       await pencil();
-      const first = await writeCell(ownerTable(), TODAY, 'cell-out-cartons', outTitle, ['1', '0']);
-      await unmount();
-      const db = await m.openOutbox();
-      const added = await m.saveRound(db, owner(userId), { fn: 'add_flock_eggs_out', flockId: OF, day: TODAY, payload: { eggs_out_add: 720 }, baseVersion: null });
-      await mount(`/layers/hall/${OWNER.flock.hall_id}`);
-      await pencil();
-      const second = await writeCell(ownerTable(), TODAY, 'cell-out-cartons', outTitle, ['5']);
       const shown = cells(rowOn(ownerTable(), TODAY)).slice(9, 11);
+      await tap(cellIn(ownerTable(), TODAY, 'cell-out-cartons'));
+      const said = [anyDialog(), textOf('grid-message')];
       const { pending } = await queueOf(userId);
       const server = rowModel();
-      await m.flush(db, owner(userId), modelTransport(userId, server));
+      await m.flush(db, stamp, modelTransport(userId, server));
       t.same(
-        [first, second, shown, pending.map((op) => [op.fn, op.payload, op.baseVersion]), pending.at(-1)?.seen ?? null, server.value(false, OF, TODAY)],
+        [shown, said, pending.map((op) => [op.fn, op.payload, op.baseVersion]), pending.at(-1)?.seen ?? null, server.value(false, OF, TODAY)],
         [
-          'لم يُسجَّل شيء لهذا اليوم بعد.',
-          'المسجّل الآن: 12 كارتوناً',
           ['5بانتظار الرفع', '0بانتظار الرفع'],
+          [false, OUT_HINT],
           [
             ['set_flock_eggs_out', { eggs_out: 3600 }, null],
             ['add_flock_eggs_out', { eggs_out_add: 720 }, null],
@@ -1693,14 +1704,15 @@ export default async function (t) {
           [added.id],
           1800,
         ],
-        'V1 F1: تصحيح الورقة إلى 5 كراتين بعد كارتوني الجولة عملية بعد الإضافة (لا تندمج في تصحيح 10 قبلها)، والخانة 5 لا 7، ويحمل الإضافة التي رآها، والخادم 1,800',
+        'V1 F1: تصحيح التسويق إلى 5 كراتين بعد كارتوني الجولة (في الطابور من قبل 0044) عملية بعد الإضافة، والخانة 5 لا 7، ويحمل الإضافة التي رآها، والخادم 1,800؛ والخانة لا تُكتب (من «الحسابات»)',
       );
     });
 
     await step('V2 إضافة مجهولة النتيجة ثمّ تصحيح الورقة (F2)', async () => {
-      // كارتونا الجولة أُرسلا وانقطع الجواب (unknown): الورقة لا تعرضهما، فتصحيحٌ إلى 10 كراتين لم يرهما؛ وحين يعود الاتصال يُحفظان بإعادتهما ويُردّ
-      // التصحيح stale_eggs_out إلى الرفّ (كان يُرفع إلى نسختهما فيمحوهما: 3,600 بلا مراجعة). والغاز كذلك. كلٌّ بطابوره: الإرسال بترتيب صارم لليوم، فلا تصير
-      // إضافة ثانية مجهولة النتيجة خلف الأولى.
+      // قنينتا الجولة أُرسلتا وانقطع الجواب (unknown): الورقة لا تعرضهما، فتصحيحٌ إلى 5 قناني لم يرهما؛ وحين يعود الاتصال تُحفظان بإعادتهما ويُردّ التصحيح
+      // stale_gas إلى الرفّ (كان يُرفع إلى نسختهما فيمحوهما: 5 بلا مراجعة). وكارتونا تسويقٍ في الطابور من قبل 0044 كذلك لا يُعرضان، لكنّ التسويق لا يُصحَّح من
+      // الورقة منذ 0044 (لمسته تقول من أين يُكتب): يُحفظان بإعادتهما (720) ولا شيء إلى الرفّ (كان تصحيح 10 كراتين يُردّ stale_eggs_out). كلٌّ بطابوره: الإرسال
+      // بترتيب صارم لليوم، فلا تصير إضافة ثانية مجهولة النتيجة خلف الأولى.
       const run = async (gas) => {
         const { userId } = fresh(setup());
         const db = await m.openOutbox();
@@ -1717,7 +1729,11 @@ export default async function (t) {
         m.onlineStore.set(false);
         await mount(`/layers/hall/${OWNER.flock.hall_id}`);
         await pencil();
-        const said = gas ? await writeCell(ownerTable(), TODAY, 'cell-gas', `الغاز — يوم ${m.fmtDay(TODAY)}`, ['5']) : await writeCell(ownerTable(), TODAY, 'cell-out-cartons', outTitle, ['1', '0']);
+        const tapOut = async () => {
+          await tap(cellIn(ownerTable(), TODAY, 'cell-out-cartons'));
+          return [anyDialog(), textOf('grid-message')];
+        };
+        const said = gas ? await writeCell(ownerTable(), TODAY, 'cell-gas', `الغاز — يوم ${m.fmtDay(TODAY)}`, ['5']) : await tapOut();
         await unmount();
         m.onlineStore.set(true);
         const server = rowModel();
@@ -1728,59 +1744,67 @@ export default async function (t) {
       t.same(
         [await run(false), await run(true)],
         [
-          [[['add_flock_eggs_out', 'unknown']], 'لم يُسجَّل شيء لهذا اليوم بعد.', 720, [['stale_eggs_out', 'set_flock_eggs_out', { eggs_out: 3600 }]]],
+          [[['add_flock_eggs_out', 'unknown']], [false, OUT_HINT], 720, []],
           [[['add_flock_gas', 'unknown']], 'لم يُسجَّل شيء لهذا اليوم بعد.', 2, [['stale_gas', 'set_flock_gas', { cylinders: 5 }]]],
         ],
-        'V2 F2: الإضافة المجهولة لا تُعرض، فتصحيح الورقة بعدها لم يرها: تُحفظ بإعادتها (720 وقنينتان) والتصحيح إلى رفّ المراجعة بقيمة الخادم، لا يمحوها',
+        'V2 F2: الإضافة المجهولة لا تُعرض، فتصحيح الغاز بعدها لم يرها: تُحفظ بإعادتها (قنينتان) والتصحيح إلى رفّ المراجعة بقيمة الخادم، لا يمحوها؛ والتسويق لا يُصحَّح من الورقة (0044): إضافته المجهولة تُحفظ بإعادتها (720) ولا شيء إلى الرفّ',
       );
     });
 
     const realTable = () => tableBy(`قاعة البيّاض (البيض 1) شهر ${ISO('2026-12')}`);
+    /** العيّنة الحقيقية والحيّ أوّل 01/12 فيها 5,000: الإنتاج لا يزيد على الحيّ (996)، فتتّسع كراتينه لحالات F3 بعد أن صار التسويق للعرض (0044). */
+    const roomy = () => {
+      const sheet = clone(RL);
+      sheet.days.find((day) => day.on === '2026-12-01').live_start = 5000;
+      return sheet;
+    };
     await step('V3 التراجع يعيد البيض كلّه (F3)', async () => {
-      // تسويق 02/12 في العيّنة الحقيقية 1,000 = كارتونان و9 طبقات و10 بيضات (نسخة 1). كتابة 3 كراتين تُبقي الطبقات وما لا يكمل طبقة (1,360 لا 1,350)،
-      // و«تراجع» يعيد البيض كلّه (1,000 لا 990)؛ و15 طبقة تُحمل كارتوناً (1,180) و«تراجع» يعيد 1,000 لا جزءه فوق الكراتين الجديدة (1,360).
+      // منذ 0044 التسويق للعرض، فـF3 على الإنتاج: إنتاج 01/12 في العيّنة الحقيقية 820 = كارتونان و3 طبقات و10 بيضات (نسخة 1). كتابة 4 كراتين تُبقي الطبقات
+      // وما لا يكمل طبقة (1,540 لا 1,530)، و«تراجع» يعيد البيض كلّه (820 لا 810)؛ و15 طبقة تُحمل كارتوناً (1,180 = 3 و3 و10) و«تراجع» يعيد 820 لا جزءه.
       let version = 1;
-      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(RL) }), {
-        send: async (op) => {
+      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(roomy()) }), {
+        send: async () => {
           version += 1;
-          return { kind: 'saved', version, eggsOut: { on: op.day, eggs: op.payload.eggs_out, version } };
+          return { kind: 'saved', version };
         },
       });
       await mount(`/layers/hall/${RL.flock.hall_id}`);
       await pencil();
-      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-cartons'));
-      await press('3');
+      await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-cartons'));
+      await press('4');
       await press('Enter', {}, 160);
       await press('z', { ctrl: true }, 160);
       const undone = textOf('grid-message');
-      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-trays'));
+      await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-trays'));
       await press('1');
       await typeIn('15');
       await press('Enter', {}, 160);
-      const carried = cells(rowOn(realTable(), '2026-12-02')).slice(9, 11);
+      const carried = cells(rowOn(realTable(), '2026-12-01')).slice(7, 9);
       await press('z', { ctrl: true }, 160);
       t.same(
-        [ops(sent), undone, carried, cells(rowOn(realTable(), '2026-12-02')).slice(9, 11)],
+        [ops(sent), undone, carried, cells(rowOn(realTable(), '2026-12-01')).slice(7, 9)],
         [
           [
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1360 }, 1],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1000 }, 2],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1180 }, 3],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1000 }, 4],
+            ['save_flock_day', '2026-12-01', { eggs_total: 1540 }, 1],
+            ['save_flock_day', '2026-12-01', { eggs_total: 820 }, 2],
+            ['save_flock_day', '2026-12-01', { eggs_total: 1180 }, 3],
+            ['save_flock_day', '2026-12-01', { eggs_total: 820 }, 4],
           ],
-          `أُعيدت القيمة السابقة: التسويق (كارتون) يوم ${m.fmtDay('2026-12-02')}.`,
+          `أُعيدت القيمة السابقة: الإنتاج (كارتون) يوم ${m.fmtDay('2026-12-01')}.`,
           ['3', '3و10 بيضات'],
-          ['2', '9و10 بيضات'],
+          ['2', '3و10 بيضات'],
         ],
-        'V3 F3: الكراتين تُكتب والطبقات وما لا يكمل طبقة كما هي (1,360)، و«تراجع» يعيد البيض كلّه كما كان (1,000)، والطبقات المحمولة كارتوناً (1,180 = 3 و3 و10) يعيدها التراجع 1,000',
+        'V3 F3 (على الإنتاج منذ 0044): الكراتين تُكتب والطبقات وما لا يكمل طبقة كما هي (1,540)، و«تراجع» يعيد البيض كلّه كما كان (820)، والطبقات المحمولة كارتوناً (1,180 = 3 و3 و10) يعيدها التراجع 820',
       );
     });
 
     await step('V4 الصفر يُبقي ما لا يكمل طبقة، والمسح يشيله (F3)', async () => {
       // إنتاج 03/12 في العيّنة 805 = كارتونان وطبقتان و25 بيضة: «0» في خانة الطبقات يُبقي الكراتين والـ25 (745)، والمسح (Delete) يشيل ما في الخانة كلّه
-      // معها (720)، كما يقول تأكيده.
+      // معها (720)، كما يقول تأكيده. وإنتاج 02/12 في هذه النسخة 815 (كارتونان و3 طبقات و5 بيضات) لمسح نطاقٍ على الإنتاج بعد أن صار التسويق للعرض (0044).
+      const sheet = clone(RL);
+      sheet.days.find((day) => day.on === '2026-12-02').eggs_total = 815;
       let version = 1;
-      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(RL) }), {
+      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(sheet) }), {
         send: async () => {
           version += 1;
           return { kind: 'saved', version };
@@ -1795,34 +1819,38 @@ export default async function (t) {
       await press('Delete', {}, 60);
       const confirm = textOf('grid-clear-text');
       await click(byAction('grid-clear-go')[0] ?? null, 160);
-      // والمحرّر يُفرَّغ (Backspace ثمّ Enter) في إنتاج 01/12 (820 = كارتونان و3 طبقات و10 بيضات)، ونطاق تسويق 02/12 و03/12 يُمسح (1,000 و500).
+      // والمحرّر يُفرَّغ (Backspace ثمّ Enter) في إنتاج 01/12 (820 = كارتونان و3 طبقات و10 بيضات).
       await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-trays'));
       await press('Backspace', {}, 20);
       await press('Enter', {}, 60);
       const emptied = textOf('grid-clear-text');
       await click(byAction('grid-clear-go')[0] ?? null, 160);
+      // ونطاق تسويق 02/12 و03/12 لا يُمسح (للعرض، 0044؛ كانا 1,000 ← 720 و500 ← 360)؛ ونطاق إنتاجهما يُمسح: 815 ← 720 (والـ5 مع الطبقات)، و03/12 بلا
+      // طبقات بعد مسحها «بلا تغيير».
       await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-trays'));
+      await press('ArrowDown', { shift: true }, 20);
+      await press('Delete', {}, 60);
+      const outRange = [byAction('grid-batch').length, textOf('grid-message')];
+      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-prod-trays'));
       await press('ArrowDown', { shift: true }, 20);
       await press('Delete', {}, 60);
       const range = byAction('grid-batch-status').map((n) => n.getAttribute('data-status'));
       await click(byAction('grid-batch-go')[0] ?? null, 200);
-      // يوما النطاق مفتاحان مستقلّان في الطابور: يُرسلان معاً بترتيب غير محدَّد بينهما (createdAt بالمللي ثانية نفسها)، فيُقارنان بترتيب اليوم.
-      const written = ops(sent);
       t.same(
-        [[...written.slice(0, 3), ...written.slice(3).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))], confirm, emptied, range],
+        [ops(sent), confirm, emptied, outRange, range],
         [
           [
             ['save_flock_day', '2026-12-03', { eggs_total: 745 }, 1],
             ['save_flock_day', '2026-12-03', { eggs_total: 720 }, 2],
             ['save_flock_day', '2026-12-01', { eggs_total: 720 }, 1],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 720 }, 1],
-            ['set_flock_eggs_out', '2026-12-03', { eggs_out: 360 }, 1],
+            ['save_flock_day', '2026-12-02', { eggs_total: 720 }, 1],
           ],
           `يصير الإنتاج (طبقة) يوم ${m.fmtDay('2026-12-03')} صفراً بدل 0 و25 بيضة.`,
           `يصير الإنتاج (طبقة) يوم ${m.fmtDay('2026-12-01')} صفراً بدل 3 و10 بيضات.`,
-          ['ok', 'ok'],
+          [0, 'لا شيء يُمسح في المحدّد.'],
+          ['ok', 'same'],
         ],
-        'V4 F3: «0» طبقات يُبقي ما لا يكمل طبقة (745)، والمسح بعده يشيله مع الطبقات (720) بعد تأكيد يسمّيه؛ وكذلك المحرّر المفرَّغ (820 ← 720) ومسح نطاق (1,000 ← 720 و500 ← 360)',
+        'V4 F3: «0» طبقات يُبقي ما لا يكمل طبقة (745)، والمسح بعده يشيله مع الطبقات (720) بعد تأكيد يسمّيه؛ وكذلك المحرّر المفرَّغ (820 ← 720) ومسح نطاق الإنتاج (815 ← 720، و03/12 بلا تغيير)؛ ونطاق التسويق لا يُمسح (0044)',
       );
     });
 
@@ -1856,9 +1884,9 @@ export default async function (t) {
     });
 
     await step('V6 ما رآه التصحيح من الشاشة لا من الطابور (F2)', async () => {
-      // قنينتا الجولة على الجهاز قبل فتح الورقة («2 بانتظار الرفع»)، وكارتونا تسويقٍ تكتبهما الجولة في نافذة أخرى بعد قراءة الورقة (لا تُعرضان: الورقة تقرأ
-      // الطابور بعد كتابتها أو رفعٍ). تصحيح التسويق إلى 10 كراتين لم يرَ الكارتونين فيُردّ stale_eggs_out إلى الرفّ (الخادم 720)، وتصحيح الغاز إلى 5 رأى
-      // القنينتين فيُرفع إلى نسختهما (الخادم 5). كان ما رآه يُؤخذ من الطابور لحظة الكتابة لعدّ الكارتونين اللذين لم يُعرضا.
+      // قنينتا الجولة على الجهاز قبل فتح الورقة («2 بانتظار الرفع»)، وكارتونا تسويقٍ في الطابور بعد قراءة الورقة (من نافذة بتطبيق قبل 0044؛ لا يُعرضان: الورقة
+      // تقرأ الطابور بعد كتابتها أو رفعٍ). تصحيح الغاز إلى 5 رأى القنينتين فيُرفع إلى نسختهما (الخادم 5)؛ والتسويق لا يُصحَّح من الورقة منذ 0044 (لمسته تقول من
+      // أين يُكتب)، فالكارتونان يُحفظان (720) ولا شيء إلى الرفّ. كان ما رآه يُؤخذ من الطابور لحظة الكتابة.
       const { userId } = fresh(setup());
       const db = await m.openOutbox();
       const stamp = owner(userId);
@@ -1867,7 +1895,8 @@ export default async function (t) {
       await mount(`/layers/hall/${OWNER.flock.hall_id}`);
       await pencil();
       await m.saveRound(db, stamp, { fn: 'add_flock_eggs_out', flockId: OF, day: TODAY, payload: { eggs_out_add: 720 }, baseVersion: null });
-      const out = await writeCell(ownerTable(), TODAY, 'cell-out-cartons', outTitle, ['1', '0']);
+      await tap(cellIn(ownerTable(), TODAY, 'cell-out-cartons'));
+      const out = [anyDialog(), textOf('grid-message')];
       const gas = await writeCell(ownerTable(), TODAY, 'cell-gas', `الغاز — يوم ${m.fmtDay(TODAY)}`, ['5']);
       await unmount();
       m.onlineStore.set(true);
@@ -1878,106 +1907,105 @@ export default async function (t) {
       t.same(
         [out, gas, queued, server.value(false, OF, TODAY), server.value(true, OF, TODAY), review],
         [
-          'لم يُسجَّل شيء لهذا اليوم بعد.',
+          [false, OUT_HINT],
           'المسجّل الآن: 2',
           [
             ['add_flock_gas', { add: 2 }, []],
             ['add_flock_eggs_out', { eggs_out_add: 720 }, []],
-            ['set_flock_eggs_out', { eggs_out: 3600 }, []],
             ['set_flock_gas', { cylinders: 5 }, [gasAdded.id]],
           ],
           720,
           5,
-          [['stale_eggs_out', 'set_flock_eggs_out', { eggs_out: 3600 }]],
+          [],
         ],
-        'V6 F2: التصحيح يحمل ما عرضته خانته: الكارتونان المكتوبان بعد قراءة الورقة لم يُعرضا فتصحيح التسويق إلى الرفّ (720)، والقنينتان المعروضتان يرفعهما تصحيح الغاز (5)',
+        'V6 F2: التصحيح يحمل ما عرضته خانته: القنينتان المعروضتان يرفعهما تصحيح الغاز (5)؛ والتسويق لا يُصحَّح من الورقة (0044): الكارتونان في الطابور يُحفظان (720) ولا شيء إلى الرفّ',
       );
     });
 
     await step('V7 التراجع لحظة الحفظ (F3)', async () => {
-      // بلا اتصال: 15 طبقة في تسويق 02/12 (1,000 ← 1,180)، و«تراجع» قبل أن يُقرأ الطابور بعد الحفظ (الخانة بما حُفظ للتوّ): يعيد 1,000 لا «تغيّرت من جهاز
-      // آخر». الخانة تعرض ما تحمله الطبقات المحمولة كارتوناً (3) لا المكتوب (15)، والتراجع يُفحص عليه.
-      const { userId } = fresh(realSetup({ hall_sheet: slowRereads(RL) }));
+      // بلا اتصال: 15 طبقة في إنتاج 01/12 (820 ← 1,180؛ والتسويق للعرض منذ 0044)، و«تراجع» قبل أن يُقرأ الطابور بعد الحفظ (الخانة بما حُفظ للتوّ): يعيد 820
+      // لا «تغيّرت من جهاز آخر». الخانة تعرض ما تحمله الطبقات المحمولة كارتوناً (3) لا المكتوب (15)، والتراجع يُفحص عليه.
+      const { userId } = fresh(realSetup({ hall_sheet: slowRereads(roomy()) }));
       m.onlineStore.set(false);
       await mount(`/layers/hall/${RL.flock.hall_id}`);
       await pencil();
-      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-trays'));
+      await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-trays'));
       await press('1');
       await typeIn('15');
       await press('Enter', {}, 0);
       for (let i = 0; i < 400 && byAction('grid-undo')[0]?.getAttribute('disabled') !== null; i += 1) await settle(1);
-      const during = cells(rowOn(realTable(), '2026-12-02')).slice(9, 11);
+      const during = cells(rowOn(realTable(), '2026-12-01')).slice(7, 9);
       await press('z', { ctrl: true }, 0);
       const said = textOf('grid-message');
       await settle(160);
       const { pending } = await queueOf(userId);
       t.same(
-        [during, said, pending.map((op) => [op.fn, op.payload, op.baseVersion]), cells(rowOn(realTable(), '2026-12-02')).slice(9, 11)],
+        [during, said, pending.map((op) => [op.fn, op.payload, op.baseVersion]), cells(rowOn(realTable(), '2026-12-01')).slice(7, 9)],
         [
           ['2', '3'],
-          `أُعيدت القيمة السابقة: التسويق (طبقة) يوم ${m.fmtDay('2026-12-02')}.`,
-          [['set_flock_eggs_out', { eggs_out: 1000 }, 1]],
-          ['2بانتظار الرفع', '9و10 بيضاتبانتظار الرفع'],
+          `أُعيدت القيمة السابقة: الإنتاج (طبقة) يوم ${m.fmtDay('2026-12-01')}.`,
+          [['save_flock_day', { eggs_total: 820 }, 1]],
+          ['2بانتظار الرفع', '3و10 بيضاتبانتظار الرفع'],
         ],
-        'V7 F3: الخانة لحظة الحفظ بطبقاتها بعد الحمل (3 لا 15)، و«تراجع» فيها يعيد البيض كلّه (1,000) لا «تغيّرت من جهاز آخر»',
+        'V7 F3 (على الإنتاج منذ 0044): الخانة لحظة الحفظ بطبقاتها بعد الحمل (3 لا 15)، و«تراجع» فيها يعيد البيض كلّه (820) لا «تغيّرت من جهاز آخر»',
       );
     });
 
     await step('V8 لصق الكراتين والطبقات معاً ثمّ التراجع (F3)', async () => {
-      // «3 ⇥ 5» في تسويق 02/12 (1,000 = كارتونان و9 طبقات و10 بيضات): عملية واحدة بـ3 كراتين و5 طبقات و10 بيضات (1,240)، و«تراجع» يعيد البيض كلّه قبل
-      // اللصق (1,000)، لا ما بين الخانتين (1,360 بعد الكراتين وحدها).
+      // «3 ⇥ 5» في إنتاج 01/12 (820 = كارتونان و3 طبقات و10 بيضات؛ والتسويق للعرض منذ 0044): عملية واحدة بـ3 كراتين و5 طبقات و10 بيضات (1,240)، و«تراجع»
+      // يعيد البيض كلّه قبل اللصق (820)، لا ما بين الخانتين (1,180 بعد الكراتين وحدها).
       let version = 1;
-      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(RL) }), {
-        send: async (op) => {
+      const { sent } = fresh(realSetup({ hall_sheet: slowRereads(roomy()) }), {
+        send: async () => {
           version += 1;
-          return { kind: 'saved', version, eggsOut: { on: op.day, eggs: op.payload.eggs_out, version } };
+          return { kind: 'saved', version };
         },
       });
       await mount(`/layers/hall/${RL.flock.hall_id}`);
       await pencil();
-      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-cartons'));
+      await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-cartons'));
       await press('v', { ctrl: true });
       fire(globalThis.document.activeElement ?? body(), 'paste', { clipboardData: { getData: (type) => (type === 'text/plain' ? '3\t5' : '') } });
       await settle(30);
       await click(byAction('grid-batch-go')[0] ?? null, 200);
-      const pasted = cells(rowOn(realTable(), '2026-12-02')).slice(9, 11);
+      const pasted = cells(rowOn(realTable(), '2026-12-01')).slice(7, 9);
       await press('z', { ctrl: true }, 160);
-      const undone = [textOf('grid-message'), cells(rowOn(realTable(), '2026-12-02')).slice(9, 11)];
+      const undone = [textOf('grid-message'), cells(rowOn(realTable(), '2026-12-01')).slice(7, 9)];
       await click(byAction('grid-redo')[0] ?? null, 160);
       t.same(
-        [ops(sent), pasted, undone, textOf('grid-message'), cells(rowOn(realTable(), '2026-12-02')).slice(9, 11)],
+        [ops(sent), pasted, undone, textOf('grid-message'), cells(rowOn(realTable(), '2026-12-01')).slice(7, 9)],
         [
           [
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1240 }, 1],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1000 }, 2],
-            ['set_flock_eggs_out', '2026-12-02', { eggs_out: 1240 }, 3],
+            ['save_flock_day', '2026-12-01', { eggs_total: 1240 }, 1],
+            ['save_flock_day', '2026-12-01', { eggs_total: 820 }, 2],
+            ['save_flock_day', '2026-12-01', { eggs_total: 1240 }, 3],
           ],
           ['3', '5و10 بيضات'],
-          ['أُعيدت القيمة السابقة: خانات: 2.', ['2', '9و10 بيضات']],
+          ['أُعيدت القيمة السابقة: خانات: 2.', ['2', '3و10 بيضات']],
           'أُعيد التعديل: خانات: 2.',
           ['3', '5و10 بيضات'],
         ],
-        'V8 F3: لصق الخانتين عملية واحدة (1,240 بما لا يكمل طبقة)، و«تراجع» يعيد البيض كلّه قبل اللصق (1,000) أيّاً كان ترتيب الخانتين، و«إعادة» تعيده كلّه بعده (1,240)',
+        'V8 F3 (على الإنتاج منذ 0044): لصق الخانتين عملية واحدة (1,240 بما لا يكمل طبقة)، و«تراجع» يعيد البيض كلّه قبل اللصق (820) أيّاً كان ترتيب الخانتين، و«إعادة» تعيده كلّه بعده (1,240)',
       );
     });
 
     await step('V9 حدود ما لا يكمل طبقة، ومسح الكراتين (F3)', async () => {
-      // تسويق 02/12 قرب حدّ البيض (27,777 كارتوناً و25 بيضة = 9,999,745): 9 طبقات تُبقي الـ25 فتتجاوز 10,000,000 (10,000,015) فتُرفض في الخانة لا في
-      // الخادم. ومكسور 03/12 بين ما بعد المسح وما قبله (730؛ الإنتاج 805 = كارتونان وطبقتان و25 بيضة، والمسح 720): المحرّر المفرَّغ يُرفض في الخانة بما
-      // يكتبه الحفظ (كان الفحص يحسب بالـ25 فيمرّ إلى التأكيد ثمّ يُرفض الحفظ). ومسح الكراتين يُبقي الطبقات وما لا يكمل طبقة (500 ← 140).
+      // إنتاج 02/12 في هذه النسخة قرب حدّ البيض (27,777 كارتوناً و25 بيضة = 9,999,745؛ والتسويق للعرض منذ 0044): 9 طبقات تُبقي الـ25 فتتجاوز 10,000,000
+      // (10,000,015) فتُرفض في الخانة لا في الخادم. ومكسور 03/12 بين ما بعد المسح وما قبله (730؛ الإنتاج 805 = كارتونان وطبقتان و25 بيضة، والمسح 720): المحرّر
+      // المفرَّغ يُرفض في الخانة بما يكتبه الحفظ. ومسح كراتين إنتاج 01/12 يُبقي الطبقات وما لا يكمل طبقة (820 ← 100)؛ ومسح خانة التسويق يقول من أين يُكتب.
       const sheet = clone(RL);
-      sheet.days.find((day) => day.on === '2026-12-02').eggs_out = 9999745;
+      sheet.days.find((day) => day.on === '2026-12-02').eggs_total = 9999745;
       sheet.days.find((day) => day.on === '2026-12-03').eggs_broken = 730;
       let version = 1;
       const { sent } = fresh(realSetup({ hall_sheet: slowRereads(sheet) }), {
-        send: async (op) => {
+        send: async () => {
           version += 1;
-          return { kind: 'saved', version, eggsOut: { on: op.day, eggs: op.payload.eggs_out, version } };
+          return { kind: 'saved', version };
         },
       });
       await mount(`/layers/hall/${RL.flock.hall_id}`);
       await pencil();
-      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-out-trays'));
+      await mouseDown(cellIn(realTable(), '2026-12-02', 'cell-prod-trays'));
       await press('9');
       await press('Enter', {}, 60);
       const max = textOf('grid-error');
@@ -1989,18 +2017,22 @@ export default async function (t) {
       await press('Escape');
       await mouseDown(cellIn(realTable(), '2026-12-03', 'cell-out-cartons'));
       await press('Delete', {}, 60);
+      const outClear = [textOf('grid-clear-text'), textOf('grid-message')];
+      await mouseDown(cellIn(realTable(), '2026-12-01', 'cell-prod-cartons'));
+      await press('Delete', {}, 60);
       const confirm = textOf('grid-clear-text');
       await click(byAction('grid-clear-go')[0] ?? null, 160);
       t.same(
-        [max, below, confirm, ops(sent), cells(rowOn(realTable(), '2026-12-03')).slice(9, 11)],
+        [max, below, outClear, confirm, ops(sent), cells(rowOn(realTable(), '2026-12-01')).slice(7, 9)],
         [
           'البيض حتى 10,000,000 بيضة.',
           ['الإنتاج أقلّ من المكسور المسجّل لهذا اليوم (730 بيضة).', null],
-          `يصير التسويق (كارتون) يوم ${m.fmtDay('2026-12-03')} صفراً بدل 1.`,
-          [['set_flock_eggs_out', '2026-12-03', { eggs_out: 140 }, 1]],
-          ['0', '4و20 بيضة'],
+          [null, OUT_HINT],
+          `يصير الإنتاج (كارتون) يوم ${m.fmtDay('2026-12-01')} صفراً بدل 2.`,
+          [['save_flock_day', '2026-12-01', { eggs_total: 100 }, 1]],
+          ['0', '3و10 بيضات'],
         ],
-        'V9 F3: ما لا يكمل طبقة لا يتجاوز به البيض 10,000,000، والمحرّر المفرَّغ يُفحص بما يكتبه المسح (720 أقلّ من المكسور 730)، ومسح الكراتين يُبقي الطبقات والـ20 (140)',
+        'V9 F3 (على الإنتاج منذ 0044): ما لا يكمل طبقة لا يتجاوز به البيض 10,000,000، والمحرّر المفرَّغ يُفحص بما يكتبه المسح (720 أقلّ من المكسور 730)، ومسح الكراتين يُبقي الطبقات والـ10 (100)؛ ومسح التسويق لا يُكتب (من «الحسابات»)',
       );
     });
   } finally {

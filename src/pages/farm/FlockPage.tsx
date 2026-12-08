@@ -598,7 +598,10 @@ function fieldLabel(field: CellField): string {
   }
 }
 
-/** ما يُكتب بخانة جزءٍ من البيض: الإنتاج أو التسويق أو الرصيد السابق (سطر «رصيد سابق»). */
+/** لماذا لا تُكتب خانة التسويق (عقد 0044، كلمة المالك: «التسويق يُعرض ولا يُكتب»): يُكتب من «الحسابات» ببيع البيض من قاعاته. */
+const outFromAccounts = (): string => t('sheet.grid.out_accounts', 'التسويق من «الحسابات»: يُكتب هناك ببيع البيض من قاعاته، وهنا للعرض.');
+
+/** ما يُكتب بخانة جزءٍ من البيض: الإنتاج أو الرصيد السابق (سطر «رصيد سابق»)؛ والتسويق للعرض. */
 const eggKind = (field: EggField): 'prod' | 'out' | 'opening' => (field === 'prodCartons' || field === 'prodTrays' ? 'prod' : field === 'outCartons' || field === 'outTrays' ? 'out' : 'opening');
 const cartonsPart = (field: EggField): boolean => field === 'prodCartons' || field === 'outCartons' || field === 'balCartons';
 /** البيض الذي تكتب فيه خانة جزء كما يُرى: إنتاج اليوم أو تسويقه أو الرصيد السابق. */
@@ -671,12 +674,13 @@ type EggHow = Pick<CellChange, 'eggs' | 'clear'>;
  * والمجموع حتى 10,000,000). وما لا يكمل طبقة (يومٌ كُتب بيضه عدداً قبل 0042، «و14 بيضة» تحت الطبقات) يبقى كما هو، ومسحُ خانة الطبقات (how.clear) يشيله
  * معها كما يقول تأكيده (مراجعة 0042 F3: كان يُشال بأيّ كتابة، فثلاثة كراتين على 1,000 بيضة تُرسل 1,350). والتراجع والإعادة يكتبان البيض كلّه (how.eggs)
  * لا جزءه: الطبقات المحمولة كارتوناً تعود كما كانت. الإنتاج save_flock_day بنسخة صفّ اليوم (الصفر يُسجَّل، ولا يقلّ عن المكسور والمشعور المسجّلين ولا يزيد على الحيّ أوّل اليوم، كما يفحص
- * الخادم)، والتسويق set_flock_eggs_out بنسخة صفّه، والرصيد السابق (سطر «رصيد سابق») set_flock_eggs_opening بنسخته ويومه يوم التسكين؛ والصفر فيهما
- * مسحٌ (الخانة فارغة كيومٍ بلا تسويق).
+ * الخادم)، والرصيد السابق (سطر «رصيد سابق») set_flock_eggs_opening بنسخته ويومه يوم التسكين، والصفر فيه مسحٌ؛ والتسويق لا يُكتب من الورقة (عقد 0044:
+ * من «الحسابات»)، فخانته للعرض وكتابتها جملةُ سببها.
  */
 function eggWrite(sheet: HallSheet, day: SheetDay, field: EggField, shown: Shown, value: CellValue, opening: Opening | null, how: EggHow): CellWrite {
   const n = typeof value === 'number' ? value : 0;
   const kind = eggKind(field);
+  if (kind === 'out') return { kind: 'error', error: outFromAccounts() };
   const parts = eggParts(eggsIn(field, shown, opening) ?? 0);
   const whole = cartonsPart(field) ? eggsOf(n, parts.trays) : eggsOf(parts.cartons, n);
   const rest = how.clear && !cartonsPart(field) ? 0 : parts.rest;
@@ -691,10 +695,6 @@ function eggWrite(sheet: HallSheet, day: SheetDay, field: EggField, shown: Shown
     return { kind: 'input', input: { fn: 'save_flock_day', ...base, payload: { eggs_total: eggs }, baseVersion: shown.dayVersion } };
   }
   const written = eggs === 0 ? null : eggs;
-  if (kind === 'out') {
-    if (written === shown.eggsOut) return { kind: 'same' };
-    return { kind: 'input', input: { fn: 'set_flock_eggs_out', ...base, payload: { eggs_out: written }, baseVersion: shown.eggsOutVersion } };
-  }
   if (!opening || opening.version === null) return { kind: 'error', error: t('sheet.eggs.need_server', 'التسويق والرصيد السابق يحتاجان تحديث الخادم.') };
   if (written === opening.eggs) return { kind: 'same' };
   return { kind: 'input', input: { fn: 'set_flock_eggs_opening', flockId: sheet.flock.id, day: sheet.flock.placedOn, payload: { eggs_opening: written }, baseVersion: opening.version } };
@@ -1716,7 +1716,8 @@ function SheetTable({
   if (layer) {
     // البيض بالكارتون والطبقة (0042)، والعنوان فوق «كارتون | طبقة» في رأسٍ من سطرين.
     const prod = t('sheet.col.prod', 'الإنتاج');
-    const out = t('sheet.col.out', 'التسويق');
+    // والتسويق للعرض (عقد 0044): عنوانه يقول من أين يأتي.
+    const out = t('sheet.col.out_accounts', 'التسويق (من «الحسابات»)');
     const bal = t('sheet.col.bal', 'الرصيد');
     add(eggColumn('prodCartons', prod, 'prod', totals.eggsTotal));
     add(eggColumn('prodTrays', prod, 'prod', totals.eggsTotal));
@@ -1898,7 +1899,8 @@ function useSheetCells(
           return eggCell(shown.eggs, field, writable ? 'write' : 'read', why);
         case 'outCartons':
         case 'outTrays':
-          return eggCell(shown.eggsOut, field, writable && ready ? 'write' : 'read', !writable ? why : needServer);
+          // التسويق يُعرض ولا يُكتب (عقد 0044): من «الحسابات».
+          return eggCell(shown.eggsOut, field, 'read', outFromAccounts());
         case 'balCartons':
         case 'balTrays':
           return eggCell(balances?.days.get(day.on) ?? null, field, 'read', t('sheet.grid.balance', 'الرصيد يُحسب: الرصيد السابق والإنتاج ناقص المكسور والتسويق.'));
