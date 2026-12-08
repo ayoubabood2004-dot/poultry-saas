@@ -1,6 +1,6 @@
 import { toBlob, toJpeg } from 'html-to-image';
 import type { Day } from '../../domain/dates';
-import { imagePdf, jpegSize, LANDSCAPE_WIDTH, pageCapacity, paginate, type PdfFoot } from '../../lib/pdf';
+import { imagesPdf, jpegSize, LANDSCAPE_WIDTH, pageCapacity, paginate, type PdfFoot, type PdfImage, type PdfPage } from '../../lib/pdf';
 
 // «أرسل صورة» في تقرير القاعات اليومي (عقد 0031، كلمة المالك 2026-11-17: «اكدر ارسلهه»): التقرير المعروض صورة PNG بضغطة، ثمّ نافذة المشاركة في
 // الجهاز إن قبلت الملفّات، وإلّا تنزيله. html-to-image مستوردة هنا داخل حزمة القاعات (خارج التثبيت المسبق بالاسم)، لا استيراداً كسولاً: ذاك يفصلها
@@ -118,7 +118,8 @@ function layOut(copy: HTMLElement, width: number): number {
  * (ملفّ PDF) مقياسٌ صحيح وحده، 3 أو 2 أو 1: بمقياس كسريّ يلتصق كلّ صفّ بنقاط الجهاز فيتراكم الفرق بين الصورة وقياس النسخة (مقيس في Chromium، مراجعة
  * 2026-11-27: 3 نقاط في 236 صفّاً و12 في 480، فانقسم صفّ بين صفحتين)، وبمقياس صحيح يبقى دون النقطة. وexact: لوحة المقياس الصحيح داخل حدّ النقاط لا
  * تُصغَّر بعده، فـhtml-to-image يصغّر من نفسه لوحةً ضلعها فوق 16,384 نقطة بنسبة كسرية (skipAutoScale يمنعه)، فتنقطع الحروف عند حدود الصفحات (مقيس في
- * Chromium 2026-12-07). وفوق حدّ النقاط يبقى تصغيره كما كان: لوحةٌ أكبر تُرسم فارغة في سفاري الآيفون.
+ * Chromium 2026-12-07). وفوق حدّ النقاط تُصغَّر الصورة (reportImage) كما كانت، فلوحةٌ أكبر تُرسم فارغة في سفاري الآيفون؛ وملفّ PDF يُرسم قطعاً بمقياس 1
+ * (exact = false، reportPdf: pieces).
  */
 async function withCopy<T>(
   page: HTMLElement,
@@ -147,6 +148,11 @@ async function withCopy<T>(
   host.appendChild(copy);
   document.body.appendChild(host);
   try {
+    // خطوط النسخة تُنتظر قبل أيّ قياس (مراجعة المرحلة ٢ X1): تُخطَّط بعرضها، ثمّ document.fonts.ready (وهو في Chromium يُتمّ تخطيطها فيطلب ما تحتاجه
+    // من الخطوط وينتظرها)، ثمّ تُخطَّط وتُقاس. خطٌّ لم ترسمه الصفحة بعدُ (وزنٌ آخر مثلاً) كانت الصفوف تُقاس ببديله ثمّ تُرسم به هو، فتنزاح حدود الصفحات
+    // عنها (مقيس في Chromium: صفوف قطع الملفّ الطويل منزاحة 21.6 نقطة عن قياسها).
+    layOut(copy, width);
+    await document.fonts?.ready;
     const layout = layOut(copy, width);
     const height = copy.clientHeight || copy.scrollHeight || 0;
     const fit = height > 0 ? Math.sqrt(MAX_PIXELS / (layout * height)) : PIXEL_RATIO;
@@ -177,20 +183,22 @@ export async function reportImage(page: HTMLElement, name: string, width: number
 
 /**
  * حدود الصفحات المسموحة في ملفّ PDF: أسفل كلّ صفّ بيانات وكلّ صفّ مجموع، وأسفل رأس التقرير وكلّ قسم وتذييله (لا أسفل صفّ أسماء الأعمدة ولا شريط
- * العنوان: لا ينفصلان عن جدولهما).
+ * العنوان: لا ينفصلان عن جدولهما)؛ وفي ورقة السند (data-voucher) أسفل كلّ سطر فيها وكلّ بندٍ من بنود «وذلك عن» (مراجعة المرحلة ٢ F3: كان رأسها حدّها
+ * الوحيد، فخرجت صفحةٌ أولى بالرأس وحده من بندين، والتواقيع وحدها في ثالثة من خمسة، وسطرٌ مقطوع بين صفحتين من ستّة).
  */
-const PDF_BREAKS = 'tbody > tr, tfoot > tr, header, section, footer';
+const PDF_BREAKS = 'tbody > tr, tfoot > tr, header, section, footer, [data-voucher] > *, [data-voucher] li';
 
 /**
- * تذييل التقرير (التواقيع، footer) إن كان آخر حدود الصفحات بترتيب المستند، وأعلى آخر صفٍّ قبله، بنقاط CSS من أعلى النسخة: paginate لا يتركه وحده في
- * آخر صفحة بل يصحبه ذاك الصفّ (عقد المرحلة ٢: بالخطّ الأكبر صار ملفّ الرصيد اليوميّ بأربعين مادّة ثلاث صفحات ثالثتها التواقيع وحدها). وبلا صفٍّ قبله
- * لا شيء يصحبه.
+ * تذييل التقرير (التواقيع، footer) إن كان آخر حدود الصفحات بترتيب المستند، وأعلى الحدّ الذي قبله، بنقاط CSS من أعلى النسخة: paginate لا يتركه وحده في
+ * آخر صفحة بل يصحبه ذاك (عقد المرحلة ٢: بالخطّ الأكبر صار ملفّ الرصيد اليوميّ بأربعين مادّة ثلاث صفحات ثالثتها التواقيع وحدها). والذي قبله آخر صفّ في
+ * تقرير بجداول، وآخر قسم في تقرير بلا صفوف (مراجعة المرحلة ٢ F5: التقرير المكتوب بخمس جمل كانت صفحته الثانية التذييل وحده)، وآخر سطر في السند (F3).
+ * وبلا حدٍّ قبله لا شيء يصحبه.
  */
 export function trailingFoot(nodes: readonly Element[], top: number): PdfFoot | null {
   const last = nodes.at(-1);
   if (!last || last.localName !== 'footer') return null;
-  const row = nodes.filter((node) => node.localName === 'tr').at(-1);
-  return row ? { top: last.getBoundingClientRect().top - top, lastRow: row.getBoundingClientRect().top - top } : null;
+  const before = nodes.at(-2);
+  return before ? { top: last.getBoundingClientRect().top - top, lastRow: before.getBoundingClientRect().top - top } : null;
 }
 
 /** بايتات صورة من عنوان data: بترميز base64. */
@@ -202,12 +210,151 @@ function dataUrlBytes(url: string): Uint8Array {
 }
 
 /**
+ * صفحات ملفّ PDF الطويل على الأكثر (مراجعة المرحلة ٢ X1): فوق حدّ نقاط اللوحة يُرسم الملفّ قطعاً (pieces) زمنها بعدد صفحاتها (مقيس في Chromium على
+ * الحاسوب بجدول حركاتٍ بستّة أعمدة: 41 صفحة في 15–18 ثانية، و67 في 27، و97 في 40، كزمن الصورة الواحدة المصغَّرة قبلها؛ وبمعالجٍ أبطأ أربعة أضعاف
+ * كالهاتف 41 صفحة في 81 ثانية)، فما فوق هذا يُرفض قبل أيّ رسم (في ربع ثانية) بـPDF_TOO_LONG وتقول الصفحة «صدِّره بزرّ إكسل» (run.ts) بدل انتظارٍ
+ * بالدقائق.
+ */
+export const PDF_MAX_PAGES = 100;
+/** رسالة الرفض: الملفّ أطول من PDF_MAX_PAGES صفحة. */
+export const PDF_TOO_LONG = 'report_pdf_long';
+/**
+ * صفحات القطعة الواحدة: صفحتان (مقيس على 41 صفحة مرّتين: صفحةٌ للقطعة 17.6–19.2 ثانية بأطول مهمّة 0.6، وصفحتان 14.6–16.1 بأطول مهمّة 0.9–1.0، وثلاث
+ * 15.6–16.7 بأطول مهمّة 1.4–1.5).
+ */
+const PIECE_PAGES = 2;
+
+/** خيارات html-to-image. */
+type Capture = NonNullable<Parameters<typeof toJpeg>[1]>;
+/** جسم جدولٍ ثُبّتت أعمدته، وعدد أعمدته (لصفّ الفراغ). */
+interface Body {
+  body: HTMLTableSectionElement;
+  cols: number;
+}
+
+/**
+ * أعمدة الجدول بعروضها المقيسة (colgroup وتخطيطٌ ثابت بعرضه): رفع صفوفٍ من جسمه في قطعةٍ لا يغيّر عرض عمود ولا التفاف خلية. ويرجع عدد أعمدته، أو 0
+ * لجدولٍ لا يُثبَّت فيُرسم كلّه في كلّ قطعة: فيه colgroup، أو لا صفّ فيه كلّ خلاياه عمودٌ واحد، أو خليةٌ في جسمه تمتدّ صفوفاً (رفع صفٍّ يقطعها).
+ */
+function freeze(table: HTMLTableElement): number {
+  const rows = Array.from(table.rows);
+  const count = Math.max(0, ...rows.map((row) => Array.from(row.cells).reduce((sum, cell) => sum + cell.colSpan, 0)));
+  const full = rows.find((row) => row.cells.length === count && Array.from(row.cells).every((cell) => cell.colSpan === 1 && cell.rowSpan === 1));
+  const spans = Array.from(table.tBodies).some((body) => Array.from(body.rows).some((row) => Array.from(row.cells).some((cell) => cell.rowSpan > 1)));
+  if (!full || spans || table.querySelector(':scope > colgroup')) return 0;
+  const widths = Array.from(full.cells, (cell) => cell.getBoundingClientRect().width);
+  const group = document.createElement('colgroup');
+  for (const width of widths) group.appendChild(document.createElement('col')).style.width = `${width}px`;
+  table.style.width = `${table.getBoundingClientRect().width}px`;
+  table.style.tableLayout = 'fixed';
+  table.insertBefore(group, table.caption?.nextSibling ?? table.firstChild);
+  return count;
+}
+
+/**
+ * النسخة قبل رسمها قطعاً: ما يثبت عند التمرير (sticky: رأس الجدول العاديّ) في مكانه، فالقطعة المزاحة إلى أعلى كانت تثبّته فوق صفوفها (مقيس في
+ * Chromium)، ولا يتغيّر بذلك تخطيط؛ وأعمدة كلّ جدولٍ مثبَّتة (freeze). ويرجع أجسام الجداول المثبَّتة.
+ */
+function prepare(copy: HTMLElement): Body[] {
+  for (const node of Array.from(copy.querySelectorAll<HTMLElement>('*'))) if (window.getComputedStyle(node).position === 'sticky') node.style.position = 'static';
+  const cols = new Map<HTMLTableElement, number>();
+  return Array.from(copy.querySelectorAll('tbody')).flatMap((body) => {
+    const table = body.parentNode as HTMLTableElement;
+    if (!cols.has(table)) cols.set(table, freeze(table));
+    const count = cols.get(table) ?? 0;
+    return count > 0 ? [{ body, cols: count }] : [];
+  });
+}
+
+/**
+ * حدود القطع بنقاط CSS صحيحة من أعلى النسخة: الصفحات المتتالية ما دامت القطعة لا تزيد على PIECE_PAGES سعةً، ثمّ صفّ أسماء أعمدةٍ مكرَّر لا تحويه قطعةٌ
+ * قطعةً وحده. والحدود الصحيحة (أسفل الأعلى وأعلى الأسفل) تحوي شرائح صفحاتها، والقطعة تُزاح بنقاط كاملة فتقع صفوفها على نقاط اللوحة كالصورة الواحدة.
+ */
+export function pieceRanges(pages: readonly PdfPage[], capacity: number): [number, number][] {
+  const ranges: [number, number][] = [];
+  for (const page of pages) {
+    const last = ranges.at(-1);
+    if (last && page.to - last[0] <= PIECE_PAGES * capacity + 0.5) last[1] = page.to;
+    else ranges.push([page.from, page.to]);
+  }
+  for (const { head } of pages) if (head && !ranges.some(([from, to]) => from <= head[0] && head[1] <= to)) ranges.push([head[0], head[1]]);
+  return ranges.map(([from, to]) => [Math.floor(from), Math.ceil(to)]);
+}
+
+/**
+ * صفوف جسمٍ تُبقى في القطعة [from، to]: [أوّلها، بعد آخرها)، وارتفاع ما فوقها (من أعلى أوّل صفٍّ إلى أسفل آخر صفٍّ فوقها). boxes أعلى كلّ صفٍّ وأسفله
+ * بنقاط CSS من أعلى النسخة، وnull لصفٍّ لا يُرى (يتبع جيرانه): الظاهر فوق القطعة أسفله لا يتجاوز أعلاها، وتحتها أعلاه من أسفلها، وما سواهما يُبقى.
+ */
+export function keptRows(boxes: readonly (readonly [number, number] | null)[], from: number, to: number): { first: number; end: number; above: number } {
+  let first = 0;
+  let end = boxes.length;
+  let top = Infinity;
+  let bottom = -Infinity;
+  boxes.forEach((box, index) => {
+    if (!box) return;
+    if (box[1] <= from + 0.5) {
+      first = index + 1;
+      top = Math.min(top, box[0]);
+      bottom = Math.max(bottom, box[1]);
+    } else if (box[0] >= to - 0.5 && index < end) end = index;
+  });
+  return { first, end: Math.max(first, end), above: first > 0 ? bottom - top : 0 };
+}
+
+/** صفٌّ فارغ بارتفاع height مكان صفوفٍ رُفعت من قطعة: خليةٌ بعرض الأعمدة كلّها بلا حشوة ولا خطّ. */
+function spacer(cols: number, height: number): HTMLTableRowElement {
+  const row = document.createElement('tr');
+  const cell = row.insertCell();
+  cell.colSpan = cols;
+  cell.style.cssText = `height:${height}px;padding:0;border:0`;
+  return row;
+}
+
+/**
+ * صور الملفّ الطويل قطعاً (مراجعة المرحلة ٢ X1: صورةٌ واحدة فوق حدّ نقاط اللوحة صغّرها html-to-image إلى 16,384 نقطة طولاً، فنزل المقياس إلى 0.49 في 600
+ * صفّ و0.15 في 2,000 فلا تُقرأ الأرقام، وعلّقت الصفحة عشر ثوانٍ بمهمّةٍ واحدة في 1,000 صفّ): كلّ قطعةٍ (pieceRanges) تُرسم بمقياسٍ صحيح (ratio) بلا
+ * تصغير، مزاحةً إلى أعلاها (margin-top سالب) بارتفاعها. وفيها من كلّ جسمٍ صفوفها وحدها: ما فوقها صفٌّ فارغ بارتفاعه وما تحتها صفٌّ فارغ بلا ارتفاع (فلا
+ * يصير آخرُ صفٍّ فيها «الأخير» بلا خطّه الأسفل)، فلا يُنسخ في كلّ قطعة جدولٌ بآلاف الصفوف (html-to-image ينسخ كلّ عقدة بأنماطها: صورة مئتي صفّ مهمّةٌ
+ * واحدة بأربع ثوانٍ؛ والنسخة تُرمى بعدها). وصفٌّ ظاهرٌ تحرّك عن مكانه يرفض الملفّ (لا صورة منزاحة صامتة)، وبين قطعتين تستجيب الصفحة.
+ */
+async function pieces(copy: HTMLElement, bodies: readonly Body[], pages: readonly PdfPage[], capacity: number, capture: Capture): Promise<PdfImage[]> {
+  const origin = copy.getBoundingClientRect().top;
+  const measured = bodies.map(({ body, cols }) => {
+    const rows = Array.from(body.children);
+    const boxes = rows.map((row) => {
+      const box = row.getBoundingClientRect();
+      return box.width > 0 || box.height > 0 ? ([box.top - origin, box.bottom - origin] as const) : null;
+    });
+    return { body, cols, rows, boxes };
+  });
+  const images: PdfImage[] = [];
+  for (const [from, to] of pieceRanges(pages, capacity)) {
+    const checks = measured.map(({ body, cols, rows, boxes }) => {
+      const { first, end, above } = keptRows(boxes, from, to);
+      body.replaceChildren(...(first > 0 ? [spacer(cols, above)] : []), ...rows.slice(first, end), ...(end < rows.length ? [spacer(cols, 0)] : []));
+      const at = boxes.findIndex((box, index) => box !== null && index >= first && index < end);
+      return { row: rows[at], top: boxes[at]?.[0] ?? 0 };
+    });
+    for (const { row, top } of checks) if (row?.isConnected && Math.abs(row.getBoundingClientRect().top - origin - top) > 0.5) throw new Error('report_pdf_piece');
+    const url = await toJpeg(copy, { ...capture, skipAutoScale: true, height: to - from, style: { margin: '0', marginTop: `${-from}px`, height: 'auto' } });
+    const bytes = dataUrlBytes(url);
+    const size = jpegSize(bytes);
+    if (!size) throw new Error('report_pdf_image');
+    images.push({ bytes, pixelWidth: size.width, pixelHeight: size.height, from, to });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return images;
+}
+
+/**
  * ملفّ PDF بحجم A4 من الصفحة page (رسالة الزبون 2026-11-26: الرصيد اليومي يُرسل PDF لا رسالة): النسخة نفسها التي تُصوَّر، صورةً JPEG (ورقة بيضاء إن لم
- * تُعطَ خلفية)، ثمّ تُقسم صفحاتٍ عند حدود الصفوف والأقسام وبصفّ أسماء الأعمدة مكرَّراً فوق كلّ صفحة تبدأ داخل جدول (paginate)، وتُلفّ بـimagePdf. يرمي إن
- * تعذّر الرسم.
+ * تُعطَ خلفية)، ثمّ تُقسم صفحاتٍ عند حدود الصفوف والأقسام وبصفّ أسماء الأعمدة مكرَّراً فوق كلّ صفحة تبدأ داخل جدول (paginate)، وتُلفّ بـimagesPdf؛ وفوق
+ * حدّ نقاط اللوحة قطعاً بمقياسٍ صحيح (pieces)، وأطول من PDF_MAX_PAGES صفحة يُرفض (PDF_TOO_LONG) قبل أيّ رسم. يرمي إن تعذّر الرسم.
  */
 export async function reportPdf(page: HTMLElement, name: string, title: string, width: number = IMAGE_WIDTH, options: ImageOptions = {}): Promise<File> {
   return withCopy(page, width, options, async (copy, layout, ratio, exact) => {
+    // الملفّ الطويل يُحضَّر للقطع قبل أيّ قياس: حدود صفحاته من التخطيط الذي تُرسم منه قطعه.
+    const bodies = exact ? [] : prepare(copy);
     const box = copy.getBoundingClientRect();
     const top = box.top;
     const nodes = Array.from(copy.querySelectorAll(PDF_BREAKS));
@@ -222,22 +369,28 @@ export async function reportPdf(page: HTMLElement, name: string, title: string, 
     // وارتفاعها مقرَّبان كلٌّ وحده، فارتفاعٌ من نسبة الصورة يختلف عنه بكسر نقطة. وانزياح القطع عن حدود الصفوف في تقرير طويل سببه المقياس الكسريّ لا هذا
     // (withCopy بـwhole).
     const measured = box.height;
-    const url = await toJpeg(copy, {
-      ...captureOptions(layout, ratio, { ...options, background: options.background ?? 'rgb(255, 255, 255)' }),
-      ...(exact ? { skipAutoScale: true } : {}),
-      ...(measured > 0 ? { height: measured } : {}),
-      quality: 0.92,
-    });
+    // اتّجاه الورقة من عرض التصدير (width) لا من عرض التخطيط الأضيق (layout = width ÷ EXPORT_FONT_SCALE): جدولٌ صدّره run.ts بعرض الأفقيّة (1,050) يبقى
+    // أفقيّاً، وخطّه أكبر بالنسبة نفسها؛ وكان القرار بعرض التخطيط (921) فيخرج قائماً بخطٍّ أصغر 22٪ (التكامل 2026-12-08، فحص P3 وطفرة D2 في table-export).
+    const landscape = width >= LANDSCAPE_WIDTH;
+    const capacity = pageCapacity(layout, landscape);
+    // حاشية النسخة السفلى وإطارها بلا حبر: لا تفتح صفحة وحدها (paginate: end).
+    const style = window.getComputedStyle(copy);
+    const bare = (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    const cut = (total: number) => paginate(breaks, total, capacity, tables, foot, total - bare);
+    const capture = { ...captureOptions(layout, ratio, { ...options, background: options.background ?? 'rgb(255, 255, 255)' }), quality: 0.92 };
+    if (!exact) {
+      const pages = cut(measured);
+      if (pages.length > PDF_MAX_PAGES) throw new Error(PDF_TOO_LONG);
+      const images = await pieces(copy, bodies, pages, capacity, capture);
+      return new File([imagesPdf(images, { cssWidth: layout, cssHeight: measured, pages, title, landscape })], name, { type: 'application/pdf' });
+    }
+    const url = await toJpeg(copy, { ...capture, skipAutoScale: true, ...(measured > 0 ? { height: measured } : {}) });
     const bytes = dataUrlBytes(url);
     const size = jpegSize(bytes);
     if (!size) throw new Error('report_pdf_image');
     // وبلا تخطيط يُقاس (لا يقع في متصفّح) فمن نسبة الصورة.
     const height = measured > 0 ? measured : (layout * size.height) / size.width;
-    // اتّجاه الورقة من عرض التصدير (width) لا من عرض التخطيط الأضيق (layout = width ÷ EXPORT_FONT_SCALE): جدولٌ صدّره run.ts بعرض الأفقيّة (1,050) يبقى
-    // أفقيّاً، وخطّه أكبر بالنسبة نفسها؛ وكان القرار بعرض التخطيط (921) فيخرج قائماً بخطٍّ أصغر 22٪ (التكامل 2026-12-08، فحص P3 وطفرة D2 في table-export).
-    const landscape = width >= LANDSCAPE_WIDTH;
-    const pages = paginate(breaks, height, pageCapacity(layout, landscape), tables, foot);
-    const pdf = imagePdf({ bytes, pixelWidth: size.width, pixelHeight: size.height }, { cssWidth: layout, cssHeight: height, pages, title, landscape });
+    const pdf = imagesPdf([{ bytes, pixelWidth: size.width, pixelHeight: size.height }], { cssWidth: layout, cssHeight: height, pages: cut(height), title, landscape });
     return new File([pdf], name, { type: 'application/pdf' });
   }, true);
 }

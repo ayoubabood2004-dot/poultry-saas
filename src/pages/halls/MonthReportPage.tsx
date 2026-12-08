@@ -30,9 +30,10 @@ const PRINT_STYLE = [
   '[data-action="month-report"] table { font-size: 11px; }',
   '[data-action="month-report"] tr { break-inside: avoid; }',
   '}',
-  '[data-capture] { padding: 16px; }',
-  '[data-capture] .print\\:hidden { display: none !important; }',
-  '[data-capture] table { font-size: 12px; }',
+  // الصورة على نسخة جذر الصفحة وحدها (:where فلا تتغيّر أولويّتها): ورقة «PDF» لجدولٍ في الصفحة نسخةٌ بـdata-capture أيضاً، بخطّ التصدير (المرحلة ٢ F4).
+  '[data-capture]:where([data-action="month-report"]) { padding: 16px; }',
+  '[data-capture]:where([data-action="month-report"]) .print\\:hidden { display: none !important; }',
+  '[data-capture]:where([data-action="month-report"]) table { font-size: 12px; }',
 ].join(' ');
 
 type SummaryRow = { key: string; label: string; value: string };

@@ -5,7 +5,8 @@
 // F الوحدات: kindsOf (الأفعال actions وactions-… متروكة)، وfileName (ما لا يقبله نظام ملفّات وحروف التحكّم والاتّجاه، و80 حرفاً، وبلا نقطة في الطرفين)،
 //   وtableOf (جدول الشريط المضغوط لا جدولٌ قبله)، وkeyedTables، وpageTitle وpageScope وscopeLine (الترتيب، وبلا «طُبع في»، وعنوان الصفحة مرّة).
 // B الشريط: زرّان مكتوبان بارتفاع الإصبع (h-11) لا يُطبعان، وبلا شريط لـexportable={false}؛ وأثناء التصدير «يُجهَّز…» والزرّان معطّلان فلا تصدير
-//   ثانٍ؛ وبلا نت (الحزمة لم تُحمَّل) جملةٌ تقول ذلك والشريط يعود.
+//   ثانٍ؛ وتعذّر تحميل الحزمة جملةٌ تقول ذلك والشريط يعود: بلا نت «يحتاج اتصالاً أوّل مرّة»، وبالنت (اسمها القديم غاب بعد نشرٍ جديد) «أعد تحميل الصفحة»
+//   (مراجعة المرحلة ٢ X6: جملة «بلا اتصال» كانت تُقال بالنت أيضاً).
 // X إكسل من الصفحة: ورقة باسم الجدول وعنوانه، وسطر النطاق (عنوان الصفحة ثمّ ما تمرّره ثمّ المنشأة ووقت التصدير)، وعمود الأفعال متروك، والمجموع؛
 //   واسم الملفّ العنوان واليوم، و«نُزِّل الملفّ» حين نُزّل.
 // A «كلّ الصفحات»: exportAll يُنادى أوّلاً بالقارئ نفسه فالملفّ بالصفوف كلّها و«كلّ الصفحات» في نطاقه؛ وفشل التحميل تنبيه خطر بلا ملفّ؛ والجدول الذي
@@ -13,7 +14,8 @@
 // D الإرسال: لا شيء حين أُرسل أو أُغلقت النافذة، و«الملفّ جاهز» بزرّ «أرسل الملفّ» يرسل الملفّ نفسه حين رفض المتصفّح، وتنبيه خطر حين لم يخرج.
 // P PDF: ورقة رسمية من أجزاء الجدول (المنشأة والعنوان والنطاق، بلا عمود الأفعال ولا ما لا يُرى)، قائمةً (720) للجدول الذي يسع A4، وأفقيّةً (1,050)
 //   للأعرض، وأعرض منها بما يزيد؛ والملفّ PDF حقيقيّ بورقته (MediaBox)؛ والجدول الذي يُعاد رسمه بصفوف أخرى أثناء تحميل أنماط الورقة يُصدَّر بصفوف
-//   ما قُرئ مع سطر النطاق.
+//   ما قُرئ مع سطر النطاق. وتعذّر تحميل أنماط الورقة (بلا نت بعد «إكسل» حمّل الحزمة) يقول جملة الشريط نفسها بحالة الشبكة لا «لم يُصنع» وحدها (X6)؛
+//   والورقة الأطول من حدّ نقاط اللوحة قطعٌ بالمقياس 1 تغطّيها بلا فجوة، والأطول من 100 صفحة تُرفض بلا رسم بجملة تقول «إكسل» (X1).
 // K ملفّ بأوراق (exportBook): ورقة لكلّ جدول بعنوانه، والمنشأة في كلّ سطر نطاق.
 // L الكسل: حزمة التصدير لا تُستورد إلّا بـimport()، وأنماط ورقتها كذلك، واسمهما خارج التثبيت المسبق.
 // M طفرات في DataTable وrun وpaper وpdf (نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل): كلّ طفرة يمسكها هذا الفحص نفسه.
@@ -36,8 +38,9 @@ const STUBS = {
   session: 'export const useSession = () => globalThis.__te.session; export const sessionStore = { get: () => globalThis.__te.session };',
   Toast: 'export const toast = (spec) => { globalThis.__te.toasts.push(spec); }; export function Toaster() { return null; }',
   image: 'export const toBlob = () => Promise.reject(new Error("toBlob_unused")); export const toJpeg = (node, options) => globalThis.__te.toJpeg(node, options);',
-  // quietly في حزمة التصدير وحدها (أنماط الورقة): الحقيقيّ، وقبله خطّافٌ لمرّة واحدة (beforeLoad) يُعيد رسم الجدول ساعة تحميل الأنماط (P4).
-  recovery: `import { quietly as quietlyReal } from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export * from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export const quietly = (load) => { const hook = globalThis.__te?.beforeLoad; if (hook) { globalThis.__te.beforeLoad = null; hook(); } return quietlyReal(load); };`,
+  // quietly في حزمة التصدير وحدها (أنماط الورقة): الحقيقيّ، وقبله خطّافٌ لمرّة واحدة (beforeLoad) يُعيد رسم الجدول ساعة تحميل الأنماط (P4)؛ وfailLoad
+  // يرفض التحميل كما يرفضه المتصفّح حين لا تصل الحزمة (P5).
+  recovery: `import { quietly as quietlyReal } from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export * from ${JSON.stringify(path.join(ROOT, 'src', 'lib', 'pwa', 'recovery.ts'))}; export const quietly = (load) => { const hook = globalThis.__te?.beforeLoad; if (hook) { globalThis.__te.beforeLoad = null; hook(); } if (globalThis.__te?.failLoad) return Promise.reject(new TypeError('Failed to fetch dynamically imported module')); return quietlyReal(load); };`,
 };
 const ENTRY = [
   "export { createElement as h, useState } from 'react';",
@@ -45,6 +48,7 @@ const ENTRY = [
   "export { flushSync } from 'react-dom';",
   "export { DataTable, Num } from './src/components/ui/DataTable.tsx';",
   "export * as run from './src/lib/export/run.ts';",
+  "export { pageCapacity } from './src/lib/pdf.ts';",
 ].join('\n');
 // والطفرة على ملفّ خارج هذا التعبير لا تُطبَّق فتُعدّ «لا تنطبق» (applied) لا «لم تُمسك»؛ وreportImage.ts فيه منذ صار اتّجاه الورقة يُقرَّر في reportPdf
 // (التكامل 2026-12-08: طفرة D2 بقيت على قيمة pdf.ts الافتراضية التي لم تعد تُستعمل فعبرت).
@@ -358,16 +362,28 @@ async function suite(m, offlineBundle, t) {
       clear();
     }
     if (offlineBundle) {
+      // الحزمة لا تُحمَّل: بلا نت، وبالنت (اسمها القديم غاب بعد نشرٍ جديد فيُرفض استيرادها والشبكة قائمة).
       const { mount: mountOffline, clear: clearOffline } = mounter(offlineBundle);
-      env().toasts.length = 0;
-      const box = mountOffline(offlineBundle.h(offlineBundle.DataTable, { caption: 'أ', columns: columnsOf(offlineBundle), rows: ITEMS, rowKey: (row) => row.id, empty: '-' }));
-      await press(barButtons(box)[1], box);
+      const seen = [];
+      for (const onLine of [false, true]) {
+        Object.defineProperty(globalThis, 'navigator', { value: { onLine }, configurable: true, writable: true });
+        env().toasts.length = 0;
+        const box = mountOffline(offlineBundle.h(offlineBundle.DataTable, { caption: 'أ', columns: columnsOf(offlineBundle), rows: ITEMS, rowKey: (row) => row.id, empty: '-' }));
+        await press(barButtons(box)[1], box);
+        seen.push([env().toasts.map((toast) => [toast.tone, toast.title]), labels(box), barButtons(box).map(disabled)]);
+        clearOffline();
+      }
+      setSharing('none');
       t.same(
-        [env().toasts.map((toast) => [toast.tone, toast.title]), labels(box), barButtons(box).map(disabled)],
+        seen[0],
         [[['warning', 'التصدير يحتاج اتصالاً أوّل مرّة']], ['إكسل', 'PDF'], [false, false]],
         'B3 بلا نت والحزمة غير محمّلة: جملةٌ تقول إنّ التصدير يحتاج اتصالاً أوّل مرّة، والشريط يعود',
       );
-      clearOffline();
+      t.same(
+        seen[1],
+        [[['warning', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى']], ['إكسل', 'PDF'], [false, false]],
+        'B4 بالنت والحزمة لا تُحمَّل (نشرٌ جديد): «أعد تحميل الصفحة» لا «يحتاج اتصالاً»، والشريط يعود (مراجعة المرحلة ٢ X6)',
+      );
     }
 
     // ── X: إكسل من الصفحة ────────────────────────────────────────────────────────────────────────────────────────
@@ -640,6 +656,79 @@ async function suite(m, offlineBundle, t) {
       env().beforeLoad = null;
       clear();
     }
+    /** «PDF» على قائمة الموادّ وتنبيهاته بتفصيلها وصوره؛ بخصائص env() كما تُضبط قبله (failLoad وpaperHeight وnavigator). */
+    const pdfRun = async () => {
+      env().files.length = 0;
+      env().shots.length = 0;
+      env().toasts.length = 0;
+      const Page = listPage(m, { pages: [ITEMS.slice(0, 2)], scope: 'البحث: «ذرة»' });
+      const box = mount(m.h(Page));
+      await press(barButtons(box)[1], box);
+      // القطع يُفسَح بينها بمهلة (setTimeout) لا بدورة settle: يُنتظر الشريط حتى يعود.
+      for (let round = 0; round < 500 && labels(box).includes('يُجهَّز…'); round += 1) await new Promise((resolve) => setTimeout(resolve, 2));
+      const out = {
+        files: env().files.map((file) => file.name),
+        shots: env().shots.map(({ options }) => options),
+        toasts: env().toasts.map((toast) => [toast.tone, toast.title, toast.detail ?? null]),
+        file: env().files[0] ?? null,
+        bar: [labels(box), barButtons(box).map(disabled)],
+      };
+      clear();
+      return out;
+    };
+    {
+      // أنماط الورقة لا تُحمَّل («إكسل» حمّل الحزمة ثمّ انقطع النت، أو غاب اسمها بعد نشرٍ جديد): جملة الشريط نفسها بحالة الشبكة.
+      env().failLoad = true;
+      const seen = [];
+      for (const onLine of [false, true]) {
+        setSharing('none');
+        globalThis.navigator.onLine = onLine;
+        seen.push(await pdfRun());
+      }
+      env().failLoad = false;
+      setSharing('none');
+      t.same(
+        seen.map(({ files, shots, toasts, bar }) => [files, shots.length, toasts, bar]),
+        [
+          [[], 0, [['danger', 'لم يُصنع ملفّ PDF', 'التصدير يحتاج اتصالاً أوّل مرّة']], [['إكسل', 'PDF'], [false, false]]],
+          [[], 0, [['danger', 'لم يُصنع ملفّ PDF', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى']], [['إكسل', 'PDF'], [false, false]]],
+        ],
+        'P5 أنماط الورقة لا تُحمَّل: «لم يُصنع ملفّ PDF» وسببه بجملة الشريط بحالة الشبكة («يحتاج اتصالاً» بلا نت، و«أعد تحميل الصفحة» بالنت)، بلا رسم ولا ملفّ (مراجعة المرحلة ٢ X6)',
+      );
+    }
+    {
+      // الورقة أطول من حدّ نقاط اللوحة (16 مليوناً ÷ 632): قطعٌ بالمقياس 1؛ والأطول من 100 صفحة تُرفض قبل أيّ رسم.
+      const capacity = m.pageCapacity(632);
+      setSharing('none');
+      env().paperHeight = Math.ceil(101 * capacity) + 10;
+      const long = await pdfRun();
+      env().paperHeight = 30000;
+      const tall = await pdfRun();
+      env().paperHeight = 0;
+      t.same(
+        [long.files, long.shots.length, long.toasts, long.bar],
+        [[], 0, [['danger', 'لم يُصنع ملفّ PDF', '«رصيد المخزن» أطول من 100 صفحة في ملفّ PDF: صدِّره بزرّ «إكسل».']], [['إكسل', 'PDF'], [false, false]]],
+        'P6 ورقةٌ أطول من 100 صفحة: تُرفض بلا رسم بجملة تقول «صدِّره بزرّ «إكسل»» (مراجعة المرحلة ٢ X1: كانت صورةً واحدة بمقياس 0.15 لا تُقرأ بعد دقيقة)',
+      );
+      const ranges = tall.shots.map((options) => [0 - Number.parseFloat(options.style?.marginTop ?? 'NaN'), options.height]);
+      const text = tall.file ? Buffer.from(await tall.file.arrayBuffer()).toString('latin1') : '';
+      t.same(
+        [
+          tall.shots.length > 1,
+          tall.shots.every((options) => options.pixelRatio === 1 && options.skipAutoScale === true && options.width === 632),
+          ranges[0]?.[0],
+          // حدود القطع نقاطٌ صحيحة (أسفل الأعلى وأعلى الأسفل): المتتاليتان تتلاقيان أو تشتركان في نقطة، بلا فجوة.
+          ranges.every(([from], index) => index === 0 || (from <= ranges[index - 1][0] + ranges[index - 1][1] && from >= ranges[index - 1][0] + ranges[index - 1][1] - 1)),
+          ranges.at(-1) ? ranges.at(-1)[0] + ranges.at(-1)[1] : null,
+          ranges.every(([, height]) => height > 0 && height <= Math.ceil(2 * capacity) + 1),
+          (text.match(/\/Subtype \/Image/gu) ?? []).length,
+          Number(/\/Count (\d+)/u.exec(text)?.[1]),
+          tall.toasts,
+        ],
+        [true, true, 0, true, 30000, true, tall.shots.length, Math.ceil(30000 / capacity), [['success', `نُزِّل الملفّ: ${tall.files[0]}`, null]]],
+        'P7 ورقةٌ بطول 30,000 نقطة (فوق حدّ اللوحة): قطعٌ بالمقياس 1 بلا تصغير (skipAutoScale) بعرض التخطيط، متتاليةٌ تغطّي الورقة من أعلاها إلى أسفلها بلا فجوة، كلٌّ صفحتان على الأكثر، وصورةٌ لكلّ قطعة في ملفٍّ واحد بصفحاته، ويُنزَّل (مراجعة المرحلة ٢ X1)',
+      );
+    }
 
     // ── K: ملفّ بأوراق ───────────────────────────────────────────────────────────────────────────────────────────
     {
@@ -714,9 +803,11 @@ const MUTANTS = [
   { id: 'T2', file: 'DataTable.tsx', from: '"mb-1.5 flex justify-end gap-2 print:hidden"', to: '"mb-1.5 flex justify-end gap-2"', why: 'الشريط يُطبع' },
   { id: 'T3', file: 'DataTable.tsx', from: 'disabled={!!busy}', to: 'disabled={false}', why: 'ضغطة ثانية تبدأ تصديراً ثانياً' },
   { id: 'T4', file: 'DataTable.tsx', from: ".finally(() => setBusy(null));", to: ';', why: 'الشريط يبقى مشغولاً' },
-  { id: 'T5', file: 'DataTable.tsx', from: "() => toast({ tone: 'warning', title: t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') }),", to: '() => {},', why: 'بلا نت بلا جملة' },
+  { id: 'T5', file: 'DataTable.tsx', from: '() =>\n                  toast({', to: '() =>\n                  void ({', why: 'بلا نت بلا جملة' },
   { id: 'T6', file: 'DataTable.tsx', from: "busy === kind ? t('export.busy', 'يُجهَّز…') :", to: '', why: 'بلا «يُجهَّز…»' },
   { id: 'T7', file: 'DataTable.tsx', from: '        if (node) node.props = props;\n', to: '', why: 'الشريط بلا خصائص آخر رسم: النطاق ساعة الضغط' },
+  { id: 'T8', file: 'DataTable.tsx', from: 'title: navigator.onLine ?', to: 'title: false ?', why: '«يحتاج اتصالاً» بالنت أيضاً (X6 كما كان)' },
+  { id: 'T9', file: 'DataTable.tsx', from: 'title: navigator.onLine ?', to: 'title: true ?', why: '«أعد تحميل الصفحة» بلا نت' },
   { id: 'R1', file: 'run.ts', from: " || column.key.startsWith('actions-')", to: '', why: 'عمود الأفعال الثاني يُصدَّر' },
   { id: 'R2', file: 'run.ts', from: 'if (clicked.exportAll) await clicked.exportAll();', to: '', why: 'الصفحة الأولى وحدها' },
   { id: 'R3', file: 'run.ts', from: "if (!document.contains(table)) throw new Error('export_stale');", to: '', why: 'جدولٌ خرج من الصفحة يُصدَّر' },
@@ -736,18 +827,24 @@ const MUTANTS = [
   {
     id: 'R17',
     file: 'run.ts',
-    from: "  const { page, frame } = paperOf(table, kinds, { org: orgName(), title, scope });\n  await quietly(() => import('./paper.css'));\n",
-    to: "  await quietly(() => import('./paper.css'));\n  const { page, frame } = paperOf(table, kinds, { org: orgName(), title, scope });\n",
+    from: "  const { page, frame } = paperOf(table, kinds, { org: orgName(), title, scope });\n  await quietly(() => import('./paper.css')).catch(() => Promise.reject(new Error(UNLOADED)));\n",
+    to: "  await quietly(() => import('./paper.css')).catch(() => Promise.reject(new Error(UNLOADED)));\n  const { page, frame } = paperOf(table, kinds, { org: orgName(), title, scope });\n",
     why: 'الورقة تُقرأ بعد تحميل أنماطها: صفوفٌ رُسمت بعد النطاق',
   },
   { id: 'R18', file: 'run.ts', from: 'const props = found.bar.props ?? clicked;', to: 'const props = clicked;', why: 'العنوان والنطاق ساعة الضغط فوق صفوف آخر رسم' },
   { id: 'R19', file: 'run.ts', from: "title.replace(/(\\d)\\/(?=\\d)/gu, (_, digit: string) => `${digit}-`)", to: 'title', why: 'تاريخ العنوان في الاسم «19 11 2026»' },
+  { id: 'R20', file: 'run.ts', from: '.catch(() => Promise.reject(new Error(UNLOADED)))', to: '', why: 'أنماط الورقة لم تُحمَّل: «أعد المحاولة» وحدها (X6 كما كان)' },
+  { id: 'R21', file: 'run.ts', from: '? navigator.onLine\n', to: '? false\n', why: 'أنماط الورقة بالنت: «يحتاج اتصالاً»' },
+  { id: 'R22', file: 'run.ts', from: 'reason === PDF_TOO_LONG', to: "reason === 'none'", why: 'الأطول من 100 صفحة بلا «إكسل»' },
+  { id: 'R23', file: 'run.ts', from: 'failed(kind, title, error);', to: 'failed(kind, title);', why: 'الفشل بلا سببه' },
   { id: 'P1', file: 'paper.ts', from: "(kind === 'skip' ? -1 : (kept += 1) - 1)", to: '(kept += 1) - 1', why: 'عمود الأفعال في الورقة' },
   { id: 'P2', file: 'paper.ts', from: 'if (head.org) header.appendChild', to: 'if (!head.org) header.appendChild', why: 'الورقة بلا المنشأة' },
   { id: 'P3', file: 'paper.ts', from: '    if (unseen(element)) {', to: '    if (false) {', why: 'الأزرار في الورقة' },
   { id: 'P4', file: 'paper.ts', from: "if (head.scope) header.appendChild(element('p', 'ofc-sub', head.scope));", to: '', why: 'الورقة بلا نطاق' },
   { id: 'D1', file: 'pdf.ts', from: 'landscape ? { width: A4.height, height: A4.width } : A4', to: 'A4', why: 'الأفقيّة بورقة قائمة' },
   { id: 'D2', file: 'reportImage.ts', from: 'const landscape = width >= LANDSCAPE_WIDTH;', to: 'const landscape = false;', why: 'العريض قائماً في الملفّ (الاتّجاه يُقرَّر في reportPdf من عرض التصدير، التكامل 2026-12-08)' },
+  { id: 'D3', file: 'reportImage.ts', from: 'if (pages.length > PDF_MAX_PAGES) throw new Error(PDF_TOO_LONG);', to: '', why: 'الأطول من 100 صفحة يُرسم دقائق (X1)' },
+  { id: 'D4', file: 'reportImage.ts', from: 'if (!exact) {', to: 'if (false) {', why: 'الورقة الطويلة صورةٌ واحدة مصغَّرة لا تُقرأ (X1 كما كان)' },
 ];
 
 export default async function (t) {
@@ -776,14 +873,23 @@ export default async function (t) {
   proto.cloneNode = cloneOf;
   textProto.cloneNode = cloneOf;
   commentProto.cloneNode = cloneOf;
-  // التخطيط المزيّف: الإطار عرض الورقة ناقص حشوتها، والجدول عرض محتواه أو الإطار؛ وما سواهما بلا أبعاد.
+  // التخطيط المزيّف: الإطار عرض الورقة ناقص حشوتها، والجدول عرض محتواه أو الإطار؛ والنسخة المصوَّرة (data-capture) بطول paperHeight إن ضُبط (P6 وP7)؛
+  // وما سواها بلا أبعاد.
+  const tallCopy = (node) => env()?.paperHeight > 0 && node.getAttribute?.('data-capture') != null;
   proto.getBoundingClientRect = function boundingRect() {
+    if (tallCopy(this)) return { ...rect(0), bottom: env().paperHeight, height: env().paperHeight };
     return this.localName === 'table' ? rect(Math.max(env().tableWidth, paperWidthOf(this) - PAD)) : rect(0);
   };
   Object.defineProperty(proto, 'clientWidth', {
     configurable: true,
     get() {
       return classOf(this).split(' ').includes('ofc-frame') ? Math.max(0, paperWidthOf(this) - PAD) : 0;
+    },
+  });
+  Object.defineProperty(proto, 'clientHeight', {
+    configurable: true,
+    get() {
+      return tallCopy(this) ? env().paperHeight : 0;
     },
   });
   proto.click = function recordClick() {
@@ -803,7 +909,9 @@ export default async function (t) {
     shots: [],
     downloads: [],
     tableWidth: 300,
+    paperHeight: 0,
     failUrl: false,
+    failLoad: false,
     toJpeg: async (node, options) => {
       globalThis.__te.shots.push({ node, options });
       return JPEG;
@@ -843,6 +951,7 @@ export default async function (t) {
     delete commentProto.cloneNode;
     delete proto.getBoundingClientRect;
     delete proto.clientWidth;
+    delete proto.clientHeight;
     delete proto.click;
     URL.createObjectURL = saved.url.create;
     URL.revokeObjectURL = saved.url.revoke;

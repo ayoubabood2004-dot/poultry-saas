@@ -1057,8 +1057,8 @@ export default async function (t) {
         [
           css.includes('[data-action="hist-kind"] h2, [data-action="hist-kind"] h3, [data-action="hist-note"] h2 { break-after: avoid; }'),
           css.includes('[data-action="hist-event-day"] { break-inside: avoid; }'),
-          css.includes('[data-capture] [class~="print:hidden"] { display: none !important; }'),
-          css.includes('[data-capture] [data-action="day-report"] > div, [data-capture] [data-action="hist-table"] > div { max-height: none; overflow: visible; }'),
+          css.includes('[data-capture]:where([data-action="daily-page"]) [class~="print:hidden"] { display: none !important; }'),
+          css.includes('[data-capture]:where([data-action="daily-page"]) [data-action="day-report"] > div, [data-capture]:where([data-action="daily-page"]) [data-action="hist-table"] > div { max-height: none; overflow: visible; }'),
           byAction('hist-table').every((n) => (n.getAttribute('class') ?? '').includes('print:[&>div]:max-h-none')),
           byAction('hist-note-write')[0]?.parentNode?.getAttribute('class'),
         ],

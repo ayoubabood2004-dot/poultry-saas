@@ -10,7 +10,7 @@
 import type { Column, ExportBar, ExportKind, ExportSource } from '../../components/ui/DataTable';
 import { toast } from '../../components/ui/Toast';
 import { localDay, type Day } from '../../domain/dates';
-import { IMAGE_WIDTH, reportPdf, sendFile } from '../../pages/halls/reportImage';
+import { IMAGE_WIDTH, PDF_MAX_PAGES, PDF_TOO_LONG, reportPdf, sendFile } from '../../pages/halls/reportImage';
 import { fmtDay, fmtInt } from '../format';
 import { t } from '../i18n';
 import { LANDSCAPE_WIDTH } from '../pdf';
@@ -166,14 +166,17 @@ export function paperWidth(page: HTMLElement, frame: HTMLElement): number {
   return more > 1 ? Math.ceil(LANDSCAPE_WIDTH + more) : LANDSCAPE_WIDTH;
 }
 
+/** أنماط ورقة PDF لم تُحمَّل (paper.css): بلا نت بعد «إكسل» حمّل الحزمة، أو غاب اسمها القديم بعد نشرٍ جديد (مراجعة المرحلة ٢ X6). */
+const UNLOADED = 'export_unloaded';
+
 /**
  * ملفّ PDF لجدولٍ مرسوم: الورقة تُبنى من الجدول أوّلاً، ساعة قراءة النطاق نفسها (فلترٌ أو بحثٌ يُعاد رسمه في الجدول نفسه أثناء تحميل الأنماط لا يضع
- * صفوفاً جديدة تحت نطاقٍ قديم)، ثمّ أنماطها (paper.css: official.css) تُحمَّل بهدوء (فشلها بلا نت ليس قشرة قديمة)، ثمّ تُقاس خارج الشاشة، ثمّ reportPdf
- * فاتحةً كالورقة المطبوعة.
+ * صفوفاً جديدة تحت نطاقٍ قديم)، ثمّ أنماطها (paper.css: official.css) تُحمَّل بهدوء (فشلها بلا نت ليس قشرة قديمة، وتنبيهه يقول سببه: UNLOADED)، ثمّ
+ * تُقاس خارج الشاشة، ثمّ reportPdf فاتحةً كالورقة المطبوعة.
  */
 async function pdfFile(table: HTMLTableElement, kinds: readonly ColKind[], title: string, scope: string, name: string): Promise<File> {
   const { page, frame } = paperOf(table, kinds, { org: orgName(), title, scope });
-  await quietly(() => import('./paper.css'));
+  await quietly(() => import('./paper.css')).catch(() => Promise.reject(new Error(UNLOADED)));
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;top:0;left:-10000px;pointer-events:none';
@@ -215,12 +218,23 @@ export async function deliver(file: File, title: string): Promise<void> {
   }
 }
 
-/** تنبيه الفشل: ما لم يُصنع ولأيّ جدول. */
-function failed(kind: ExportKind, title: string): void {
+/**
+ * تنبيه الفشل: ما لم يُصنع ولأيّ جدول؛ وسببه حين يُعرف (مراجعة المرحلة ٢): أنماط ورقة PDF لم تُحمَّل فجملة شريط الجدول نفسها بحالة الشبكة (X6)، أو
+ * الجدول أطول من PDF_MAX_PAGES صفحة فـ«إكسل» (X1).
+ */
+function failed(kind: ExportKind, title: string, error?: unknown): void {
+  const reason = error instanceof Error ? error.message : '';
   toast({
     tone: 'danger',
     title: kind === 'xlsx' ? t('export.failed.xlsx', 'لم يُصنع ملفّ إكسل') : t('export.failed.pdf', 'لم يُصنع ملفّ PDF'),
-    detail: t('export.failed.detail', 'لم يُرسَل شيء ولم يُنزَّل من «{title}». أعد المحاولة.', { title }),
+    detail:
+      reason === UNLOADED
+        ? navigator.onLine
+          ? t('export.reload', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى')
+          : t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة')
+        : reason === PDF_TOO_LONG
+          ? t('export.failed.long', '«{title}» أطول من {pages} صفحة في ملفّ PDF: صدِّره بزرّ «إكسل».', { title, pages: PDF_MAX_PAGES })
+          : t('export.failed.detail', 'لم يُرسَل شيء ولم يُنزَّل من «{title}». أعد المحاولة.', { title }),
   });
 }
 
@@ -249,8 +263,8 @@ export default async function exportTable(kind: ExportKind, from: EventTarget | 
       kind === 'xlsx'
         ? xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, orgName(), at, all))], name)
         : await pdfFile(table, kinds, title, scopeLine(title, props.exportScope, '', at, all), name);
-  } catch {
-    failed(kind, title);
+  } catch (error) {
+    failed(kind, title, error);
     return;
   }
   await deliver(file, title);

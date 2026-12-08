@@ -94,6 +94,19 @@ export default async function (t) {
     'P9 وصفٌّ بين القطع والتذييل: ليس وحده فلا تغيير',
   );
 
+  // P10 حاشية الصورة السفلى (بعد end: لا حبر فيها) لا تفتح صفحة وحدها (مراجعة المرحلة ٢ F3: سندٌ بثمانية بنود صفحته الثانية حاشيةٌ بيضاء): ما قبلها
+  // يسعه الورق فصفحةٌ واحدة حتى سعتها؛ وما لا يسعه يُقسم كما كان والأخيرة حتى آخر الصورة.
+  t.same(
+    [p.paginate([100, 700], 728, 715.8, [], null, 700), p.paginate([100, 700], 728, 800, [], null, 700), p.paginate([400, 900], 1028, 715.8, [], null, 1000)],
+    [[page(0, 715.8)], [page(0, 728)], [page(0, 400), page(400, 1028)]],
+    'P10 الحاشية بعد آخر حبر (700 من 728) لا تفتح صفحة في سعة 715.8 (لا [0–700، 700–728])، وفي سعة 800 الصورة كلّها، وما لا يسعه الورق كما كان',
+  );
+  t.same(
+    p.paginate([...rows100.slice(0, 9), 1800], 1830, 1005, [], { top: 950, lastRow: 800 }, 1800),
+    [page(0, 800), page(800, 1805)],
+    'P10 والتذييل (950–1800) يصحبه آخر صفّ ما دام ما قبل الحاشية يسع صفحةً (1000 من 800)، ولو زادت الصورة بحاشيتها (1030)',
+  );
+
   // ── J: أبعاد JPEG ─────────────────────────────────────────────────────────────────────────────────────────────
   t.same([p.jpegSize(bytesOf(BASELINE)), p.jpegSize(bytesOf(PROGRESSIVE))], [{ width: 3, height: 4 }, { width: 3, height: 4 }], 'J1 الأساسيّ والتدريجيّ: العرض 3 والارتفاع 4 من مقطع SOF');
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -191,4 +204,54 @@ export default async function (t) {
     'L4 landscape صريحاً يغلب العرض: قائمةٌ بعرض 1,050، وأفقيّةٌ بعرض 720',
   );
   t.ok(!/[eE][+-]?\d/u.test(text.slice(text.indexOf('5 0 obj'), startxref).replace(/\/Type|\/Page|\/Parent|\/Resources|\/XObject|\/Contents|endobj|endstream|stream/gu, '')), 'F10 لا صيغة أُسّية في أرقام الصفحات (PDF لا يقرؤها)');
+
+  // ── M: الملفّ قطعاً (مراجعة المرحلة ٢ X1: التقرير الأطول من حدّ نقاط اللوحة يُرسم قطعاً بالمقياس 1، reportPdf) ────────────────────────────────
+  {
+    const pieces = [
+      { bytes: jpeg, pixelWidth: 720, pixelHeight: 970, from: 0, to: 970 },
+      { bytes: jpeg, pixelWidth: 720, pixelHeight: 960, from: 970, to: 1930 },
+    ];
+    const out = latin(p.imagesPdf(pieces, { cssWidth: 720, cssHeight: 1930, pages, title: 'الرصيد اليومي' }));
+    const table = out.slice(Number(/startxref\n(\d+)\n%%EOF\n$/u.exec(out)?.[1]));
+    const where = [...table.matchAll(/^(\d{10}) 00000 n \n/gmu)].map((match) => Number(match[1]));
+    const contentAt = (id) => /stream\n([\s\S]*?)\nendstream/u.exec(out.slice(where[id - 1]))?.[1];
+    /** شريحة [from، to] من القطعة index (image) أعلاها على at: القصّ ثمّ القطعة بارتفاعها مزاحةً بأعلاها. */
+    const piece = (from, to, at, index, image) => [
+      'q',
+      `${round2(28.35)} ${round2(at - (to - from) * scale)} ${round2(width)} ${round2((to - from) * scale)} re W n`,
+      `${round2(width)} 0 0 ${round2((image.to - image.from) * scale)} ${round2(28.35)} ${round2(at + (from - image.from) * scale - (image.to - image.from) * scale)} cm`,
+      `/Im${index} Do`,
+      'Q',
+    ];
+    t.same(
+      [
+        table.startsWith('xref\n0 10\n'),
+        where.length === 9 && where.every((offset, index) => out.startsWith(`${index + 1} 0 obj\n`, offset)),
+        out.includes('<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>'),
+        out.includes('4 0 obj\n<< /Type /XObject /Subtype /Image /Width 720 /Height 970 '),
+        out.includes('5 0 obj\n<< /Type /XObject /Subtype /Image /Width 720 /Height 960 '),
+        out.includes('/Resources << /XObject << /Im0 4 0 R >> >> /Contents 7 0 R'),
+        out.includes('/Resources << /XObject << /Im0 4 0 R /Im1 5 0 R >> >> /Contents 9 0 R'),
+      ],
+      [true, true, true, true, true, true, true],
+      'M1 بقطعتين: كائن صورة لكلّ قطعة (4 و5) ثمّ الصفحات (6 و8)، وجدول إحالات بعشرة كائنات صحيح المواضع، وكلّ صفحة بالصور التي ترسمها وحدها',
+    );
+    t.same(
+      [contentAt(7), contentAt(9)],
+      [piece(0, 970, top, 0, pieces[0]).join('\n'), [...piece(100, 130, top, 0, pieces[0]), ...piece(970, 1930, top - 30 * scale, 1, pieces[1])].join('\n')],
+      'M2 كلّ شريحة من القطعة التي تحويها مزاحةً بأعلاها: الأولى من الأولى، والثانية صفّ الأسماء من الأولى وشريحتها من الثانية',
+    );
+    let uncovered = null;
+    try {
+      p.imagesPdf([pieces[0]], { cssWidth: 720, cssHeight: 1930, pages });
+    } catch (error) {
+      uncovered = error.message;
+    }
+    t.eq(uncovered, 'pdf_slice_uncovered', 'M3 شريحةٌ لا تحويها قطعة خطأٌ لا صفحةٌ ناقصة');
+    t.eq(
+      latin(p.imagesPdf([{ bytes: jpeg, pixelWidth: 1440, pixelHeight: 3860 }], { cssWidth: 720, cssHeight: 1930, pages, title: 'الرصيد اليومي' })),
+      text,
+      'M4 صورةٌ واحدة بلا حدود: الملفّ كما كان حرفاً (imagePdf)',
+    );
+  }
 }

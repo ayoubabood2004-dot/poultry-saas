@@ -90,7 +90,10 @@ export function VoucherPaper({
           ? t('voucher.posted_by', 'سجّله {by} يوم {day}.', { by: postedBy, day: fmtDay(postedDay(postedAt)) })
           : t('voucher.posted', 'سُجّل يوم {day}.', { day: fmtDay(postedDay(postedAt)) })}
       </p>
-      <Signatures roles={[t('voucher.sign.receiver', 'المستلم'), t('voucher.sign.cashier', 'أمين الصندوق'), t('voucher.sign.accountant', 'المحاسب')]} />
+      {/* التواقيع تذييل الورقة: ملفّ PDF لا يتركها وحدها في صفحة بل يصحبها السطر قبلها (reportImage: trailingFoot، مراجعة المرحلة ٢ F3). */}
+      <footer>
+        <Signatures roles={[t('voucher.sign.receiver', 'المستلم'), t('voucher.sign.cashier', 'أمين الصندوق'), t('voucher.sign.accountant', 'المحاسب')]} />
+      </footer>
     </article>
   );
 }

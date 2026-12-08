@@ -35,11 +35,12 @@ const PRINT_STYLE = [
   '[data-action="batch-report"] tfoot { display: table-row-group; }',
   '[data-action="batch-report"] tr { break-inside: avoid; }',
   '}',
-  '[data-capture] { padding: 16px; }',
-  '[data-capture] .print\\:hidden { display: none !important; }',
-  '[data-capture] table { font-size: 12px; }',
-  '[data-capture] th, [data-capture] td { white-space: normal; min-width: 0; }',
-  '[data-capture] td bdi { white-space: nowrap; }',
+  // الصورة على نسخة جذر الصفحة وحدها (:where فلا تتغيّر أولويّتها): ورقة «PDF» لجدولٍ في الصفحة نسخةٌ بـdata-capture أيضاً، بخطّ التصدير (المرحلة ٢ F4).
+  '[data-capture]:where([data-action="batch-report"]) { padding: 16px; }',
+  '[data-capture]:where([data-action="batch-report"]) .print\\:hidden { display: none !important; }',
+  '[data-capture]:where([data-action="batch-report"]) table { font-size: 12px; }',
+  '[data-capture]:where([data-action="batch-report"]) th, [data-capture]:where([data-action="batch-report"]) td { white-space: normal; min-width: 0; }',
+  '[data-capture]:where([data-action="batch-report"]) td bdi { white-space: nowrap; }',
 ].join(' ');
 
 type SummaryRow = { key: string; label: string; value: string };

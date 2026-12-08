@@ -72,6 +72,8 @@ const MARK = 'bg-surface-3';
 const STICKY_MARK = 'sticky start-0 z-[1] bg-surface-3';
 export const BORDER = 'border-b border-e border-line last:border-e-0';
 const TOTAL_TOP = 'border-t-[3px] border-double border-t-line-strong';
+/** آخر صفّ في الجسم بلا خطّ أسفل (الإطار من الغلاف، أو فوقه الخطّ المزدوج). */
+const LAST_BODY_ROW = '[&>tbody>tr:last-child>*]:border-b-0';
 
 /** سمات data-* على خلية الشبكة (موضعها وتحديدها). */
 type DataAttrs = Partial<Record<`data-${string}`, string>>;
@@ -308,7 +310,8 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   // تصديراً ثانياً).
   const [busy, setBusy] = useState<ExportKind | null>(null);
   // الشريط: زرّان مكتوبان بارتفاع الإصبع (h-11) في طرفه، ولا يُطبع ولا يُصوَّر (print:hidden). والضغطة تستورد حزمة التصدير استيراداً اختياريّاً (quietly،
-  // درس 2026-11-11): بلا نت وهي غير محمّلة جملةٌ تقول ذلك، لا تعافٍ من القشرة القديمة. وتعطيها ما ضُغط (الجدول يُقرأ من الصفحة بجوار شريطه، لا من حالة
+  // درس 2026-11-11): تعذّر تحميلها جملةٌ تقول ذلك، لا تعافٍ من القشرة القديمة؛ بلا نت أنّ التصدير يحتاج اتصالاً أوّل مرّة، وبالنت (اسم الحزمة القديم غاب
+  // بعد نشرٍ جديد) أن يُعاد تحميل الصفحة (مراجعة المرحلة ٢ X6: جملة «بلا اتصال» كانت تُقال بالنت أيضاً). وتعطيها ما ضُغط (الجدول يُقرأ من الصفحة بجوار شريطه، لا من حالة
   // React) وخصائص الجدول ساعة الضغط (تحميل الكلّ)، وفي آخر رسمٍ على الشريط نفسه (ExportBar: العنوان والنطاق، وأنواع الأعمدة من columns، ساعة قراءة
   // الصفوف)؛ والتصدير لا يرمي: فشله يقوله تنبيهه. وكلّ ذلك بأقلّ بايتات: الحزمة محفوظة للعمل بلا نت، ونموّ التثبيت المسبق كلّه بسقف (عقد المرحلة ٢ «ت»:
   // 700 بايت).
@@ -330,7 +333,11 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
             quietly(() => import('../../lib/export/run'))
               .then(
                 (exporter) => exporter.default(kind, event.target, props),
-                () => toast({ tone: 'warning', title: t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') }),
+                () =>
+                  toast({
+                    tone: 'warning',
+                    title: navigator.onLine ? t('export.reload', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى') : t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة'),
+                  }),
               )
               .finally(() => setBusy(null));
           }}
@@ -352,10 +359,11 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const showTotals = totalLabel !== undefined && rows.length > 0;
   const showFoot = showTotals || footers.length > 0;
   // آخر صفّ قبل المجاميع بلا خطّ أسفل (فوكه الخطّ المزدوج)، وآخر صفّ بالجدول بلا خطّ (الإطار من الغلاف).
-  const edges = showFoot ? '[&>tbody>tr:last-child>*]:border-b-0 [&>tfoot>tr:last-child>*]:border-b-0' : '[&>tbody>tr:last-child>*]:border-b-0';
+  const edges = showFoot ? `${LAST_BODY_ROW} [&>tfoot>tr:last-child>*]:border-b-0` : LAST_BODY_ROW;
+  const footRow = official ? undefined : 'bg-surface-2 font-semibold';
   const stickyOf = (column: Column<Row>, tone: 'warn' | 'mark' | null) => (column.sticky ? (tone === 'warn' ? STICKY_WARN : tone === 'mark' ? STICKY_MARK : STICKY) : '');
   const table = (
-      <table className={official ? `w-full border-separate border-spacing-0 ${OFC_GRID[size]}` : `w-full border-separate border-spacing-0 ${sized.table} ${edges}`} {...grid?.table}>
+      <table className={`w-full border-separate border-spacing-0 ${official ? OFC_GRID[size] : `${sized.table} ${edges}`}`} {...grid?.table}>
         <caption className="sr-only">{caption}</caption>
         {headRows ? (
           headRows({ columns, official, size, head: sized.head, grid })
@@ -366,11 +374,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
                 <th
                   key={column.key}
                   scope="col"
-                  className={
-                    official
-                      ? `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${ofcHead(column)}`
-                      : `sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${BORDER} bg-surface-2 ${sized.head} font-semibold ${headClass(column, size)}`
-                  }
+                  className={`sticky top-0 ${column.sticky ? 'start-0 z-[2]' : 'z-[1]'} ${official ? ofcHead(column) : `${BORDER} bg-surface-2 ${sized.head} font-semibold ${headClass(column, size)}`}`}
                   {...grid?.head?.(column)}
                 >
                   {column.header}
@@ -429,7 +433,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
         {showFoot ? (
           <tfoot>
             {showTotals ? (
-              <tr className={official ? undefined : 'bg-surface-2 font-semibold'}>
+              <tr className={footRow}>
                 <th scope="row" colSpan={labelSpan} className={official ? 'text-start' : `${BORDER} ${TOTAL_TOP} ${sized.foot} text-start`}>
                   {totalLabel}
                 </th>
@@ -443,7 +447,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
             {footers.map((footer, index) => {
               const top = !showTotals && index === 0 ? TOTAL_TOP : '';
               return (
-                <tr key={footer.key} className={official ? undefined : 'bg-surface-2 font-semibold'}>
+                <tr key={footer.key} className={footRow}>
                   <th scope="row" colSpan={footerSpan} className={official ? 'text-start' : `${BORDER} ${top} ${sized.foot} text-start`}>
                     {footer.label}
                   </th>

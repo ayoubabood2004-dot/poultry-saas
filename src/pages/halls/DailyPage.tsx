@@ -50,13 +50,15 @@ const PAGE_STYLE = [
   // شريط النوع وسطر بدايته لا ينفصلان عن جدوله الأوّل (يبقيان على ورقة وحدهما).
   '[data-action="hist-start"] { break-after: avoid; }',
   '}',
-  // الصورة (reportImage): نسخة الصفحة بـdata-capture خارج الشاشة بتخطيط الطباعة، بخطّ جداول أكبر قليلاً (تُقرأ على الهاتف بتكبيرها).
-  '[data-capture] { padding: 16px; }',
-  '[data-capture] [class~="print:hidden"] { display: none !important; }',
-  '[data-capture] [data-action="day-report"] > div, [data-capture] [data-action="hist-table"] > div { max-height: none; overflow: visible; }',
-  '[data-capture] table { font-size: 11px; }',
-  '[data-capture] th, [data-capture] td { white-space: normal; min-width: 0; position: static; }',
-  '[data-capture] td bdi { white-space: nowrap; }',
+  // الصورة (reportImage): نسخة الصفحة بـdata-capture خارج الشاشة بتخطيط الطباعة، بخطّ جداول أكبر قليلاً (تُقرأ على الهاتف بتكبيرها). والقواعد على نسخة
+  // جذر الصفحة وحدها (:where فلا تتغيّر أولويّتها): ورقة «PDF» لجدولٍ في الصفحة (export/run.ts) نسخةٌ بـdata-capture أيضاً، وخطّها خطّ التصدير لا هذا
+  // (مراجعة المرحلة ٢ F4).
+  '[data-capture]:where([data-action="daily-page"]) { padding: 16px; }',
+  '[data-capture]:where([data-action="daily-page"]) [class~="print:hidden"] { display: none !important; }',
+  '[data-capture]:where([data-action="daily-page"]) [data-action="day-report"] > div, [data-capture]:where([data-action="daily-page"]) [data-action="hist-table"] > div { max-height: none; overflow: visible; }',
+  '[data-capture]:where([data-action="daily-page"]) table { font-size: 11px; }',
+  '[data-capture]:where([data-action="daily-page"]) th, [data-capture]:where([data-action="daily-page"]) td { white-space: normal; min-width: 0; position: static; }',
+  '[data-capture]:where([data-action="daily-page"]) td bdi { white-space: nowrap; }',
 ].join(' ');
 
 /** شبكة بيانات اليوم في رأس التقرير: اليوم، وعدد الحقول والقاعات، وتاريخ التقرير (يوم الخادم في القراءة)، ووقت الطباعة. */
