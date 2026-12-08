@@ -1,5 +1,5 @@
 // enqueueAll مو مصدّر هنا عمداً: حفظ الجولة من الشاشات بـsaveRound وsaveRounds بس، حتى persisted() ينسأل بكل حفظ.
-export { flush, MAX_KEROSENE_LITERS, openOutbox, OutboxError, pendingOps, removeReview, reviewEntries, STALE_CLAIM_MS, summarize, visitDayVersion, visitIdOf } from './queue';
+export { flush, MAX_KEROSENE_LITERS, openOutbox, OutboxError, pendingOps, removePending, removeReview, reviewEntries, STALE_CLAIM_MS, summarize, visitDayVersion, visitIdOf } from './queue';
 export type { EnqueueInput, FlushReport, FlushStop, QueueSummary } from './queue';
 export { saveRound, saveRounds } from './round';
 export { refreshQueue, uploadQueue } from './uploader';
@@ -11,11 +11,13 @@ export type {
   EggsOpeningOp,
   EggsOutAddOp,
   EggsOutOp,
+  FeedOp,
   FlockDayPayload,
   FlockDeadPayload,
   FlockEggsOpeningPayload,
   FlockEggsOutAddPayload,
   FlockEggsOutPayload,
+  FlockFeedPayload,
   FlockGasAddPayload,
   FlockGasPayload,
   FlockKerosenePayload,

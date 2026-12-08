@@ -779,8 +779,10 @@ export default async function (t) {
 
     // ── M61: طلب العلف المجمَّد للجولة بمفتاح نافذة العلف في ورقة القاعة نفسه: ما جُمِّد في إحداهما يُرى في الأخرى ───────────────────────────────────────
     await step('M61', async () => {
-      const prefix = /pendingKey\(scope, `([^`$]+)\$\{sheet\.flock\.id\}`\)/u.exec(readText('src', 'pages', 'farm', 'FlockPage.tsx'))?.[1] ?? null;
-      t.eq(prefix, 'sheet-feed:', 'M61 ضابط: مفتاح نافذة العلف في ورقة القاعة (FlockPage) يُقرأ من مصدرها');
+      // المفتاح من مصدره الواحد منذ المرحلة ٣ «ع» (feedSend: feedPendingKey)، ونافذة العلف في ورقة القاعة تأخذه منه كالجولة.
+      const prefix = /pendingKey\(`\$\{stamp\.userId\}:\$\{stamp\.orgId\}`, `([^`$]+)\$\{flockId\}`\)/u.exec(readText('src', 'pages', 'farm', 'feedSend.ts'))?.[1] ?? null;
+      t.eq(prefix, 'sheet-feed:', 'M61 ضابط: مفتاح العلف المجمَّد يُقرأ من مصدره (feedSend: feedPendingKey)');
+      t.ok(/useFeedSend\(\s*feedPendingKey\(stamp, sheet\.flock\.id\)/u.test(readText('src', 'pages', 'farm', 'FlockPage.tsx')), 'M61 ضابط: نافذة العلف في ورقة القاعة (FlockPage) تأخذ مفتاحها من feedPendingKey نفسه');
       const sheetKey = (userId, flockId) => m.pendingKey(`${userId}:org-r36`, `${prefix}${flockId}`);
       // جُمِّد في الجولة: يُحفظ بمفتاح الورقة.
       const server = makeServer();

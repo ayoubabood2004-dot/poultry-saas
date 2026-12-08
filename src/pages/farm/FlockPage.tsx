@@ -35,6 +35,7 @@ import {
   saveRound,
   visitDayVersion,
   type EnqueueInput,
+  type FeedOp,
   type FlockDayPayload,
   type FlockEggsOpeningPayload,
   type FlockEggsOutPayload,
@@ -50,10 +51,8 @@ import { listenOtherWindows } from '../../lib/roundWindows';
 import {
   decideFlockReject,
   loadHallSheet,
-  sendFlockFeed,
   toBaseQty,
   voidSheetFeed,
-  type FeedSend,
   type HallSheet,
   type RejectDecision,
   type SheetDay,
@@ -67,11 +66,13 @@ import { refreshRoundQueue, roundQueueStore, stampKey, uploadRounds, type RoundR
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
 import FlockCard from '../halls/FlockCard';
-import { failureText, pendingKey, readPending, storePending, surelyUnsaved } from '../halls/GivePage';
+import { failureText, surelyUnsaved } from '../halls/GivePage';
 import { newTicketPath } from '../halls/ticketParts';
 import { CARD_CLASS, givePath, LINK_CLASS } from './feed';
 import { FlockEditDialog } from './FlockEditDialog';
 import { HallDialog, OpenFlockDialog } from './hallDialogs';
+import { afterDevice, deviceAmount, deviceQty, feedPendingKey, isFeedOp, onHandText, useFeedSend } from './feedSend';
+import { DeviceFeed } from './RoundFeed';
 import { BARREL_LITERS } from './gridLogic';
 import { eggCountText, EggPart, eggsPhrase } from './eggsText';
 import { isEggField, SheetGrid, type CellChange, type CellValue, type ChangeCheck, type ChangeResult, type DeadPartField, type EggField, type GridCell, type GridField, type SheetGridView, type SheetSubmit, type WriteField } from './SheetGrid';
@@ -230,11 +231,14 @@ function useUploadMark(flockId: string): number {
   return runs.reduce((mark, run) => (run.key === key && run.results.some((entry) => entry.flockId === flockId) ? Math.max(mark, run.seq) : mark), 0);
 }
 
-/** عمليات هذا الجهاز لهذا الفوج ولم تُرفع بعد، ومرفوضاته في رفّ المراجعة: تُقرأ عند الفتح وبعد كلّ رفع وكلّ حفظ. */
-function useDeviceOps(flockId: string, tick: number): { ops: readonly OutboxOp[]; review: readonly ReviewEntry[] } {
+/**
+ * عمليات هذا الجهاز لهذا الفوج ولم تُرفع بعد، ومرفوضاته في رفّ المراجعة: تُقرأ عند الفتح وبعد كلّ رفع وكلّ حفظ. ومعها علف الجهاز الذي لم يُصرف لكلّ القاعات
+ * (المرحلة ٣ «ع»): «عندك» في نافذة العلف ناقصاً منه («رصيد العلف» واحد للمنشأة).
+ */
+function useDeviceOps(flockId: string, tick: number): { ops: readonly OutboxOp[]; review: readonly ReviewEntry[]; feed: readonly FeedOp[] } {
   const stamp = useStamp();
   const uploads = useStore(roundQueueStore).seq;
-  const [state, setState] = useState<{ key: string; ops: OutboxOp[]; review: ReviewEntry[] } | null>(null);
+  const [state, setState] = useState<{ key: string; ops: OutboxOp[]; review: ReviewEntry[]; feed: FeedOp[] } | null>(null);
   const userId = stamp?.userId ?? null;
   const orgId = stamp?.orgId ?? null;
   const displayName = stamp?.displayName ?? '';
@@ -247,7 +251,7 @@ function useDeviceOps(flockId: string, tick: number): { ops: readonly OutboxOp[]
       .then(async (db) => ({ ops: await pendingOps(db, owner), review: await reviewEntries(db, owner) }))
       .then(
         ({ ops, review }) => {
-          if (!cancelled) setState({ key: `${userId}:${orgId}:${flockId}`, ops: ops.filter((op) => op.flockId === flockId), review: review.filter((entry) => entry.op.flockId === flockId) });
+          if (!cancelled) setState({ key: `${userId}:${orgId}:${flockId}`, ops: ops.filter((op) => op.flockId === flockId), review: review.filter((entry) => entry.op.flockId === flockId), feed: ops.filter(isFeedOp) });
         },
         () => {
           /* swallow-ok: الطابور ما انقرا (IndexedDB ممنوع)؛ الورقة تعرض قيم الخادم وحدها */
@@ -259,7 +263,7 @@ function useDeviceOps(flockId: string, tick: number): { ops: readonly OutboxOp[]
   }, [userId, orgId, displayName, flockId, uploads, tick]);
   return state?.key === key ? state : NO_DEVICE;
 }
-const NO_DEVICE = { ops: [] as readonly OutboxOp[], review: [] as readonly ReviewEntry[] };
+const NO_DEVICE = { ops: [] as readonly OutboxOp[], review: [] as readonly ReviewEntry[], feed: [] as readonly FeedOp[] };
 
 /**
  * قيم الخانة كما يجب أن تُرى: قراءة الخادم، ثمّ ما حُفظ من هذا الجهاز بنسخة أحدث منها (لم تصل الورقةَ قراءةٌ بعده)، ثمّ عمليات الجهاز التي لم تُرفع
@@ -362,7 +366,8 @@ function shownOf(day: SheetDay, ops: readonly OutboxOp[], saved: readonly SavedE
   if (outNow.pending) for (const field of OUT_FIELDS) pending.add(field);
   const totals = own.filter((op) => op.fn !== 'set_flock_gas' && op.fn !== 'add_flock_gas' && op.fn !== 'set_flock_kerosene');
   for (const op of own) {
-    if (op.fn === 'set_flock_gas' || op.fn === 'add_flock_gas' || op.fn === 'set_flock_eggs_out' || op.fn === 'add_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') {
+    // والعلف على الجهاز (المرحلة ٣ «ع») خارج خانات صفّ اليوم: سطره «على الجهاز» في خانة العلف، لا هلاكات ولا بيض «بانتظار الرفع».
+    if (op.fn === 'set_flock_gas' || op.fn === 'add_flock_gas' || op.fn === 'set_flock_eggs_out' || op.fn === 'add_flock_eggs_out' || op.fn === 'set_flock_eggs_opening' || op.fn === 'send_flock_feed') {
       continue;
     } else if (op.fn === 'set_flock_kerosene') {
       // كاز اليوم (0037): التصحيح يحلّ محلّ المحفوظ، كتصحيح الغاز.
@@ -900,19 +905,6 @@ const unitName = (unit: SheetFeedLine['unit']): string => (unit === 'L' ? t('uni
 /** كمية العلف بوحدة أساسه بالفصحى وبفواصل الآلاف: «2,500 كغم» (الكيلو اختصار ثابت ولو تجاوز الطنّ، كعمود الورقة)، و«لتران»، و«5 لترات». */
 export const feedAmount = (qty: Milli, unit: BaseUnit): string => (unit === 'kg' ? t('sheet.feed.kg', '{qty} كغم', { qty: kgOf(qty) }) : fmtQty(qty, unit).main);
 
-/** طلب الإرسال المحفوظ خارج المكوّن (درس 2026-11-10): ما أُرسل حرفاً، وأسماؤه للعرض. */
-interface FeedRequest extends FeedSend {
-  itemName: string;
-  baseUnit: BaseUnit;
-}
-
-const asFeedRequest = (value: unknown): FeedRequest | null => {
-  if (typeof value !== 'object' || value === null) return null;
-  const row = value as Record<string, unknown>;
-  if (!(typeof row.clientRef === 'string' && typeof row.issueId === 'string' && typeof row.lineId === 'string' && typeof row.itemId === 'string' && typeof row.qty === 'bigint' && typeof row.forDay === 'string' && typeof row.itemName === 'string')) return null;
-  return { ...(row as unknown as FeedRequest), baseUnit: row.baseUnit === 'L' || row.baseUnit === 'pc' ? row.baseUnit : 'kg' };
-};
-
 /** زرّ الورقة بسطرين: الفعل بخطّه، وتحته ما يُرسل بخطّ صغير يُقصّ ولا يلتفّ (عرض 360). */
 function TwoLines({ main, sub }: { main: string; sub: string }) {
   return (
@@ -927,12 +919,9 @@ function TwoLines({ main, sub }: { main: string; sub: string }) {
 const unitChoices = (item: SheetFeedItem | null): { value: string; label: string; unit: SheetUnit | null }[] =>
   item ? [...item.units.map((unit) => ({ value: unit.id, label: unit.name, unit })), { value: 'base', label: unitName(item.baseUnit), unit: null }] : [];
 
-function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: SheetDay; onClose: () => void; onChanged: () => void }) {
+function FeedSheet({ sheet, day, device, onClose, onChanged, onQueued }: { sheet: HallSheet; day: SheetDay; device: readonly FeedOp[]; onClose: () => void; onChanged: () => void; onQueued: () => void }) {
   const stamp = useStamp();
   const online = useStore(onlineStore);
-  const scope = stamp ? `${stamp.userId}:${stamp.orgId}` : '';
-  const storeKey = scope ? pendingKey(scope, `sheet-feed:${sheet.flock.id}`) : '';
-  const [frozen, setFrozen] = useState<FeedRequest | null>(() => asFeedRequest(readPending(storeKey)));
   const first = sheet.feedItems.find((item) => item.last) ?? sheet.feedItems[0] ?? null;
   const [itemId, setItemId] = useState<string | null>(first?.itemId ?? null);
   const item = sheet.feedItems.find((entry) => entry.itemId === itemId) ?? null;
@@ -940,53 +929,40 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
   const [unitId, setUnitId] = useState<string>(choices[0]?.value ?? 'base');
   const choice = choices.find((entry) => entry.value === unitId) ?? choices[0] ?? null;
   const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // الإرسال بمعناه في بطاقة الجولة (feedSend): ما أُرسل يغلق النافذة بتنبيه مستنده، والنتيجة المجهولة تجمّده بـ«أعد المحاولة»؛ وبلا اتصال، أو ما لم يخرج
+  // أكيداً، يُحفظ على الجهاز ويغلقها بتنبيهه (المرحلة ٣ «ع»: «يُكتب ويُصرف لاحقاً»).
+  const feed = useFeedSend(
+    feedPendingKey(stamp, sheet.flock.id),
+    stamp,
+    () => {
+      setValue('');
+      onChanged();
+      onClose();
+    },
+    () => {
+      setValue('');
+      onQueued();
+      onClose();
+    },
+  );
+  const { busy, error } = feed;
+  const frozen = feed.frozen;
   const [voiding, setVoiding] = useState<{ line: SheetFeedLine; ref: string; busy: boolean } | null>(null);
   const writable = sheet.canWrite && day.on <= sheet.today;
   const typed = value === '' ? null : parseDecimal(value, 3);
   const qty = typed && choice && typed.units > 0n ? toBaseQty(toScale(typed, 3), choice.unit) : null;
+  // «عندك» ناقصاً ما على الجهاز من المادّة لكلّ القاعات (المرحلة ٣ «ع»): ما يبقى حين يُصرف ما على الجهاز.
+  const have = item ? afterDevice(item.onHand, deviceQty(device, item.itemId)) : 0n;
   // أكثر ممّا يأخذه إرسال واحد (أكبر مخزن علف واحد فيه المادّة): يُقال وهو يُكتب، و«أرسل» معطّل (كان يُقال بعد الضغط والزرّ مفتوح، صورة المالك 2026-11-23).
-  const over = item !== null && qty !== null && qty > item.onHand;
-  const canSend = online && !busy && item !== null && qty !== null && !over;
-
-  const send = async (request: FeedRequest) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    storePending(storeKey, request);
-    try {
-      const sent = await sendFlockFeed(request);
-      storePending(storeKey, null);
-      setFrozen(null);
-      setValue('');
-      toast({ tone: 'success', title: t('sheet.feed.sent', 'أُرسل {amount} من «{item}» ليوم {day} ({doc}).', { amount: feedAmount(sent.issue.qty, sent.issue.unit), item: sent.issue.itemName, day: fmtDay(sent.issue.forDay), doc: sent.issue.docNo }) });
-      onChanged();
-      onClose();
-    } catch (failure) {
-      if (surelyUnsaved(failure)) {
-        // جواب أكيد بلا صرف: المكتوب باقٍ، والإرسال التالي بمرجع جديد.
-        storePending(storeKey, null);
-        setFrozen(null);
-        setError(failureText(failure));
-      } else {
-        // لا نعرف إن صُرف: الطلب محفوظ بيومه، والإعادة وحدها ممكنة (لن يُصرف مرّتين)؛ تقوله جملته بيومه (feed-pending).
-        setFrozen(request);
-        setError(null);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  // وبلا اتصال تنبيهٌ لا قفل: الرصيد يُعرف حين يصل، وما لا يكفيه يُردّ إلى رفّ المراجعة ولا يُصرف منه شيء.
+  const over = item !== null && qty !== null && qty > have;
+  const canSend = !busy && item !== null && qty !== null && !(online && over);
+  // علف هذا اليوم على هذا الجهاز ولم يُصرف.
+  const mine = device.filter((op) => op.flockId === sheet.flock.id && op.day === day.on);
 
   const go = () => {
-    if (!item || !choice || qty === null) return;
-    if (qty > item.onHand) {
-      // «عندك» أكبر ما يأخذه إرسال واحد (أكبر مخزن علف واحد فيه المادّة، عقد مراجعة 0035).
-      setError(t('sheet.feed.short', 'أكثر ما يُرسل من «{item}» مرّة واحدة {have}.', { item: item.name, have: feedAmount(item.onHand, item.baseUnit) }));
-      return;
-    }
-    void send({ clientRef: crypto.randomUUID(), issueId: crypto.randomUUID(), lineId: crypto.randomUUID(), flockId: sheet.flock.id, itemId: item.itemId, qty, forDay: day.on, itemName: item.name, baseUnit: item.baseUnit });
+    if (!canSend || !item || qty === null) return;
+    void feed.send({ clientRef: crypto.randomUUID(), issueId: crypto.randomUUID(), lineId: crypto.randomUUID(), flockId: sheet.flock.id, itemId: item.itemId, qty, forDay: day.on, itemName: item.name, baseUnit: item.baseUnit }, online);
   };
 
   const confirmVoid = async () => {
@@ -1030,7 +1006,6 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
     },
   ];
 
-  const shownRequest = frozen;
   return (
     <>
       <Dialog
@@ -1041,29 +1016,38 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
         size="wide"
         title={t('sheet.feed.title', 'علف يوم {day} (العمر {age})', { day: fmtDay(day.on), age: fmtInt(day.age) })}
         footer={
-          shownRequest ? (
+          frozen ? (
             // الطلب المجمَّد يُعاد ولو فُتحت الورقة ليوم آخر أو لوجبة لا تُكتب الآن: جوابه وحده يحسمه، وهو مسمّى بيومه.
-            <Button size="lg" className="w-full" busy={busy} disabled={!online} onClick={() => void send(shownRequest)} data-action="feed-retry">
+            <Button size="lg" className="w-full" busy={busy} disabled={!online} onClick={() => void feed.send(frozen, online)} data-action="feed-retry">
               <TwoLines
                 main={t('sheet.feed.retry', 'أعد المحاولة')}
-                sub={t('sheet.feed.retry_what', 'علف يوم {day}: {amount} من «{item}»', { day: fmtDay(shownRequest.forDay), amount: feedAmount(shownRequest.qty, shownRequest.baseUnit), item: shownRequest.itemName })}
+                sub={t('sheet.feed.retry_what', 'علف يوم {day}: {amount} من «{item}»', { day: fmtDay(frozen.forDay), amount: feedAmount(frozen.qty, frozen.baseUnit), item: frozen.itemName })}
               />
             </Button>
           ) : writable ? (
-            <Button size="lg" className="w-full" busy={busy} disabled={!online || qty === null || item === null || over} onClick={go} data-action="feed-send">
-              {qty !== null && item ? <TwoLines main={t('sheet.feed.send_amount', 'أرسل {amount}', { amount: feedAmount(qty, item.baseUnit) })} sub={over ? t('sheet.feed.send_over', 'أكثر ممّا عندك: {have}', { have: feedAmount(item.onHand, item.baseUnit) }) : t('sheet.feed.send_item', 'من «{item}»', { item: item.name })} /> : t('sheet.feed.send', 'أرسل')}
+            <Button size="lg" className="w-full" busy={busy} disabled={qty === null || item === null || (online && over)} onClick={go} data-action="feed-send">
+              {qty !== null && item ? (
+                <TwoLines
+                  main={online ? t('sheet.feed.send_amount', 'أرسل {amount}', { amount: feedAmount(qty, item.baseUnit) }) : t('sheet.feed.queue_amount', 'احفظ {amount} على الجهاز', { amount: feedAmount(qty, item.baseUnit) })}
+                  sub={online && over ? t('sheet.feed.send_over', 'أكثر ممّا عندك: {have}', { have: feedAmount(have, item.baseUnit) }) : t('sheet.feed.send_item', 'من «{item}»', { item: item.name })}
+                />
+              ) : online ? (
+                t('sheet.feed.send', 'أرسل')
+              ) : (
+                t('sheet.feed.queue', 'احفظ على الجهاز')
+              )}
             </Button>
           ) : undefined
         }
       >
         <div className="flex flex-col gap-4" data-action="feed-sheet">
-          {shownRequest ? (
+          {frozen ? (
             <div data-action="feed-pending">
               <Notice
                 tone="warning"
-                title={t('sheet.feed.pending', 'علف يوم {day} لم يُعرف مصيره: أعد المحاولة.', { day: fmtDay(shownRequest.forDay) })}
+                title={t('sheet.feed.pending', 'علف يوم {day} لم يُعرف مصيره: أعد المحاولة.', { day: fmtDay(frozen.forDay) })}
               >
-                {t('sheet.feed.pending_body', '{amount} من «{item}». لن يُصرف مرّتين، ولا يُرسل علف غيره حتى يُعرف مصيره.', { amount: feedAmount(shownRequest.qty, shownRequest.baseUnit), item: shownRequest.itemName })}
+                {t('sheet.feed.pending_body', '{amount} من «{item}». لن يُصرف مرّتين، ولا يُرسل علف غيره حتى يُعرف مصيره.', { amount: feedAmount(frozen.qty, frozen.baseUnit), item: frozen.itemName })}
               </Notice>
             </div>
           ) : null}
@@ -1071,6 +1055,8 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
             <h3 className="font-semibold">{t('sheet.feed.sent_title', 'ما أُرسل لهذا اليوم')}</h3>
             <DataTable caption={t('sheet.feed.sent_title', 'ما أُرسل لهذا اليوم')} columns={columns} rows={day.feed} rowKey={(line) => line.issueId} empty={t('sheet.feed.none', 'لم يُرسل علف لهذا اليوم.')} />
             {day.feed.some((line) => line.issuedOn !== day.on) ? <p className="text-xs text-ink-muted">{t('sheet.feed.late_note', 'علف يوم فات يخرج من المخزن يوم تسجيله، ويُعرض في يومه هنا.')}</p> : null}
+            {/* المرحلة ٣ «ع»: علف هذا اليوم على هذا الجهاز ولم يُصرف، و«احذف من الجهاز» لما لم يخرج منه. */}
+            <DeviceFeed ops={mine} shownDay={day.on} stamp={stamp} onRemoved={onQueued} />
             {day.carryInKg !== null ? (
               <p className="text-sm" data-action="feed-carry">
                 {t('sheet.feed.carry', 'منقول من الوجبة السابقة: {amount}، داخل علف هذا اليوم (ليس صرفاً من المخزن).', { amount: feedAmount(day.carryInKg, 'kg') })}
@@ -1087,9 +1073,9 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
               {sheet.canWrite ? t('sheet.feed.future', 'لا يُرسل علف ليوم لم يأتِ بعد.') : t('sheet.feed.read_only', 'الوجبة مغلقة: لا يُرسل لها علف.')}
             </p>
           ) : !online ? (
-            <Notice tone="warning" title={t('sheet.feed.offline', 'إرسال العلف يحتاج اتصالاً بالإنترنت: يخرج من «رصيد العلف» لحظة الإرسال. أرسله حين يعود الاتصال.')} />
+            <Notice tone="info" title={t('sheet.feed.offline_queue', 'بلا اتصال: يُحفظ العلف على هذا الجهاز، ويُصرف من «رصيد العلف» حين يعود الاتصال بتاريخ وصوله، ويُعرض على يومه.')} />
           ) : null}
-          {writable && shownRequest === null ? (
+          {writable && frozen === null ? (
             sheet.feedItems.length === 0 ? (
               <Notice tone="info" title={t('sheet.feed.no_items', 'لا علف في «رصيد العلف» الآن.')} />
             ) : (
@@ -1113,7 +1099,7 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
                         data-item={entry.itemId}
                       >
                         <span className="font-semibold">{entry.name}</span>
-                        <span className="text-xs text-ink-muted">{t('sheet.feed.on_hand', 'عندك {qty} {unit}', { qty: kgOf(entry.onHand), unit: unitName(entry.baseUnit) })}</span>
+                        <span className="text-xs text-ink-muted">{onHandText(entry.onHand, entry.baseUnit, deviceQty(device, entry.itemId))}</span>
                       </button>
                     );
                   })}
@@ -1142,9 +1128,15 @@ function FeedSheet({ sheet, day, onClose, onChanged }: { sheet: HallSheet; day: 
                   if (canSend) go();
                 }} />
                 {over && item ? (
-                  <p role="alert" className="text-sm text-danger-700 dark:text-danger-300" data-action="feed-over">
-                    {t('sheet.feed.short', 'أكثر ما يُرسل من «{item}» مرّة واحدة {have}.', { item: item.name, have: feedAmount(item.onHand, item.baseUnit) })}
-                  </p>
+                  online ? (
+                    <p role="alert" className="text-sm text-danger-700 dark:text-danger-300" data-action="feed-over">
+                      {t('sheet.feed.short', 'أكثر ما يُرسل من «{item}» مرّة واحدة {have}.', { item: item.name, have: feedAmount(have, item.baseUnit) })}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-warn-800 dark:text-warn-200" data-action="feed-over-device">
+                      {t('sheet.feed.over_device', 'أكثر ممّا عندك ({have}): إن لم يكفِ «رصيد العلف» حين يصل لا يُصرف منه شيء، ويظهر في «جولات تحتاج مراجعة».', { have: feedAmount(have, item.baseUnit) })}
+                    </p>
+                  )
                 ) : null}
                 {qty !== null && choice?.unit && item ? (
                   <p className="text-sm text-ink-muted" data-action="feed-base">
@@ -1441,6 +1433,17 @@ function Cell({ children, pending, action }: { children: ReactNode; pending: boo
   );
 }
 
+/** علف يوم الخانة على هذا الجهاز ولم يُصرف (المرحلة ٣ «ع»): «على الجهاز: 100 كغم» تحت رقمها، حتى يُصرف فيصير في رقمها من قراءة الورقة. */
+function deviceFeedNote(ops: readonly OutboxOp[], on: Day): ReactNode {
+  const mine = ops.filter(isFeedOp).filter((op) => op.day === on);
+  if (mine.length === 0) return null;
+  return (
+    <span className={`block ${PENDING_CLASS}`} data-action="cell-feed-device" data-export-note="">
+      {t('sheet.feed.device', 'على الجهاز: {amount}', { amount: deviceAmount(mine) })}
+    </span>
+  );
+}
+
 /** عدد الخانة بقيمة حُفظت للتوّ (من الجدول) أو بقيمتها، والفارغ لا شيء. */
 const countNode = (value: CellValue): ReactNode => (typeof value === 'number' ? <Num>{fmtInt(value)}</Num> : '');
 
@@ -1709,6 +1712,7 @@ function SheetTable({
                   {t('sheet.feed.back_mark', 'مرتجع')}
                 </span>
               ) : null}
+              {deviceFeedNote(ops, day.on)}
             </Cell>
           )),
     total: <Num>{fmtQtyCell(totals.feedKg, feedDecimals)}</Num>,
@@ -2166,6 +2170,8 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
     setTick((n) => n + 1);
     if (online) state.retry();
   };
+  // علفٌ حُفظ على الجهاز أو حُذف منه (المرحلة ٣ «ع»): الطابور يُقرأ من جديد، والورقة كما هي.
+  const deviceChanged = () => setTick((n) => n + 1);
   // الجدول كإكسل: ما كتبه يُقرأ من الطابور بعده (والورقة تُقرأ من جديد مع نتيجة الرفع، useUploadMark).
   const written = useCallback(() => setTick((n) => n + 1), []);
   const cells = useSheetCells(sheet, rows, balances, flockId, device.ops, saved, online, written);
@@ -2332,7 +2338,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
           }}
         />
       ) : null}
-      {feeding && sheet && feedDay ? <FeedSheet key={feeding} sheet={sheet} day={feedDay} onClose={() => setFeeding(null)} onChanged={changed} /> : null}
+      {feeding && sheet && feedDay ? <FeedSheet key={feeding} sheet={sheet} day={feedDay} device={device.feed} onClose={() => setFeeding(null)} onChanged={changed} onQueued={deviceChanged} /> : null}
       {weighing && sheet ? (
         <WeightDialog
           sheet={sheet}

@@ -28,8 +28,11 @@ export const nextTick = (): number => (tick += 1);
 /** وسم هذه الجلسة على النسخة: رقم العدّاد لا معنى له في جلسة أخرى. */
 const SESSION = Math.random();
 
-/** جواب إرسال علف حُفظ في هذه الجلسة (send_flock_feed): سطره بوحدة أساسه، ومجموع علف يومه بالكيلو بعده كما قاله الخادم، ورقمه في العدّاد. */
-export interface FedSave extends Pick<FeedSent['issue'], 'itemId' | 'itemName' | 'qty' | 'unit'> {
+/**
+ * جواب إرسال علف حُفظ في هذه الجلسة (send_flock_feed، مباشرةً أو من الطابور): الصرف بمعرّفه (معرّف الطابور نفسه: ما رجع جوابه لا يُعدّ «على الجهاز» بعده)
+ * وسطره بوحدة أساسه، ويوم ورقته ومجموع علفه بالكيلو بعده كما قاله الخادم، ورقمه في العدّاد.
+ */
+export interface FedSave extends Pick<FeedSent['issue'], 'id' | 'itemId' | 'itemName' | 'qty' | 'unit'> {
   key: string;
   flockId: string;
   day: string;
@@ -38,6 +41,12 @@ export interface FedSave extends Pick<FeedSent['issue'], 'itemId' | 'itemName' |
 }
 
 export const fedStore = createStore<FedSave[]>([]);
+
+/** يحفظ جواب إرسال علف لهذه الجلسة برقمه الآن في العدّاد (بعد جوابه): الجولة والنسخة تعرضانه حتى تصل قراءة بعده. */
+export function rememberFed(sent: FeedSent, key: string, flockId: string): void {
+  const { id, itemId, itemName, qty, unit } = sent.issue;
+  fedStore.set((list) => [...list, { id, itemId, itemName, qty, unit, key, flockId, day: sent.day.on, dayKg: sent.day.feedKg, mark: nextTick() }]);
+}
 
 export interface OverviewCopy {
   json: unknown;
@@ -94,15 +103,17 @@ export function withSaved(json: unknown, key: string, read: number, runs: readon
   }
   const items = (out.feed_items ?? []) as Json[];
   for (const sent of fed) {
+    if (sent.key !== key || sent.mark < read) continue;
+    // «عندك» ناقصاً ما أُرسل بعد القراءة أيّاً كان يوم ورقته (المرحلة ٣ «ع»: علف يومٍ فات من الطابور): الصرف يخرج من المخزن يوم وصوله إلى الخادم.
+    for (const item of items) if (item.item_id === sent.itemId) item.on_hand = decimalText(milli(item.on_hand) - sent.qty, 3);
     const flock = of(sent.key, sent.flockId, sent.day);
-    if (!flock || sent.mark < read) continue;
+    if (!flock) continue;
     const lines = (flock.feed_today ?? []) as Json[];
     // سطر المرسل للمادّة لا سطر المنقول إليها (0036: المنقول بعلامته carry)؛ ومجموع اليوم من جواب الإرسال (خانة الورقة ومعها المنقول).
     const line = lines.find((entry) => entry.item_id === sent.itemId && entry.carry !== true);
     if (line) line.qty = decimalText(milli(line.qty) + sent.qty, 3);
     else lines.push({ item_id: sent.itemId, item_name: sent.itemName, qty: decimalText(sent.qty, 3), unit: sent.unit, carry: false });
     Object.assign(flock, { feed_today: lines, feed_today_kg: sent.dayKg === null ? null : decimalText(sent.dayKg, 3), last_feed_item_id: sent.itemId });
-    for (const item of items) if (item.item_id === sent.itemId) item.on_hand = decimalText(milli(item.on_hand) - sent.qty, 3);
   }
   if (out.feed_items) out.feed_items = items.filter((item) => milli(item.on_hand) > 0n);
   return out;

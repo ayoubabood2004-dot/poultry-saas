@@ -9,6 +9,7 @@ import { IdentityError, RejectedError, ZeroRowsError } from '../errors';
 import type { OutboxOp, SendResult, Transport } from '../outbox';
 import './constraints-flocks';
 import { authed, call, classifyPostgrest, explained, send, type PostgrestFailure } from './core';
+import { feedArgs, hallSheetArgs, parseFeedSent } from './sheetFeed';
 
 // حقول اللحم والبيض (المرحلة 2، النسخة الأولى بكلمة المالك 2026-10-31؛ الهجرة 0012_flocks_daily): القاعات كتابة مباشرة مثل المخازن،
 // والأفواج والجولة والأوزان دوالّ (open_flock وsave_flock_day وrecord_flock_weight)، والقراءة من دالّتين بلا مال (flocks_overview
@@ -854,6 +855,15 @@ export async function sendFlockDay(op: OutboxOp): Promise<SendResult> {
         p_client_ref: op.id,
         p_queued: true,
       });
+    } else if (op.fn === 'send_flock_feed') {
+      // علف «يُكتب ويُصرف لاحقاً» (المرحلة ٣ «ع»): الطلب كما يرسله الإرسال المباشر حرفاً (sheetFeed.feedArgs)، ومرجعه معرّف العملية؛ والإعادة بالمرجع
+      // والمعرّفات نفسها لا تصرف مرّتين (ref_claim وفحص «نفسه» بالمعرّف). لا ركن له: يُصرف من «رصيد العلف» بتاريخ وصوله، أو يُرفض بسببه إلى رفّ المراجعة.
+      const qty = parseDecimal(op.payload.qty, 3);
+      if (!qty) throw new FlockShapeError('qty');
+      answer = await call<unknown>(
+        'send_flock_feed',
+        feedArgs({ clientRef: op.id, issueId: op.payload.issueId, lineId: op.payload.lineId, flockId: op.flockId, itemId: op.payload.itemId, qty: toScale(qty, 3), forDay: op.payload.forDay }),
+      );
     } else {
       const p = op.payload;
       answer = await call<unknown>('save_flock_day', {
@@ -899,6 +909,9 @@ export async function sendFlockDay(op: OutboxOp): Promise<SendResult> {
       return visitAnswer(answer);
     case 'save_flock_day':
       return dayAnswer(answer);
+    case 'send_flock_feed':
+      // المستند بعد محلّله (شكل غريب يرمي: النتيجة تُحسم بالمرجع نفسه كغيره).
+      return { kind: 'saved', version: null, feed: parseFeedSent(answer) };
   }
 }
 
@@ -914,4 +927,8 @@ export const flockDayTransport: Transport = {
   // نفس المرجع ونفس الحقول = نفس الجواب المحفوظ (ref_claim)، أو تنفيذها الآن إذا الأولى ما وصلت: فالحسم بالمرجع هو الإرسال نفسه،
   // والطابور يرسل بعد ما يفحص الهويّة لصق الإرسال (null هنا = «اسأل بالإرسال»).
   lookup: async () => null,
+  // ورقة قاعةٍ حُفظ لها علف من الطابور تُقرأ من جديد في الخلفية (المرحلة ٣ «ع»): نسختها على الجهاز تتحدّث بما صُرف. القراءة خامٌ بمعاملات قراءة الورقة
+  // نفسها (hallSheetArgs) بلا محلّلها: نسخة الجهاز تُحفظ في call بالاسم والمعاملات قبل أيّ محلّل (عقد «ن»)، والجواب لا يُعرض هنا. واستيراد hallSheet
+  // (ولو كسولاً) يفصله حزمةً تذكرها حزمة الإقلاع (sheetFeed).
+  reread: (flockId) => call<unknown>('hall_sheet', hallSheetArgs(flockId)),
 };

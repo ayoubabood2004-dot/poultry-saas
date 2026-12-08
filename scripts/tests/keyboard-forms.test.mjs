@@ -505,7 +505,8 @@ export default async function (t) {
       };
       const sentRows = [];
       const items = [{ itemId: 'kb-feed-1', name: 'علف م/1', baseUnit: 'kg', onHand: 55_000_000n, units: [{ id: 'kb-bag', name: 'كيس 50 كغم', baseQty: 50_000_000n }] }];
-      await mount(m.h(m.RoundFeed, { flockId: 'kb-flock-2', hall: 'قاعة 8', items, lastItemId: 'kb-feed-1', today: TODAY, online: true, stamp: { userId: 'kb-u', orgId: 'kb-o' }, onSent: (sent) => sentRows.push(sent) }));
+      // device وonQueued (المرحلة ٣ «ع»): لا علف على الجهاز، والحفظ عليه لا يحدث بالاتصال.
+      await mount(m.h(m.RoundFeed, { flockId: 'kb-flock-2', hall: 'قاعة 8', items, lastItemId: 'kb-feed-1', today: TODAY, online: true, stamp: { userId: 'kb-u', orgId: 'kb-o' }, device: [], onSent: (sent) => sentRows.push(sent), onQueued: () => {} }));
       const qty = byAction('round-feed-qty')[0];
       const send = byAction('round-feed-send')[0];
       t.same(

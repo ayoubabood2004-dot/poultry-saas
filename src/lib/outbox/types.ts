@@ -1,3 +1,5 @@
+import type { FeedSent } from '../repo/hallSheet';
+
 // الطابور بلا نت لفشل الشبكة وحده. ما يدخله إلا كتابات الجولة: save_flock_day (مفتاح طبيعي «فوج + يوم» وbase_version: مجموع اليوم من ورقة القاعة،
 // 0035) وsave_flock_visit (0032: زيارة بمعرّف من الجهاز ونسختها، تُجمع ولا تتعارض) وset_flock_gas (0035: قناني غاز اليوم بنسخة صفّها، «فوج + يوم»)،
 // ومنذ 0036 (الجولة، كلمة المالك 2026-11-24): set_flock_dead (هلاكات اليوم مرّة واحدة: لا نسخة، والخادم يقول «سُجّلت قبل» بـdead_recorded) وadd_flock_gas
@@ -5,9 +7,11 @@
 // صفّه، «فوج + يوم»، كالغاز من ورقة القاعة وحدها)، ومنذ 0042 (رسالة المالك 2026-12-05): set_flock_eggs_out (تسويق اليوم بالبيض بنسخة صفّه، من الورقة)
 // وadd_flock_eggs_out (بيض سُوّق الآن يُضاف إلى تسويق اليوم، من الجولة: لا نسخة) وset_flock_eggs_opening (رصيد البيض السابق للوجبة بنسخته الخاصّة، و«اليوم»
 // يوم التسكين: هناك يركنه الخادم).
-// ماكو post_* ولا تسديد، لأن السحب من الدفعات والديون يحتاج الرصيد الحقيقي لحظة الترحيل (وعلف الجولة والورقة يُرسل بنت وحده).
+// ماكو post_* ولا تسديد، لأن السحب من الدفعات والديون يحتاج الرصيد الحقيقي لحظة الترحيل. والمستثنى الوحيد العلف (المرحلة ٣ «ع»، جواب المالك 2026-12-08:
+// «يُكتب ويُصرف لاحقاً»): send_flock_feed بمعرّفات الصرف من الجهاز، يُصرف من «رصيد العلف» بتاريخ وصوله للخادم ويُعرض على يوم الورقة، وإن لم يكفِ
+// الرصيد وقتها لا يُصرف شيء ويبقى في رفّ المراجعة بسببه.
 
-export const QUEUEABLE_FUNCTIONS = ['save_flock_day', 'save_flock_visit', 'set_flock_gas', 'set_flock_dead', 'add_flock_gas', 'set_flock_kerosene', 'set_flock_eggs_out', 'add_flock_eggs_out', 'set_flock_eggs_opening'] as const;
+export const QUEUEABLE_FUNCTIONS = ['save_flock_day', 'save_flock_visit', 'set_flock_gas', 'set_flock_dead', 'add_flock_gas', 'set_flock_kerosene', 'set_flock_eggs_out', 'add_flock_eggs_out', 'set_flock_eggs_opening', 'send_flock_feed'] as const;
 export type QueueableFunction = (typeof QUEUEABLE_FUNCTIONS)[number];
 
 /** ختم الهويّة: المستخدم والمنشأة اللي أكّدها الخادم لحظة الحفظ. العملية ما ترتفع إلا بهويّتها. */
@@ -100,6 +104,20 @@ export type FlockEggsOpeningPayload = Absent<FlockDayPayload> & {
   eggs_opening: number | null;
 };
 
+/**
+ * علف «يُكتب ويُصرف لاحقاً» (المرحلة ٣ «ع»): طلب send_flock_feed كما يُرسل حرفاً بمعرّفات الصرف والسطر (والمرجع معرّف العملية)، والكمية نصّ بثلاث مراتب
+ * بوحدة أساس المادّة («50.000»)، ويوم الورقة forDay (يوم العملية نفسه). واسم المادّة ووحدتها للعرض وحده («على الجهاز» ورفّ المراجعة)، لا تُرسل.
+ */
+export type FlockFeedPayload = Absent<FlockDayPayload> & {
+  issueId: string;
+  lineId: string;
+  itemId: string;
+  qty: string;
+  forDay: string;
+  itemName: string;
+  baseUnit: 'kg' | 'L' | 'pc';
+};
+
 export type OpState =
   /** تنتظر الرفع، وتندمج ويّاها التعديلات اللاحقة (لنفس اليوم في save_flock_day، ولنفس الزيارة في save_flock_visit). */
   | 'pending'
@@ -120,7 +138,7 @@ interface OpBase extends Stamp {
   /**
    * save_flock_day: نسخة صفّ اليوم اللي شافها المستخدم (null = «أتوقّع ماكو صفّ»). save_flock_visit: نسخة الزيارة (null = زيارة جديدة).
    * set_flock_gas: نسخة صفّ غاز اليوم (null = لا صفّ بعد)، وset_flock_kerosene نسخة صفّ كازه، وset_flock_eggs_out نسخة صفّ تسويقه (0042). set_flock_dead
-   * وadd_flock_gas وadd_flock_eggs_out: null دائماً (لا نسخة تُشرط). set_flock_eggs_opening: نسخة الرصيد السابق على الوجبة (0 = لم يُكتب قطّ).
+   * وadd_flock_gas وadd_flock_eggs_out وsend_flock_feed: null دائماً (لا نسخة تُشرط). set_flock_eggs_opening: نسخة الرصيد السابق على الوجبة (0 = لم يُكتب قطّ).
    */
   baseVersion: number | null;
   state: OpState;
@@ -186,7 +204,13 @@ export interface EggsOpeningOp extends OpBase {
   payload: FlockEggsOpeningPayload;
 }
 
-export type OutboxOp = DayOp | VisitOp | GasOp | DeadOp | GasAddOp | KeroseneOp | EggsOutOp | EggsOutAddOp | EggsOpeningOp;
+/** المرحلة ٣ «ع»: لا نسخة (baseVersion null) ولا دمج أبداً: كلّ إرسال مستند بمعرّفاته. */
+export interface FeedOp extends OpBase {
+  fn: 'send_flock_feed';
+  payload: FlockFeedPayload;
+}
+
+export type OutboxOp = DayOp | VisitOp | GasOp | DeadOp | GasAddOp | KeroseneOp | EggsOutOp | EggsOutAddOp | EggsOpeningOp | FeedOp;
 
 /** رفّ المراجعة: المرفوض من الخادم بالنسختين جنب بعض، وما ينحذف تلقائياً أبداً. */
 export interface ReviewEntry extends Stamp {
@@ -205,9 +229,10 @@ export type SendResult =
    * وset_flock_dead صفّ اليوم بعدها (day)، وadd_flock_gas غاز اليوم بعد الإضافة (gas: {on, cylinders, version})، وset_flock_kerosene كاز اليوم بعدها
    * (kerosene: {on, liters, version}) ونسختها نسخة صفّه. وnull وحدها لمسح غازٍ أو كازٍ لا صفّ له في الخادم (حُفظ بلا كتابة: لا صفّ ولا نسخة؛ مراجعة
    * 2026-11-27): لا نسخة تنتقل إلى ما بعدها ولا يُعرض شيء. وset_flock_eggs_out وadd_flock_eggs_out تسويق اليوم بعدهما (eggsOut: {on, eggs, version}، 0042)
-   * ونسختهما نسخة صفّه؛ وset_flock_eggs_opening الرصيد السابق بعدها (eggsOpening: {eggs, version}) ونسختها نسخته.
+   * ونسختهما نسخة صفّه؛ وset_flock_eggs_opening الرصيد السابق بعدها (eggsOpening: {eggs, version}) ونسختها نسخته. وsend_flock_feed (المرحلة ٣ «ع») بلا نسخة،
+   * ومعه المستند بعد محلّله (feed: FeedSent): الصرف وعلف يوم الورقة بعده، كما يرجعه الإرسال المباشر.
    */
-  | { kind: 'saved'; version: number | null; visit?: unknown; day?: unknown; gas?: unknown; kerosene?: unknown; eggsOut?: unknown; eggsOpening?: unknown }
+  | { kind: 'saved'; version: number | null; visit?: unknown; day?: unknown; gas?: unknown; kerosene?: unknown; eggsOut?: unknown; eggsOpening?: unknown; feed?: FeedSent }
   /**
    * set_flock_dead (0036) ليوم سُجّلت هلاكاته قبلها برقم آخر: لم يُكتب شيء ولا يُضاف إلى ما سُجّل، والجهاز يبقيها في رفّ المراجعة بالرقمين (server =
    * صفّ اليوم كما هو، flock_day_json).
@@ -246,4 +271,8 @@ export interface Transport {
   send(op: OutboxOp): Promise<SendResult>;
   /** يسأل الخادم عن نتيجة مرجع قديم؛ null = ما وصله. */
   lookup(op: OutboxOp): Promise<SendResult | null>;
+  /**
+   * المرحلة ٣ «ع»: ورقة قاعةٍ حُفظ لها علف من الطابور تُقرأ من جديد في الخلفية بعد الرفع، فتتحدّث نسختها على الجهاز (keptRead). اختياريّ، وفشله صامت.
+   */
+  reread?(flockId: string): Promise<unknown>;
 }
