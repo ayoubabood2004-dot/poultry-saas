@@ -26,6 +26,7 @@ import type { StoryCounts } from '../../../lib/repo/storyCounts';
 // • المخزن: النافدة والقليلة برصيد آخر المدّة كما يصنّفها الخادم (day_balance_sections.state، تعريف «ألوان الرصيد» 0040)، بترتيب أقسامه وصفوفه؛ والنافدة
 //   مادّةٌ دخلت ثمّ نفدت وحدها (entered، 0043: ما لم يدخل بعد لا يُذكر، جواب المالك «أخرجه»). وعدد الشراء (بسعر وبلا سعر، وما أُكمل سعره من قبل)
 //   والإنتاج يوماً وشهراً من story_counts (0043)، وجواب مدّةٍ غير المدّة لا يُصدَّق؛ ومبلغ المشتريات والصرف إلى القاعات من خلاصة الشهر في الشهر وحده.
+//   ومن خادمٍ قبل 0043 (counts = null: story_counts غير موجودة) عدد الشراء وإنتاج المعمل من خلاصة الشهر كما كانا قبلها.
 // • المبيعات: مجاميع sales_overview للمدّة (المرحَّل، والملغى عدداً)، وأكثر الموادّ بيعاً أوّل ثلاث بالمبلغ من sales_report بالمادّة، وأوّل ثلاث بالكمية
 //   بين موادّ وحدة أوّلها بالمبلغ (لا تُقارَن كميتان بوحدتين) إن خالف ترتيبُها بالكمية ترتيبَها بالمبلغ.
 // • المال: حركة الصناديق من money_moves كلّها ناقص التحويل بين الصناديق وأرصدة البداية (تعريف خلاصة الشهر month_summary.cash)، وهل كان فيها تحويل أو
@@ -49,8 +50,8 @@ export interface StoryAnswers {
   /** أوراق كلّ فوج قام في المدّة، أو تعذّرت (ورقة واحدة تعذّرت = كلّها: هلاكات بعض القاعات تضلّل). */
   sheets: Read<readonly HallSheet[]>;
   stock: Read<DayBalanceSections>;
-  /** عدد الشراء والإنتاج للمدّة (story_counts). */
-  counts: Read<StoryCounts>;
+  /** عدد الشراء والإنتاج للمدّة (story_counts)؛ وnull: خادمٌ قبل 0043 لا يعرفها (فالعدد والإنتاج من خلاصة الشهر كما كانا قبلها). */
+  counts: Read<StoryCounts> | null;
   /** خلاصة الشهر في تقرير الشهر وحده؛ null في تقرير اليوم. */
   month: Read<MonthSummary> | null;
   sales: Read<SalesWithBirds>;
@@ -245,8 +246,9 @@ function topByQty(report: SalesReport): TopItem[] {
   return qty.every((row, i) => row === same[i]) ? [] : qty.map(topItem);
 }
 
-/** جواب story_counts للمدّة نفسها وحدها (جوابٌ لمدّة غيرها لا يُصدَّق: تعذّرت). */
-function countsFacts(a: StoryAnswers): Read<StoreCounts> {
+/** جواب story_counts للمدّة نفسها وحدها (جوابٌ لمدّة غيرها لا يُصدَّق: تعذّرت)؛ وخادمٌ قبل 0043 (null) يبقى null. */
+function countsFacts(a: StoryAnswers): Read<StoreCounts> | null {
+  if (a.counts === null) return null;
   if (!a.counts.ok || a.counts.value.from !== a.from || a.counts.value.to !== a.to) return NOT_READ;
   return okRead({ purchases: a.counts.value.purchases, mill: a.counts.value.mill });
 }
@@ -295,7 +297,8 @@ export function storyFacts(a: StoryAnswers): StoryFacts {
           ? null
           : month.ok
             ? okRead({
-                purchases: { total: month.value.project.purchases.total, cash: month.value.project.purchases.cash, credit: month.value.project.purchases.credit },
+                purchases: { count: month.value.project.purchases.count, total: month.value.project.purchases.total, cash: month.value.project.purchases.cash, credit: month.value.project.purchases.credit },
+                production: month.value.project.production ? { batches: month.value.project.production.batches, outputKg: month.value.project.production.outputKg } : null,
                 feedIssues: month.value.project.feedIssue ? month.value.project.feedIssue.issues : null,
               })
             : NOT_READ,

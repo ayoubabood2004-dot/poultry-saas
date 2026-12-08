@@ -8,11 +8,12 @@
 //     لمن لا يرى الكلفة (جسم can_see_cost القديم من rollback_0034)؛ والمدّة الخاطئة؛ ومبلغ الشهر في خلاصته = شراءاته + «من قبل» + تصحيحات شهره.
 // (٣) verify_story_counts صفر على البذرة، وطفرةٌ لكلّ فحص فيه يمسكها ولكلّ سطر من القارئ (الملغى، ومدّة القيد، وحال التصحيح بتصحيحٍ ملغى في معاملة ترجع،
 //     وأوّل مدّة المعمل، والوزن صفراً)، و«بلا سعر» معكوساً (لا يحرسه الثابت) تمسكه أرقام الشهر. ومرشّحات النطاق (in_scope_book وin_scope_wh
-//     وscope_touches_division) طفراتها متكافئة منذ 0034.
+//     وscope_touches_division) طفراتها متكافئة منذ 0034. و«من قبل» يعدّ الشراءات لا التصحيحات (count distinct، مراجعة 0043): شراءٌ صُحّح سعره مرّتين في
+//     الشهر التالي في منشأة ثانية يُعدّ مرّة واحدة، وطفرة «بلا distinct» يمسكها الثابت وعدد القارئ.
 // (٤) عيّنات القاعدة الحقيقية تمرّ بقارئ الصفحة الحقيقيّ محزوماً (src/pages/reports/story/load.ts بمحلّلاته وfacts.ts وdomain/story) كفحص story، بعد
 //     بذرة تكمل الحالات الستّ: صندوقان بتحويل أكثر من حدّ القراءة في ت1، وتحويل أُلغي في اليوم التالي، وبيعٌ ترتيبه بالكمية غير ترتيبه بالمبلغ، وقاعة
 //     سُجّل غازها وكازها صفراً؛ والتحويل يُقارن بجدول حركات الصناديق نفسه (قارئ مستقلّ).
-// منشأة هذا الملفّ وحدها: المعرّفات a5430000 والهواتف 96477054300.
+// منشأتا هذا الملفّ وحدهما: المعرّفات a5430000 والهواتف 96477054300، والثانية (شراءٌ بتصحيحين) a5430a00 و96477054310.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TODAY = '2026-11-20';
 const id = (n) => `a5430000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const phone = (n) => `96477054300${String(n).padStart(2, '0')}`;
+/** المنشأة الثانية (شراءٌ بتصحيحَي سعر). */
+const id2 = (n) => `a5430a00-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const phone2 = (n) => `96477054310${String(n).padStart(2, '0')}`;
 const SC = 'select public.story_counts($1, $2) as v';
 const DBS = 'select public.day_balance_sections($1) as v';
 const SC_SIG = 'public.story_counts(date, date)';
@@ -295,6 +299,33 @@ async function scenario(t, db) {
     t.eq(anon, '42501', 'بلا دخول: لا تنفيذ');
   });
 
+  // ── شراءٌ بتصحيحَي سعر (منشأة ثانية) ─────────────────────────────────────────────────────────────────────────────────
+  // ذرة 1,000 كغم بسعر 500 يوم 5 ت1، وبيع 100 كغم يوم 10 (تصحيح السعر يشرط سحباً من الدفعة، not_drawn)، وتصحيح سعر الشراء إلى 520,000 يوم 3 ت2 ثمّ إلى
+  // 510,000 يوم 4: «من قبل» في ت2 شراءٌ واحد بفرق التصحيحين معاً، وطفرة «بلا distinct» تعدّه شراءين (٥). في منشأة ثانية فلا تتغيّر أرقام الأقسام قبله ولا
+  // عيّنات ٧، والثابت يقرأ المنشآت كلّها.
+  const twice = { owner: null };
+  await section('شراءٌ بتصحيحين', async () => {
+    const G2 = await makeOrg(db, { name: 'مزرعة التصحيحين', id: id2, phone: phone2, roles: [['owner', 'owner']] });
+    twice.owner = G2.users.owner;
+    const own = (sql, params) => one(sql, params, twice.owner);
+    const W2 = Object.fromEntries((await db.admin('select kind, id from public.warehouses where org_id = $1', [G2.org])).rows.map((r) => [r.kind, r.id]));
+    const corn = await own("insert into public.items (name, kind, base_unit) values ('ذرة', 'raw', 'kg') returning id");
+    const seller = await own("insert into public.parties (name, is_supplier) values ('مورّد الذرة', true) returning id");
+    const buyer = await own("insert into public.parties (name, is_customer) values ('زبون الذرة', true) returning id");
+    const R1 = { doc: id2(101), line: id2(201) };
+    await at('2026-10-05', () =>
+      own("select public.record_purchase($1, $2, $3, $4, $5, '2026-10-05', 1000, '500', null, 'credit', null, $6) as v", [uid(), R1.doc, R1.line, corn, seller, W2.raw]));
+    await at('2026-10-10', () =>
+      own("select public.record_sale($1, $2, $3, $4, $5, 100, 600, '2026-10-10', 'credit', null, $6) as v", [uid(), id2(401), uid(), buyer, corn, W2.raw]));
+    const revalue = (total) =>
+      own("select public.post_receipt_revalue($1, $2, public.preview_receipt_revalue($1, $2) ->> 'plan', 'فاتورة معدّلة', $3) as v", [R1.line, total, uid()]);
+    await at('2026-11-03', () => revalue(520000));
+    await at('2026-11-04', () => revalue(510000));
+    const revs = (await fact("select count(*)::int as n from public.receipt_revaluations where receipt_id = $1 and status = 'posted'", [R1.doc])).n;
+    t.same([revs, purchasesOf(await counts('2026-11-01', TODAY, twice.owner))], [2, [0, 0, 0, 1, '10000']],
+      'شراء ذرة 5 ت1 صُحّح سعره مرّتين في ت2 (500,000 ثمّ 520,000 ثمّ 510,000): لا شراء في ت2، و«من قبل» شراءٌ واحد بفرق التصحيحين 10,000');
+  });
+
   // ── ٥) الثابت وطفراته ─────────────────────────────────────────────────────────────────────────────────────────────
   const verifyAs = async (q) => Object.fromEntries((await q(VERIFY)).rows.map((r) => [r.check_name, r.n]));
   await section('الثابت', async () => {
@@ -316,6 +347,16 @@ async function scenario(t, db) {
     await caught('«من قبل» بلا مدّة القيد', "v.status = 'posted' and e.on_date between p_from and p_to and public.in_scope_book(e.book_id)",
       "v.status = 'posted' and public.in_scope_book(e.book_id)", 'story_later_before');
     await caught('وزن الناتج فارغاً بلا دفعة', 'coalesce(sum(b.output_qty_kg), 0)::text', 'sum(b.output_qty_kg)::text', 'story_mill_batches');
+    // «من قبل» يعدّ الشراءات لا التصحيحات: على شراء المنشأة الثانية بتصحيحَيه تقول الطفرة «سعر شراءين من قبل»، والثابت يمسكها وعدد القارئ يقولها.
+    const distinct = "jsonb_build_object('count', (select count(distinct lt.receipt_id) from lt)::int";
+    const plain = "jsonb_build_object('count', (select count(lt.receipt_id) from lt)::int";
+    await caught('«من قبل» يعدّ تصحيحات الشراء الواحد شراءات (بلا distinct)', distinct, plain, 'story_later_before');
+    t.same(
+      await mutant(db, twice.owner, [[SC_SIG, [[distinct, plain]]]], async ({ attempt }) =>
+        attempt(twice.owner, async (q) => purchasesOf((await q(SC, ['2026-11-01', TODAY])).rows[0].v))),
+      { ok: true, value: [0, 0, 0, 2, '10000'] },
+      'وبلا distinct يقول القارئ «من قبل» شراءين والشراء واحد',
+    );
     // وسطران لا يحرسهما الثابت على هذه البذرة تمسكهما أرقام القسمين ٢ و٣: «بلا سعر» معكوساً (بسعر + بلا سعر = العدد تبقى)، ودفعات المعمل بلا أوّل المدّة
     // (الثابت يقرأ الأشهر، ولا دفعة مرحَّلة إلّا في ت2).
     const under = (anchor, replacement, from, to, pickOf) =>
@@ -498,7 +539,7 @@ async function scenario(t, db) {
         [R.nov.sections.store, R.oct.sections.store],
         [
           [
-            'اشترينا 3 مرّات، 2 منها بسعر وواحدة بلا سعر مكتوب.',
+            'اشترينا 3 مرّات، اثنتان منها بسعر وواحدة بلا سعر مكتوب.',
             'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 400,000 دينار.',
             'ومبلغ المشتريات في حسابات هذا الشهر 549,000 دينار، كلّه بالدين.',
             'وأنتج المعمل 150 كغم في وجبة واحدة.',

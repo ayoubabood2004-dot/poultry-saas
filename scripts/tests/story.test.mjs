@@ -15,6 +15,8 @@
 // 0043 (B3 وB7 وB8 وB9 وF8–F11 وL13–L15): النافدة ما دخلت (entered)، والشراء عدداً يوماً وشهراً من story_counts (بسعر وبلا سعر، وما أُكمل سعره من قبل
 //   بفرقه لمن يراه) ومبلغه في الشهر من خلاصته، و«لم يُنتج المعمل» لمن له معمل، والتحويل بين الصناديق بمبالغه وما بعد حدّ القراءة عدداً ومجموعاً، وأكثرها
 //   بالكمية بين موادّ الوحدة الواحدة، والغاز والكاز المسجَّلان صفراً «صفراً».
+// وخادمٌ قبل 0043 (B7b وF6 وF7b وL16 وP0): story_counts غائبة (PGRST202 أو 42883 بالمصنّف الحقيقيّ) فالمخزن يقول ما كان يقوله قبلها من خلاصة الشهر
+//   (46bf9ad) لا «تعذّرت»، وكلّ علّة غيرها «تعذّرت»؛ والجزء من المرّات «واحدة» و«اثنتان» كلمةً.
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -96,9 +98,26 @@ const logic = (mutant = null) =>
       "export { storyFacts, placeOrder, TOP_ITEMS } from './src/pages/reports/story/facts.ts';",
       "export { loadStory, coversPeriod } from './src/pages/reports/story/load.ts';",
       "export { eggsPhrase } from './src/pages/farm/eggsText.tsx';",
+      // ما يرميه core (المصنّف) كما يرميه، للنداءات المعادة (L16)؛ والملفّ نفسه الذي يستورده بديل core فالصنف واحد.
+      "export { NetworkError, RejectedError } from './src/lib/errors.ts';",
     ].join('\n'),
     mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
   );
+
+/** المصنّف الحقيقيّ (core.ts بلا بديل) مع storyCountsMissing: الدالّة الغائبة كما يرجعها PostgREST فعلاً (كفحص register-receipt P5). */
+async function classifierBundle() {
+  const result = await build({
+    stdin: { contents: "export { classifyPostgrest } from './src/lib/repo/core.ts'; export { storyCountsMissing } from './src/lib/repo/storyCounts.ts';", resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    logLevel: 'silent',
+    define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"' },
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
 
 /** محلّلا الرصيد اليوميّ وعدد التقرير: يحزمهما المختار (load.ts) والمحلّلات معاً، فطفرتهما في الحزمتين. */
 const PARSER_FILES = ['dayBalance.ts', 'storyCounts.ts'];
@@ -486,6 +505,7 @@ function builderSuite(m, t) {
       store(counts(5, 3)),
       store(counts(3, 1)),
       store(counts(3, 2)),
+      store(counts(4, 2)),
       store(counts(100, 98)),
     ],
     [
@@ -498,12 +518,13 @@ function builderSuite(m, t) {
       ['اشترينا مرّتين بلا سعر مكتوب.'],
       ['اشترينا 11 مرّة بلا سعر مكتوب.'],
       ['اشترينا مرّتين، إحداهما بسعر والأخرى بلا سعر مكتوب.'],
-      ['اشترينا 5 مرّات، 3 منها بسعر و2 بلا سعر مكتوب.'],
-      ['اشترينا 3 مرّات، واحدة منها بسعر و2 بلا سعر مكتوب.'],
-      ['اشترينا 3 مرّات، 2 منها بسعر وواحدة بلا سعر مكتوب.'],
-      ['اشترينا 100 مرّة، 98 منها بسعر و2 بلا سعر مكتوب.'],
+      ['اشترينا 5 مرّات، 3 منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 3 مرّات، واحدة منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 3 مرّات، اثنتان منها بسعر وواحدة بلا سعر مكتوب.'],
+      ['اشترينا 4 مرّات، اثنتان منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 100 مرّة، 98 منها بسعر واثنتان بلا سعر مكتوب.'],
     ],
-    'B7 الشراء عدداً (عقد 0043): لا شيء يوماً وشهراً، وبسعر كلّه، وبلا سعر كلّه، والقسمان (مرّتان «إحداهما والأخرى»، ومثال العقد «3 منها بسعر و2»، والواحدة كلمةً)، وصيغ المرّات 1 و2 و5 و11 و100',
+    'B7 الشراء عدداً (عقد 0043): لا شيء يوماً وشهراً، وبسعر كلّه، وبلا سعر كلّه، والقسمان (مرّتان «إحداهما والأخرى»، ومثال العقد «3 منها بسعر»، والواحدة والاثنتان كلمةً: «2 منها» ليس فصيحاً)، وصيغ المرّات 1 و2 و5 و11 و100',
   );
   t.same(
     [
@@ -539,7 +560,7 @@ function builderSuite(m, t) {
       ['اشترينا مرّة واحدة بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، دُفع كلّه نقداً.'],
       ['اشترينا مرّتين بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، كلّه بالدين.', 'وسُجّلت عملية صرف واحدة من المخزن إلى القاعات.'],
       [
-        'اشترينا 12 مرّة، 10 منها بسعر و2 بلا سعر مكتوب.',
+        'اشترينا 12 مرّة، 10 منها بسعر واثنتان بلا سعر مكتوب.',
         'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 50,000 دينار.',
         'ومبلغ المشتريات في حسابات هذا الشهر 1,250,000.50 دينار: 250,000 دينار نقداً و1,000,000.50 دينار بالدين.',
         'وسُجّلت 3 عمليات صرف من المخزن إلى القاعات.',
@@ -570,6 +591,43 @@ function builderSuite(m, t) {
       ['لم تُسجَّل مشتريات في هذا الشهر.'],
     ],
     'B7 المعمل يوماً وشهراً (عقد 0043): بلا إنتاج «لم يُنتج» لمن له معمل، والإنتاج بوزنه ووجباته، وبلا معمل لا جملة',
+  );
+  // B7b خادمٌ قبل 0043 (counts = null: story_counts غير موجودة عليه): المخزن يقول ما كان يقوله قبلها (46bf9ad، جملها نفسها) من خلاصة الشهر، لا «تعذّرت»؛
+  // اليوم بلا قارئ مشتريات، والشهر بمشترياته عدداً ومبلغاً وإنتاجه وصرفه، والخلاصة تعذّرت.
+  const before = (month, extra = THIS_MONTH) => sec(facts({ ...extra, store: { stock: read({ out: [], low: [] }), counts: null, month } }), 'store');
+  const summary = (count, total, cash, credit, production = null, feedIssues = null) => read({ purchases: { count, total, cash, credit }, production, feedIssues });
+  t.same(
+    [
+      before(summary(0, 0n, 0n, 0n)),
+      before(summary(1, 15000000n, 15000000n, 0n, { batches: 0, outputKg: 0n }, 0)),
+      before(summary(2, 15000000n, 0n, 15000000n, { batches: 1, outputKg: 1000000n }, 1)),
+      before(summary(12, 125000050n, 25000000n, 100000050n, { batches: 2, outputKg: 10000000n }, 3)),
+      before(summary(103, 100n, 100n, 0n, { batches: 5, outputKg: 750000n }, 11)),
+      before(FAIL),
+      before(null, {}),
+      before(null, PAST_DAY),
+    ],
+    [
+      ['لم تُسجَّل مشتريات في هذا الشهر.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['سُجّلت عملية شراء واحدة بمبلغ 150,000 دينار، دُفع كلّه نقداً.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['سُجّلت عمليتا شراء بمبلغ 150,000 دينار، كلّه بالدين.', 'وأنتج المعمل 1.000 طن في وجبة واحدة.', 'وسُجّلت عملية صرف واحدة من المخزن إلى القاعات.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      [
+        'سُجّلت 12 عمليةَ شراء بمبلغ 1,250,000.50 دينار: 250,000 دينار نقداً و1,000,000.50 دينار بالدين.',
+        'وأنتج المعمل 10.000 طن في وجبتين.',
+        'وسُجّلت 3 عمليات صرف من المخزن إلى القاعات.',
+        'ولم تكن اليوم مادّة نافدة أو قليلة.',
+      ],
+      ['سُجّلت 103 عمليات شراء بمبلغ 1 دينار، دُفع كلّه نقداً.', 'وأنتج المعمل 750 كغم في 5 وجبات.', 'وسُجّلت 11 عمليةَ صرف من المخزن إلى القاعات.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن الآن مادّة نافدة أو قليلة.'],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن في آخر اليوم مادّة نافدة أو قليلة.'],
+    ],
+    'B7b خادمٌ قبل 0043: جمل ما قبلها (بلا شيء، ونقداً، وبالدين، والقسمان بالفلس، والمئات، والخلاصة تعذّرت؛ وبلا دفعة إنتاج ولا صرف لا جملة لهما؛ واليوم جملته)',
+  );
+  t.same(
+    [before(summary(1, 0n, 0n, 0n))[0], before(summary(2, 0n, 0n, 0n))[0], before(summary(2, 0n, 50000n, -50000n))[0]],
+    ['سُجّلت عملية شراء واحدة بلا سعر مكتوب.', 'سُجّلت عمليتا شراء بلا سعر مكتوب.', 'سُجّلت عمليتا شراء بمبلغ 0 دينار: 500 دينار نقداً وسالب 500 دينار بالدين.'],
+    'B7b خادمٌ قبل 0043: الشراء بلا سعر (بالدين ومبلغه صفر) «بلا سعر مكتوب»، ومبلغٌ صفر بنقدٍ ودينٍ سالب بقسميه، كما كان',
   );
   const stock = (value, extra = {}) => sec(facts({ ...extra, store: { stock: value, counts: read(NO_COUNTS), month: extra.store?.month ?? null } }), 'store').slice(1);
   const kgLine = (name, qty) => ({ name, qty, unit: 'kg' });
@@ -1219,8 +1277,12 @@ function mapperSuite(m, p, t) {
   );
   t.same(
     [all.store.month.value, m.storyFacts(answers({ month: read(p.parseMonthSummary(monthRaw({ production: null, feed_issue: null }))) })).store.month.value, m.storyFacts(day(nov(10))).store.month],
-    [{ purchases: { total: 45000000n, cash: 15000000n, credit: 30000000n }, feedIssues: 4 }, { purchases: { total: 45000000n, cash: 15000000n, credit: 30000000n }, feedIssues: null }, null],
-    'F6 مبلغ مشتريات الشهر وصرفه من خلاصة الشهر (وبلا صرف null؛ وعددها وإنتاج المعمل من story_counts، 0043)، ولا شيء منها في اليوم',
+    [
+      { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: { batches: 2, outputKg: 2000000n }, feedIssues: 4 },
+      { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: null, feedIssues: null },
+      null,
+    ],
+    'F6 مبلغ مشتريات الشهر وصرفه من خلاصة الشهر (وبلا صرف ولا دفعة null)، وعددها وإنتاجه منها لخادمٍ قبل 0043 وحده (بعدها من story_counts)، ولا شيء منها في اليوم',
   );
   t.same(
     [all.sales.value, m.storyFacts(answers({ sales: read(salesOf(clone(BIRDS.sales_overview))) })).sales.value.birds],
@@ -1462,7 +1524,7 @@ function mapperSuite(m, p, t) {
       [
         'store',
         [
-          'اشترينا 3 مرّات، 2 منها بسعر وواحدة بلا سعر مكتوب.',
+          'اشترينا 3 مرّات، اثنتان منها بسعر وواحدة بلا سعر مكتوب.',
           'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 400,000 دينار.',
           'ومبلغ المشتريات في حسابات هذا الشهر 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
           'وأنتج المعمل 2.000 طن في وجبتين.',
@@ -1490,6 +1552,23 @@ function mapperSuite(m, p, t) {
       ],
     ],
     'F7 المخزن والمبيعات والمال من الأجوبة إلى الجمل',
+  );
+  // F7b خادمٌ قبل 0043 (load.ts يرسل counts = null): المختار يبقيه null، والمخزن من خلاصة الشهر بجمل ما قبلها، واليوم جملته.
+  const beforeStore = (a) => m.buildStory(m.storyFacts(a), m.eggsPhrase).sections.find((s) => s.key === 'store').sentences;
+  t.same(
+    [m.storyFacts(answers({ counts: null })).store.counts, beforeStore(answers({ counts: null })), beforeStore(day(nov(10), { counts: null })).slice(0, 1)],
+    [
+      null,
+      [
+        'سُجّلت 3 عمليات شراء بمبلغ 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
+        'وأنتج المعمل 2.000 طن في وجبتين.',
+        'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
+        'والنافدة اليوم (رصيدها صفر أو أقلّ): برمكس انتاجي، ملح، وعلف بادئ.',
+        'والقليلة (عند حدّ قلّتها أو تحته): ذرة (50 كغم).',
+      ],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.'],
+    ],
+    'F7b خادمٌ قبل 0043: counts = null يبقى null، والشهر عدده وإنتاجه من خلاصته بجمل ما قبلها، واليوم «تظهر مجموعةً في تقرير الشهر»',
   );
 }
 
@@ -1796,6 +1875,79 @@ async function loadSuite(m, t) {
     if (run !== null) t.same(said(m, run.result.facts).find(([key]) => key === 'store')[1][0], monthStore[0], 'L14 عدد الشراء وحده قُرئ: جملته');
   }
 
+  // L16 خادمٌ قبل 0043 (الشاشة نُشرت والهجرة لم تُطبَّق): story_counts غائبة كما يرميها core (RejectedError برمز PGRST202 من PostgREST أو 42883 من
+  // بوستغريس، P0 بالمصنّف الحقيقيّ)، والرصيد اليوميّ بلا entered. المخزن يقول ما كان يقوله قبلها (46bf9ad على الأجوبة نفسها) من خلاصة الشهر، وبدفعة
+  // إنتاج فيها جملتها، والخلاصة تعذّرت جملتها القديمة؛ والأقسام الأخرى كما هي. وكلّ علّة غير الغياب «تعذّرت» (L10 بخطأ عاديّ، وهنا رفضٌ برمز آخر، وانقطاع
+  // الشبكة، وجوابٌ بلا شكله، وخطأٌ برمز PGRST202 لم يصنّفه core رفضاً).
+  {
+    const OCT = sampleOf({ mode: 'month', anchor: '2026-10-01' });
+    const before = {
+      [DAY.name]: ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'والنافدة في آخر اليوم (رصيدها صفر أو أقلّ): ملح.', 'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).'],
+      [MONTH.name]: [
+        'سُجّلت عمليتا شراء بمبلغ 900,000 دينار: 500,000 دينار نقداً و400,000 دينار بالدين.',
+        'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
+        'والنافدة اليوم (رصيدها صفر أو أقلّ): ملح.',
+        'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).',
+      ],
+      [OCT.name]: ['لم تُسجَّل مشتريات في هذا الشهر.', 'والنافدة في آخر الشهر (رصيدها صفر أو أقلّ): ذرة وملح.'],
+    };
+    const oldServer =
+      (code, over = {}) =>
+      (fn, args, recorded) => {
+        if (fn === 'story_counts') throw new m.RejectedError(code, null);
+        if (fn === 'day_balance_sections' && recorded !== undefined) {
+          const value = clone(recorded.value);
+          for (const section of value.sections) for (const row of section.rows) delete row.entered;
+          return value;
+        }
+        if (fn in over) return over[fn](recorded);
+        return undefined;
+      };
+    for (const code of ['PGRST202', '42883']) {
+      for (const sample of [DAY, MONTH, OCT]) {
+        const run = await story(sample.calls, sample.query, oldServer(code), `L16 ${code} ${sample.name}`);
+        if (run !== null) t.same(said(m, run.result.facts), sectionsOf(sample, { store: before[sample.name] }), `L16 ${code} ${sample.name}: المخزن بجمل ما قبل 0043 والباقي كما هو`);
+      }
+    }
+    const produced = (production) => ({
+      month_summary: (recorded) => {
+        const value = clone(recorded.value);
+        value.project.production = production;
+        return value;
+      },
+    });
+    const [bought, ...rest] = before[MONTH.name];
+    for (const [label, over, store] of [
+      ['ودفعة إنتاج', produced({ batches: 1, output_kg: '150.000', cost: '75000' }), [bought, 'وأنتج المعمل 150 كغم في وجبة واحدة.', ...rest]],
+      ['ودفعتا إنتاج', produced({ batches: 2, output_kg: '10000.000', cost: null }), [bought, 'وأنتج المعمل 10.000 طن في وجبتين.', ...rest]],
+      [
+        'والخلاصة تعذّرت',
+        {
+          month_summary: () => {
+            throw new Error('month_summary');
+          },
+        },
+        ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', ...rest.slice(1)],
+      ],
+    ]) {
+      const run = await story(MONTH.calls, MONTH.query, oldServer('PGRST202', over), `L16 ${label}`);
+      if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, { store }), `L16 خادمٌ قبل 0043 ${label}: جمل ما قبلها`);
+    }
+    const failed = ['تعذّرت قراءة المشتريات وإنتاج المعمل.', ...monthStore.filter((s) => /^ومبلغ|^وسُجّلت|النافدة|القليلة/u.test(s))];
+    const throws = (make) => () => {
+      throw make();
+    };
+    for (const [label, answer] of [
+      ['رفضٌ برمز آخر', throws(() => new m.RejectedError('range_too_long', 'المدّة أطول من سنة'))],
+      ['انقطاع الشبكة', throws(() => new m.NetworkError())],
+      ['رمز PGRST202 لم يصنّفه core رفضاً', throws(() => Object.assign(new Error('PGRST202'), { code: 'PGRST202' }))],
+      ['جوابٌ بلا شكله', () => ({})],
+    ]) {
+      const run = await story(MONTH.calls, MONTH.query, (fn) => (fn === 'story_counts' ? answer() : undefined), `L16 ${label}`);
+      if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, { store: failed }), `L16 ${label}: «تعذّرت» لا جمل ما قبل 0043`);
+    }
+  }
+
   // L11 دورةٌ أُغلقت قبل المدّة لا تُطلب ورقتها (ولو طُلبت لتعذّرت: لم تُسجَّل).
   {
     const cycles = DAY.calls.find((c) => c.fn === 'flock_cycles').value;
@@ -1869,7 +2021,7 @@ const MUTANTS = [
   { id: 'S56', file: 'story.ts', from: 'hallNamer([...places, ...e.placed', to: 'hallNamer([...e.placed', why: 'اسمٌ في حقل آخر من جدول الحقل بلا حقله' },
   { id: 'S57', file: 'story.ts', from: 'if (e.closed.length === 1)', to: 'if (e.closed.length >= 1)', why: 'إغلاق قاعتين «الدورة» بأولاهما' },
   { id: 'S58', file: 'story.ts', from: 'if (p.total === 0n && p.cash === 0n) return null;', to: '', why: 'الشراء بلا سعر «مبلغه 0 دينار، دُفع كلّه نقداً»' },
-  { id: 'S59', file: 'story.ts', from: 'p.total === 0n && p.cash === 0n', to: 'p.total === 0n', why: 'مبلغٌ صفر بنقدٍ «بلا سعر»' },
+  { id: 'S59', file: 'story.ts', from: 'if (p.total === 0n && p.cash === 0n) return null;', to: 'if (p.total === 0n) return null;', why: 'مبلغٌ صفر بنقدٍ «بلا سعر»' },
   { id: 'S60', file: 'story.ts', from: "else if (m.revenue === 0n) out.push(t('story.sales.free'", to: "else if (false) out.push(t('story.sales.free'", why: 'فاتورة بلا ثمن «قُبض كلّه»' },
   { id: 'S61', file: 'story.ts', from: "else if (m.revenue === 0n) out.push(t('story.birds.free'", to: "else if (false) out.push(t('story.birds.free'", why: 'طيور بلا ثمن «قُبض كلّه»' },
   { id: 'S62', file: 'story.ts', from: 'const pair = items.count === 2;', to: 'const pair = false;', why: 'الفاتورتان «منها» و«دينها»' },
@@ -2001,7 +2153,7 @@ const MUTANTS = [
   { id: 'L25', file: 'load.ts', from: 'settle(loadStoryCounts(from, to))', to: 'settle(loadStoryCounts(from, from))', why: 'الشهر بعدد يومه الأوّل' },
   { id: 'L26', file: 'load.ts', from: "cls: 'transfer', limit: TRANSFER_ROWS", to: "cls: 'transfer', limit: 1", why: 'التحويل بحدّ وجه واحد' },
   { id: 'L27', file: 'load.ts', from: 'const reads = [history, stock, counts, month,', to: 'const reads = [history, stock, month,', why: 'عدد الشراء ليس قراءة' },
-  { id: 'L28', file: 'load.ts', from: 'counts: counts.read,', to: 'counts: NOT_READ,', why: 'العدد تعذّر دائماً' },
+  { id: 'L28', file: 'load.ts', from: 'counts: storyCountsMissing(counts.reason) ? null : counts.read,', to: 'counts: storyCountsMissing(counts.reason) ? null : NOT_READ,', why: 'العدد تعذّر دائماً' },
   { id: 'L29', file: 'load.ts', from: 'transfers: transfer.read,', to: 'transfers: NOT_READ,', why: 'التحويل تعذّر دائماً' },
   { id: 'P1', file: 'dayBalance.ts', from: "entered: 'entered' in row ? bool(row, 'entered') : true,", to: "entered: 'entered' in row ? bool(row, 'entered') : false,", why: 'خادم قبل 0043 بلا نافدة' },
   { id: 'P2', file: 'dayBalance.ts', from: "entered: 'entered' in row ? bool(row, 'entered') : true,", to: 'entered: true,', why: 'entered لا يُقرأ' },
@@ -2010,10 +2162,56 @@ const MUTANTS = [
   { id: 'P5', file: 'storyCounts.ts', from: "mill: bool(mill, 'exists') ? {", to: 'mill: true ? {', why: 'بلا معمل يرمي' },
   { id: 'P6', file: 'storyCounts.ts', from: 'if (!DAY_SHAPE.test(value)) throw new RowShapeError(field);', to: '', why: 'تاريخ بلا شكله' },
   { id: 'P7', file: 'storyCounts.ts', from: 'if (value === null) throw new RowShapeError(field);', to: '', why: 'عددٌ فارغ يُقبل' },
+  // خادمٌ قبل 0043 (B7b وF6 وF7b وL16)، والجزء «اثنتان».
+  { id: 'S107', file: 'story.ts', from: "n === 2 ? t('story.part.two', 'اثنتان')", to: "n === 0 ? t('story.part.two', 'اثنتان')", why: '«2 منها»' },
+  { id: 'S108', file: 'story.ts', from: 'const out = counts === null ? storeBefore0043(facts) : countedStore(facts, counts);', to: 'const out = countedStore(facts, counts ?? NOT_READ);', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'S109', file: 'story.ts', from: "if (month === null) return [t('story.store.day_note', 'مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.')];", to: 'if (month === null) return [];', why: 'يومٌ من خادمٍ قبل 0043 بلا جملته' },
+  { id: 'S110', file: 'story.ts', from: "if (!month.ok) return [t('story.store.month_failed', 'تعذّرت قراءة مشتريات الشهر وإنتاجه.')];", to: 'if (!month.ok) return [];', why: 'الخلاصة تعذّرت بلا جملة' },
+  { id: 'S111', file: 'story.ts', from: "if (p.count === 0) out.push(t('story.purchases.none'", to: "if (p.count < 0) out.push(t('story.purchases.none'", why: '«سُجّلت 0 عملية شراء»' },
+  { id: 'S112', file: 'story.ts', from: 'else if (p.total === 0n && p.cash === 0n) out.push(', to: 'else if (p.total === 0n) out.push(', why: 'مبلغٌ صفر بنقدٍ «بلا سعر» (قبل 0043)' },
+  { id: 'S113', file: 'story.ts', from: "else if (p.credit === 0n) out.push(t('story.purchases.cash'", to: "else if (p.credit === 1n) out.push(t('story.purchases.cash'", why: 'نقداً كلّه «و0 دينار بالدين» (قبل 0043)' },
+  { id: 'S114', file: 'story.ts', from: "else if (p.cash === 0n) out.push(t('story.purchases.credit'", to: "else if (p.cash === 1n) out.push(t('story.purchases.credit'", why: 'دينٌ كلّه «0 دينار نقداً» (قبل 0043)' },
+  { id: 'S115', file: 'story.ts', from: 'made !== null && made.batches > 0', to: 'made !== null && made.batches >= 0', why: '«أنتج المعمل 0 كغم» (قبل 0043)' },
+  { id: 'S116', file: 'story.ts', from: 'const made = month.value.production;', to: 'const made = null;', why: 'إنتاج الشهر لا يُقال (قبل 0043)' },
+  { id: 'S117', file: 'story.ts', from: "many: t('story.n.purchase.many', 'عمليةَ شراء')", to: "many: t('story.n.purchase.many', 'عملية شراء')", why: '«12 عملية شراء»' },
+  { id: 'F57', file: 'facts.ts', from: 'count: month.value.project.purchases.count,', to: 'count: 0,', why: 'عدد الشراء من الخلاصة صفرٌ (قبل 0043)' },
+  { id: 'F58', file: 'facts.ts', from: 'production: month.value.project.production ?', to: 'production: false ?', why: 'إنتاج الشهر لا يُقرأ (قبل 0043)' },
+  { id: 'F59', file: 'facts.ts', from: 'if (a.counts === null) return null;', to: 'if (a.counts === null) return NOT_READ;', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'L30', file: 'load.ts', from: 'storyCountsMissing(counts.reason) ? null : counts.read', to: 'counts.read', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'L31', file: 'load.ts', from: 'storyCountsMissing(counts.reason) ? null', to: 'counts.read.ok === false ? null', why: 'كلّ تعذّرٍ بجمل ما قبل 0043' },
+  { id: 'P8', file: 'storyCounts.ts', from: "error.code === 'PGRST202' || error.code === '42883'", to: "error.code === 'PGRST202'", why: '42883 «تعذّرت»' },
+  { id: 'P9', file: 'storyCounts.ts', from: "(error.code === 'PGRST202' || error.code === '42883')", to: "error.code === '42883'", why: 'PGRST202 «تعذّرت»' },
+  { id: 'P10', file: 'storyCounts.ts', from: 'error instanceof RejectedError && ', to: "error !== null && typeof error === 'object' && 'code' in error && ", why: 'ما لم يصنّفه core رفضاً غيابٌ' },
 ];
 
 export default async function (t) {
   t.ok(real !== null, 'fixtures/story-0043.json موجودة (يكتبها supabase/tests/story.test بـSTORY_SAMPLES_OUT=1)');
+  // P0 المصنّف الحقيقيّ: story_counts الغائبة كما يرجعها PostgREST (PGRST202 بـ404) وبوستغريس (42883) «غير موجودة» (L16 يعيدها كما يرميها)، والرفض
+  // برمز آخر وانقطاع الشبكة والبوّابة وصلاحية الدالّة وما لم يصنّفه core لا: تعذُّرٌ لا جمل ما قبل 0043.
+  try {
+    const core = await classifierBundle();
+    const missing = (failure, status, wasOnline = true) => core.storyCountsMissing(core.classifyPostgrest(failure, status, 'rpc', wasOnline));
+    t.same(
+      [
+        missing({ code: 'PGRST202', message: 'Could not find the function public.story_counts(p_from, p_to) in the schema cache', hint: null }, 404),
+        missing({ code: '42883', message: 'function public.story_counts(date, date) does not exist' }, 404),
+        missing({ code: 'P0001', message: 'range_too_long', hint: 'المدّة أطول من سنة' }, 400),
+        missing({ code: 'PGRST203', message: 'Could not choose the best candidate function' }, 300),
+        missing({ code: '42501', message: 'permission denied for function story_counts' }, 403),
+        missing({}, 0, false),
+        missing({}, 504),
+      ],
+      [true, true, false, false, false, false, false],
+      'P0 story_counts الغائبة كما يصنّفها core الحقيقيّ (PGRST202 بـ404، و42883): «غير موجودة»؛ والرفض والالتباس والصلاحية والانقطاع والبوّابة لا',
+    );
+    t.same(
+      [core.storyCountsMissing({ code: 'PGRST202' }), core.storyCountsMissing(Object.assign(new Error('PGRST202'), { code: 'PGRST202' })), core.storyCountsMissing(null)],
+      [false, false, false],
+      'P0 ما لم يصنّفه core رفضاً لا يُعدّ غياباً',
+    );
+  } catch (error) {
+    t.ok(false, `P0: رمى ${error?.stack ?? error}`);
+  }
   const p = await parsers();
   const suite = async (m, pm, h) => {
     builderSuite(m, h);

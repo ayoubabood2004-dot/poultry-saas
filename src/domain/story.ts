@@ -130,8 +130,13 @@ export interface StoreCounts {
 }
 
 export interface MonthStore {
-  /** مبلغ المشتريات في حسابات الشهر (بتاريخ القيد، ومنه فرق ما صُحّح سعره من قبل): المدفوع نقداً والباقي بالدين. */
-  purchases: { total: Fils; cash: Fils; credit: Fils };
+  /**
+   * مبلغ المشتريات في حسابات الشهر (بتاريخ القيد، ومنه فرق ما صُحّح سعره من قبل): المدفوع نقداً والباقي بالدين. وعددها في الخلاصة (count) يُقال من
+   * خادمٍ قبل 0043 وحده (بعدها العدد يوماً وشهراً من story_counts).
+   */
+  purchases: { count: number; total: Fils; cash: Fils; credit: Fils };
+  /** دفعات الإنتاج المرحَّلة في الشهر (null: لا دفعة)، تُقال من خادمٍ قبل 0043 وحده (بعدها المعمل من story_counts). */
+  production: { batches: number; outputKg: Milli } | null;
   /** عمليات الصرف من المخزن إلى القاعات، أو null. */
   feedIssues: number | null;
 }
@@ -180,8 +185,11 @@ export interface StoryFacts {
   halls: Read<HallsFacts>;
   store: {
     stock: Read<{ out: readonly StockLine[]; low: readonly StockLine[] }>;
-    /** عدد الشراء والإنتاج للمدّة، يوماً وشهراً. */
-    counts: Read<StoreCounts>;
+    /**
+     * عدد الشراء والإنتاج للمدّة، يوماً وشهراً؛ وnull: خادمٌ قبل 0043 بلا story_counts، فالمخزن يقول ما كان يقوله قبلها (العدد والإنتاج من خلاصة
+     * الشهر، واليوم بلا قارئ مشتريات).
+     */
+    counts: Read<StoreCounts> | null;
     /** تقرير الشهر وحده (خلاصة الشهر): مبلغ المشتريات والصرف إلى القاعات؛ null في تقرير اليوم (لا قارئ لمبالغ يوم). */
     month: Read<MonthStore> | null;
   };
@@ -320,6 +328,15 @@ const birdInvoices = (n: number): string =>
     few: t('story.n.bird_sale.few', 'فواتير طيور'),
     many: t('story.n.bird_sale.many', 'فاتورةَ طيور'),
     base: t('story.n.bird_sale', 'فاتورة طيور'),
+  });
+/** عمليات الشراء في خلاصة الشهر: جمل خادمٍ قبل 0043 وحدها، كما كانت قبلها. */
+const purchaseOps = (n: number): string =>
+  counted(n, {
+    one: t('story.n.purchase.one', 'عملية شراء واحدة'),
+    two: t('story.n.purchase.two', 'عمليتا شراء'),
+    few: t('story.n.purchase.few', 'عمليات شراء'),
+    many: t('story.n.purchase.many', 'عمليةَ شراء'),
+    base: t('story.n.purchase', 'عملية شراء'),
   });
 const issues = (n: number): string =>
   counted(n, {
@@ -642,8 +659,11 @@ function itemsList(rows: readonly StockLine[], withQty: boolean): string {
   return rest > 0 ? list([...named, otherItems(rest)]) : list(named);
 }
 
-/** جزءٌ من المرّات قبل «منها» أو «بلا سعر» رقماً كمثال العقد («3 منها بسعر و2 بلا سعر مكتوب»)، والواحدة كلمةً («1 منها» ليس فصيحاً). */
-const part = (n: number): string => (n === 1 ? t('story.part.one', 'واحدة') : fmtInt(n));
+/**
+ * جزءٌ من المرّات قبل «منها» أو «بلا سعر»: الواحدة والاثنتان كلمةً («1 منها» و«2 منها» ليسا فصيحين: «واحدة منها» و«اثنتان منها»)، وما فوقهما رقماً
+ * كمثال العقد («3 منها بسعر»). لا fmtCounted: لا معدود بعد العدد هنا.
+ */
+const part = (n: number): string => (n === 1 ? t('story.part.one', 'واحدة') : n === 2 ? t('story.part.two', 'اثنتان') : fmtInt(n));
 
 /**
  * الشراء عدداً (story_counts): كم مرّة، وكم منها بسعر وكم بلا سعر مكتوب الآن، وما أُكمل سعره أو صُحّح في المدّة من شراءات قبلها (لا يُعدّ شراءً ثانياً)
@@ -680,9 +700,34 @@ function amountSentence(p: MonthStore['purchases']): string | null {
   return t('story.purchases.amount', 'ومبلغ المشتريات في حسابات هذا الشهر {total}: {cash} نقداً و{credit} بالدين.', { total, cash: dinar(p.cash), credit: dinar(p.credit) });
 }
 
-function storeSection(facts: StoryFacts): StorySection {
+/**
+ * المشتريات والمعمل من خادمٍ قبل 0043 (story_counts غير موجودة عليه): الجمل نفسها التي كانت تُقال قبلها من خلاصة الشهر، لا «تعذّرت» يتكرّر حتى تُطبَّق
+ * الهجرة. اليوم بلا قارئ مشتريات جملته؛ والشهر عدد مشترياته ومبلغها ونقدها ودينها، وإنتاجه إن كانت فيه دفعة (والصرف بعدها في storeSection كما كان).
+ */
+function storeBefore0043(facts: StoryFacts): string[] {
+  const month = facts.store.month;
+  if (month === null) return [t('story.store.day_note', 'مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.')];
+  if (!month.ok) return [t('story.store.month_failed', 'تعذّرت قراءة مشتريات الشهر وإنتاجه.')];
   const out: string[] = [];
-  const { counts, month } = facts.store;
+  // الشراء بلا سعر (0020) يُعدّ في خلاصة الشهر ولا يضيف إلى مبالغها شيئاً، وهو بالدين دائماً: المبلغ والنقد صفر «بلا سعر مكتوب» لا «دُفع كلّه نقداً»
+  // (مراجعة ق). والمبلغ = النقد + الدين، فبعده «لا دين» نقدٌ فوق الصفر.
+  const p = month.value.purchases;
+  const count = purchaseOps(p.count);
+  if (p.count === 0) out.push(t('story.purchases.none', 'لم تُسجَّل مشتريات في هذا الشهر.'));
+  else if (p.total === 0n && p.cash === 0n) out.push(t('story.purchases.unpriced', 'سُجّلت {count} بلا سعر مكتوب.', { count }));
+  else if (p.credit === 0n) out.push(t('story.purchases.cash', 'سُجّلت {count} بمبلغ {total}، دُفع كلّه نقداً.', { count, total: dinar(p.total) }));
+  else if (p.cash === 0n) out.push(t('story.purchases.credit', 'سُجّلت {count} بمبلغ {total}، كلّه بالدين.', { count, total: dinar(p.total) }));
+  else out.push(t('story.purchases', 'سُجّلت {count} بمبلغ {total}: {cash} نقداً و{credit} بالدين.', { count, total: dinar(p.total), cash: dinar(p.cash), credit: dinar(p.credit) }));
+  // خلاصة الشهر بلا كتلة إنتاج (null) حين لا دفعة مرحَّلة في الشهر: لا جملة، فمنشأةٌ لا تشغّل المعمل لا يُقال لها «لم يُنتج».
+  const made = month.value.production;
+  if (made !== null && made.batches > 0) out.push(t('story.production', 'وأنتج المعمل {kg} في {batches}.', { kg: kg(made.outputKg), batches: batches(made.batches) }));
+  return out;
+}
+
+/** الشراء عدداً والمعمل من story_counts (0043)، ومبلغ الشهر من خلاصته؛ وكلّ قراءة تعذّرت وحدها. */
+function countedStore(facts: StoryFacts, counts: Read<StoreCounts>): string[] {
+  const out: string[] = [];
+  const month = facts.store.month;
   if (!counts.ok) out.push(t('story.counts.failed', 'تعذّرت قراءة المشتريات وإنتاج المعمل.'));
   else out.push(...purchaseSentences(counts.value.purchases, facts.mode));
   if (month !== null && !month.ok) out.push(t('story.month.failed', 'وتعذّرت قراءة مبلغ المشتريات والصرف إلى القاعات في هذا الشهر.'));
@@ -692,6 +737,12 @@ function storeSection(facts: StoryFacts): StorySection {
   const mill = counts.ok ? counts.value.mill : null;
   if (mill !== null && mill.batches > 0) out.push(t('story.production', 'وأنتج المعمل {kg} في {batches}.', { kg: kg(mill.outputKg), batches: batches(mill.batches) }));
   else if (mill !== null) out.push(facts.mode === 'day' ? t('story.production.none.day', 'ولم يُنتج المعمل في هذا اليوم.') : t('story.production.none.month', 'ولم يُنتج المعمل في هذا الشهر.'));
+  return out;
+}
+
+function storeSection(facts: StoryFacts): StorySection {
+  const { counts, month } = facts.store;
+  const out = counts === null ? storeBefore0043(facts) : countedStore(facts, counts);
   const issued = month !== null && month.ok ? month.value.feedIssues : null;
   if (issued !== null && issued > 0) out.push(t('story.issues', 'وسُجّلت {count} من المخزن إلى القاعات.', { count: issues(issued) }));
   const stock = facts.store.stock;

@@ -9,7 +9,7 @@ import { loadHallSheet, type HallSheet } from '../../../lib/repo/hallSheet';
 import { loadMoneyMoves, loadMonthSummary } from '../../../lib/repo/money';
 import { loadAccountsSummary } from '../../../lib/repo/parties';
 import { loadSalesReport } from '../../../lib/repo/purchases';
-import { loadStoryCounts } from '../../../lib/repo/storyCounts';
+import { loadStoryCounts, storyCountsMissing } from '../../../lib/repo/storyCounts';
 import { monthDays, monthLabel, monthOf } from '../../halls/months';
 import { storyFacts, TRANSFER_ROWS, type StoryAnswers } from './facts';
 
@@ -18,6 +18,8 @@ import { storyFacts, TRANSFER_ROWS, type StoryAnswers } from './facts';
 // يوم الخادم، وكلّ اختيار بتاريخ صريح). والثانية كلّ قارئ للمدّة معاً، وكلٌّ منها قراءةٌ نجحت أو تعذّرت (Read): الجملة تقول «تعذّرت قراءة …» ولا تكتب
 // صفراً. وإن تعذّرت القراءات كلّها رُميَ أوّل أسبابها (الصفحة تعرض «تعذّر التحميل» بزرّ إعادة) لا تقريرٌ كلّه «تعذّر». والتحويل بين الصناديق نداءٌ
 // واحد بحدّ TRANSFER_ROWS وجهاً: مجاميعه تُطرح من حركة الصناديق، وصفوفه جملة التحويل.
+// وstory_counts غائبة من خادمٍ قبل 0043 (storyCountsMissing: الشاشة نُشرت والهجرة لم تُطبَّق) ليست قراءةً تعذّرت: counts = null، فالمخزن يقول ما كان
+// يقوله قبلها من خلاصة الشهر؛ وكلّ علّة غيرها تعذُّر.
 // وflocks_overview من repo/flocks نفسها يُبقي حزمتها المثبَّتة (flocks: sections وconstraints-flocks وrepo/flocks) كما هي: هذه الصفحة تبلغ sections من
 // hallSheet وconstraints-flocks من halls (أثرٌ جانبيّ عبر repo/flocks)، فلو لم تبلغ repo/flocks نفسها لانقسمت الحزمة المثبَّتة قسمين.
 
@@ -97,7 +99,7 @@ export async function loadStory(query: StoryQuery): Promise<StoryResult> {
     history: history.read,
     sheets: sheets.read,
     stock: stock.read,
-    counts: counts.read,
+    counts: storyCountsMissing(counts.reason) ? null : counts.read,
     month: month === null ? null : month.read,
     sales: sales.read,
     top: top.read,

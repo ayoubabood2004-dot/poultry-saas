@@ -1,5 +1,6 @@
 import type { Day } from '../../domain/dates';
 import type { Fils, Milli } from '../../domain/money';
+import { RejectedError } from '../errors';
 import { call } from './core';
 import { bool, count, filsOf, obj, qtyOf, RowShapeError, str } from './inventory';
 
@@ -59,4 +60,13 @@ export function parseStoryCounts(value: unknown): StoryCounts {
 /** عدد الشراء والإنتاج للمدّة [from, to] (يوم إلى سنة). يرفض date_required وbad_range وrange_too_long بتلميحها. */
 export async function loadStoryCounts(from: Day, to: Day): Promise<StoryCounts> {
   return parseStoryCounts(await call<unknown>('story_counts', { p_from: from, p_to: to }));
+}
+
+/**
+ * خادمٌ قبل 0043 لا يعرف story_counts (الشاشة نُشرت والهجرة لم تُطبَّق بعد): PostgREST يرفضها بـPGRST202 (لا دالّة بهذا الاسم والمعاملات في ذاكرته)، وبوستغريس
+ * بـ42883؛ والمصنّف (core.classifyPostgrest) يجعلهما RejectedError برمزه. فالتقرير يقول ما كان يقوله قبلها لا «تعذّرت» أبداً، وكلّ علّة غيرهما تعذُّرٌ.
+ * كـisMissingFunction في repo/register، لا يُستورد منه: هو في حزمة صفحات الحسابات، وهذا ملفّ صفحة التقرير وحدها.
+ */
+export function storyCountsMissing(error: unknown): boolean {
+  return error instanceof RejectedError && (error.code === 'PGRST202' || error.code === '42883');
 }
