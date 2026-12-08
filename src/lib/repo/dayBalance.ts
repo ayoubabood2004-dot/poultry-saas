@@ -81,6 +81,11 @@ export interface DayRow {
   mark: ItemMark | null;
   /** نافدة أو قليلة برصيد اليوم المعروض (0040)، أو null. */
   state: StockState | null;
+  /**
+   * دخلت المادّة المخزن بيوم الجدول أو قبله (0043): حركة داخلة بتاريخه أو قبله، والملغاة تبقى حتى يوم إلغائها. التقرير المكتوب لا يقول «نافدة» لما لم يدخل
+   * بعد؛ وغيابه (جواب خادمٍ قبل 0043) = true، أي سلوك ما قبله.
+   */
+  entered: boolean;
 }
 
 export interface DaySection {
@@ -116,6 +121,8 @@ function rowOf(entry: unknown): DayRow {
     category: namedOf(row, 'category'),
     mark: markOf(row),
     state: stateOf(row),
+    // الغائب true (خادم قبل 0043)، وnull أو غير المنطقيّ خطأ شكل.
+    entered: 'entered' in row ? bool(row, 'entered') : true,
   };
 }
 
