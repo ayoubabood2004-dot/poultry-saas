@@ -904,8 +904,8 @@ function lazinessSuite(t) {
   const exportRule = vite.indexOf("if (ids.some((id) => /\\/src\\/lib\\/export\\//.test(id))) return 'assets/stores-admin-[hash].js';");
   t.same(
     [exportRule > 0 && exportRule < vite.indexOf("if (chunk.isDynamicEntry) return 'assets/[name]-[hash].js';"), vite.includes("'**/stores-admin-*.{js,css}'"), guard.includes("{ name: 'stores-admin', pattern: /^assets\\/stores-admin-[\\w-]+\\.(js|css)$/ }")],
-    [true, true, true],
-    'L2 حزمة التصدير (وأنماط ورقتها) باسم stores-admin قبل قاعدة المداخل الديناميكية، خارج التثبيت المسبق (globIgnores) ومستثناةٌ بالاسم في pwa-guard',
+    [true, false, false],
+    'L2 حزمة التصدير (وأنماط ورقتها) باسم stores-admin قبل قاعدة المداخل الديناميكية، وفي التثبيت المسبق (المرحلة ٣، كلمة المالك 2026-12-05: كلّ الصفحات تنفتح بلا نت): لا globIgnores لها ولا استثناء بالاسم في pwa-guard',
   );
 }
 

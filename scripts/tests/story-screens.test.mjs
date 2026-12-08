@@ -794,8 +794,8 @@ export default async function (t) {
           pwa.NOT_PRECACHED.some((pattern) => pattern.test('assets/StoryPage-Ab12_x-Y.js')),
           pwa.NOT_PRECACHED.some((pattern) => pattern.test('assets/StoryPageX-Ab12_x-Y.js')),
         ],
-        [true, true, true, true, true, true, false],
-        'S «التقرير المكتوب» /reports/story داخل /reports/* بحزمة كسولة، خارج التثبيت المسبق بالاسم في globIgnores وقائمة pwa-guard (وسطره في DECISIONS يكتبه الدامج)',
+        [true, true, true, false, false, false, false],
+        'S «التقرير المكتوب» /reports/story داخل /reports/* بحزمة كسولة، وفي التثبيت المسبق (المرحلة ٣، كلمة المالك 2026-12-05: كلّ الصفحات تنفتح بلا نت): لا globIgnores لها ولا استثناء بالاسم في pwa-guard',
       );
     }
     await suite(await bundle(), t, env);
