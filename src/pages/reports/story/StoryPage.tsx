@@ -15,7 +15,7 @@ import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
 import { eggsPhrase } from '../../farm/eggsText';
 import { monthDays, monthLabel, monthOf, shiftMonth } from '../../halls/months';
-import { downloadFile, IMAGE_WIDTH, reportPdf, sendFile } from '../../halls/reportImage';
+import { downloadFile, IMAGE_WIDTH, PDF_MAX_PAGES, PDF_TOO_LONG, reportPdf, sendFile } from '../../halls/reportImage';
 import { loadStory, type StoryQuery, type StoryResult } from './load';
 import './story.css';
 
@@ -45,8 +45,13 @@ export function storySearch(query: StoryQuery): URLSearchParams {
 /** اسم ملفّ PDF لاتينيّاً كأسماء ملفّات التقارير الأخرى (يُحفظ ويُرسل بلا مشكلة في كلّ جهاز). */
 export const storyPdfName = (facts: Pick<StoryFacts, 'mode' | 'from'>): string => `story-${facts.mode === 'day' ? facts.from : facts.from.slice(0, 7)}.pdf`;
 
-// الورقة A4 بالطول، وما يُخفى عند الطباعة يُخفى في ملفّ PDF (النسخة المصوَّرة [data-capture] بحشوتها).
-const PAGE_STYLE = ['@page { size: A4 portrait; margin: 12mm; }', '[data-capture] { padding: 16px; }', '[data-capture] .print\\:hidden { display: none !important; }'].join(' ');
+// الورقة A4 بالطول، وما يُخفى عند الطباعة يُخفى في ملفّ PDF (النسخة المصوَّرة [data-capture] بحشوتها). والقاعدتان على نسخة جذر الصفحة وحده (:where فلا
+// تتغيّر أولويّتهما): ورقة «PDF» لجدولٍ في الصفحة (export/run.ts) نسخةٌ بـdata-capture أيضاً (مراجعة المرحلة ٢ F4، كصفحات القاعات).
+const PAGE_STYLE = [
+  '@page { size: A4 portrait; margin: 12mm; }',
+  '[data-capture]:where([data-action="story-page"]) { padding: 16px; }',
+  '[data-capture]:where([data-action="story-page"]) .print\\:hidden { display: none !important; }',
+].join(' ');
 
 /**
  * اطبع بعنوان الصفحة عنوانَ التقرير (Chrome يسمّي ملفّ «احفظ PDF» بعنوان الصفحة)، ثمّ يعود العنوان بعد الطباعة. يُنادى داخل الضغطة نفسها قبل أيّ انتظار:
@@ -160,9 +165,16 @@ export default function StoryPage() {
     try {
       // فاتحٌ دائماً على ورقة بيضاء كالمطبوع: يُرسل لغير صاحب الجهاز، ولو كانت الصفحة بالسمة الداكنة.
       file = await reportPdf(page, storyPdfName(facts), title, IMAGE_WIDTH, { light: true, background: 'rgb(255, 255, 255)' });
-    } catch {
+    } catch (error) {
       setMaking(false);
-      toast({ tone: 'danger', title: t('story.pdf.failed', 'تعذّر تجهيز ملفّ PDF على هذا الجهاز. اطبع التقرير واختر «حفظ بصيغة PDF» بدلاً من ذلك.') });
+      // الأطول من PDF_MAX_PAGES صفحة يُرفض قبل أيّ رسم (مراجعة المرحلة ٢ X1): الرسالة تقول ذلك وبديله، لا «تعذّر على هذا الجهاز».
+      const long = error instanceof Error && error.message === PDF_TOO_LONG;
+      toast({
+        tone: 'danger',
+        title: long
+          ? t('story.pdf.long', '«{title}» أطول من {pages} صفحة في ملفّ PDF: اطبعه واختر «حفظ بصيغة PDF» بدلاً من ذلك.', { title, pages: PDF_MAX_PAGES })
+          : t('story.pdf.failed', 'تعذّر تجهيز ملفّ PDF على هذا الجهاز. اطبع التقرير واختر «حفظ بصيغة PDF» بدلاً من ذلك.'),
+      });
       return;
     }
     setMaking(false);

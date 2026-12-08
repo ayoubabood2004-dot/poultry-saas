@@ -65,7 +65,8 @@ export function checkoutBackLabel(path: string): string {
  * الطباعة A5 وصورة «أرسل على واتساب» (reportImage ينسخ الورقة بـdata-capture خارج الشاشة بعرض ثابت): بلا إطار البطاقة في الطباعة، والجدول بلا حدّ ارتفاع
  * ولا تمرير في الصورة، وخطّ الجدول أصغر قليلاً. وشكل الورقة نفسها (الرأس والمجاميع والختم) في doc.css الكسول. وفي الطباعة بلا حاشية الورقة (هوامش
  * @page تكفي) وبفراغات أضيق بين أجزائها وفوق التواقيع: بالخطّ الأكبر (index.css، عقد المرحلة ٢ خ) خرجت التواقيع إلى صفحة A5 ثانية (مقيس في
- * Chromium 2026-12-07).
+ * Chromium 2026-12-07). وقواعد الصورة على نسخة الورقة وحدها (:where فلا تتغيّر أولويّتها): ورقة «PDF» لجدولٍ في الصفحة نفسها (export/run.ts) نسخةٌ
+ * بـdata-capture أيضاً، وخطّها خطّ التصدير لا هذا (مراجعة المرحلة ٢ F4، كصفحات القاعات).
  */
 export const PAPER_STYLE = [
   '@page { size: A5 portrait; margin: 9mm; }',
@@ -77,11 +78,11 @@ export const PAPER_STYLE = [
   '[data-action="sale-paper"] .inv-line { padding-block: 0.25rem; }',
   '[data-action="sale-paper"] .inv-sign { padding-top: 1.5rem; }',
   '}',
-  '[data-capture] { padding: 20px; max-width: none; margin: 0; }',
-  '[data-capture] > div { max-height: none; overflow: visible; }',
-  '[data-capture] table { font-size: 12px; }',
-  '[data-capture] th, [data-capture] td { padding: 3px 6px; white-space: normal; min-width: 0; position: static; }',
-  '[data-capture] td bdi { white-space: nowrap; }',
+  '[data-capture]:where([data-action="sale-paper"]) { padding: 20px; max-width: none; margin: 0; }',
+  '[data-capture]:where([data-action="sale-paper"]) > div { max-height: none; overflow: visible; }',
+  '[data-capture]:where([data-action="sale-paper"]) table { font-size: 12px; }',
+  '[data-capture]:where([data-action="sale-paper"]) th, [data-capture]:where([data-action="sale-paper"]) td { padding: 3px 6px; white-space: normal; min-width: 0; position: static; }',
+  '[data-capture]:where([data-action="sale-paper"]) td bdi { white-space: nowrap; }',
 ].join(' ');
 
 /** عرض صورة الفاتورة بنقاط CSS: ورقة هاتف تُقرأ في واتساب بلا تكبير (وبالمقياس 2 تخرج 1,120 نقطة). */

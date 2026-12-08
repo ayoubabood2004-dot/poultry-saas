@@ -552,9 +552,13 @@ export default async function (t) {
         );
         const style = all().find((n) => n.localName === 'style' && under(n, byAction('day-view')[0]))?.textContent ?? '';
         t.same(
-          [style.includes('@page { size: A4 portrait; margin: 10mm; }'), style.includes('[data-capture] .print\\:hidden { display: none !important; }')],
-          [true, true],
-          'S10: الورقة A4 بالطول، وما يُخفى عند الطباعة يُخفى في ملفّ PDF',
+          [
+            style.includes('@page { size: A4 portrait; margin: 10mm; }'),
+            style.includes('[data-capture]:where([data-action="day-view"]) .print\\:hidden { display: none !important; }'),
+            /\[data-capture\](?!:where\(\[data-action="day-view"\]\))/u.test(style),
+          ],
+          [true, true, false],
+          'S10: الورقة A4 بالطول، وما يُخفى عند الطباعة يُخفى في ملفّ PDF؛ وقواعد الصورة كلّها على نسخة جذر العرض وحده (ورقة «PDF» لجدولٍ في الصفحة بخطّ التصدير، مراجعة المرحلة ٢ F4)',
         );
         t.ok(underClass(byAction('day-controls')[0], 'print:hidden') && underClass(radio('الرصيد اليومي'), 'print:hidden') && underClass(all().find((n) => n.localName === 'h1'), 'print:hidden') && underClass(byAction('open-store-setup')[0], 'print:hidden'), 'S10: الأزرار والمفتاح والعنوان والروابط لا تُطبع');
         t.ok(byAction('edit-note').every((n) => underClass(n, 'print:hidden')), 'S10: ولا أزرار الملاحظات');
@@ -763,6 +767,38 @@ export default async function (t) {
         }
         t.same(ratios, [3, 2, 1], 'S11: مقياس الصورة 3 لتقرير قصير، و2 لأطول (لا كسريّ)، و1 لتقرير لا يسع 2 حدّ نقاط اللوحة');
       });
+      await step('S11-long', async () => {
+        // ورقةٌ أطول من 100 صفحة (مراجعة المرحلة ٢ X1): تُرفض قبل أيّ رسم، والرسالة تقول ذلك وبديليه («إكسل» والطباعة)، لا «تعذّر على هذا الجهاز».
+        // 200,000 نقطة بعرض تخطيط 632: فوق حدّ نقاط اللوحة (قطع)، ونحو 217 صفحة A4.
+        const tall = 200000;
+        const shared = [];
+        const shots = [];
+        sharing(shared);
+        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+        globalThis.__db.toJpeg = async (node, options) => {
+          shots.push(options);
+          return JPEG;
+        };
+        const measured = (node) => node.hasAttribute('data-capture');
+        proto.getBoundingClientRect = function measure() {
+          return measured(this) ? { top: 0, bottom: tall, left: 0, right: 632, width: 632, height: tall } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+        };
+        Object.defineProperty(proto, 'clientHeight', { get() { return measured(this) ? tall : 0; }, configurable: true });
+        try {
+          await mount(urlAt(OWN));
+          await click(byAction('share-day')[0]);
+          await settle();
+        } finally {
+          proto.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
+          delete proto.clientHeight;
+        }
+        t.same(
+          [shared.length, shots.length, globalThis.__db.toasts.at(-1)?.tone, globalThis.__db.toasts.at(-1)?.title, disabled(byAction('share-day')[0])],
+          [0, 0, 'danger', `«${title(OWN)}» أطول من 100 صفحة في ملفّ PDF: صدِّره بزرّ «إكسل»، أو اطبعه واختر «حفظ بصيغة PDF».`, false],
+          'S11: ورقةٌ أطول من 100 صفحة تُرفض بلا رسم، والرسالة تسمّي التقرير وتقول السبب وبديليه («إكسل» والطباعة)، والزرّ يعود (مراجعة المرحلة ٢ X1)',
+        );
+        await unmount();
+      });
       // ── S11-xlsx: «إكسل» (عقد المرحلة ٢ «ت») ───────────────────────────────────────────────────────────────────────
       // جداول الأقسام المعروضة أوراقٌ في ملفّ واحد بأسمائها وترتيبها، وسطر كلّ ورقة الثاني عنوان الصفحة ورأس الورقة (اليوم وعدد موادّ كلّ قسم، بلا
       // «طُبع في») ثمّ المنشأة ووقت التصدير، وخلاياها ما في جدولها؛ ويُرسل كما يُرسل ملفّ PDF؛ وPDF كما كان: «إكسل» لا يصوّر شيئاً.
@@ -925,18 +961,28 @@ export default async function (t) {
         );
       });
       await step('S11-xlsx-offline', async () => {
-        // حزمة التصدير لم تصل (أوّل مرّة بلا نت، وهي خارج التثبيت المسبق): يُقال ذلك ولا يُرسل شيء، والزرّ يعود.
-        const shared = [];
-        sharing(shared);
-        fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
-        await mount(urlAt(OWN));
-        globalThis.__db.exportOffline = true;
-        await click(byAction('xlsx-day')[0]);
-        await settle();
+        // حزمة التصدير لم تصل: بلا نت (أوّل مرّة، وهي خارج التثبيت المسبق) «يحتاج اتصالاً»، وبالنت (اسمها القديم غاب بعد نشرٍ جديد) «أعد تحميل
+        // الصفحة» كشريط الجدول (مراجعة المرحلة ٢ X6: كانت «يحتاج اتصالاً» بالنت أيضاً)؛ ولا يُرسل شيء، والزرّ يعود.
+        const seen = [];
+        for (const onLine of [false, true]) {
+          const shared = [];
+          sharing(shared);
+          fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
+          await mount(urlAt(OWN));
+          globalThis.__db.exportOffline = true;
+          globalThis.navigator.onLine = onLine;
+          await click(byAction('xlsx-day')[0]);
+          await settle();
+          seen.push([shared.length, globalThis.__db.toasts.at(-1)?.tone, globalThis.__db.toasts.at(-1)?.title, disabled(byAction('xlsx-day')[0])]);
+          await unmount();
+        }
         t.same(
-          [shared.length, globalThis.__db.toasts.at(-1)?.tone, globalThis.__db.toasts.at(-1)?.title, disabled(byAction('xlsx-day')[0])],
-          [0, 'warning', 'التصدير يحتاج اتصالاً أوّل مرّة', false],
-          'S11-xlsx: بلا حزمة التصدير: «التصدير يحتاج اتصالاً أوّل مرّة» والزرّ يعود',
+          seen,
+          [
+            [0, 'warning', 'التصدير يحتاج اتصالاً أوّل مرّة', false],
+            [0, 'warning', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى', false],
+          ],
+          'S11-xlsx: بلا حزمة التصدير: «يحتاج اتصالاً أوّل مرّة» بلا نت، و«أعد تحميل الصفحة» بالنت (كشريط الجدول، مراجعة المرحلة ٢ X6)، والزرّ يعود',
         );
       });
       await step('S11-xlsx-race', async () => {

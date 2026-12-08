@@ -21,7 +21,7 @@ import type { DayBalanceSections, DayNote, DayNoteResult, DayRow, DaySection, Da
 import { shownColor, type StoreColors } from '../../lib/repo/storeMarks';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { useLoad } from '../../lib/useLoad';
-import { downloadFile, IMAGE_WIDTH, reportPdf, sendFile } from '../halls/reportImage';
+import { downloadFile, IMAGE_WIDTH, PDF_MAX_PAGES, PDF_TOO_LONG, reportPdf, sendFile } from '../halls/reportImage';
 import { ArrangeDialog } from './ArrangeDialog';
 import { ColorsDialog } from './ColorsDialog';
 import { MarkDialog, markSavedText } from './MarkDialog';
@@ -125,17 +125,18 @@ export function shownSections(data: Pick<DayBalanceSections, 'sections'>): DaySe
 export const pdfName = (on: Day): string => `daily-balance-${on}.pdf`;
 
 // الورقة A4 بالطول وحاشية 10 مم، وجداولها بخطّ 11 نقطة على الورق و12 في ملفّ PDF (والحشوة وتكرار صفّ الأسماء والجدول بلا تمرير في official.css)؛ واسم
-// المادّة بلون النصّ لا بلون الرابط، وما يُخفى عند الطباعة يُخفى في الملفّ.
+// المادّة بلون النصّ لا بلون الرابط، وما يُخفى عند الطباعة يُخفى في الملفّ. وقواعد الصورة على نسخة جذر العرض وحده (:where فلا تتغيّر أولويّتها):
+// ورقة «PDF» لجدولٍ في الصفحة (export/run.ts) نسخةٌ بـdata-capture أيضاً، وخطّها خطّ التصدير لا هذا (مراجعة المرحلة ٢ F4، كصفحات القاعات).
 const PRINT_STYLE = [
   '@page { size: A4 portrait; margin: 10mm; }',
   '@media print {',
   '[data-action="day-report"] table { font-size: 11px; }',
   '[data-action="day-report"] a { color: inherit; }',
   '}',
-  '[data-capture] { padding: 16px; }',
-  '[data-capture] .print\\:hidden { display: none !important; }',
-  '[data-capture] table { font-size: 12px; }',
-  '[data-capture] a { color: inherit; }',
+  '[data-capture]:where([data-action="day-view"]) { padding: 16px; }',
+  '[data-capture]:where([data-action="day-view"]) .print\\:hidden { display: none !important; }',
+  '[data-capture]:where([data-action="day-view"]) table { font-size: 12px; }',
+  '[data-capture]:where([data-action="day-view"]) a { color: inherit; }',
 ].join(' ');
 
 /** رابط ملفّ المادّة ومعه طريق الرجوع إلى العرض نفسه. */
@@ -545,9 +546,16 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
     try {
       // فاتحٌ دائماً على ورقة بيضاء كالمطبوع: يُرسل لغير صاحب الجهاز، ولو كانت الصفحة بالسمة الداكنة.
       file = await reportPdf(root, pdfName(data.on), title, IMAGE_WIDTH, { light: true, background: 'rgb(255, 255, 255)' });
-    } catch {
+    } catch (error) {
       setMaking(false);
-      toast({ tone: 'danger', title: t('dayb.pdf.failed', 'تعذّر تجهيز ملفّ PDF على هذا الجهاز. اطبع التقرير واختر «حفظ بصيغة PDF» بدلاً من ذلك.') });
+      // الأطول من PDF_MAX_PAGES صفحة يُرفض قبل أيّ رسم (مراجعة المرحلة ٢ X1): الرسالة تقول ذلك وبديليه، لا «تعذّر على هذا الجهاز».
+      const long = error instanceof Error && error.message === PDF_TOO_LONG;
+      toast({
+        tone: 'danger',
+        title: long
+          ? t('dayb.pdf.long', '«{title}» أطول من {pages} صفحة في ملفّ PDF: صدِّره بزرّ «إكسل»، أو اطبعه واختر «حفظ بصيغة PDF».', { title, pages: PDF_MAX_PAGES })
+          : t('dayb.pdf.failed', 'تعذّر تجهيز ملفّ PDF على هذا الجهاز. اطبع التقرير واختر «حفظ بصيغة PDF» بدلاً من ذلك.'),
+      });
       return;
     }
     setMaking(false);
@@ -599,7 +607,12 @@ export function DayBalanceView({ orgName, by }: { orgName: string; by: string })
             '',
           );
         },
-        () => toast({ tone: 'warning', title: t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة') }),
+        // حزمة التصدير لم تُحمَّل: بلا نت «يحتاج اتصالاً»، وبالنت (اسمها القديم غاب بعد نشرٍ جديد) «أعد تحميل الصفحة»، كشريط الجدول (مراجعة المرحلة ٢ X6).
+        () =>
+          toast({
+            tone: 'warning',
+            title: navigator.onLine ? t('export.reload', 'تعذّر تحميل التصدير: أعد تحميل الصفحة ثمّ حاول مرّة أخرى') : t('export.offline', 'التصدير يحتاج اتصالاً أوّل مرّة'),
+          }),
       )
       .finally(() => setSheeting(false));
   };

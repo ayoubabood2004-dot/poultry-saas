@@ -808,6 +808,16 @@ const PRINT_BLOCK =
 /** الجدولان اللذان لا يسعهما عرض ورقتهما مكبَّرين (مراجعة المرحلة ٢ F2) في كتلة الطباعة نفسها: بلا تكبير (zoom عكسه). */
 const UNZOOM = /\[data-action='ticket-paper'\] table,\s*\[data-action='rep-weeks'\] table\s*\{\s*zoom:\s*([\d.]+);\s*\}/u;
 
+/**
+ * مواضع قواعد صورةٍ في ملفّ tsx على كلّ نسخة ([data-capture] بلا :where([data-action="…"]) بعده) في سطرٍ ليس تعليقاً: «ملفّ:سطر» لكلّ موضع. ورقة «PDF»
+ * لجدولٍ في أيّ صفحة (export/run.ts) نسخةٌ بـdata-capture أيضاً، فقاعدة صفحةٍ على كلّ نسخة تصيبها (مراجعة المرحلة ٢ F4).
+ */
+function unscopedCapture(rel, text) {
+  return text.split('\n').flatMap((line, index) =>
+    /^\s*(\/\/|\*|\/\*)/u.test(line) ? [] : [...line.matchAll(/\[data-capture\](?!:where\(\[data-action=")/gu)].map(() => `${rel}:${index + 1}`),
+  );
+}
+
 /** نصوص الطباعة كما هي في المصدر (والطفرات تبدّل فيها). */
 function printSources() {
   const files = walk('src').filter((rel) => /\.(css|ts|tsx)$/u.test(rel));
@@ -829,6 +839,9 @@ function printSources() {
     daily: read('src/pages/halls/DailyPage.tsx'),
     report: read('src/pages/halls/ReportPage.tsx'),
     month: read('src/pages/halls/MonthReportPage.tsx'),
+    dayBalance: read('src/pages/inventory/DayBalanceView.tsx'),
+    story: read('src/pages/reports/story/StoryPage.tsx'),
+    captureAll: files.filter((rel) => rel.endsWith('.tsx')).flatMap((rel) => unscopedCapture(rel, read(rel))),
     zooms: files.filter((rel) => rel !== 'src/index.css' && /\bzoom\s*:/u.test(read(rel))),
     imports: files.filter((rel) => /from 'html-to-image'/u.test(read(rel))),
     printers: files.filter((rel) => /\.print\(\)/u.test(read(rel))),
@@ -957,6 +970,24 @@ function printSuite(src, m, t) {
     [true, true, true],
     'L11 قواعد صورة التقرير اليوميّ وتقرير الوجبة وتقرير الشهر على نسخة جذر الصفحة وحده: ملفّ «PDF» لجدولٍ فيها بخطّ التصدير لا بخطّ الصورة (مراجعة المرحلة ٢ F4)',
   );
+  // وكذلك الرصيد اليوميّ وورقة الفاتورة والتقرير المكتوب (بقايا مراجعة المرحلة ٢ بعد الدمج): القواعد على العنصر الذي تصوّره الصفحة نفسه (جذرها أو
+  // ورقتها)، ولا قاعدة صورةٍ في أيّ صفحة على كلّ نسخة (L14)، فجدولٌ قابل للتصدير يُضاف إليها غداً يخرج ملفّه بخطّ التصدير.
+  const rooted = [
+    [src.dayBalance, 'PRINT_STYLE', 'day-view', /<section ref=\{rootRef\} [^>]*data-action="day-view">/u],
+    [src.saleParts, 'PAPER_STYLE', 'sale-paper', /<article ref=\{paperRef\} [^>]*data-action="sale-paper">/u],
+    [src.story, 'PAGE_STYLE', 'story-page', /<div ref=\{pageRef\} [^>]*data-action="story-page">/u],
+  ].map(([source, name, root, tag]) => {
+    const style = styleConst(source, name);
+    const prefix = `[data-capture]:where([data-action="${root}"])`;
+    const all = style.split('[data-capture]').length - 1;
+    return all > 0 && style.split(prefix).length - 1 === all && tag.test(source);
+  });
+  t.same(
+    rooted,
+    [true, true, true],
+    'L13 قواعد صورة الرصيد اليوميّ وورقة الفاتورة والتقرير المكتوب على العنصر الذي تصوّره كلّ صفحة وحده: ملفّ «PDF» لجدولٍ في الصفحة بخطّ التصدير لا بخطّ صورتها (مراجعة المرحلة ٢ F4)',
+  );
+  t.same(src.captureAll, [], 'L14 لا قاعدة صورةٍ في أيّ صفحة على كلّ نسخة: [data-capture] في ملفّات tsx متبوعٌ دائماً بـ:where([data-action=…]) جذرها');
   const printed = ruleBody(src.official, ".ofc-foot-line > [data-action='report-printed']");
   t.ok(
     /white-space: nowrap;/u.test(printed ?? '') && /<div className="ofc-foot-line">(?:(?!<\/div>)[\s\S])*<p data-action="report-printed">/u.test(src.officialParts),
@@ -1031,6 +1062,11 @@ const PRINT_MUTANTS = [
   { id: 'L-scope-daily-pad', key: 'daily', from: `'[data-capture]:where([data-action="daily-page"]) { padding`, to: `'[data-capture] { padding`, why: 'ملفّ جدول التقرير اليوميّ بحاشية 16' },
   { id: 'L-scope-report', key: 'report', from: `[data-capture]:where([data-action="batch-report"]) td bdi`, to: `[data-capture] td bdi`, why: 'ملفّ جدول تقرير الوجبة يلتفّ بلا الرقم' },
   { id: 'L-scope-month', key: 'month', from: `'[data-capture]:where([data-action="month-report"]) table {`, to: `'[data-capture] table {`, why: 'ملفّ جدول تقرير الشهر بخطّ 12' },
+  { id: 'L-scope-dayb', key: 'dayBalance', from: `'[data-capture]:where([data-action="day-view"]) table {`, to: `'[data-capture] table {`, why: 'ملفّ جدولٍ في الرصيد اليوميّ بخطّ 12' },
+  { id: 'L-scope-dayb-root', key: 'dayBalance', from: 'data-action="day-view">', to: 'data-action="day-box">', why: 'القواعد على جذرٍ لا يصوّره الرصيد اليوميّ' },
+  { id: 'L-scope-sale', key: 'saleParts', from: `'[data-capture]:where([data-action="sale-paper"]) td bdi`, to: `'[data-capture] td bdi`, why: 'ملفّ جدولٍ في صفحة الفاتورة يلتفّ بلا الرقم' },
+  { id: 'L-scope-story', key: 'story', from: `'[data-capture]:where([data-action="story-page"]) { padding`, to: `'[data-capture] { padding`, why: 'ملفّ جدولٍ في التقرير المكتوب بحاشية 16' },
+  { id: 'L-capture-any', key: 'captureAll', from: null, to: ['src/pages/x.tsx:1'], why: 'قاعدة صورةٍ على كلّ نسخة في صفحة' },
   { id: 'L-scope-root', key: 'month', from: 'data-action="month-report">', to: 'data-action="month-sheet">', why: 'القواعد على جذرٍ لا تصوّره الصفحة' },
   { id: 'L-printed', key: 'official', from: ".ofc-foot-line > [data-action='report-printed'] {\n  white-space: nowrap;\n}", to: '', why: 'الوقت يلتفّ وحده' },
   { id: 'L-printed-p', key: 'officialParts', from: '<p data-action="report-printed">', to: '<p data-action="report-when">', why: 'القاعدة على سطرٍ لا يرسمه التذييل' },

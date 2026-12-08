@@ -550,10 +550,11 @@ async function suite(m, t, env) {
         jpegs.length,
         [capture?.inBody, capture?.capture, capture?.node.getAttribute('data-action'), capture?.width],
         [capture?.options?.width, capture?.options?.backgroundColor, typeof capture?.options?.imagePlaceholder, capture?.options?.quality],
-        style.includes('[data-capture] .print\\:hidden { display: none !important; }'),
+        style.includes('[data-capture]:where([data-action="story-page"]) .print\\:hidden { display: none !important; }') &&
+          !/\[data-capture\](?!:where\(\[data-action="story-page"\]\))/u.test(style),
       ],
       ['أرسل PDF', 1, [true, true, 'story-page', '632px'], [632, 'rgb(255, 255, 255)', 'string', 0.92], true],
-      'D1 الملفّ من نسخة الصفحة (data-capture في المستند بعرض تخطيط 632: عرض التصدير 720 ÷ 1.14 تكبير خطّ كلّ تصدير، المرحلة ٢ «خ»؛ وما يُخفى عند الطباعة يُخفى فيها)، فاتحةً بورق أبيض كالمطبوع',
+      'D1 الملفّ من نسخة الصفحة (data-capture في المستند بعرض تخطيط 632: عرض التصدير 720 ÷ 1.14 تكبير خطّ كلّ تصدير، المرحلة ٢ «خ»؛ وما يُخفى عند الطباعة يُخفى فيها، وقواعد الصورة على نسخة جذر الصفحة وحده: مراجعة المرحلة ٢ F4)، فاتحةً بورق أبيض كالمطبوع',
     );
     t.same(
       [shared.length, file?.name, file?.type, content.startsWith('%PDF-1.4'), content.includes('/Filter /DCTDecode'), shared[0]?.title, all().filter((n) => n.hasAttribute('data-capture')).length, toasts(), env.downloads.length, textOf('story-pdf'), disabled(first('story-pdf'))],
@@ -653,6 +654,32 @@ async function suite(m, t, env) {
     await settle();
     t.same([busy, shared.length, textOf('story-pdf')], [['جارٍ تجهيز الملفّ…', true, 'true'], 1, 'أرسل PDF'], 'D5 أثناء التجهيز: الزرّ مشغول بـ«جارٍ تجهيز الملفّ…»');
   });
+  await step('D6 الأطول من 100 صفحة', async () => {
+    // ورقةٌ أطول من 100 صفحة (مراجعة المرحلة ٢ X1): تُرفض قبل أيّ رسم، والرسالة تسمّي التقرير وتقول السبب وبديله (الطباعة)، لا «تعذّر على هذا الجهاز».
+    // 200,000 نقطة بعرض تخطيط 632: فوق حدّ نقاط اللوحة (قطع)، ونحو 217 صفحة A4.
+    const tall = 200000;
+    const shared = [];
+    env.setNavigator({ onLine: true, canShare: () => true, share: async (data) => shared.push(data) });
+    const { jpegs } = fresh();
+    const measured = (node) => node.hasAttribute('data-capture');
+    Element.prototype.getBoundingClientRect = function measure() {
+      return measured(this) ? { top: 0, bottom: tall, left: 0, right: 632, width: 632, height: tall } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+    };
+    Object.defineProperty(Element.prototype, 'clientHeight', { get() { return measured(this) ? tall : 0; }, configurable: true });
+    try {
+      await mount(urlOf(DAY.query));
+      await click(first('story-pdf'));
+    } finally {
+      Element.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
+      delete Element.prototype.clientHeight;
+    }
+    t.same(
+      [toasts(), jpegs.length, shared.length, all().filter((n) => n.hasAttribute('data-capture')).length, disabled(first('story-pdf')), textOf('story-pdf')],
+      [[['danger', '«ما جرى يوم 18/11/2026» أطول من 100 صفحة في ملفّ PDF: اطبعه واختر «حفظ بصيغة PDF» بدلاً من ذلك.']], 0, 0, 0, false, 'أرسل PDF'],
+      'D6 ورقةٌ أطول من 100 صفحة تُرفض بلا رسم، والرسالة تسمّي التقرير وتقول السبب وبديله، والنسخة أُزيلت، والزرّ يعود (مراجعة المرحلة ٢ X1)',
+    );
+    await unmount();
+  });
 
   // ── H: «التقارير» ────────────────────────────────────────────────────────────────────────────────────────────────
   await step('H1 بطاقة المدخل', async () => {
@@ -700,8 +727,10 @@ const MUTANTS = [
   { id: 'P20', from: "setReady(outcome === 'blocked' ? { result: from, file, title: fileTitle } : null);", to: 'setReady(null);', why: 'المرفوض بلا ملفّ جاهز' },
   { id: 'P21', from: "if (outcome === 'downloaded') downloaded(file);", to: '', why: 'التنزيل بلا رسالة' },
   { id: 'P22', from: 'if (ready !== null && ready.result !== result) setReady(null);', to: '', why: 'الجاهز يبقى لغير المعروض' },
-  { id: 'P23', from: "setMaking(false);\n      toast({ tone: 'danger'", to: "toast({ tone: 'danger'", why: 'الزرّ مشغول بعد الفشل' },
-  { id: 'P24', from: "toast({ tone: 'danger', title: t('story.pdf.failed'", to: "void ({ tone: 'danger', title: t('story.pdf.failed'", why: 'الفشل بلا رسالة' },
+  { id: 'P23', from: '} catch (error) {\n      setMaking(false);\n', to: '} catch (error) {\n', why: 'الزرّ مشغول بعد الفشل' },
+  { id: 'P24', from: "toast({\n        tone: 'danger',\n        title: long", to: "void ({\n        tone: 'danger',\n        title: long", why: 'الفشل بلا رسالة' },
+  { id: 'P31', from: 'const long = error instanceof Error && error.message === PDF_TOO_LONG;', to: 'const long = false;', why: 'الأطول من 100 صفحة «تعذّر على هذا الجهاز»' },
+  { id: 'P32', from: "'[data-capture]:where([data-action=\"story-page\"]) .print", to: "'[data-capture] .print", why: 'قاعدة الصورة على كلّ نسخة (ورقة جدولٍ في الصفحة بحشوتها)' },
   { id: 'P25', from: 'disabled={story === null} onClick={() => printAs(title)}', to: 'disabled={false} onClick={() => printAs(title)}', why: 'الطباعة قبل التقرير' },
   { id: 'P26', from: 'const meta = result ?? kept;', to: 'const meta = result;', why: 'يوم الخادم يضيع أثناء القراءة' },
   { id: 'P27', from: "meta.kind === 'story' ? meta.facts.today : meta.today", to: "meta.kind === 'story' ? meta.facts.today : null", why: 'المستقبل بلا يوم الخادم' },
