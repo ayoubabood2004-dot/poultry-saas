@@ -353,7 +353,7 @@ function writerSuite(m, t) {
     [styleOf(styles, cells.get('A1').s), styleOf(styles, cells.get('A2').s)],
     [
       { format: 'General', size: '15', bold: true, color: 'FFFFFFFF', fill: 'FF0F52B3', top: null, sides: '- - -', halign: 'center', wrap: true },
-      { format: 'General', size: '11', bold: false, color: 'FF56667E', fill: null, top: null, sides: '- - -', halign: 'center', wrap: true },
+      { format: 'General', size: '11', bold: false, color: 'FF0F1E35', fill: null, top: null, sides: '- - -', halign: 'center', wrap: true },
     ],
     'W6 العنوان 15 غامقاً أبيض على شريط العلامة، والسطر الثاني 11 باهتاً',
   );

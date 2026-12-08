@@ -17,8 +17,11 @@ const NUMBER = /^-?(?:[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*|0)(?:\.(\d+))?$/u;
 const UNSEEN = new Set(['button', 'svg', 'select', 'textarea', 'input', 'script', 'style', 'template']);
 /** عناصر الكتلة: نصّها سطرٌ وحده، فبينه وبين جاره مسافة. */
 const BLOCK = new Set(['br', 'div', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'table', 'tr', 'td', 'th', 'section', 'header', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
-/** أصناف Tailwind تصفّ أبناء العنصر صناديق كلٌّ وحده (وهو نفسه صندوق)؛ وblock صندوقٌ وحده. */
-const CONTAINERS = ['flex', 'inline-flex', 'grid', 'inline-grid'];
+/**
+ * أصناف Tailwind تصفّ أبناء العنصر صناديق كلٌّ وحده (وهو نفسه صندوق): flex وgrid وسطريّاهما؛ وblock صندوقٌ وحده. تعبيرٌ لا قائمة أسماء: Tailwind يقرأ كلّ
+ * نصٍّ في src صنفاً، فاسمٌ لا تستعمله صفحة (سطريّ grid) كان يولّد قاعدته في CSS الإقلاع المحفوظ مسبقاً (التكامل 2026-12-08).
+ */
+const CONTAINER = /^(?:inline-)?(?:flex|grid)$/u;
 
 export const children = (node: Node): Element[] => Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
 export const range = (from: number, count: number): number[] => Array.from({ length: count }, (_, index) => from + index);
@@ -33,7 +36,9 @@ export function unseen(element: Element): boolean {
     UNSEEN.has(element.localName) ||
     element.getAttribute('hidden') !== null ||
     classes.includes('print:hidden') ||
-    (classes.includes('sr-only') && !classes.some((name) => name.endsWith(':not-sr-only')))
+    // يظهر بعد حدّ شاشة: متغيّرٌ و«:not-» ثمّ «sr-only». النصّان مجزّآن عمداً: كاملاً يقرؤه Tailwind صنفاً بلا متغيّر فيولّد قاعدته في CSS الإقلاع
+    // (التكامل 2026-12-08)، وجزءٌ ليس صنفاً يولَّد (كالشرطة قبل sr-only) يرفضه حارس الأصناف.
+    (classes.includes('sr-only') && !classes.some((name) => name.includes(':not-') && name.endsWith('sr-only')))
   );
 }
 
@@ -49,7 +54,7 @@ function textOf(node: Node, container = false): string {
     const element = child as Element;
     if (unseen(element)) continue;
     const classes = (element.getAttribute('class') ?? '').split(/\s+/u);
-    const lays = classes.some((name) => CONTAINERS.includes(name));
+    const lays = classes.some((name) => CONTAINER.test(name));
     const inner = textOf(element, lays);
     out += container || lays || BLOCK.has(element.localName) || classes.includes('block') ? ` ${inner} ` : inner;
   }

@@ -69,7 +69,7 @@ function styles(): string {
   const border = (top: string) => `<border>${edge('left')}${edge('right')}${edge('top', top)}${edge('bottom')}<diagonal/></border>`;
   return (
     `${DECL}<styleSheet xmlns="${MAIN}"><numFmts count="5">${[0, 1, 2, 3, 4].map((dec) => `<numFmt numFmtId="${164 + dec}" formatCode="#,##0${dec ? `.${'0'.repeat(dec)}` : ''}"/>`).join('')}</numFmts>` +
-    `<fonts count="4">${font(12, '0F1E35')}${font(12, '0F254A', '<b/>')}${font(15, 'FFFFFF', '<b/>')}${font(11, '56667E')}</fonts>` +
+    `<fonts count="4">${font(12, '0F1E35')}${font(12, '0F254A', '<b/>')}${font(15, 'FFFFFF', '<b/>')}${font(11, '0F1E35')}</fonts>` +
     `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('D9E8FF')}${fill('0F52B3')}${fill('EEF5FF')}</fills>` +
     `<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${border('thin')}${border('double')}</borders>` +
     `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>` +

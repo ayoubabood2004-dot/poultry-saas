@@ -39,6 +39,12 @@ export interface PdfLayout {
   landscape?: boolean;
 }
 
+/** تذييل التقرير الأخير (التواقيع) بنقاط CSS من أعلى الصورة: أعلاه، وأعلى آخر صفٍّ قبله (يصحبه إلى صفحته). */
+export interface PdfFoot {
+  top: number;
+  lastRow: number;
+}
+
 /** جدولٌ في الصورة بنقاط CSS من أعلاها: صفّ أسماء أعمدته (thead) من أعلاه إلى أسفله، وأسفل الجدول كلّه. */
 export interface PdfTable {
   headTop: number;
@@ -57,13 +63,21 @@ export const pageCapacity = (cssWidth: number, landscape = cssWidth >= LANDSCAPE
  * شرائح الصفحات: من أعلى الصورة إلى أسفلها، كلّ صفحة تنتهي عند أبعد حدٍّ مسموح (breaks: أسفل كلّ صفّ وكلّ قسم بنقاط CSS من أعلى الصورة) لا يتجاوز
  * سعتها؛ وإن لم يقع حدٌّ فيها (عنصرٌ أطول من صفحة) تُقطع عند سعتها. وصفحةٌ تبدأ داخل جسم جدول يُكرَّر فوقها صفّ أسماء أعمدته (كرأس الجدول المطبوع، رسالة
  * الزبون 2026-11-26: «بالاعلى الاسماء الدالة»)، فتسعتها أقلّ بارتفاعه. والأخيرة حتى آخر الصورة.
+ * وتذييل التقرير (foot) لا يكون وحده في صفحة: إن كانت الصفحة التالية لا شيء فيها قبل أعلاه، تنتهي هذه عند أعلى آخر صفٍّ قبله (أبعد حدٍّ لا يتجاوزه)
+ * فيصحبه ذاك الصفّ، ما دام ما بعده يسع صفحةً (بصفّ الأسماء المكرَّر إن بدأت داخل جدول) وما يُنقل لا يزيد على نصف صفحة (لا تُفرَغ الصفحة لأجله).
  */
-export function paginate(breaks: readonly number[], total: number, capacity: number, tables: readonly PdfTable[] = []): PdfPage[] {
+export function paginate(breaks: readonly number[], total: number, capacity: number, tables: readonly PdfTable[] = [], foot: PdfFoot | null = null): PdfPage[] {
   if (!(total > 0) || !(capacity > 0)) return [{ from: 0, to: Math.max(total, 0), head: null }];
   const sorted = [...new Set(breaks.filter((at) => at > 0 && at < total))].sort((a, b) => a - b);
   const pages: PdfPage[] = [];
   let start = 0;
   let head: readonly [number, number] | null = null;
+  // صفّ الأسماء المكرَّر فوق صفحةٍ تبدأ عند at: صفّ جدولٍ يقع at داخل جسمه، ما لم يزد على نصف الصفحة (رأسٌ غير معقول لا يمنع التقدّم: يُرسم بارتفاعه
+  // كلّه فوق الشريحة، فلو كُرّر لضاق ما تحته أو خرج عن الورقة، مراجعة 2026-11-27).
+  const repeatAt = (at: number): readonly [number, number] | null => {
+    const inside = tables.find((table) => at > table.headBottom + 0.5 && at < table.bottom - 0.5);
+    return inside && inside.headBottom - inside.headTop <= capacity / 2 ? [inside.headTop, inside.headBottom] : null;
+  };
   for (;;) {
     const room = capacity - (head ? head[1] - head[0] : 0);
     // نصف نقطة سماحٌ للتقريب: صفحة ارتفاعها سعة الورقة بالضبط لا تُقسم.
@@ -75,11 +89,15 @@ export function paginate(breaks: readonly number[], total: number, capacity: num
     let cut = -1;
     for (const at of sorted) if (at > start + 1 && at <= limit) cut = at;
     if (cut < 0) cut = limit;
+    // التالية لا شيء فيها قبل التذييل (لا حدّ بعد القطع حتى أعلاه): تنتهي هذه عند أعلى آخر صفٍّ قبله إن وسع ما بعده صفحةً ولم يزد المنقول على نصفها.
+    if (foot && cut <= foot.top + 0.5 && !sorted.some((at) => at > cut + 0.5 && at <= foot.top + 0.5)) {
+      let back = -1;
+      for (const at of sorted) if (at > start + 1 && at <= foot.lastRow + 0.5) back = at;
+      const over = back > 0 ? repeatAt(back) : null;
+      if (back > 0 && cut - back <= capacity / 2 && total - back <= capacity - (over ? over[1] - over[0] : 0) + 0.5) cut = back;
+    }
     pages.push({ from: start, to: cut, head });
-    const inside = tables.find((table) => cut > table.headBottom + 0.5 && cut < table.bottom - 0.5);
-    // صفّ أطول من نصف الصفحة لا يُكرَّر (رأسٌ غير معقول لا يمنع التقدّم): يُرسم بارتفاعه كلّه فوق الشريحة، فلو كُرّر لضاق ما تحته أو خرج عن الورقة
-    // (مراجعة 2026-11-27).
-    head = inside && inside.headBottom - inside.headTop <= capacity / 2 ? [inside.headTop, inside.headBottom] : null;
+    head = repeatAt(cut);
     start = cut;
   }
 }

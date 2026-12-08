@@ -1,6 +1,6 @@
 import { toBlob, toJpeg } from 'html-to-image';
 import type { Day } from '../../domain/dates';
-import { imagePdf, jpegSize, pageCapacity, paginate } from '../../lib/pdf';
+import { imagePdf, jpegSize, LANDSCAPE_WIDTH, pageCapacity, paginate, type PdfFoot } from '../../lib/pdf';
 
 // «أرسل صورة» في تقرير القاعات اليومي (عقد 0031، كلمة المالك 2026-11-17: «اكدر ارسلهه»): التقرير المعروض صورة PNG بضغطة، ثمّ نافذة المشاركة في
 // الجهاز إن قبلت الملفّات، وإلّا تنزيله. html-to-image مستوردة هنا داخل حزمة القاعات (خارج التثبيت المسبق بالاسم)، لا استيراداً كسولاً: ذاك يفصلها
@@ -181,6 +181,18 @@ export async function reportImage(page: HTMLElement, name: string, width: number
  */
 const PDF_BREAKS = 'tbody > tr, tfoot > tr, header, section, footer';
 
+/**
+ * تذييل التقرير (التواقيع، footer) إن كان آخر حدود الصفحات بترتيب المستند، وأعلى آخر صفٍّ قبله، بنقاط CSS من أعلى النسخة: paginate لا يتركه وحده في
+ * آخر صفحة بل يصحبه ذاك الصفّ (عقد المرحلة ٢: بالخطّ الأكبر صار ملفّ الرصيد اليوميّ بأربعين مادّة ثلاث صفحات ثالثتها التواقيع وحدها). وبلا صفٍّ قبله
+ * لا شيء يصحبه.
+ */
+export function trailingFoot(nodes: readonly Element[], top: number): PdfFoot | null {
+  const last = nodes.at(-1);
+  if (!last || last.localName !== 'footer') return null;
+  const row = nodes.filter((node) => node.localName === 'tr').at(-1);
+  return row ? { top: last.getBoundingClientRect().top - top, lastRow: row.getBoundingClientRect().top - top } : null;
+}
+
 /** بايتات صورة من عنوان data: بترميز base64. */
 function dataUrlBytes(url: string): Uint8Array {
   const binary = atob(url.slice(url.indexOf(',') + 1));
@@ -198,7 +210,9 @@ export async function reportPdf(page: HTMLElement, name: string, title: string, 
   return withCopy(page, width, options, async (copy, layout, ratio, exact) => {
     const box = copy.getBoundingClientRect();
     const top = box.top;
-    const breaks = Array.from(copy.querySelectorAll(PDF_BREAKS)).map((node) => node.getBoundingClientRect().bottom - top);
+    const nodes = Array.from(copy.querySelectorAll(PDF_BREAKS));
+    const breaks = nodes.map((node) => node.getBoundingClientRect().bottom - top);
+    const foot = trailingFoot(nodes, top);
     // صفّ أسماء أعمدة كلّ جدول وأسفله: يُكرَّر فوق كلّ صفحة تبدأ داخل جسمه.
     const tables = Array.from(copy.querySelectorAll('table')).flatMap((table) => {
       const head = table.tHead?.getBoundingClientRect();
@@ -219,7 +233,11 @@ export async function reportPdf(page: HTMLElement, name: string, title: string, 
     if (!size) throw new Error('report_pdf_image');
     // وبلا تخطيط يُقاس (لا يقع في متصفّح) فمن نسبة الصورة.
     const height = measured > 0 ? measured : (layout * size.height) / size.width;
-    const pdf = imagePdf({ bytes, pixelWidth: size.width, pixelHeight: size.height }, { cssWidth: layout, cssHeight: height, pages: paginate(breaks, height, pageCapacity(layout), tables), title });
+    // اتّجاه الورقة من عرض التصدير (width) لا من عرض التخطيط الأضيق (layout = width ÷ EXPORT_FONT_SCALE): جدولٌ صدّره run.ts بعرض الأفقيّة (1,050) يبقى
+    // أفقيّاً، وخطّه أكبر بالنسبة نفسها؛ وكان القرار بعرض التخطيط (921) فيخرج قائماً بخطٍّ أصغر 22٪ (التكامل 2026-12-08، فحص P3 وطفرة D2 في table-export).
+    const landscape = width >= LANDSCAPE_WIDTH;
+    const pages = paginate(breaks, height, pageCapacity(layout, landscape), tables, foot);
+    const pdf = imagePdf({ bytes, pixelWidth: size.width, pixelHeight: size.height }, { cssWidth: layout, cssHeight: height, pages, title, landscape });
     return new File([pdf], name, { type: 'application/pdf' });
   }, true);
 }

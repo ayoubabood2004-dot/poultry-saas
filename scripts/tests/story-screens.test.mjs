@@ -523,8 +523,8 @@ async function suite(m, t, env) {
         [capture?.options?.width, capture?.options?.backgroundColor, typeof capture?.options?.imagePlaceholder, capture?.options?.quality],
         style.includes('[data-capture] .print\\:hidden { display: none !important; }'),
       ],
-      ['أرسل PDF', 1, [true, true, 'story-page', `${m.IMAGE_WIDTH}px`], [720, 'rgb(255, 255, 255)', 'string', 0.92], true],
-      'D1 الملفّ من نسخة الصفحة (data-capture في المستند بعرض 720، وما يُخفى عند الطباعة يُخفى فيها)، فاتحةً بورق أبيض كالمطبوع',
+      ['أرسل PDF', 1, [true, true, 'story-page', '632px'], [632, 'rgb(255, 255, 255)', 'string', 0.92], true],
+      'D1 الملفّ من نسخة الصفحة (data-capture في المستند بعرض تخطيط 632: عرض التصدير 720 ÷ 1.14 تكبير خطّ كلّ تصدير، المرحلة ٢ «خ»؛ وما يُخفى عند الطباعة يُخفى فيها)، فاتحةً بورق أبيض كالمطبوع',
     );
     t.same(
       [shared.length, file?.name, file?.type, content.startsWith('%PDF-1.4'), content.includes('/Filter /DCTDecode'), shared[0]?.title, all().filter((n) => n.hasAttribute('data-capture')).length, toasts(), env.downloads.length, textOf('story-pdf'), disabled(first('story-pdf'))],

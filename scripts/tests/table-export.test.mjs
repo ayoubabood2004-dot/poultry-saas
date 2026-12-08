@@ -46,7 +46,10 @@ const ENTRY = [
   "export { DataTable, Num } from './src/components/ui/DataTable.tsx';",
   "export * as run from './src/lib/export/run.ts';",
 ].join('\n');
-const MUTABLE = /[\\/]src[\\/](?:components[\\/]ui[\\/]DataTable\.tsx|lib[\\/]export[\\/](?:run|paper)\.ts|lib[\\/]pdf\.ts)$/;
+// والطفرة على ملفّ خارج هذا التعبير لا تُطبَّق فتُعدّ «لا تنطبق» (applied) لا «لم تُمسك»؛ وreportImage.ts فيه منذ صار اتّجاه الورقة يُقرَّر في reportPdf
+// (التكامل 2026-12-08: طفرة D2 بقيت على قيمة pdf.ts الافتراضية التي لم تعد تُستعمل فعبرت).
+const applied = new Set();
+const MUTABLE = /[\\/]src[\\/](?:components[\\/]ui[\\/]DataTable\.tsx|lib[\\/]export[\\/](?:run|paper)\.ts|lib[\\/]pdf\.ts|pages[\\/]halls[\\/]reportImage\.ts)$/;
 
 /** المصدر الحقيقيّ محزوماً؛ offline: حزمة التصدير لا تُحمَّل (استيرادٌ يُرفض كطلبٍ بلا نت)؛ mutant: نصٌّ في ملفّه مرّة واحدة بالضبط يُبدَّل. */
 async function bundle({ mutant = null, offline = false } = {}) {
@@ -75,6 +78,7 @@ async function bundle({ mutant = null, offline = false } = {}) {
               if (path.basename(args.path) !== mutant.file) return undefined;
               const parts = readFileSync(args.path, 'utf8').split(mutant.from);
               if (parts.length !== 2) throw new Error(`${mutant.id}: the text is in ${mutant.file} ${parts.length - 1} times`);
+              applied.add(mutant.id);
               return { contents: parts.join(mutant.to), loader: args.path.endsWith('.tsx') ? 'tsx' : 'ts' };
             });
           }
@@ -578,8 +582,8 @@ async function suite(m, offlineBundle, t) {
           narrow.shot?.options.backgroundColor,
           narrow.toasts,
         ],
-        [true, 'application/pdf', true, true, 720, 'rgb(255, 255, 255)', [['success', `نُزِّل الملفّ: ${narrow.file?.name}`]]],
-        'P1 «PDF» لجدولٍ يسع عرض الورقة: ملفّ PDF حقيقيّ باسم الجدول واليوم، ورقته A4 قائمة، مصوَّرةٌ بعرض 720 فاتحةً على أبيض، ويُقال إنّه نُزّل',
+        [true, 'application/pdf', true, true, 632, 'rgb(255, 255, 255)', [['success', `نُزِّل الملفّ: ${narrow.file?.name}`]]],
+        'P1 «PDF» لجدولٍ يسع عرض الورقة: ملفّ PDF حقيقيّ باسم الجدول واليوم، ورقته A4 قائمة، مصوَّرةٌ بعرض تخطيط 632 (عرض التصدير 720 ÷ 1.14 تكبير خطّ كلّ تصدير، «خ») فاتحةً على أبيض، ويُقال إنّه نُزّل',
       );
       t.same(
         [
@@ -599,8 +603,8 @@ async function suite(m, offlineBundle, t) {
       const wider = await pdfOf(1200);
       t.same(
         [wide.shot?.options.width, wide.text.includes('/MediaBox [0 0 841.89 595.28]'), wider.shot?.options.width, wider.text.includes('/MediaBox [0 0 841.89 595.28]'), wider.text.includes('/MediaBox [0 0 595.28 841.89]')],
-        [1050, true, 1050 + 1200 - (1050 - PAD), true, false],
-        'P3 الجدول الأعرض من الورقة القائمة: أفقيّة (A4 بالعرض) بعرض 1,050، والأعرض منها أعرض بما يزيد فلا يُقصّ عمود',
+        [Math.round(1050 / 1.14), true, Math.round((1050 + 1200 - (1050 - PAD)) / 1.14), true, false],
+        'P3 الجدول الأعرض من الورقة القائمة: أفقيّة (A4 بالعرض) بعرض تصدير 1,050 (تخطيطه 921 بتكبير الخطّ: الاتّجاه من عرض التصدير لا التخطيط، التكامل 2026-12-08)، والأعرض منها أعرض بما يزيد فلا يُقصّ عمود',
       );
       env().tableWidth = 300;
     }
@@ -743,7 +747,7 @@ const MUTANTS = [
   { id: 'P3', file: 'paper.ts', from: '    if (unseen(element)) {', to: '    if (false) {', why: 'الأزرار في الورقة' },
   { id: 'P4', file: 'paper.ts', from: "if (head.scope) header.appendChild(element('p', 'ofc-sub', head.scope));", to: '', why: 'الورقة بلا نطاق' },
   { id: 'D1', file: 'pdf.ts', from: 'landscape ? { width: A4.height, height: A4.width } : A4', to: 'A4', why: 'الأفقيّة بورقة قائمة' },
-  { id: 'D2', file: 'pdf.ts', from: 'const landscape = layout.landscape ?? layout.cssWidth >= LANDSCAPE_WIDTH;', to: 'const landscape = layout.landscape ?? false;', why: 'العريض قائماً في الملفّ' },
+  { id: 'D2', file: 'reportImage.ts', from: 'const landscape = width >= LANDSCAPE_WIDTH;', to: 'const landscape = false;', why: 'العريض قائماً في الملفّ (الاتّجاه يُقرَّر في reportPdf من عرض التصدير، التكامل 2026-12-08)' },
 ];
 
 export default async function (t) {
@@ -816,6 +820,10 @@ export default async function (t) {
         m = await bundle({ mutant });
       } catch (error) {
         t.ok(false, `${mutant.id} لا تنطبق: ${error.message}`);
+        continue;
+      }
+      if (!applied.has(mutant.id)) {
+        t.ok(false, `${mutant.id} لا تنطبق: ${mutant.file} ليس في الحزمة أو خارج MUTABLE`);
         continue;
       }
       const probe = createHarness();

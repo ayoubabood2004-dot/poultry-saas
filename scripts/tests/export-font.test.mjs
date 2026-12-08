@@ -4,7 +4,7 @@
 // K المفتاح في src/pages/halls/reportImage.ts محزوماً بـesbuild (html-to-image بديلٌ يسجّل ما يُعطى، وpdf.ts الحقيقي) على DOM نموذجيّ يُخطَّط
 //   بعرض النسخة: النسخة تُخطَّط بعرض التصدير ÷ EXPORT_FONT_SCALE وتُرسم بعرضها (لا بعرض التصدير)، وجدولٌ أضيقُ ما يكون أعرض من إطاره يزيدها بقدر ما
 //   يفيض ولا تتجاوز عرض التصدير، والارتفاع يُقاس بعد التخطيط، والمقياس 3 (2 و1 لتقرير أطول؛ صحيحٌ لملفّ PDF وبلا تصغير html-to-image بعده)، والخافت
-//   والأخفت بلون الحبر في النسخة، والملفّ يُرسم بعرض التخطيط وتُقسم صفحاته بسعته.
+//   والأخفت بلون الحبر في النسخة، والملفّ يُرسم بعرض التخطيط وتُقسم صفحاته بسعته، والتواقيع (footer) لا تبقى وحدها في آخر صفحة (التكامل 2026-12-08).
 // P الطباعة: zoom على main في index.css بالنسبة نفسها، وبلا حاشية main، والخافت والأخفت بلون الحبر؛ ولا zoom غيره في المصدر.
 // E المداخل: html-to-image لا يُستورد إلّا في reportImage.ts (فكلّ صورة وملفّ PDF يمرّ بالمفتاح)، وكلّ صفحة تطبع داخل main القشرة.
 // L ما يُبقي كلّ ورقة في صفحتها بالخطّ الأكبر (كلّ واحد مقيس في Chromium 2026-12-07 وسببه في سطره).
@@ -80,6 +80,9 @@ class El {
   get parentElement() {
     return this.parentNode;
   }
+  get localName() {
+    return this.tagName.toLowerCase();
+  }
   setAttribute(name, value) {
     this.attrs.set(name, String(value));
   }
@@ -114,7 +117,7 @@ class El {
   querySelectorAll(selector) {
     const all = [...this.walk()];
     if (selector === 'table') return all.filter((node) => node.tagName === 'TABLE');
-    if (selector === 'tbody > tr, tfoot > tr, header, section, footer') return all.filter((node) => node.model.kind === 'row');
+    if (selector === 'tbody > tr, tfoot > tr, header, section, footer') return all.filter((node) => node.model.kind === 'row' || node.model.kind === 'foot');
     throw new Error(`selector ${selector}`);
   }
   get tHead() {
@@ -160,12 +163,16 @@ class El {
     }
     if (kind === 'thead') return box(this.model.top, 30, 0);
     if (kind === 'row') return box(this.model.bottom - 40, 40, 0);
+    if (kind === 'foot') return box(this.model.top, this.model.height, width);
     return box(0, 0, 0);
   }
 }
 
-/** صفحة تقرير: جداول بأضيق عرضٍ لكلٍّ منها (min) في إطار بحاشية (pad) أو إطار سطريّ بلا عرض (inline)، وصفوف بـ40 نقطة تحت رأسٍ بـ30. */
-function reportPage({ height = 800, tables = [] } = {}) {
+/**
+ * صفحة تقرير: جداول بأضيق عرضٍ لكلٍّ منها (min) في إطار بحاشية (pad) أو إطار سطريّ بلا عرض (inline)، وصفوف بـ40 نقطة تحت رأسٍ بـ30، وتذييلٌ آخرها
+ * (foot: أعلاه وارتفاعه) إن أُعطي.
+ */
+function reportPage({ height = 800, tables = [], foot = null } = {}) {
   const root = new El('div', { kind: 'page', height });
   root.setAttribute('data-action', 'report');
   root.setAttribute('class', 'p-4 dark:bg-slate-900');
@@ -178,6 +185,7 @@ function reportPage({ height = 800, tables = [] } = {}) {
     for (let index = 0; index < rows; index += 1) table.appendChild(new El('tr', { kind: 'row', bottom: top + 30 + (index + 1) * 40 }));
     top += 30 + rows * 40 + 20;
   }
+  if (foot) root.appendChild(new El(foot.tag ?? 'footer', { kind: 'foot', top: foot.top, height: foot.height }));
   return root;
 }
 
@@ -313,6 +321,23 @@ async function knobSuite(m, t) {
       ['632px', 632, 2000, pages, true, true],
       `K5 ملفّ PDF من نسخة 632: الصورة بارتفاع ${drawn} نقطة (2000 × 538.58 ÷ 632) والصفحات ${pages} بسعة 632 (لا ${old} بسعة 720)`,
     );
+
+    // K7 التذييل (التواقيع) لا يبقى وحده في آخر صفحة: 19 صفّاً آخرها ينتهي عند 890 والتذييل من 900 إلى 1000، والسعة بعرض 632 نحو 921؛ فالقطع
+    // عند 890 يترك التذييل وحده في الثانية، وreportPdf يمرّر التذييل وأعلى آخر صفٍّ (850) فتنتهي الأولى عنده ويصحبه آخر صفّ تحت أسماء الأعمدة.
+    const clip = (css) => `${round2((css * (595.28 - 2 * 28.35)) / 632)} re W n`;
+    const signed = await pdfText(await m.reportPdf(reportPage({ height: 1010, tables: [{ min: 300, rows: 19 }], foot: { top: 900, height: 100 } }), 'f.pdf', 'T', 720, { light: true }));
+    t.same(
+      [count(signed), signed.includes(clip(850)), signed.includes(clip(160)), signed.includes(clip(30)), signed.includes(clip(890)), signed.includes(clip(120))],
+      [2, true, true, true, false, false],
+      'K7 التذييل لا يبقى وحده: الأولى حتى أعلى آخر صفّ (850) والثانية آخر صفٍّ تحت أسماء الأعمدة ثمّ التواقيع (160)، لا الأولى حتى 890 والثانية التواقيع وحدها (120)',
+    );
+    // وقسمٌ (section) في آخر التقرير ليس تذييلاً: محتوى يقوم وحده في صفحته، فالقطع عند آخر صفٍّ كما كان.
+    const section = await pdfText(await m.reportPdf(reportPage({ height: 1010, tables: [{ min: 300, rows: 19 }], foot: { top: 900, height: 100, tag: 'section' } }), 'g.pdf', 'T', 720, { light: true }));
+    t.same(
+      [count(section), section.includes(clip(890)), section.includes(clip(120)), section.includes(clip(850))],
+      [2, true, true, false],
+      'K7 وقسمٌ في آخر التقرير (لا footer) لا يُعامَل تذييلاً: الأولى حتى 890 والثانية القسم وحده',
+    );
   } finally {
     fakes.restore();
   }
@@ -434,7 +459,9 @@ const IMAGE_MUTANTS = [
   { id: 'K-png-width', from: 'toBlob(copy, captureOptions(layout, ratio, options))', to: 'toBlob(copy, captureOptions(width, ratio, options))', why: 'الصورة تُرسم بعرض التصدير' },
   { id: 'K-pdf-width', from: '...captureOptions(layout, ratio, {', to: '...captureOptions(width, ratio, {', why: 'صورة الملفّ بعرض التصدير' },
   { id: 'K-pdf-css', from: '{ cssWidth: layout, cssHeight: height,', to: '{ cssWidth: width, cssHeight: height,', why: 'الملفّ يُرسم بعرض التصدير' },
-  { id: 'K-pdf-capacity', from: 'pageCapacity(layout)', to: 'pageCapacity(width)', why: 'الصفحات بسعة عرض التصدير' },
+  { id: 'K-pdf-capacity', from: 'pageCapacity(layout, landscape)', to: 'pageCapacity(width, landscape)', why: 'الصفحات بسعة عرض التصدير' },
+  { id: 'K-foot', from: 'const foot = trailingFoot(nodes, top);', to: 'const foot = null;', why: 'التواقيع وحدها في آخر صفحة' },
+  { id: 'K-foot-last', from: "if (!last || last.localName !== 'footer') return null;", to: 'if (!last) return null;', why: 'آخر صفٍّ يُعدّ تذييلاً' },
   { id: 'K-ratio', from: 'const PIXEL_RATIO = 3;', to: 'const PIXEL_RATIO = 2;', why: 'المقياس 2 كما كان' },
   { id: 'K-whole', from: 'Math.max(1, Math.min(PIXEL_RATIO, Math.floor(fit)))', to: 'Math.max(1, Math.min(PIXEL_RATIO, fit))', why: 'مقياس الملفّ كسريّ' },
   { id: 'K-skip', from: '...(exact ? { skipAutoScale: true } : {}),', to: '...({}),', why: 'html-to-image يصغّر لوحة الملفّ' },
