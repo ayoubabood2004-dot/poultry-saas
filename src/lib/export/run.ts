@@ -1,5 +1,6 @@
 // حزمة التصدير (عقد المرحلة ٢ «ت»، كلمة المالك 2026-12-05: «ملف اكسل وملف بي دي اف لكل شيء»): شريط كلّ جدول (DataTable) يستوردها بـimport() ساعة
-// الضغط وحدها، وحزمتها باسم stores-admin (vite.config.ts) خارج التثبيت المسبق؛ و«إكسل» الرصيد اليوميّ يستوردها كذلك لجدولي يومه معاً.
+// الضغط وحدها، وحزمتها باسم stores-admin (vite.config.ts) خارج التثبيت المسبق؛ و«إكسل» الرصيد اليوميّ يستوردها كذلك لجدولي يومه معاً، و«إكسل» كشف
+// الحساب لأوراقه (exportSheets).
 // الجدول يُقرأ من الصفحة نفسها (tableRead) بأنواع أعمدته (columns)، فما في الملفّ هو ما في الشاشة: إكسل ورقةً بعنوانه وسطر نطاقه (xlsx.ts)،
 // وPDF ورقةً رسمية تُبنى من الأجزاء نفسها (paper.ts) ثمّ reportPdf بحدود الصفوف ورأس الأعمدة مكرَّراً فوق كلّ صفحة، أفقيّةً للجدول الأعرض من القائمة.
 // ثمّ الإرسال (sendFile: المشاركة في الهاتف والتنزيل في الحاسوب)، وكلّ نهاية تقول ما جرى: «نُزِّل الملفّ»، أو الملفّ جاهز بزرّ «أرسل الملفّ» حين يرفض
@@ -10,7 +11,7 @@
 import type { Column, ExportBar, ExportKind, ExportSource } from '../../components/ui/DataTable';
 import { toast } from '../../components/ui/Toast';
 import { localDay, type Day } from '../../domain/dates';
-import { IMAGE_WIDTH, reportPdf, sendFile } from '../../pages/halls/reportImage';
+import { EXPORT_FONT_SCALE, IMAGE_WIDTH, reportPdf, sendFile } from '../../pages/halls/reportImage';
 import { fmtDay, fmtInt } from '../format';
 import { t } from '../i18n';
 import { LANDSCAPE_WIDTH } from '../pdf';
@@ -43,6 +44,20 @@ export function barOf(from: EventTarget | null): { bar: ExportBar; table: HTMLTa
       const first = children(next)[0];
       if (first?.localName === 'table') return { bar: node as ExportBar, table: first as HTMLTableElement };
     }
+  }
+  return null;
+}
+
+/**
+ * شريطٌ وجدوله تحت root نزولاً (barOf يصعد من الزرّ): أوّل عنصرٍ بعده أخٌ جدولُه ابنه الأوّل، بترتيب الصفحة. لجدولٍ يُصدَّر من خارج شريطه (exportIn).
+ */
+export function barIn(root: Node): { bar: ExportBar; table: HTMLTableElement } | null {
+  const kids = children(root);
+  for (const [index, node] of kids.entries()) {
+    const next = kids.slice(index + 1).find((one) => children(one)[0]?.localName === 'table');
+    if (next) return { bar: node as ExportBar, table: children(next)[0] as HTMLTableElement };
+    const deep = barIn(node);
+    if (deep) return deep;
   }
   return null;
 }
@@ -117,6 +132,8 @@ export function pageTitle(root: Node): string {
 export function pageScope(root: Node): string[] {
   const out: string[] = [];
   for (const node of children(root)) {
+    // قسمٌ بنطاقه (scopeRoot) لا يدخل نطاق ما حوله.
+    if (node.getAttribute('data-export-own-scope') !== null) continue;
     if (node.getAttribute('data-export-scope') === null) out.push(...pageScope(node));
     else if (node.localName !== 'dl') out.push(squash(node.textContent ?? ''));
     else {
@@ -130,13 +147,25 @@ export function pageScope(root: Node): string[] {
 }
 
 /**
+ * أصل عنوان الصفحة ونطاقها لجدولٍ (from): أقرب عنصرٍ فوقه موسومٍ بـdata-export-own-scope، قسمٌ نطاقُ كلّ جدولٍ فيه ما يمرّره (exportScope) لا رأسُ
+ * الصفحة (أقسام «منذ أن بدأنا» تحت التقرير اليوميّ: نطاق اليوم لا يصف جدول الأشهر من البداية؛ مراجعة المرحلة ٢، X3)؛ وإلّا الصفحة كلّها.
+ */
+export function scopeRoot(from: Node): Node {
+  for (let node: Node | null = from; node; node = node.parentNode) {
+    if (node.nodeType === 1 && (node as Element).getAttribute('data-export-own-scope') !== null) return node;
+  }
+  return document;
+}
+
+/**
  * سطر النطاق كما في الشاشة: عنوان الصفحة (h1) إن لم يكن في عنوان الجدول، ثمّ نطاق الصفحة (pageScope)، ثمّ ما تمرّره الصفحة للجدول (exportScope: المدّة
  * أو اليوم أو الفلتر أو البحث أو «آخر 200»)، ثمّ «كلّ الصفحات» لقائمةٍ حُمّل باقيها (all)، ثمّ المنشأة (في إكسل؛ والورقة تكتبها فوق عنوانها)، ثمّ وقت
- * التصدير.
+ * التصدير. وعنوان الصفحة ونطاقها من أصل الجدول (scopeRoot): جدولٌ في قسمٍ بنطاقه بلا رأس الصفحة.
  */
-export function scopeLine(title: string, scope: string | undefined, org: string, at: Date, all = false): string {
-  const page = pageTitle(document);
-  return [page && !title.includes(page) ? page : '', ...pageScope(document), (scope ?? '').trim(), all ? t('export.scope.all', 'كلّ الصفحات') : '', org, exportedAt(at)]
+export function scopeLine(title: string, scope: string | undefined, org: string, at: Date, all = false, from: Node = document): string {
+  const root = scopeRoot(from);
+  const page = pageTitle(root);
+  return [page && !title.includes(page) ? page : '', ...pageScope(root), (scope ?? '').trim(), all ? t('export.scope.all', 'كلّ الصفحات') : '', org, exportedAt(at)]
     .filter(Boolean)
     .join(' · ');
 }
@@ -152,18 +181,24 @@ export function xlsxFile(sheets: readonly XSheet[], name: string): File {
 }
 
 /**
- * عرض الورقة المصوَّرة: IMAGE_WIDTH (القائمة) ما دام الجدول يسع عرضها بأقلّ عرضه (النصّ يلتفّ والرقم سطر واحد)، وإلّا LANDSCAPE_WIDTH (أفقيّة، pdf.ts)
- * وأعرض منه بما يزيد الجدول عليه، فلا يُقصّ عمود. الورقة في الصفحة بـdata-capture (أنماط الصورة: الإطار بلا تمرير، فالجدول الأعرض يتجاوزه).
+ * عرض التصدير للورقة المصوَّرة (width في reportPdf، وهو يخطّطها أضيق منه بـEXPORT_FONT_SCALE فخطّها أكبر بنسبته): IMAGE_WIDTH (القائمة) ما دام الجدول
+ * يسع الورقة بعرض تخطيطها (632) بأقلّ عرضه (النصّ يلتفّ والرقم سطر واحد)، وإلّا LANDSCAPE_WIDTH (أفقيّة، pdf.ts) ما دام يسعها بعرض تخطيطها (921)، وإلّا
+ * عرضُ التخطيط الذي يسعه (والأفقيّة أقلّه)، فلا يُقصّ عمود. القياس بعرض التخطيط لا بعرض التصدير: جدولٌ يسع 720 ولا يسع 632 كان يخرج قائماً فيوسّع
+ * reportPdf تخطيطه حتى يسعه، فيضيع تكبير خطّه (مراجعة المرحلة ٢، X7)؛ والآن أفقيّاً بخطّه الأكبر. الورقة في الصفحة بـdata-capture (أنماط الصورة:
+ * الإطار بلا تمرير، فالجدول الأعرض يتجاوزه).
  */
 export function paperWidth(page: HTMLElement, frame: HTMLElement): number {
   const table = frame.firstElementChild;
   if (!table) return IMAGE_WIDTH;
-  const over = () => table.getBoundingClientRect().width - frame.clientWidth;
-  page.style.width = `${IMAGE_WIDTH}px`;
-  if (over() <= 1) return IMAGE_WIDTH;
-  page.style.width = `${LANDSCAPE_WIDTH}px`;
-  const more = over();
-  return more > 1 ? Math.ceil(LANDSCAPE_WIDTH + more) : LANDSCAPE_WIDTH;
+  // ما يزيد به الجدول على إطاره والورقة بعرض التخطيط layout.
+  const over = (layout: number) => {
+    page.style.width = `${layout}px`;
+    return table.getBoundingClientRect().width - frame.clientWidth;
+  };
+  if (over(Math.round(IMAGE_WIDTH / EXPORT_FONT_SCALE)) <= 1) return IMAGE_WIDTH;
+  const landscape = Math.round(LANDSCAPE_WIDTH / EXPORT_FONT_SCALE);
+  const more = over(landscape);
+  return more > 1 ? Math.max(LANDSCAPE_WIDTH, Math.ceil(landscape + more)) : LANDSCAPE_WIDTH;
 }
 
 /**
@@ -247,13 +282,27 @@ export default async function exportTable(kind: ExportKind, from: EventTarget | 
     const name = fileName(title, localDay(at));
     file =
       kind === 'xlsx'
-        ? xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, orgName(), at, all))], name)
-        : await pdfFile(table, kinds, title, scopeLine(title, props.exportScope, '', at, all), name);
+        ? xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, orgName(), at, all, table))], name)
+        : await pdfFile(table, kinds, title, scopeLine(title, props.exportScope, '', at, all, table), name);
   } catch {
     failed(kind, title);
     return;
   }
   await deliver(file, title);
+}
+
+/**
+ * تصدير الجدول تحت root من خارج شريطه (مراجعة المرحلة ٢، X4: دون 640 تُعرض البطاقات ويُخفى الجدول بشريطه، فشريط الهاتف فوق البطاقات يعطي غلاف الجدول):
+ * شريطه (barIn) وخصائصه في آخر رسمٍ (ExportBar.props) هما ما يعطيه شريطه نفسه حين يُضغط، فالعنوان والنطاق وأنواع الأعمدة وتحميل الكلّ واحدة والملفّ ملفّ
+ * الحاسوب. وبلا جدولٍ مُصدَّر تحته (exportable={false}، أو لم يُرسم، أو بلا غلاف: root فارغ) تنبيه الفشل، لا صمت.
+ */
+export async function exportIn(kind: ExportKind, root: Node | null): Promise<void> {
+  const found = root ? barIn(root) : null;
+  if (!found?.bar.props) {
+    failed(kind, t('export.untitled', 'جدول'));
+    return;
+  }
+  await exportTable(kind, found.bar, found.bar.props);
 }
 
 /** جداول تُصدَّر معاً في ملفّ إكسل واحد (الرصيد اليوميّ: قسماه ورقتان): كلّ جدول بأنواع أعمدته (kindsOf) وعنوان ورقته. */
@@ -271,6 +320,27 @@ export async function exportBook(tables: readonly BookTable[], title: string, sc
     const subtitle = scopeLine(title, scope, orgName(), at);
     file = xlsxFile(
       tables.map((one) => sheetOf(one.table, one.kinds, one.title, subtitle)),
+      fileName(title, localDay(at)),
+    );
+  } catch {
+    failed('xlsx', title);
+    return;
+  }
+  await deliver(file, title);
+}
+
+/**
+ * ملفّ إكسل من أوراقٍ تبنيها صفحتها من بياناتها لا من جدولٍ مرسوم (كشف الحساب: ورقة لكلّ حساب، statementSheets؛ مراجعة المرحلة ٢، البند ١ من التسليم)،
+ * باسم title واليوم، ووقت التصدير آخر السطر الثاني في كلّ ورقة كسائر الملفّات. make تبنيها ساعة وصول الحزمة ممّا حملته الصفحة ساعة الضغط، وما يرميه
+ * (هو أو الكاتب) تنبيه الفشل لا صمت.
+ */
+export async function exportSheets(make: () => readonly XSheet[], title: string): Promise<void> {
+  let file: File;
+  try {
+    const at = new Date();
+    const stamp = exportedAt(at);
+    file = xlsxFile(
+      make().map((sheet) => ({ ...sheet, subtitle: sheet.subtitle ? `${sheet.subtitle} · ${stamp}` : stamp })),
       fileName(title, localDay(at)),
     );
   } catch {

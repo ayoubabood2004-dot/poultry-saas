@@ -58,6 +58,9 @@ function exportModules(mutant) {
 
 const S = (v) => ({ t: 's', v });
 const N = (v, dec = 0) => ({ t: 'n', v, dec });
+/** نسبةٌ قيمتها كسر («0.8514» تُرى 85.14%)، وصفرٌ يُرى شرطة. */
+const P = (v, dec = 0) => ({ t: 'n', v, dec, fmt: 'pct' });
+const ZERO = { t: 'n', v: '0', dec: 0, fmt: 'dash' };
 
 function deepFreeze(value) {
   if (value && typeof value === 'object') {
@@ -95,7 +98,10 @@ function styleOf(styles, index) {
   };
 }
 
-const FORMATS = ['#,##0', '#,##0.0', '#,##0.00', '#,##0.000', '#,##0.0000'];
+const PLAIN = ['#,##0', '#,##0.0', '#,##0.00', '#,##0.000', '#,##0.0000'];
+/** التنسيقات بترتيب أرقامها (164…): العاديّ ثمّ النسبة ثمّ الصفر شرطةً، لكلّ مراتب من 0 إلى 4. */
+const FORMATS = [...PLAIN, ...PLAIN.map((code) => `${code}%`), ...PLAIN.map((code) => `${code};-${code};"-"`)];
+const formatOf = (cell) => FORMATS[(cell.fmt === 'pct' ? 5 : cell.fmt === 'dash' ? 10 : 0) + cell.dec];
 const SECTION_LOOK = {
   head: { size: '12', bold: true, color: 'FF0F254A', fill: 'FFD9E8FF', top: 'thin' },
   body: { size: '12', bold: false, color: 'FF0F1E35', fill: null, top: 'thin' },
@@ -108,7 +114,7 @@ function lookOf(section, cell) {
   const { size, bold, color, fill, top } = SECTION_LOOK[section];
   const number = cell?.t === 'n';
   return {
-    format: number ? FORMATS[cell.dec] : 'General',
+    format: number ? formatOf(cell) : 'General',
     size,
     bold,
     color,
@@ -274,8 +280,8 @@ function writerSuite(m, t) {
   );
   t.same(
     formats.map((one) => [one.attrs.numFmtId, one.attrs.formatCode]),
-    FORMATS.map((code, dec) => [String(164 + dec), code]),
-    'W4 تنسيق لكلّ مراتب من 0 إلى 4 بفواصل الآلاف',
+    FORMATS.map((code, at) => [String(164 + at), code]),
+    'W4 تنسيق لكلّ مراتب من 0 إلى 4 بفواصل الآلاف: العاديّ، والنسبة، والصفر شرطةً (قسم الصفر «-»)',
   );
   t.ok(fonts.every((one) => find(one, 'name')?.attrs.val === 'Arial'), 'W4 الخطّ Arial');
 
@@ -504,6 +510,57 @@ function writerSuite(m, t) {
     ['A1:B1'],
     'W11 الدمج الصالح بلا عنوان، والدمج بخلية واحدة لا يُكتب',
   );
+
+  // W12 ارتفاع الصفّ بحدّ إكسل (409 نقاط، وما فوقه يرفضه إكسل أو يقصّه): العنوان والسطر الثاني والتفصيل المدموج الطويل جدّاً، والقصير كما هو.
+  const tall = open(
+    m.buildXlsx([
+      {
+        name: 'tall',
+        title: '\u{639}'.repeat(4000),
+        subtitle: '\u{633}'.repeat(4000),
+        head: [[S('a'), S('b')]],
+        body: [[S('\u{62A}'.repeat(3000)), null], [S('x'.repeat(50)), null], [S('y'), S('z')]],
+        foot: [],
+        merges: [
+          { r: 1, c: 0, rows: 1, cols: 2 },
+          { r: 2, c: 0, rows: 1, cols: 2 },
+        ],
+        widths: [10, 10],
+      },
+    ]),
+  );
+  t.same(
+    [tall.problems, tall.broken, kids(find(tall.trees['xl/worksheets/sheet1.xml'], 'sheetData'), 'row').map((row) => row.attrs.ht ?? null)],
+    [[], [], ['409', '409', null, '409', '52', null]],
+    'W12 ارتفاع الصفّ لا يتجاوز 409 نقاط (حدّ إكسل): العنوان والسطر الثاني والتفصيل المدموج الطويل جدّاً، والأقصر بارتفاع سطوره',
+  );
+
+  // W13 النسبة والصفر شرطةً: القيمة كما جاءت (النسبة كسراً)، والتنسيق بالشكل والمراتب، والعرض من النصّ المرئيّ («100.00%»)، والرفض بصوت.
+  const shapes = [P('0.8514', 2), ZERO, P('-12.345', 1), { t: 'n', v: '1250.500', dec: 3, fmt: 'dash' }];
+  const shaped = open(m.buildXlsx([{ name: 'shapes', head: [], body: [shapes], foot: [[P('1.0000', 2), null, null, null]] }]));
+  t.same([shaped.problems, shaped.broken], [[], []], 'W13 الملفّ بالنسبة والصفر شرطةً صالح');
+  if (!shaped.broken.length) {
+    const shapedSheet = shaped.trees['xl/worksheets/sheet1.xml'];
+    const shapedCells = sheetCells(shapedSheet).cells;
+    const shapedStyles = shaped.trees['xl/styles.xml'];
+    t.same(
+      ['A1', 'B1', 'C1', 'D1', 'A2'].map((ref) => [valueOf(shapedCells.get(ref)), styleOf(shapedStyles, shapedCells.get(ref)?.s)]),
+      [...shapes.map((cell) => [wantOf(cell), lookOf('body', cell)]), [wantOf(P('1.0000', 2)), lookOf('foot1', P('1.0000', 2))]],
+      'W13 القيمة بنصّها (النسبة كسراً)، والتنسيق «#,##0.00%» و«#,##0;-#,##0;"-"» بالمراتب، والنمط بقسمه',
+    );
+    t.same(
+      kids(find(shapedSheet, 'cols'), 'col').map((one) => one.attrs.width),
+      ['9', '6', '11', '11'],
+      'W13 العرض من النصّ المرئيّ: «100.00%» سبعة، والصفر «-» واحد، و«-1,234.5%» تسعة',
+    );
+  }
+  t.throws(one(P('0.85145', 2)), 'W13 يرفض نسبةً بكسرٍ أطول من مراتبها (بعد الضرب في مئة)', /xlsx_bad_number/);
+  t.throws(one({ t: 'n', v: '1', dec: 0, fmt: 'x' }), 'W13 يرفض شكلاً مجهولاً', /xlsx_bad_cell/);
+  t.same(
+    valueOf(sheetCells(open(m.buildXlsx([{ name: 'x', head: [], body: [[P('0.851400', 2)]], foot: [] }])).trees['xl/worksheets/sheet1.xml']).cells.get('A1')),
+    { n: '0.851400' },
+    'W13 والصفر الزائد بعد مراتبها مقبول',
+  );
 }
 
 // ── عيّنات القارئ: DataTable الحقيقيّ ──────────────────────────────────────────────────────────────────────────────────
@@ -574,6 +631,27 @@ function renderTables(ui) {
     { key: 'id', header: '#', cell: (row) => row.id },
     { key: 'node', header: 'النصّ', wrap: true, cell: (row) => row.node(h) },
   ];
+  // خلية رقم بملاحظة موسومة (data-export-note) كجدول «منذ أن بدأنا» (dailyHistory)، والصفر الموسوم شرطةً (data-export-zero) كالرصيد اليوميّ.
+  const note = (text) => h('span', { key: 'note', className: 'block text-xs', 'data-export-note': '' }, text);
+  const noted = (value, text) => [h(ui.Num, { key: 'n' }, value), text ? note(text) : null];
+  const notedColumns = [
+    { key: 'day', header: 'التاريخ', cell: (row) => row.day },
+    { key: 'flocks', header: 'الأفواج', kind: 'number', cell: (row) => noted(row.flocks, row.rounds) },
+    { key: 'feed', header: 'صافي العلف (كغم)', kind: 'number', cell: (row) => noted(row.feed, row.unweighed), total: noted('3,401.0', 'وسطران بلا وزن') },
+    { key: 'dead', header: 'النافق', kind: 'number', cell: (row) => n(row.dead), total: n('5') },
+  ];
+  const groupedNotedColumns = [
+    { key: 'day', header: 'التاريخ', cell: (row) => row.on },
+    { key: 'cartons', header: 'كارتون', group: 'الإنتاج', kind: 'number', cell: () => noted('20', 'ناقص طبقتين') },
+    { key: 'trays', header: 'طبقة', group: 'الإنتاج', kind: 'number', cell: () => n('3') },
+    { key: 'dead', header: 'الهلاكات', kind: 'number', cell: () => noted('2', 'منها واحد فرز') },
+  ];
+  const zeroColumns = [
+    { key: 'name', header: 'المادّة', cell: (row) => row.name },
+    { key: 'qty', header: 'الرصيد', kind: 'number', cell: (row) => row.qty(h) },
+    { key: 'note', header: 'ملاحظة', cell: (row) => row.note?.(h) ?? '' },
+  ];
+
   return {
     store: mount({
       ...store,
@@ -599,6 +677,17 @@ function renderTables(ui) {
     none: mount({ caption: 'واحد', columns: oneColumn, rows: [], rowKey: (row) => row.x, empty: 'لا شيء.' }),
     edges: mount({ caption: 'أرقام', columns: edgeColumns, rows: EDGES.map(([text], index) => ({ i: index + 1, text })), rowKey: (row) => String(row.i), empty: '-', totalLabel: 'المجموع' }),
     texts: mount({ caption: 'نصوص', columns: textColumns, rows: TEXTS, rowKey: (row) => row.id, empty: '-' }),
+    noted: mount({
+      caption: 'أيّام',
+      columns: notedColumns,
+      rows: NOTED_ROWS,
+      rowKey: (row) => row.day,
+      empty: '-',
+      totalLabel: 'المجموع',
+      subRow: (row) => (row.day === '13/11/2026' ? 'تفصيل اليوم' : null),
+    }),
+    groupedNoted: mount({ caption: 'ورقة', columns: groupedNotedColumns, rows: [{ on: '13/11/2026' }], rowKey: (row) => row.on, empty: '-', headRows: ui.groupedHead, variant: 'official' }),
+    zeros: mount({ caption: 'الرصيد', columns: zeroColumns, rows: ZERO_ROWS, rowKey: (row) => row.name, empty: '-' }),
   };
 }
 
@@ -619,6 +708,32 @@ const SHEET_BODY = [
   [S('12/11/2026'), N('25'), N('4'), N('3'), null],
 ];
 
+/** جدول بملاحظات موسومة بجانب أرقامه (كأيّام «منذ أن بدأنا»): صفٌّ بملاحظتين وتفصيل، وصفٌّ بلا ملاحظة و«—»، ومجموعٌ بملاحظة. */
+const NOTED_ROWS = [
+  { day: '13/11/2026', flocks: '3', rounds: 'الجولات 2 من 3', feed: '1,700.5', unweighed: 'وسطر واحد بلا وزن', dead: '2' },
+  { day: '12/11/2026', flocks: '4', rounds: '', feed: '\u{2014}', unweighed: '', dead: '3' },
+];
+const NOTED = {
+  head: [[S('التاريخ'), S('الأفواج'), S('ملاحظة الأفواج'), S('صافي العلف (كغم)'), S('ملاحظة صافي العلف (كغم)'), S('النافق')]],
+  body: [
+    [S('13/11/2026'), N('3'), S('الجولات 2 من 3'), N('1700.5', 1), S('وسطر واحد بلا وزن'), N('2')],
+    [S('تفصيل اليوم'), null, null, null, null, null],
+    [S('12/11/2026'), N('4'), null, null, null, N('3')],
+  ],
+  foot: [[S('المجموع'), null, null, N('3401.0', 1), S('وسطران بلا وزن'), N('5')]],
+  merges: [
+    { r: 2, c: 0, rows: 1, cols: 6 },
+    { r: 4, c: 0, rows: 1, cols: 3 },
+  ],
+};
+/** الصفر الموسوم شرطةً في عمود الأرقام وفي عمود نصّ، والشرطة بلا وسم، و«—»، والرقم. */
+const ZERO_ROWS = [
+  { name: 'ذرة', qty: (h) => h('span', { 'data-export-zero': '' }, '-'), note: (h) => h('span', { 'data-export-zero': '' }, '-') },
+  { name: 'صويا', qty: () => '-' },
+  { name: 'زيت', qty: () => '\u{2014}' },
+  { name: 'نخالة', qty: (h) => h('bdi', { dir: 'ltr' }, '1,250.500') },
+];
+
 /** خلايا عمود الأرقام: شكل منسّقات format.ts وحده رقم، وكلّ ما سواه نصّ كما هو. */
 const EDGES = [
   ['0', N('0')],
@@ -635,13 +750,33 @@ const EDGES = [
   ['12,3456', S('12,3456')],
   ['0,5', S('0,5')],
   ['007', S('007')],
-  ['+5', S('+5')],
+  ['+5', N('5')],
+  ['\u{2066}+12\u{2069}', N('12')],
+  ['+1,234.50', N('1234.50', 2)],
+  ['\u{2212}100.000', N('-100.000', 3)],
+  ['\u{2212}0', N('-0')],
+  ['85.14%', P('0.8514', 2)],
+  ['100.00%', P('1.0000', 2)],
+  ['0%', P('0.00')],
+  ['5%', P('0.05')],
+  ['1,234.5%', P('12.345', 1)],
+  ['\u{2212}3.5%', P('-0.035', 1)],
+  ['\u{2066}12.5%\u{2069}', P('0.125', 1)],
+  ['12.34567%', S('12.34567%')],
+  ['5 %', S('5 %')],
+  ['%5', S('%5')],
+  ['5%%', S('5%%')],
+  ['++5', S('++5')],
+  ['+-5', S('+-5')],
+  ['+', S('+')],
+  ['\u{2212}', S('\u{2212}')],
+  ['%', S('%')],
   ['1.23456', S('1.23456')],
   ['1234567890123456', S('1234567890123456')],
   ['1 234', S('1 234')],
   ['5 كغم', S('5 كغم')],
   ['\u{661}\u{662}\u{663}', S('\u{661}\u{662}\u{663}')],
-  ['\u{2212}5', S('\u{2212}5')],
+  ['\u{2212}5', N('-5')],
   ['-', S('-')],
   ['\u{2014}', null],
   ['', null],
@@ -750,6 +885,49 @@ function readerSuite(m, t, dom) {
   TEXTS.forEach((row, index) => t.same(texts.body[index], [S(row.id), row.want], `R7 النصّ كما يُرى (${row.id})`));
   t.throws(() => m.readTable(dom.store, ['text', 'text']), 'R8 أنواع لا تطابق أعمدة الجدول ترمي', /table_kinds_mismatch/);
   t.throws(() => m.readTable(dom.sheet, [...SHEET_KINDS, 'text']), 'R8 ولو زادت', /table_kinds_mismatch/);
+  t.same(
+    m.readTable(dom.noted, ['text', 'number', 'number', 'number']),
+    NOTED,
+    'R9 خلية رقم بملاحظة موسومة: الرقم رقمٌ يُجمع، والملاحظة نصٌّ في عمودٍ بعد عمودها «ملاحظة …» باسمه، والتفصيل وعنوان المجموع يتّسعان لعمود الملاحظة',
+  );
+  t.same(
+    m.readTable(dom.groupedNoted, ['text', 'number', 'number', 'number']),
+    {
+      head: [
+        [S('التاريخ'), S('الإنتاج'), null, null, S('الهلاكات'), S('ملاحظة الهلاكات')],
+        [null, S('كارتون'), S('ملاحظة كارتون'), S('طبقة'), null, null],
+      ],
+      body: [[S('13/11/2026'), N('20'), S('ناقص طبقتين'), N('3'), N('2'), S('منها واحد فرز')]],
+      foot: [],
+      merges: [
+        { r: 0, c: 0, rows: 2, cols: 1 },
+        { r: 0, c: 1, rows: 1, cols: 3 },
+        { r: 0, c: 4, rows: 2, cols: 1 },
+        { r: 0, c: 5, rows: 2, cols: 1 },
+      ],
+    },
+    'R9 والرأس بسطرين: عمود الملاحظة داخل مجموعة عموده (يتّسع دمجها) وعنوانه تحتها، وبارتفاع السطرين لعمودٍ بلا مجموعة',
+  );
+  t.same(
+    m.readTable(dom.noted, ['text', 'number', 'number', 'number'], { subRows: 'skip' }).merges,
+    [{ r: 3, c: 0, rows: 1, cols: 3 }],
+    'R9 والتفصيل متروكاً: عنوان المجموع وحده يتّسع',
+  );
+  t.same(
+    m.readTable(dom.zeros, ['text', 'number', 'text']),
+    {
+      head: [[S('المادّة'), S('الرصيد'), S('ملاحظة')]],
+      body: [
+        [S('ذرة'), ZERO, S('-')],
+        [S('صويا'), S('-'), null],
+        [S('زيت'), null, null],
+        [S('نخالة'), N('1250.500', 3), null],
+      ],
+      foot: [],
+      merges: [],
+    },
+    'R10 الصفر الموسوم شرطةً رقم 0 بشكل dash في عمود الأرقام وحده، والشرطة بلا وسم نصّ، و«—» فارغة (الغائب ليس صفراً)',
+  );
 }
 
 function endToEndSuite(m, t, dom) {
@@ -780,6 +958,33 @@ function endToEndSuite(m, t, dom) {
     ['double', 'double', 'thin', 'thin'],
     'E1 الخطّ المزدوج فوق صفّ المجاميع وحده',
   );
+  // E2 الملاحظة والصفر شرطةً والنسبة من الجدول المرسوم إلى الملفّ: الأرقام أرقامٌ بتنسيقها، والملاحظة نصٌّ بجانبها.
+  const notedFile = open(m.buildXlsx([{ name: 'أيّام', title: 'أيّام', ...m.readTable(dom.noted, ['text', 'number', 'number', 'number']) }, { name: 'الرصيد', ...m.readTable(dom.zeros, ['text', 'number', 'text']) }]));
+  t.same([notedFile.problems, notedFile.broken], [[], []], 'E2 الملفّ بالملاحظات والصفر شرطةً صالح');
+  if (notedFile.broken.length) return;
+  const days = sheetCells(notedFile.trees['xl/worksheets/sheet1.xml']).cells;
+  const zeros = sheetCells(notedFile.trees['xl/worksheets/sheet2.xml']).cells;
+  const notedStyles = notedFile.trees['xl/styles.xml'];
+  t.same(
+    [
+      ['B2', 'C2', 'D2', 'E2'].map((ref) => valueOf(days.get(ref))),
+      ['B3', 'C3', 'D3', 'E3'].map((ref) => valueOf(days.get(ref))),
+      ['D6', 'E6', 'F6'].map((ref) => valueOf(days.get(ref))),
+      kids(find(notedFile.trees['xl/worksheets/sheet1.xml'], 'mergeCells'), 'mergeCell').map((one) => one.attrs.ref),
+    ],
+    [
+      [S('الأفواج'), S('ملاحظة الأفواج'), S('صافي العلف (كغم)'), S('ملاحظة صافي العلف (كغم)')],
+      [{ n: '3' }, S('الجولات 2 من 3'), { n: '1700.5' }, S('وسطر واحد بلا وزن')],
+      [{ n: '3401.0' }, S('وسطران بلا وزن'), { n: '5' }],
+      ['A1:F1', 'A4:F4', 'A6:C6'],
+    ],
+    'E2 الأعداد أرقامٌ (يجمعها إكسل) وملاحظاتها نصٌّ بجانبها، والدمج يتّسع لأعمدة الملاحظات',
+  );
+  t.same(
+    [valueOf(zeros.get('B2')), styleOf(notedStyles, zeros.get('B2')?.s).format, valueOf(zeros.get('B3')), styleOf(notedStyles, zeros.get('B5')?.s).format],
+    [{ n: '0' }, '#,##0;-#,##0;"-"', S('-'), '#,##0.000'],
+    'E2 الصفر الموسوم 0 بتنسيقٍ يُري الصفر «-»، والشرطة بلا وسم نصّ، والرقم بتنسيقه',
+  );
 }
 
 async function suite(m, t, dom) {
@@ -794,11 +999,11 @@ const MUTANTS = [
   { id: 'M1', file: 'xlsx.ts', from: 'rightToLeft="1"', to: 'rightToLeft="0"', why: 'الورقة من اليسار' },
   { id: 'M2', file: 'xlsx.ts', from: 'const split = top + sheet.head.length;', to: 'const split = sheet.head.length;', why: 'التثبيت ينسى العنوان' },
   { id: 'M3', file: 'xlsx.ts', from: 'return (crc ^ -1) >>> 0;', to: 'return crc >>> 0;', why: 'CRC-32 بلا عكسه الأخير' },
-  { id: 'M4', file: 'xlsx.ts', from: "cell?.t === 'n' ? 2 + cell.dec :", to: "cell?.t === 'n' ? 2 :", why: 'التنسيق لا يتبع المراتب' },
+  { id: 'M4', file: 'xlsx.ts', from: '2 + FORMS.indexOf(cell.fmt) * 5 + cell.dec;', to: '2 + FORMS.indexOf(cell.fmt) * 5;', why: 'التنسيق لا يتبع المراتب' },
   { id: 'M5', file: 'xlsx.ts', from: "ch === '<' ? '&lt;'", to: "ch === '<' ? '<'", why: '< بلا ترميز' },
   { id: 'M6', file: 'xlsx.ts', from: "(ch === '[' ? '(' : ch === ']' ? ')' : '-')", to: 'ch', why: 'اسم الورقة بحروفه الممنوعة' },
   { id: 'M7', file: 'xlsx.ts', from: 'taken.has(name.toLowerCase())', to: 'taken.has(name)', why: 'التكرار بفرق الحروف الكبيرة' },
-  { id: 'M8', file: 'xlsx.ts', from: " || /[1-9]/u.test(cell.v.split('.')[1]?.slice(cell.dec) ?? '')", to: '', why: 'كسر مخفيّ يمرّ' },
+  { id: 'M8', file: 'xlsx.ts', from: " || /[1-9]/u.test(cell.v.split('.')[1]?.slice(places) ?? '')", to: '', why: 'كسر مخفيّ يمرّ' },
   { id: 'M9', file: 'xlsx.ts', from: '[0x800]', to: '[0]', why: 'الاسم بلا علم UTF-8' },
   { id: 'M10', file: 'xlsx.ts', from: '${letters[c]}${top + r + 1}:', to: '${letters[c]}${r + 1}:', why: 'الدمج ينسى العنوان' },
   { id: 'M11', file: 'xlsx.ts', from: 'seen(cell.v) > WRAP_AFTER', to: 'seen(cell.v) >= 0', why: 'كلّ نصّ يلتفّ' },
@@ -807,19 +1012,36 @@ const MUTANTS = [
   { id: 'M14', file: 'xlsx.ts', from: ".replace(/'/gu, \"''\")", to: '', why: 'الفاصلة العليا في اسم الورقة بلا مضاعفة' },
   { id: 'M15', file: 'xlsx.ts', from: "room(0, width) > 80 ? 'landscape' : 'portrait'", to: "'portrait'", why: 'الجدول العريض بالطول' },
   { id: 'M16', file: 'xlsx.ts', from: "cell?.t === 's' && cols > 1 ?", to: "cell?.t === 's' ?", why: 'الدمج العموديّ يرفع الصفّ' },
+  { id: 'M17', file: 'xlsx.ts', from: 'heights.set(r, Math.min(MAX_HEIGHT, Math.max(heights.get(r) ?? 0, need * 16 + 4)));', to: 'heights.set(r, Math.max(heights.get(r) ?? 0, need * 16 + 4));', why: 'صفّ التفصيل أعلى من حدّ إكسل' },
+  { id: 'M18', file: 'xlsx.ts', from: 'ht="${Math.min(MAX_HEIGHT, lines(seen(text) * factor, room(0, width) || 10) * line + 8)}"', to: 'ht="${lines(seen(text) * factor, room(0, width) || 10) * line + 8}"', why: 'العنوان أعلى من حدّ إكسل' },
+  { id: 'M19', file: 'xlsx.ts', from: "form === 'pct' ? `${plain}%` :", to: "form === 'pct' ? plain :", why: 'النسبة بلا علامتها: 0.85 لا 85%' },
+  { id: 'M20', file: 'xlsx.ts', from: '`${plain};-${plain};"-"`', to: 'plain', why: 'الصفر «0» لا «-» كالشاشة' },
+  { id: 'M21', file: 'xlsx.ts', from: "const places = cell.dec + (cell.fmt === 'pct' ? 2 : 0);", to: 'const places = cell.dec;', why: 'النسبة الصالحة تُرفض' },
+  { id: 'M22', file: 'xlsx.ts', from: " || !FORMS.includes(cell.fmt)", to: '', why: 'شكلٌ مجهول يمرّ' },
+  { id: 'M23', file: 'xlsx.ts', from: ' + (pct ? 1 : 0);', to: ';', why: 'عرض النسبة بلا علامتها' },
   { id: 'R1', file: 'tableRead.ts', from: "kinds[xs[0] ?? -1] === 'number'", to: "kinds[xs[0] ?? -1] !== 'skip'", why: 'الباركود رقم' },
   { id: 'R2', file: 'tableRead.ts', from: 'cols: xs.length', to: 'cols: slot.cols', why: 'الدمج لا يضيق بالعمود المتروك' },
   { id: 'R3', file: 'tableRead.ts', from: "classes.includes('sr-only') &&", to: "classes.includes('sr-only-x') &&", why: 'نصّ قارئ الشاشة يتسرّب' },
   { id: 'R4', file: 'tableRead.ts', from: "'button', ", to: '', why: 'نصّ الزرّ يتسرّب' },
   { id: 'R5', file: 'tableRead.ts', from: " || bare === '\\u{2014}'", to: '', why: '«—» نصّ' },
   { id: 'R6', file: 'tableRead.ts', from: "const empty = section === 'tbody'", to: "const empty = section === 'none'", why: 'صفّ «لا شيء» يُقرأ' },
-  { id: 'R7', file: 'tableRead.ts', from: "v: bare.replace(/,/gu, '')", to: 'v: bare', why: 'الفواصل في الرقم' },
+  { id: 'R7', file: 'tableRead.ts', from: "const digits = (match[2] ?? '').replace(/,/gu, '');", to: "const digits = match[2] ?? '';", why: 'الفواصل في الرقم' },
   { id: 'R8', file: 'tableRead.ts', from: '[1-9]\\d*|0)', to: '\\d+)', why: 'الصفر البادئ رقم' },
   { id: 'R9', file: 'tableRead.ts', from: "options.subRows === 'skip'", to: "options.subRows === 'none'", why: 'التفصيل لا يُترك' },
   { id: 'R10', file: 'tableRead.ts', from: "const bare = text.replace(BIDI, '');", to: 'const bare = text;', why: 'علامات الاتّجاه تمنع الرقم' },
   { id: 'R11', file: 'tableRead.ts', from: "? ` ${inner} ` : inner", to: '? inner : inner', why: 'الكتل بلا فاصل' },
   { id: 'R12', file: 'tableRead.ts', from: '.length <= 15', to: '.length <= 16', why: 'رقم أطول من دقّة إكسل' },
   { id: 'R13', file: 'tableRead.ts', from: "classes.includes('print:hidden') ||", to: '', why: 'ما لا يُطبع يتسرّب' },
+  { id: 'R14', file: 'tableRead.ts', from: "match[1] === '-' || match[1] === '\\u{2212}' ? '-' : ''", to: "match[1] === '-' ? '-' : ''", why: 'علامة الطرح U+2212 موجبة' },
+  { id: 'R15', file: 'tableRead.ts', from: '^([-+\\u{2212}])?', to: '^(-)?', why: '«+» و«−» نصّ لا يجمعه إكسل (X2)' },
+  { id: 'R16', file: 'tableRead.ts', from: 'value: match[4] ?', to: 'value: false ?', why: 'النسبة رقمٌ مئة ضعف' },
+  { id: 'R17', file: 'tableRead.ts', from: 'if (notes && element.getAttribute(NOTE_MARK) !== null) {', to: 'if (false) {', why: 'الملاحظة تجعل الرقم نصّاً' },
+  { id: 'R18', file: 'tableRead.ts', from: 'if (numeric && marked(cell, ZERO_MARK))', to: 'if (false)', why: 'الصفر شرطةً نصّ' },
+  { id: 'R19', file: 'tableRead.ts', from: 'if (numeric && marked(cell, ZERO_MARK))', to: 'if (marked(cell, ZERO_MARK))', why: 'الشرطة في عمود نصّ صفر' },
+  { id: 'R20', file: 'tableRead.ts', from: '(m.cols > 1 && noted.includes(last) ? 1 : 0)', to: '0', why: 'الدمج لا يتّسع لعمود الملاحظة' },
+  { id: 'R21', file: 'tableRead.ts', from: '  for (const m of parts.merges) if (m.cols === 1 && noted.includes(m.c)) merges.push({ ...m, c: shift(m.c) + 1 });\n', to: '', why: 'عنوان الملاحظة بلا امتداد عموده' },
+  { id: 'R22', file: 'tableRead.ts', from: 'if (!m || (m.cols === 1 && m.r === y)) own = y;', to: 'own = y;', why: 'عنوان الملاحظة في الصفّ الأخير' },
+  { id: 'R23', file: 'tableRead.ts', from: 'if (y >= heads) return [cell, note ? { t: \'s\', v: note } : null];', to: 'if (y >= heads) return [cell, null];', why: 'الملاحظة تضيع' },
 ];
 
 export default async function (t) {

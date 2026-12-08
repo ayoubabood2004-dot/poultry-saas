@@ -3,7 +3,8 @@
 // وhtml-to-image (toJpeg يعيد JPEG حقيقيّاً صغيراً ويسجّل النسخة المصوَّرة)، ونافذة المشاركة ورابط التنزيل، وتخطيطٌ مزيّف لعرض الورقة (لا تخطيط في
 // DOM الفحوص: الإطار عرض الورقة ناقص حشوتها، والجدول عرض محتواه أو الإطار).
 // F الوحدات: kindsOf (الأفعال actions وactions-… متروكة)، وfileName (ما لا يقبله نظام ملفّات وحروف التحكّم والاتّجاه، و80 حرفاً، وبلا نقطة في الطرفين)،
-//   وtableOf (جدول الشريط المضغوط لا جدولٌ قبله)، وkeyedTables، وpageTitle وpageScope وscopeLine (الترتيب، وبلا «طُبع في»، وعنوان الصفحة مرّة).
+//   وtableOf (جدول الشريط المضغوط لا جدولٌ قبله)، وkeyedTables، وpageTitle وpageScope وscopeLine (الترتيب، وبلا «طُبع في»، وعنوان الصفحة مرّة)، وscopeRoot
+//   (جدولٌ في قسمٍ بنطاقه، data-export-own-scope، بلا رأس الصفحة).
 // B الشريط: زرّان مكتوبان بارتفاع الإصبع (h-11) لا يُطبعان، وبلا شريط لـexportable={false}؛ وأثناء التصدير «يُجهَّز…» والزرّان معطّلان فلا تصدير
 //   ثانٍ؛ وبلا نت (الحزمة لم تُحمَّل) جملةٌ تقول ذلك والشريط يعود.
 // X إكسل من الصفحة: ورقة باسم الجدول وعنوانه، وسطر النطاق (عنوان الصفحة ثمّ ما تمرّره ثمّ المنشأة ووقت التصدير)، وعمود الأفعال متروك، والمجموع؛
@@ -303,6 +304,32 @@ async function suite(m, offlineBundle, t) {
           'الحقل: حقل 1 · الشهر: 11/2026 · فوج 1 · قاعة 7 · صُدِّر في 07/12/2026 الساعة 21:30',
         ],
         'F7 سطر النطاق: عنوان الصفحة (إلّا في عنوان الجدول) ثمّ نطاقها ثمّ ما يمرّره الجدول ثمّ «كلّ الصفحات» ثمّ المنشأة ثمّ وقت التصدير، بلا فارغ',
+      );
+      // F8 قسمٌ بنطاقه (data-export-own-scope، أقسام «منذ أن بدأنا» تحت التقرير اليوميّ، مراجعة المرحلة ٢ X3): جدولٌ فيه سطره ما يمرّره وحده (ونطاقٌ
+      // موسومٌ داخل القسم)، بلا عنوان الصفحة ونطاقها؛ والجدول خارجه كما كان.
+      const own = mount(
+        m.h(
+          'section',
+          { 'data-export-own-scope': '' },
+          m.h('p', { 'data-export-scope': '' }, 'حقول اللحم'),
+          m.h('div', null, table('الثالث', { variant: 'official', title: 'أيّام تشرين الثاني' })),
+        ),
+      );
+      const [third] = tablesIn(own);
+      t.same(
+        [
+          run.scopeRoot(third) === own.firstChild,
+          run.scopeRoot(first) === globalThis.document,
+          run.scopeLine('أيّام تشرين الثاني', 'من 01/11/2026 إلى 17/11/2026', ORG, at, false, third),
+          run.scopeLine('أيام الشهر', 'من 01/11/2026 إلى 30/11/2026', ORG, at, false, first),
+        ],
+        [
+          true,
+          true,
+          'حقول اللحم · من 01/11/2026 إلى 17/11/2026 · مزرعة النور · صُدِّر في 07/12/2026 الساعة 21:30',
+          'تقرير الشهر · الحقل: حقل 1 · الشهر: 11/2026 · فوج 1 · قاعة 7 · من 01/11/2026 إلى 30/11/2026 · مزرعة النور · صُدِّر في 07/12/2026 الساعة 21:30',
+        ],
+        'F8 جدولٌ في قسمٍ بنطاقه (data-export-own-scope): سطره نطاق القسم وما يمرّره بلا عنوان الصفحة ولا نطاقها؛ والجدول خارجه بنطاق الصفحة كما كان',
       );
       clear();
     }
@@ -606,6 +633,13 @@ async function suite(m, offlineBundle, t) {
         [Math.round(1050 / 1.14), true, Math.round((1050 + 1200 - (1050 - PAD)) / 1.14), true, false],
         'P3 الجدول الأعرض من الورقة القائمة: أفقيّة (A4 بالعرض) بعرض تصدير 1,050 (تخطيطه 921 بتكبير الخطّ: الاتّجاه من عرض التصدير لا التخطيط، التكامل 2026-12-08)، والأعرض منها أعرض بما يزيد فلا يُقصّ عمود',
       );
+      // يسع عرض التصدير القائم (720، إطاره 656) ولا يسع تخطيطه (632، إطاره 568): أفقيّاً بتخطيط 921 لا قائماً يوسّع reportPdf تخطيطه فيضيع تكبير خطّه.
+      const medium = await pdfOf(600);
+      t.same(
+        [medium.shot?.options.width, medium.text.includes('/MediaBox [0 0 841.89 595.28]'), medium.text.includes('/MediaBox [0 0 595.28 841.89]')],
+        [Math.round(1050 / 1.14), true, false],
+        'P5 الجدول الذي يسع ورقة القائمة بعرض تصديرها (720) لا بعرض تخطيطها (632): أفقيّ بتخطيط 921 وخطّه الأكبر (السعة بعرض التخطيط، مراجعة المرحلة ٢ X7)',
+      );
       env().tableWidth = 300;
     }
     {
@@ -672,6 +706,85 @@ async function suite(m, offlineBundle, t) {
       );
       clear();
     }
+
+    // ── H: من خارج الشريط (exportIn: شريط الهاتف فوق البطاقات والجدول بشريطه مخفيّ، مراجعة المرحلة ٢ X4) ─────────────────────────
+    {
+      // الملفّ نفسه من الطريقين، كلٌّ على صفحةٍ جديدة بصفحتين: الشريط يُضغط، أو exportIn بالغلاف كلّه (العنوان h1 قبل الجدول لا يُحسب شريطاً).
+      // ووقت التصدير وحده يُطوى (ضغطتان في دقيقتين).
+      const at = (line) => (line ?? '').replace(/صُدِّر في \d{2}\/\d{2}\/\d{4} الساعة \d{2}:\d{2}$/u, 'صُدِّر في …');
+      const xlsxBy = async (how) => {
+        setSharing('none');
+        env().files.length = 0;
+        env().toasts.length = 0;
+        const asked = [];
+        const Page = listPage(m, {
+          pages: [ITEMS.slice(0, 2), ITEMS.slice(2)],
+          scope: 'البحث: «ذرة»',
+          load: async (next) => {
+            asked.push(next);
+            await settle(2);
+            return { rows: ITEMS.slice(2), next: null };
+          },
+        });
+        const box = mount(m.h(Page));
+        if (how === 'bar') await press(barButtons(box)[0], box);
+        else await run.exportIn('xlsx', box);
+        const file = env().files[0] ?? null;
+        const book = file ? await readBook(file) : null;
+        clear();
+        return { asked, name: file?.name ?? null, names: book?.names ?? null, sheets: (book?.sheets ?? []).map((sheet) => ({ ...sheet, A2: at(sheet.A2) })), toasts: env().toasts.map((toast) => toast.tone) };
+      };
+      const byBar = await xlsxBy('bar');
+      const byRoot = await xlsxBy('root');
+      t.same(
+        [byRoot, [byRoot.asked, byRoot.sheets[0]?.A8 ?? null, byRoot.sheets[0]?.A9 ?? null, byRoot.sheets[0]?.A2]],
+        [byBar, [[1], 'ملح', 'المجموع', 'المخزن الرئيسي · البحث: «ذرة» · كلّ الصفحات · مزرعة النور · صُدِّر في …']],
+        'H1 exportIn بغلاف الجدول = شريطه حين يُضغط: الاسم والورقة والخلايا كلّها، وبعد تحميل الباقي بالقارئ نفسه (الصفوف الخمسة و«كلّ الصفحات») والنطاق كاملاً',
+      );
+      const pdfBy = async (how) => {
+        setSharing('none');
+        env().files.length = 0;
+        env().shots.length = 0;
+        env().toasts.length = 0;
+        env().tableWidth = 300;
+        const Page = listPage(m, { pages: [ITEMS.slice(0, 2)], scope: 'البحث: «ذرة»' });
+        const box = mount(m.h(Page));
+        if (how === 'bar') await press(barButtons(box)[1], box);
+        else await run.exportIn('pdf', box);
+        const node = env().shots[0]?.node ?? null;
+        const textOf = (cls) => descendants(node).find((n) => classOf(n).split(' ').includes(cls))?.textContent ?? null;
+        const paperTable = descendants(node).find((n) => n.localName === 'table');
+        clear();
+        return {
+          name: env().files[0]?.name ?? null,
+          width: env().shots[0]?.options.width ?? null,
+          head: [textOf('ofc-org'), textOf('ofc-title'), at(textOf('ofc-sub'))],
+          cells: descendants(paperTable).filter((n) => n.localName === 'td' || n.localName === 'th').map((n) => n.textContent),
+        };
+      };
+      const pdfBar = await pdfBy('bar');
+      const pdfRoot = await pdfBy('root');
+      t.same(
+        [pdfRoot, /^رصيد المخزن \d{4}-\d{2}-\d{2}\.pdf$/u.test(pdfRoot.name ?? ''), pdfRoot.cells.includes('1,266.750')],
+        [pdfBar, true, true],
+        'H2 «PDF» بـexportIn = شريطه: الاسم وعرض الورقة ورأسها (المنشأة والعنوان والنطاق) وخلاياها حرفاً',
+      );
+      setSharing('none');
+      env().files.length = 0;
+      env().toasts.length = 0;
+      const columns = columnsOf(m);
+      const bare = mount(m.h('section', null, m.h('h2', null, 'العلف'), m.h(m.DataTable, { caption: 'العلف', columns, rows: ITEMS.slice(0, 2), rowKey: (row) => row.id, empty: '-', exportable: false })));
+      await run.exportIn('xlsx', bare);
+      await run.exportIn('pdf', mount(m.h('div', null)));
+      await run.exportIn('xlsx', null);
+      const detail = 'لم يُرسَل شيء ولم يُنزَّل من «جدول». أعد المحاولة.';
+      t.same(
+        [env().files.length, env().toasts.map((toast) => [toast.tone, toast.title, toast.detail])],
+        [0, [['danger', 'لم يُصنع ملفّ إكسل', detail], ['danger', 'لم يُصنع ملفّ PDF', detail], ['danger', 'لم يُصنع ملفّ إكسل', detail]]],
+        'H3 غلافٌ بلا جدولٍ مُصدَّر (exportable={false} بعنوانٍ قبله، أو فارغ، أو بلا غلاف): تنبيه الفشل بلا ملفّ، لا تصديرٌ بلا خصائص ولا صمت',
+      );
+      clear();
+    }
   } finally {
     clear();
   }
@@ -727,10 +840,18 @@ const MUTANTS = [
   { id: 'R8', file: 'run.ts', from: "(char < ' ' || char === '\\u{7F}' ? ' ' : char)", to: 'char', why: 'حروف التحكّم في الاسم' },
   { id: 'R9', file: 'run.ts', from: "if (outcome === 'blocked') {", to: "if (outcome === 'never') {", why: 'رفض المتصفّح بلا «أرسل الملفّ»' },
   { id: 'R10', file: 'run.ts', from: "if (outcome === 'downloaded') toast(", to: "if (outcome === 'never') toast(", why: 'التنزيل بلا رسالة' },
-  { id: 'R11', file: 'run.ts', from: 'if (over() <= 1) return IMAGE_WIDTH;', to: 'if (over() <= 1000) return IMAGE_WIDTH;', why: 'الجدول العريض قائماً' },
-  { id: 'R12', file: 'run.ts', from: 'return more > 1 ? Math.ceil(LANDSCAPE_WIDTH + more) : LANDSCAPE_WIDTH;', to: 'return LANDSCAPE_WIDTH;', why: 'الأعرض من الأفقيّة يُقصّ' },
-  { id: 'R13', file: 'run.ts', from: "xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, orgName(), at, all))], name)", to: "xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, '', at, all))], name)", why: 'إكسل بلا المنشأة' },
+  { id: 'R11', file: 'run.ts', from: 'if (over(Math.round(IMAGE_WIDTH / EXPORT_FONT_SCALE)) <= 1) return IMAGE_WIDTH;', to: 'if (over(Math.round(IMAGE_WIDTH / EXPORT_FONT_SCALE)) <= 1000) return IMAGE_WIDTH;', why: 'الجدول العريض قائماً' },
+  { id: 'R12', file: 'run.ts', from: 'return more > 1 ? Math.max(LANDSCAPE_WIDTH, Math.ceil(landscape + more)) : LANDSCAPE_WIDTH;', to: 'return LANDSCAPE_WIDTH;', why: 'الأعرض من الأفقيّة يُقصّ' },
+  { id: 'R20', file: 'run.ts', from: 'if (over(Math.round(IMAGE_WIDTH / EXPORT_FONT_SCALE)) <= 1) return IMAGE_WIDTH;', to: 'if (over(IMAGE_WIDTH) <= 1) return IMAGE_WIDTH;', why: 'السعة بعرض التصدير لا التخطيط: الجدول المتوسّط قائماً بخطّ أصغر (X7)' },
+  { id: 'R21', file: 'run.ts', from: 'Math.max(LANDSCAPE_WIDTH, Math.ceil(landscape + more))', to: 'Math.ceil(landscape + more)', why: 'الأعرض من تخطيط الأفقيّة دون عرضها يخرج قائماً' },
+  { id: 'R13', file: 'run.ts', from: "xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, orgName(), at, all, table))], name)", to: "xlsxFile([sheetOf(table, kinds, title, scopeLine(title, props.exportScope, '', at, all, table))], name)", why: 'إكسل بلا المنشأة' },
   { id: 'R14', file: 'run.ts', from: "tables.map((one) => sheetOf(one.table, one.kinds, one.title, subtitle))", to: "tables.slice(0, 1).map((one) => sheetOf(one.table, one.kinds, one.title, subtitle))", why: 'الملفّ بورقة واحدة' },
+  { id: 'R22', file: 'run.ts', from: "if (node.nodeType === 1 && (node as Element).getAttribute('data-export-own-scope') !== null) return node;", to: '', why: 'قسمٌ بنطاقه يأخذ رأس الصفحة (X3)' },
+  { id: 'R23', file: 'run.ts', from: "    if (node.getAttribute('data-export-own-scope') !== null) continue;\n", to: '', why: 'نطاق قسمٍ بنطاقه يدخل سطر جداول الصفحة (X3)' },
+  { id: 'R24', file: 'run.ts', from: 'if (!found?.bar.props) {', to: 'if (!found) {', why: 'غلافٌ بلا شريط (exportable={false}) يُصدَّر بلا خصائص (X4)' },
+  { id: 'R25', file: 'run.ts', from: 'const deep = barIn(node);', to: 'const deep = null;', why: 'الشريط في غلافٍ داخليّ لا يُوجد: الهاتف بلا ملفّ (X4)' },
+  { id: 'R26', file: 'run.ts', from: 'await exportTable(kind, found.bar, found.bar.props);', to: 'await exportTable(kind, found.bar, { ...found.bar.props, exportAll: undefined });', why: 'الهاتف بالصفحة الأولى وحدها، بلا تحميل الكلّ (X4)' },
+  { id: 'R27', file: 'run.ts', from: 'const found = root ? barIn(root) : null;', to: 'const found = barIn(root);', why: 'بلا غلاف: خطأٌ لا تنبيه (X4)' },
   { id: 'R15', file: 'run.ts', from: "if (node.getAttribute('data-export-scope') === null) out.push(...pageScope(node));", to: 'if (node) out.push(...pageScope(node));', why: 'بلا نطاق الصفحة' },
   { id: 'R16', file: 'run.ts', from: '{ light: true }', to: '{}', why: 'الورقة بسمة الشاشة' },
   {
