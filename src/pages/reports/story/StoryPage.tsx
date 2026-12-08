@@ -14,7 +14,7 @@ import { t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
 import { eggsPhrase } from '../../farm/eggsText';
-import { monthLabel, monthOf, shiftMonth } from '../../halls/months';
+import { monthDays, monthLabel, monthOf, shiftMonth } from '../../halls/months';
 import { downloadFile, IMAGE_WIDTH, reportPdf, sendFile } from '../../halls/reportImage';
 import { loadStory, type StoryQuery, type StoryResult } from './load';
 import './story.css';
@@ -132,10 +132,14 @@ export default function StoryPage() {
   const next = step(1);
   const switchMode = (to: StoryMode) => {
     if (to === mode) return;
-    // من يومٍ صريح إلى شهره صريحاً، ومن شهرٍ صريح إلى آخر يومٍ فيه حتى يوم الخادم؛ والمتابع يبقى متابعاً.
+    // من يومٍ صريح إلى شهره صريحاً، ومن شهرٍ صريح إلى آخر يومٍ فيه حتى يوم الخادم؛ والمتابع يبقى متابعاً. وآخر يومٍ من الشهر نفسه لا من جوابٍ محمَّل:
+    // الضغط على «يوم» والشهر يُقرأ أو تعذّر كان يذهب إلى أوّله (مراجعة ق).
     if (anchor === null) go({ mode: to, anchor: null });
     else if (to === 'month') go({ mode: to, anchor: `${monthOf(anchor)}-01` });
-    else go({ mode: to, anchor: facts !== null && facts.mode === 'month' ? facts.to : anchor });
+    else {
+      const last = monthDays(monthOf(anchor)).at(-1) ?? anchor;
+      go({ mode: to, anchor: today !== null && last > today ? today : last });
+    }
   };
   const title = story?.title ?? t('story.page', 'التقرير المكتوب');
 

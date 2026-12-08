@@ -20,13 +20,15 @@ import type { SalesReport } from '../../../lib/repo/purchases';
 //   شهره كما قاله الخادم (لا جمع بالشاشة) إلّا عدد الجولات والمنتظرة منها فمجموع أيّامه، والأفواج أكبرها في يوم. والعلف والبيض «لم يُسجَّل» (null) ما لم
 //   يُسجَّل في يومٍ من المدّة (سطر الشهر يقول صفراً حينها). وجوابٌ لشهرٍ غير شهر المدّة، أو نوعٌ له أيّام بفوج بلا سطر شهره، قراءةٌ لا تُصدَّق: تعذّرت.
 // • أوراق القاعات (hall_sheet) لكلّ فوج قام في المدّة: هلاكات كلّ قاعة (عمود الورقة: النافق والمستبعد القديم)، والغاز والكاز والتسويق مجموعَ ما سُجّل وحده
-//   (لا شيء مسجَّل = null لا صفر)، ورصيد البيض آخر المدّة لكلّ فوج قائم فيه. والقاعة نفسها بفوجين في المدّة (دورة أُغلقت وأخرى بدأت) سطر واحد.
+//   (لا شيء مسجَّل = null لا صفر)، ورصيد البيض آخر المدّة لكلّ فوج قائم فيه، وعدد القاعات بطير حيّ آخر يوم المدّة (live_end > 0؛ لا عدد أفواج اليوم،
+//   فهو يعدّ قاعة أُغلقت فيه). والقاعة نفسها بفوجين في المدّة (دورة أُغلقت وأخرى بدأت) سطر واحد.
 // • المخزن: النافدة والقليلة برصيد آخر المدّة كما يصنّفها الخادم (day_balance_sections.state، تعريف «ألوان الرصيد» 0040)، بترتيب أقسامه وصفوفه.
 // • المبيعات: مجاميع sales_overview للمدّة (المرحَّل، والملغى عدداً)، وأكثر الموادّ بيعاً أوّل ثلاث بالمبلغ من sales_report بالمادّة.
-// • المال: حركة الصناديق من money_moves كلّها ناقص التحويل بين الصناديق وأرصدة البداية (تعريف خلاصة الشهر month_summary.cash)، وأرصدة الصناديق آخر المدّة
-//   (report_cash_balances؛ المؤرشف برصيد صفر لا يُذكر)، و«لنا وعلينا» آخر المدّة (report_accounts_summary.project).
-// • القاعات في كلّ قائمة بترتيب جدول الحقل (flocks_overview: الحقول ثمّ قاعات كلّ حقل بترتيب «رتّب القاعات»، 0041 يسري على التقارير)، وما ليس فيه
-//   (قاعة حُذفت) بعده بأرقام الأسماء؛ وإن تعذّرت قراءته فبأرقام الأسماء كلّها (الترتيب ليس رقماً يُقال عنه «تعذّر»).
+// • المال: حركة الصناديق من money_moves كلّها ناقص التحويل بين الصناديق وأرصدة البداية (تعريف خلاصة الشهر month_summary.cash)، وهل كان فيها تحويل أو
+//   رصيد بداية؛ وأرصدة الصناديق آخر المدّة (report_cash_balances؛ المؤرشف برصيد صفر لا يُذكر)، و«لنا وعلينا» آخر المدّة (report_accounts_summary.project).
+// • القاعات في كلّ قائمة (ومنها اللقاحات) بترتيب جدول الحقل (flocks_overview: الحقول ثمّ قاعات كلّ حقل بترتيب «رتّب القاعات»، 0041 يسري على التقارير)،
+//   وما ليس فيه (قاعة حُذفت) بعده بأرقام الأسماء؛ وإن تعذّرت قراءته فبأرقام الأسماء كلّها (الترتيب ليس رقماً يُقال عنه «تعذّر»). وقاعاته كلّها بحقولها
+//   (places) لتسمية القاعة بحقلها حين يتكرّر اسمها في حقل آخر.
 
 /** مجاميع money_moves لمدّة بفلتر نوعٍ أو بلاه. */
 export type MoveTotals = MoneyMoves['totals'];
@@ -88,13 +90,15 @@ const addRecorded = (sum: number | null, value: number | null): number | null =>
 function sheetFacts(kind: FlockKind, sheets: readonly HallSheet[], a: { from: Day; to: Day }, byPlace: PlaceCompare): SheetFacts {
   const dead = new Map<string, HallFigure>();
   const balances: HallFigure[] = [];
+  // القاعات بطير حيّ آخر يوم المدّة: يوم الإغلاق يُشطب فيه الباقي (فرق عدّ الإغلاق) فحيّه صفر، وكذا قاعة بيع كلّ طيرها.
+  const live = new Set<string>();
   let gas: number | null = null;
   let kerosene: number | null = null;
   let eggsOut: number | null = null;
   for (const sheet of sheets) {
     if (sheet.flock.kind !== kind) continue;
     const place = { hall: sheet.flock.hallName, site: sheet.flock.siteName };
-    const key = JSON.stringify([place.site, place.hall]);
+    const key = placeKey(place.site, place.hall);
     for (const day of sheet.days) {
       if (!inPeriod(day.on, a)) continue;
       if (day.dead > 0) dead.set(key, { ...place, value: (dead.get(key)?.value ?? 0) + day.dead });
@@ -102,9 +106,10 @@ function sheetFacts(kind: FlockKind, sheets: readonly HallSheet[], a: { from: Da
       kerosene = addRecorded(kerosene, day.kerosene);
       eggsOut = addRecorded(eggsOut, day.eggsOut);
       if (day.on === a.to && day.eggsBalance !== null) balances.push({ ...place, value: day.eggsBalance });
+      if (day.on === a.to && day.liveEnd > 0) live.add(key);
     }
   }
-  return { deadByHall: [...dead.values()].sort(byPlace), gas, kerosene, eggsOut, balances: balances.sort(byPlace) };
+  return { deadByHall: [...dead.values()].sort(byPlace), gas, kerosene, eggsOut, balances: balances.sort(byPlace), liveHalls: live.size };
 }
 
 function eventFacts(entry: HistoryKind, a: { from: Day; to: Day }, byPlace: PlaceCompare): EventFacts {
@@ -122,7 +127,8 @@ function eventFacts(entry: HistoryKind, a: { from: Day; to: Day }, byPlace: Plac
     else if (event.type === 'weight') weights.push({ ...place, avgG: event.avgG });
     else if (event.type === 'sold') soldKg += event.kg;
   }
-  return { placed: placed.sort(byPlace), closed: closed.sort(byPlace), vaccines, weights: weights.sort(byPlace), soldKg };
+  // اللقاحات بترتيب جدول الحقل كأخواتها (الخادم يرتّبها بأسماء القاعات حرفاً بحرف، مراجعة ق)؛ والترتيب ثابت فقاعةٌ بلقاحين تبقى بترتيب الخادم.
+  return { placed: placed.sort(byPlace), closed: closed.sort(byPlace), vaccines: vaccines.sort(byPlace), weights: weights.sort(byPlace), soldKg };
 }
 
 /** النوع في المدّة، أو null: بلا فوج قائم فيها؛ أو 'mismatch': أيّام بفوج بلا سطر شهرها (جوابٌ لا يُصدَّق). */
@@ -196,7 +202,8 @@ function hallsFacts(a: StoryAnswers): Read<HallsFacts> {
     if (facts === 'mismatch') return NOT_READ;
     if (facts !== null) kinds.push(facts);
   }
-  return okRead({ any: history.kinds.length > 0, kinds });
+  const places = a.order.ok ? a.order.value.sites.flatMap((site) => site.halls.map((hall) => ({ hall: hall.name, site: site.name }))) : [];
+  return okRead({ any: history.kinds.length > 0, kinds, places });
 }
 
 const line = (row: { name: string; qty: Milli; baseUnit: StockLine['unit'] }): StockLine => ({ name: row.name, qty: row.qty, unit: row.baseUnit });
@@ -267,6 +274,7 @@ export function storyFacts(a: StoryAnswers): StoryFacts {
         ? okRead({
             inflow: a.flow.value.all.inflow - a.flow.value.transfer.inflow - a.flow.value.opening.inflow,
             outflow: a.flow.value.all.outflow - a.flow.value.transfer.outflow - a.flow.value.opening.outflow,
+            excluded: [a.flow.value.transfer, a.flow.value.opening].some((part) => part.inflow !== 0n || part.outflow !== 0n),
           })
         : NOT_READ,
       boxes: a.boxes.ok

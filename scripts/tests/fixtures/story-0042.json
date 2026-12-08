@@ -963,14 +963,14 @@
       "today": "2026-11-20",
       "cycles": [
        {
-        "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+        "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
         "age": 10,
         "days": 11,
         "kind": "broiler",
         "live": 1980,
         "status": "active",
-        "hall_id": "417e001a-f56d-40e3-97ba-f315e850b682",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 2",
@@ -982,14 +982,14 @@
         "mortality_pct": "1.00"
        },
        {
-        "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+        "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
         "age": 17,
         "days": 18,
         "kind": "broiler",
         "live": 979,
         "status": "active",
-        "hall_id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 1",
@@ -1001,14 +1001,14 @@
         "mortality_pct": "2.10"
        },
        {
-        "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+        "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
         "age": 159,
         "days": 20,
         "kind": "layer",
         "live": 2998,
         "status": "active",
-        "hall_id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
-        "site_id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "hall_id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
+        "site_id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة البيّاض",
@@ -1028,15 +1028,15 @@
      "value": {
       "sites": [
        {
-        "id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "kind": "broiler",
         "name": "حقل ألف",
         "halls": [
          {
-          "id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
+          "id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
           "name": "قاعة 1",
           "flock": {
-           "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+           "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
            "fcr": "0.653",
            "kind": "broiler",
            "live": 979,
@@ -1091,7 +1091,7 @@
            "live_start_today": 980,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 18,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -1101,10 +1101,10 @@
           "sections": 1
          },
          {
-          "id": "417e001a-f56d-40e3-97ba-f315e850b682",
+          "id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
           "name": "قاعة 2",
           "flock": {
-           "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+           "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
            "fcr": null,
            "kind": "broiler",
            "live": 1980,
@@ -1155,7 +1155,7 @@
            "live_start_today": 1982,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 11,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -1166,18 +1166,18 @@
          }
         ],
         "can_manage": true,
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e"
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046"
        },
        {
-        "id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "kind": "layer",
         "name": "حقل البيض",
         "halls": [
          {
-          "id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
+          "id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
           "name": "قاعة البيّاض",
           "flock": {
-           "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+           "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
            "fcr": null,
            "kind": "layer",
            "live": 2998,
@@ -1228,7 +1228,7 @@
            "live_start_today": 2998,
            "eggs_broken_today": 3,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 20,
            "age_days_at_placement": 140,
            "eggs_out_today_version": null
@@ -1239,7 +1239,7 @@
          }
         ],
         "can_manage": true,
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e"
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635"
        }
       ],
       "today": "2026-11-20",
@@ -1247,7 +1247,7 @@
        {
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -1257,7 +1257,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "651bb43e-1862-4b19-8a8e-87091bea1cff"
+      "p_flock": "67bfc1a9-344f-420a-97cc-31533ee3d290"
      },
      "value": {
       "days": [
@@ -1271,9 +1271,9 @@
           "qty": "800.000",
           "unit": "kg",
           "doc_no": "FI-2026-0003",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "a684155a-4e18-4ff9-8cd4-4136a79ee953",
+          "issue_id": "f6c536ce-886c-4b7a-96ec-87cc8a1e07ce",
           "issued_on": "2026-11-10",
           "item_name": "علف بادئ"
          }
@@ -2562,13 +2562,13 @@
        }
       ],
       "flock": {
-       "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+       "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
        "age0": 0,
        "kind": "broiler",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "417e001a-f56d-40e3-97ba-f315e850b682",
+       "hall_id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
        "closed_on": null,
        "hall_name": "قاعة 2",
        "placed_on": "2026-11-10",
@@ -2656,7 +2656,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -2666,7 +2666,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7"
+      "p_flock": "3484bf14-528c-4697-abc2-6c5fa97894d4"
      },
      "value": {
       "days": [
@@ -2680,9 +2680,9 @@
           "qty": "500.000",
           "unit": "kg",
           "doc_no": "FI-2026-0002",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "a8d81fa4-0e58-4cec-b5ab-a5fca0c25f2c",
+          "issue_id": "d3a52e21-a8ac-46c5-aa49-2378a53eddcb",
           "issued_on": "2026-11-03",
           "item_name": "علف بادئ"
          }
@@ -3111,9 +3111,9 @@
           "qty": "300.000",
           "unit": "kg",
           "doc_no": "FI-2026-0004",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "97d891d2-c091-40e0-b33d-75ff69775cf2",
+          "issue_id": "0e1a283a-cbd9-44b7-97fe-74fa8a75caea",
           "issued_on": "2026-11-18",
           "item_name": "علف بادئ"
          }
@@ -3982,13 +3982,13 @@
        }
       ],
       "flock": {
-       "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+       "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
        "age0": 0,
        "kind": "broiler",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
+       "hall_id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
        "closed_on": null,
        "hall_name": "قاعة 1",
        "placed_on": "2026-11-03",
@@ -4076,7 +4076,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -4086,7 +4086,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "3f08dbab-02c8-468f-8c14-e45126dae59d"
+      "p_flock": "e2d4c302-d4a2-41df-a447-0e4b486cf05c"
      },
      "value": {
       "days": [
@@ -4100,9 +4100,9 @@
           "qty": "1000.000",
           "unit": "kg",
           "doc_no": "FI-2026-0001",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "01fbe10d-4b76-44de-93c9-aa980d4ab729",
+          "issue_id": "69bc9a53-0ed8-4a2c-98bd-088e46c8f157",
           "issued_on": "2026-11-01",
           "item_name": "علف بادئ"
          }
@@ -4663,13 +4663,13 @@
        }
       ],
       "flock": {
-       "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+       "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
        "age0": 140,
        "kind": "layer",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
+       "hall_id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
        "closed_on": null,
        "hall_name": "قاعة البيّاض",
        "placed_on": "2026-11-01",
@@ -4740,7 +4740,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -4777,7 +4777,7 @@
           "name": "ذرة",
           "note": null,
           "state": "low",
-          "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+          "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
           "category": null,
           "base_unit": "kg"
          },
@@ -4788,7 +4788,7 @@
           "name": "ملح",
           "note": null,
           "state": "out",
-          "item_id": "4851f63b-ca28-48b0-842e-87b30e0f1ab6",
+          "item_id": "7d07772b-fe6d-418b-acd3-792c7cdb03d0",
           "category": null,
           "base_unit": "kg"
          }
@@ -4804,7 +4804,7 @@
           "name": "علف بادئ",
           "note": null,
           "state": null,
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "category": null,
           "base_unit": "kg"
          }
@@ -4830,7 +4830,7 @@
       "more": false,
       "rows": [
        {
-        "id": "816c5ea8-e666-4a6f-be9b-4233a2fe99e7",
+        "id": "221fead1-f079-4b1e-86c1-581059e1e978",
         "qty": "100",
         "cost": {
          "money": {
@@ -4849,18 +4849,18 @@
         "total": "100000",
         "doc_no": "MS-2026-0002",
         "status": "posted",
-        "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+        "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
         "payment": "cash",
         "sold_on": "2026-11-18",
         "walk_in": false,
         "can_void": true,
-        "party_id": "44a2e644-8e96-46d9-9641-da74927f846e",
+        "party_id": "90cb5d2d-e9ba-4848-8562-d9a8d5cd3cee",
         "base_unit": "kg",
         "item_name": "ذرة",
         "party_name": "زبون الذرة",
         "items_count": 1,
         "lines_count": 1,
-        "warehouse_id": "913efa05-6700-414e-bd6d-e1b02a7ba26f",
+        "warehouse_id": "390e8fd4-e429-4e33-96da-b941df60af86",
         "discount_total": "0",
         "warehouse_name": "مخزن المواد الأوّلية",
         "first_item_name": "ذرة",
@@ -4921,7 +4921,7 @@
       "from": "2026-11-18",
       "rows": [
        {
-        "key": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+        "key": "954442c9-3b32-42be-8cc6-b28400d6ab31",
         "qty": "100",
         "cost": {
          "money": {
@@ -4990,8 +4990,8 @@
       "next": {
        "seq": "4",
        "on_date": "2026-11-18",
-       "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
-       "created_at": "2026-12-07T23:55:47.290649+00:00"
+       "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
+       "created_at": "2026-12-08T13:18:05.396939+00:00"
       },
       "rows": [
        {
@@ -4999,21 +4999,21 @@
         "kind": "party_payment",
         "note": null,
         "class": "cash_sale",
-        "doc_id": "816c5ea8-e666-4a6f-be9b-4233a2fe99e7",
+        "doc_id": "221fead1-f079-4b1e-86c1-581059e1e978",
         "doc_no": "MS-2026-0002",
         "inflow": "100000",
         "balance": "900000",
-        "move_id": "036db2bc-2e3b-4e45-a1e6-6b52425c7b5e",
+        "move_id": "ae397858-fd60-4785-b9aa-5ebe336ab58d",
         "on_date": "2026-11-18",
         "outflow": "0",
         "voucher": null,
         "category": null,
         "doc_kind": "sale",
-        "entry_id": "44dc518e-e3fb-4082-88e1-093f29e64ed7",
-        "party_id": "44a2e644-8e96-46d9-9641-da74927f846e",
+        "entry_id": "cc2ecd0e-5161-4e23-8a58-1ebbbda5bbbf",
+        "party_id": "90cb5d2d-e9ba-4848-8562-d9a8d5cd3cee",
         "reversed": false,
         "reverses": null,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "party_name": "زبون الذرة",
         "voucher_id": null,
         "account_name": "الصندوق",
@@ -5112,7 +5112,7 @@
         "outflow": "0",
         "version": 1,
         "archived": false,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "has_opening": true
        },
        {
@@ -5124,7 +5124,7 @@
         "outflow": "0",
         "version": 1,
         "archived": false,
-        "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
+        "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
         "has_opening": true
        }
       ]
@@ -5154,48 +5154,48 @@
         "kind": "broiler",
         "payable": "0",
         "receivable": "0",
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e",
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046",
         "parties_nonzero": 0
        },
        {
         "kind": "feed_mill",
         "payable": "400000",
         "receivable": "150000",
-        "division_id": "248a48dd-9781-4b0b-a736-9d55de4e3683",
+        "division_id": "798ce40d-4b60-46ff-8f2d-c62b1d46a0b2",
         "parties_nonzero": 2
        },
        {
         "kind": "general",
         "payable": "0",
         "receivable": "0",
-        "division_id": "b4389b8b-e962-4565-a954-6aa277f29dbc",
+        "division_id": "69045c46-11d3-4c75-9a93-b73867f3413a",
         "parties_nonzero": 0
        },
        {
         "kind": "hatchery",
         "payable": "0",
         "receivable": "0",
-        "division_id": "cbaf4eb0-168d-4d5d-9234-13bbe20b5e03",
+        "division_id": "7802e2bf-3bff-443f-8048-f949a213ddeb",
         "parties_nonzero": 0
        },
        {
         "kind": "layer",
         "payable": "0",
         "receivable": "0",
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e",
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635",
         "parties_nonzero": 0
        },
        {
         "kind": "medicine",
         "payable": "0",
         "receivable": "0",
-        "division_id": "5b005c0f-30c8-4d37-a1ae-0b22ff50e628",
+        "division_id": "ef952ffe-33b4-4488-8988-305ab8de02fe",
         "parties_nonzero": 0
        }
       ],
       "book_totals": [
        {
-        "book_id": "7a760afe-516e-4810-b354-f674b6c00eb9",
+        "book_id": "19eb7ce6-c645-4615-9db6-8f562b483ccd",
         "payable": "400000",
         "receivable": "150000"
        }
@@ -5219,7 +5219,7 @@
      "layer",
      [
       "كان في القاعات في آخر اليوم 2,998 طيراً في قاعة واحدة.",
-      "ونفق طيران في قاعة البيّاض.",
+      "ونفق طائران في قاعة البيّاض.",
       "ولم يُرسَل إلى القاعات علف.",
       "وسُجّل من الكاز 20 لتراً.",
       "وإنتاج البيض 7 كراتين وطبقة واحدة، بنسبة إنتاج 85.00٪، والمكسور منه 3 بيضات.",
@@ -5246,7 +5246,7 @@
      "money",
      [
       "دخل الصناديق 150,000 دينار ولم يخرج منها شيء، عدا التحويل بينها وأرصدة البداية.",
-      "وأرصدة الصناديق في آخر اليوم: الصندوق 450,000 دينار والمصرف 500,000 دينار، ومجموعها 950,000 دينار.",
+      "وأرصدة الصناديق في آخر اليوم: الصندوق (450,000 دينار) والمصرف (500,000 دينار)، ومجموعها 950,000 دينار.",
       "ولنا عند الناس في آخر اليوم 150,000 دينار، وعلينا لهم 400,000 دينار."
      ]
     ]
@@ -6212,14 +6212,14 @@
       "today": "2026-11-20",
       "cycles": [
        {
-        "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+        "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
         "age": 10,
         "days": 11,
         "kind": "broiler",
         "live": 1980,
         "status": "active",
-        "hall_id": "417e001a-f56d-40e3-97ba-f315e850b682",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 2",
@@ -6231,14 +6231,14 @@
         "mortality_pct": "1.00"
        },
        {
-        "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+        "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
         "age": 17,
         "days": 18,
         "kind": "broiler",
         "live": 979,
         "status": "active",
-        "hall_id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 1",
@@ -6250,14 +6250,14 @@
         "mortality_pct": "2.10"
        },
        {
-        "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+        "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
         "age": 159,
         "days": 20,
         "kind": "layer",
         "live": 2998,
         "status": "active",
-        "hall_id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
-        "site_id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "hall_id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
+        "site_id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة البيّاض",
@@ -6277,15 +6277,15 @@
      "value": {
       "sites": [
        {
-        "id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "kind": "broiler",
         "name": "حقل ألف",
         "halls": [
          {
-          "id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
+          "id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
           "name": "قاعة 1",
           "flock": {
-           "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+           "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
            "fcr": "0.653",
            "kind": "broiler",
            "live": 979,
@@ -6340,7 +6340,7 @@
            "live_start_today": 980,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 18,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -6350,10 +6350,10 @@
           "sections": 1
          },
          {
-          "id": "417e001a-f56d-40e3-97ba-f315e850b682",
+          "id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
           "name": "قاعة 2",
           "flock": {
-           "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+           "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
            "fcr": null,
            "kind": "broiler",
            "live": 1980,
@@ -6404,7 +6404,7 @@
            "live_start_today": 1982,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 11,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -6415,18 +6415,18 @@
          }
         ],
         "can_manage": true,
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e"
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046"
        },
        {
-        "id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "kind": "layer",
         "name": "حقل البيض",
         "halls": [
          {
-          "id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
+          "id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
           "name": "قاعة البيّاض",
           "flock": {
-           "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+           "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
            "fcr": null,
            "kind": "layer",
            "live": 2998,
@@ -6477,7 +6477,7 @@
            "live_start_today": 2998,
            "eggs_broken_today": 3,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 20,
            "age_days_at_placement": 140,
            "eggs_out_today_version": null
@@ -6488,7 +6488,7 @@
          }
         ],
         "can_manage": true,
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e"
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635"
        }
       ],
       "today": "2026-11-20",
@@ -6496,7 +6496,7 @@
        {
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -6506,7 +6506,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "651bb43e-1862-4b19-8a8e-87091bea1cff"
+      "p_flock": "67bfc1a9-344f-420a-97cc-31533ee3d290"
      },
      "value": {
       "days": [
@@ -6520,9 +6520,9 @@
           "qty": "800.000",
           "unit": "kg",
           "doc_no": "FI-2026-0003",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "a684155a-4e18-4ff9-8cd4-4136a79ee953",
+          "issue_id": "f6c536ce-886c-4b7a-96ec-87cc8a1e07ce",
           "issued_on": "2026-11-10",
           "item_name": "علف بادئ"
          }
@@ -7811,13 +7811,13 @@
        }
       ],
       "flock": {
-       "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+       "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
        "age0": 0,
        "kind": "broiler",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "417e001a-f56d-40e3-97ba-f315e850b682",
+       "hall_id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
        "closed_on": null,
        "hall_name": "قاعة 2",
        "placed_on": "2026-11-10",
@@ -7905,7 +7905,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -7915,7 +7915,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7"
+      "p_flock": "3484bf14-528c-4697-abc2-6c5fa97894d4"
      },
      "value": {
       "days": [
@@ -7929,9 +7929,9 @@
           "qty": "500.000",
           "unit": "kg",
           "doc_no": "FI-2026-0002",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "a8d81fa4-0e58-4cec-b5ab-a5fca0c25f2c",
+          "issue_id": "d3a52e21-a8ac-46c5-aa49-2378a53eddcb",
           "issued_on": "2026-11-03",
           "item_name": "علف بادئ"
          }
@@ -8360,9 +8360,9 @@
           "qty": "300.000",
           "unit": "kg",
           "doc_no": "FI-2026-0004",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "97d891d2-c091-40e0-b33d-75ff69775cf2",
+          "issue_id": "0e1a283a-cbd9-44b7-97fe-74fa8a75caea",
           "issued_on": "2026-11-18",
           "item_name": "علف بادئ"
          }
@@ -9231,13 +9231,13 @@
        }
       ],
       "flock": {
-       "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+       "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
        "age0": 0,
        "kind": "broiler",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
+       "hall_id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
        "closed_on": null,
        "hall_name": "قاعة 1",
        "placed_on": "2026-11-03",
@@ -9325,7 +9325,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -9335,7 +9335,7 @@
     {
      "fn": "hall_sheet",
      "args": {
-      "p_flock": "3f08dbab-02c8-468f-8c14-e45126dae59d"
+      "p_flock": "e2d4c302-d4a2-41df-a447-0e4b486cf05c"
      },
      "value": {
       "days": [
@@ -9349,9 +9349,9 @@
           "qty": "1000.000",
           "unit": "kg",
           "doc_no": "FI-2026-0001",
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "can_void": true,
-          "issue_id": "01fbe10d-4b76-44de-93c9-aa980d4ab729",
+          "issue_id": "69bc9a53-0ed8-4a2c-98bd-088e46c8f157",
           "issued_on": "2026-11-01",
           "item_name": "علف بادئ"
          }
@@ -9912,13 +9912,13 @@
        }
       ],
       "flock": {
-       "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+       "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
        "age0": 140,
        "kind": "layer",
        "end_on": null,
        "status": "active",
        "end_age": null,
-       "hall_id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
+       "hall_id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
        "closed_on": null,
        "hall_name": "قاعة البيّاض",
        "placed_on": "2026-11-01",
@@ -9989,7 +9989,7 @@
         "last": true,
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -10026,7 +10026,7 @@
           "name": "ذرة",
           "note": null,
           "state": "low",
-          "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+          "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
           "category": null,
           "base_unit": "kg"
          },
@@ -10037,7 +10037,7 @@
           "name": "ملح",
           "note": null,
           "state": "out",
-          "item_id": "4851f63b-ca28-48b0-842e-87b30e0f1ab6",
+          "item_id": "7d07772b-fe6d-418b-acd3-792c7cdb03d0",
           "category": null,
           "base_unit": "kg"
          }
@@ -10053,7 +10053,7 @@
           "name": "علف بادئ",
           "note": null,
           "state": null,
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "category": null,
           "base_unit": "kg"
          }
@@ -10136,7 +10136,7 @@
          "issues": 3
         },
         "production": null,
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e"
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046"
        },
        {
         "kind": "feed_mill",
@@ -10162,7 +10162,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "248a48dd-9781-4b0b-a736-9d55de4e3683"
+        "division_id": "798ce40d-4b60-46ff-8f2d-c62b1d46a0b2"
        },
        {
         "kind": "general",
@@ -10188,7 +10188,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "b4389b8b-e962-4565-a954-6aa277f29dbc"
+        "division_id": "69045c46-11d3-4c75-9a93-b73867f3413a"
        },
        {
         "kind": "hatchery",
@@ -10214,7 +10214,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "cbaf4eb0-168d-4d5d-9234-13bbe20b5e03"
+        "division_id": "7802e2bf-3bff-443f-8048-f949a213ddeb"
        },
        {
         "kind": "layer",
@@ -10243,7 +10243,7 @@
          "issues": 1
         },
         "production": null,
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e"
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635"
        },
        {
         "kind": "medicine",
@@ -10269,7 +10269,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "5b005c0f-30c8-4d37-a1ae-0b22ff50e628"
+        "division_id": "ef952ffe-33b4-4488-8988-305ab8de02fe"
        }
       ]
      }
@@ -10286,7 +10286,7 @@
       "more": false,
       "rows": [
        {
-        "id": "816c5ea8-e666-4a6f-be9b-4233a2fe99e7",
+        "id": "221fead1-f079-4b1e-86c1-581059e1e978",
         "qty": "100",
         "cost": {
          "money": {
@@ -10305,25 +10305,25 @@
         "total": "100000",
         "doc_no": "MS-2026-0002",
         "status": "posted",
-        "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+        "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
         "payment": "cash",
         "sold_on": "2026-11-18",
         "walk_in": false,
         "can_void": true,
-        "party_id": "44a2e644-8e96-46d9-9641-da74927f846e",
+        "party_id": "90cb5d2d-e9ba-4848-8562-d9a8d5cd3cee",
         "base_unit": "kg",
         "item_name": "ذرة",
         "party_name": "زبون الذرة",
         "items_count": 1,
         "lines_count": 1,
-        "warehouse_id": "913efa05-6700-414e-bd6d-e1b02a7ba26f",
+        "warehouse_id": "390e8fd4-e429-4e33-96da-b941df60af86",
         "discount_total": "0",
         "warehouse_name": "مخزن المواد الأوّلية",
         "first_item_name": "ذرة",
         "payment_refunded": false
        },
        {
-        "id": "59df3a90-1497-484e-940e-0a15ae6d953a",
+        "id": "76b53850-bb7d-4435-bd40-23ce7fbc6060",
         "qty": "200",
         "cost": {
          "money": {
@@ -10342,18 +10342,18 @@
         "total": "200000",
         "doc_no": "MS-2026-0001",
         "status": "posted",
-        "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+        "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
         "payment": "credit",
         "sold_on": "2026-11-12",
         "walk_in": false,
         "can_void": true,
-        "party_id": "44a2e644-8e96-46d9-9641-da74927f846e",
+        "party_id": "90cb5d2d-e9ba-4848-8562-d9a8d5cd3cee",
         "base_unit": "kg",
         "item_name": "ذرة",
         "party_name": "زبون الذرة",
         "items_count": 1,
         "lines_count": 1,
-        "warehouse_id": "913efa05-6700-414e-bd6d-e1b02a7ba26f",
+        "warehouse_id": "390e8fd4-e429-4e33-96da-b941df60af86",
         "discount_total": "0",
         "warehouse_name": "مخزن المواد الأوّلية",
         "first_item_name": "ذرة",
@@ -10414,7 +10414,7 @@
       "from": "2026-11-01",
       "rows": [
        {
-        "key": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+        "key": "954442c9-3b32-42be-8cc6-b28400d6ab31",
         "qty": "300",
         "cost": {
          "money": {
@@ -10483,8 +10483,8 @@
       "next": {
        "seq": "1",
        "on_date": "2026-11-02",
-       "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
-       "created_at": "2026-12-07T23:55:46.677273+00:00"
+       "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
+       "created_at": "2026-12-08T13:18:04.770238+00:00"
       },
       "rows": [
        {
@@ -10496,7 +10496,7 @@
         "doc_no": null,
         "inflow": "300000",
         "balance": "1300000",
-        "move_id": "ed90ef65-a6b3-43bf-b94e-6b81a68c601c",
+        "move_id": "55674bd0-fd1b-4b1f-8a38-685136f9fc65",
         "on_date": "2026-11-02",
         "outflow": "0",
         "voucher": null,
@@ -10506,7 +10506,7 @@
         "party_id": null,
         "reversed": false,
         "reverses": null,
-        "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
+        "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
         "party_name": null,
         "voucher_id": null,
         "account_name": "المصرف",
@@ -10550,8 +10550,8 @@
       "next": {
        "seq": "3",
        "on_date": "2026-11-15",
-       "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
-       "created_at": "2026-12-07T23:55:47.158702+00:00"
+       "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
+       "created_at": "2026-12-08T13:18:05.263078+00:00"
       },
       "rows": [
        {
@@ -10559,11 +10559,11 @@
         "kind": "transfer",
         "note": null,
         "class": "transfer",
-        "doc_id": "680cb136-42dd-4148-8d92-f805f424e517",
+        "doc_id": "c5549425-2422-47cd-9c94-5a767616227a",
         "doc_no": null,
         "inflow": "0",
         "balance": null,
-        "move_id": "680cb136-42dd-4148-8d92-f805f424e517",
+        "move_id": "c5549425-2422-47cd-9c94-5a767616227a",
         "on_date": "2026-11-15",
         "outflow": "200000",
         "voucher": "transfer",
@@ -10573,9 +10573,9 @@
         "party_id": null,
         "reversed": false,
         "reverses": null,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "party_name": null,
-        "voucher_id": "680cb136-42dd-4148-8d92-f805f424e517",
+        "voucher_id": "c5549425-2422-47cd-9c94-5a767616227a",
         "account_name": "الصندوق",
         "counter_account": "المصرف"
        }
@@ -10625,7 +10625,7 @@
         "doc_no": null,
         "inflow": "300000",
         "balance": null,
-        "move_id": "ed90ef65-a6b3-43bf-b94e-6b81a68c601c",
+        "move_id": "55674bd0-fd1b-4b1f-8a38-685136f9fc65",
         "on_date": "2026-11-02",
         "outflow": "0",
         "voucher": null,
@@ -10635,7 +10635,7 @@
         "party_id": null,
         "reversed": false,
         "reverses": null,
-        "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
+        "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
         "party_name": null,
         "voucher_id": null,
         "account_name": "المصرف",
@@ -10678,7 +10678,7 @@
         "outflow": "700000",
         "version": 1,
         "archived": false,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "has_opening": true
        },
        {
@@ -10690,7 +10690,7 @@
         "outflow": "0",
         "version": 1,
         "archived": false,
-        "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
+        "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
         "has_opening": true
        }
       ]
@@ -10720,48 +10720,48 @@
         "kind": "broiler",
         "payable": "0",
         "receivable": "0",
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e",
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046",
         "parties_nonzero": 0
        },
        {
         "kind": "feed_mill",
         "payable": "400000",
         "receivable": "150000",
-        "division_id": "248a48dd-9781-4b0b-a736-9d55de4e3683",
+        "division_id": "798ce40d-4b60-46ff-8f2d-c62b1d46a0b2",
         "parties_nonzero": 2
        },
        {
         "kind": "general",
         "payable": "0",
         "receivable": "0",
-        "division_id": "b4389b8b-e962-4565-a954-6aa277f29dbc",
+        "division_id": "69045c46-11d3-4c75-9a93-b73867f3413a",
         "parties_nonzero": 0
        },
        {
         "kind": "hatchery",
         "payable": "0",
         "receivable": "0",
-        "division_id": "cbaf4eb0-168d-4d5d-9234-13bbe20b5e03",
+        "division_id": "7802e2bf-3bff-443f-8048-f949a213ddeb",
         "parties_nonzero": 0
        },
        {
         "kind": "layer",
         "payable": "0",
         "receivable": "0",
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e",
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635",
         "parties_nonzero": 0
        },
        {
         "kind": "medicine",
         "payable": "0",
         "receivable": "0",
-        "division_id": "5b005c0f-30c8-4d37-a1ae-0b22ff50e628",
+        "division_id": "ef952ffe-33b4-4488-8988-305ab8de02fe",
         "parties_nonzero": 0
        }
       ],
       "book_totals": [
        {
-        "book_id": "7a760afe-516e-4810-b354-f674b6c00eb9",
+        "book_id": "19eb7ce6-c645-4615-9db6-8f562b483ccd",
         "payable": "400000",
         "receivable": "150000"
        }
@@ -10774,7 +10774,7 @@
      "broiler",
      [
       "بدأت في هذا الشهر دورتان، وسُكّن فيه 3,000 طير.",
-      "وهلك 41 طيراً (نفق 40 واستُبعد 1) في قاعتين، أكثرها قاعة 1 (21 طيراً).",
+      "وهلك 41 طيراً (نفق 40 واستُبعد 1) في قاعتين، أكثرهما قاعة 1 (21 طيراً).",
       "وبقيت جولة واحدة من 29 جولة منتظرة في أيّام هذا الشهر بلا تسجيل، فهلاكاتها غير معدودة.",
       "وصافي العلف المرسل إلى القاعات 1.600 طن.",
       "وسُجّل من الغاز 3 قناني.",
@@ -10785,7 +10785,7 @@
      "layer",
      [
       "بدأت في هذا الشهر دورة واحدة، وسُكّن فيه 3,000 طير.",
-      "ونفق طيران في قاعة البيّاض.",
+      "ونفق طائران في قاعة البيّاض.",
       "وصافي العلف المرسل إلى القاعات 1.000 طن.",
       "وسُجّل من الكاز 20 لتراً.",
       "وإنتاج البيض 141 كارتوناً و8 طبقات، بنسبة إنتاج 85.01٪، والمكسور منه طبقتان.",
@@ -10807,7 +10807,7 @@
      "sales",
      [
       "سُجّلت فاتورتا بيع بمبلغ 300,000 دينار: قُبض منه عند البيع 100,000 دينار، و200,000 دينار بالدين.",
-      "والباقي منها على الزبائن الآن 150,000 دينار.",
+      "والباقي منهما على الزبائن الآن 150,000 دينار.",
       "وأكثر ما بيع: ذرة (300 كغم، 300,000 دينار)."
      ]
     ],
@@ -10815,7 +10815,7 @@
      "money",
      [
       "دخل الصناديق 150,000 دينار وخرج منها 500,000 دينار، عدا التحويل بينها وأرصدة البداية.",
-      "وأرصدة الصناديق اليوم: الصندوق 450,000 دينار والمصرف 500,000 دينار، ومجموعها 950,000 دينار.",
+      "وأرصدة الصناديق اليوم: الصندوق (450,000 دينار) والمصرف (500,000 دينار)، ومجموعها 950,000 دينار.",
       "ولنا عند الناس اليوم 150,000 دينار، وعلينا لهم 400,000 دينار."
      ]
     ]
@@ -10951,14 +10951,14 @@
       "today": "2026-11-20",
       "cycles": [
        {
-        "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+        "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
         "age": 10,
         "days": 11,
         "kind": "broiler",
         "live": 1980,
         "status": "active",
-        "hall_id": "417e001a-f56d-40e3-97ba-f315e850b682",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 2",
@@ -10970,14 +10970,14 @@
         "mortality_pct": "1.00"
        },
        {
-        "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+        "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
         "age": 17,
         "days": 18,
         "kind": "broiler",
         "live": 979,
         "status": "active",
-        "hall_id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
-        "site_id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "hall_id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
+        "site_id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة 1",
@@ -10989,14 +10989,14 @@
         "mortality_pct": "2.10"
        },
        {
-        "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+        "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
         "age": 159,
         "days": 20,
         "kind": "layer",
         "live": 2998,
         "status": "active",
-        "hall_id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
-        "site_id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "hall_id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
+        "site_id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "through": "2026-11-20",
         "closed_on": null,
         "hall_name": "قاعة البيّاض",
@@ -11016,15 +11016,15 @@
      "value": {
       "sites": [
        {
-        "id": "ad9a7f4d-acea-40cd-b8c2-8a45d7b5273a",
+        "id": "c401bb84-fa8e-43c8-8832-6b0b5cb65149",
         "kind": "broiler",
         "name": "حقل ألف",
         "halls": [
          {
-          "id": "78789fd1-f22d-4e0d-8a1d-0a73b864a07f",
+          "id": "66d47423-f6ba-49f2-8f4a-76e8f8844573",
           "name": "قاعة 1",
           "flock": {
-           "id": "ad591d5d-0084-49ad-adb6-8e9a8ff657b7",
+           "id": "3484bf14-528c-4697-abc2-6c5fa97894d4",
            "fcr": "0.653",
            "kind": "broiler",
            "live": 979,
@@ -11079,7 +11079,7 @@
            "live_start_today": 980,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 18,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -11089,10 +11089,10 @@
           "sections": 1
          },
          {
-          "id": "417e001a-f56d-40e3-97ba-f315e850b682",
+          "id": "5ea495d1-d4a2-4113-a12f-6a71d8debaaa",
           "name": "قاعة 2",
           "flock": {
-           "id": "651bb43e-1862-4b19-8a8e-87091bea1cff",
+           "id": "67bfc1a9-344f-420a-97cc-31533ee3d290",
            "fcr": null,
            "kind": "broiler",
            "live": 1980,
@@ -11143,7 +11143,7 @@
            "live_start_today": 1982,
            "eggs_broken_today": null,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 11,
            "age_days_at_placement": 0,
            "eggs_out_today_version": null
@@ -11154,18 +11154,18 @@
          }
         ],
         "can_manage": true,
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e"
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046"
        },
        {
-        "id": "a30cb76e-d333-4e5f-a82d-5270dee87896",
+        "id": "29bb33ed-454a-429e-ad45-4f372f4973cb",
         "kind": "layer",
         "name": "حقل البيض",
         "halls": [
          {
-          "id": "e40f3baa-38ba-4580-8d5b-d8572faf842d",
+          "id": "f585ca27-df8a-4b48-ba3d-76f23b357e06",
           "name": "قاعة البيّاض",
           "flock": {
-           "id": "3f08dbab-02c8-468f-8c14-e45126dae59d",
+           "id": "e2d4c302-d4a2-41df-a447-0e4b486cf05c",
            "fcr": null,
            "kind": "layer",
            "live": 2998,
@@ -11216,7 +11216,7 @@
            "live_start_today": 2998,
            "eggs_broken_today": 3,
            "gas_today_version": null,
-           "last_feed_item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+           "last_feed_item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
            "days_since_placement": 20,
            "age_days_at_placement": 140,
            "eggs_out_today_version": null
@@ -11227,7 +11227,7 @@
          }
         ],
         "can_manage": true,
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e"
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635"
        }
       ],
       "today": "2026-11-20",
@@ -11235,7 +11235,7 @@
        {
         "name": "علف بادئ",
         "units": [],
-        "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+        "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
         "on_hand": "8400.000",
         "base_unit": "kg"
        }
@@ -11272,7 +11272,7 @@
           "name": "ذرة",
           "note": null,
           "state": "out",
-          "item_id": "bcafa217-db6e-4f3f-8adc-e8778911556f",
+          "item_id": "954442c9-3b32-42be-8cc6-b28400d6ab31",
           "category": null,
           "base_unit": "kg"
          },
@@ -11283,7 +11283,7 @@
           "name": "ملح",
           "note": null,
           "state": "out",
-          "item_id": "4851f63b-ca28-48b0-842e-87b30e0f1ab6",
+          "item_id": "7d07772b-fe6d-418b-acd3-792c7cdb03d0",
           "category": null,
           "base_unit": "kg"
          }
@@ -11299,7 +11299,7 @@
           "name": "علف بادئ",
           "note": null,
           "state": null,
-          "item_id": "9561ff60-28e3-4822-b48b-6aa0f0ab4317",
+          "item_id": "f020d384-9fc9-4865-8bf9-1a5d1d20d36f",
           "category": null,
           "base_unit": "kg"
          }
@@ -11376,7 +11376,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e"
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046"
        },
        {
         "kind": "feed_mill",
@@ -11402,7 +11402,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "248a48dd-9781-4b0b-a736-9d55de4e3683"
+        "division_id": "798ce40d-4b60-46ff-8f2d-c62b1d46a0b2"
        },
        {
         "kind": "general",
@@ -11428,7 +11428,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "b4389b8b-e962-4565-a954-6aa277f29dbc"
+        "division_id": "69045c46-11d3-4c75-9a93-b73867f3413a"
        },
        {
         "kind": "hatchery",
@@ -11454,7 +11454,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "cbaf4eb0-168d-4d5d-9234-13bbe20b5e03"
+        "division_id": "7802e2bf-3bff-443f-8048-f949a213ddeb"
        },
        {
         "kind": "layer",
@@ -11480,7 +11480,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e"
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635"
        },
        {
         "kind": "medicine",
@@ -11506,7 +11506,7 @@
         },
         "feed_issue": null,
         "production": null,
-        "division_id": "5b005c0f-30c8-4d37-a1ae-0b22ff50e628"
+        "division_id": "ef952ffe-33b4-4488-8988-305ab8de02fe"
        }
       ]
      }
@@ -11636,7 +11636,7 @@
         "doc_no": null,
         "inflow": "1000000",
         "balance": "1000000",
-        "move_id": "7ea27e70-3d53-434f-be4f-905a773d4a8e",
+        "move_id": "847833a6-0845-44b1-818e-f4bfa8621dd3",
         "on_date": "2026-10-25",
         "outflow": "0",
         "voucher": null,
@@ -11646,7 +11646,7 @@
         "party_id": null,
         "reversed": false,
         "reverses": null,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "party_name": null,
         "voucher_id": null,
         "account_name": "الصندوق",
@@ -11726,7 +11726,7 @@
         "doc_no": null,
         "inflow": "1000000",
         "balance": null,
-        "move_id": "7ea27e70-3d53-434f-be4f-905a773d4a8e",
+        "move_id": "847833a6-0845-44b1-818e-f4bfa8621dd3",
         "on_date": "2026-10-25",
         "outflow": "0",
         "voucher": null,
@@ -11736,7 +11736,7 @@
         "party_id": null,
         "reversed": false,
         "reverses": null,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "party_name": null,
         "voucher_id": null,
         "account_name": "الصندوق",
@@ -11779,7 +11779,7 @@
         "outflow": "0",
         "version": 1,
         "archived": false,
-        "account_id": "4494600b-4665-4abe-ab18-e808f6e6214c",
+        "account_id": "00c254b4-15c8-4c86-a8a1-53354d5b6187",
         "has_opening": true
        },
        {
@@ -11791,7 +11791,7 @@
         "outflow": "0",
         "version": 1,
         "archived": false,
-        "account_id": "d0fdff70-5078-450c-880b-ca7f2f2df665",
+        "account_id": "42ed4bd4-716d-480a-8591-a3efcebb521a",
         "has_opening": true
        }
       ]
@@ -11821,42 +11821,42 @@
         "kind": "broiler",
         "payable": "0",
         "receivable": "0",
-        "division_id": "7fffe081-7ded-4c3f-9e70-a23beba2bd7e",
+        "division_id": "304bffa3-d76a-4d55-98a9-e2eb0d903046",
         "parties_nonzero": 0
        },
        {
         "kind": "feed_mill",
         "payable": "0",
         "receivable": "0",
-        "division_id": "248a48dd-9781-4b0b-a736-9d55de4e3683",
+        "division_id": "798ce40d-4b60-46ff-8f2d-c62b1d46a0b2",
         "parties_nonzero": 0
        },
        {
         "kind": "general",
         "payable": "0",
         "receivable": "0",
-        "division_id": "b4389b8b-e962-4565-a954-6aa277f29dbc",
+        "division_id": "69045c46-11d3-4c75-9a93-b73867f3413a",
         "parties_nonzero": 0
        },
        {
         "kind": "hatchery",
         "payable": "0",
         "receivable": "0",
-        "division_id": "cbaf4eb0-168d-4d5d-9234-13bbe20b5e03",
+        "division_id": "7802e2bf-3bff-443f-8048-f949a213ddeb",
         "parties_nonzero": 0
        },
        {
         "kind": "layer",
         "payable": "0",
         "receivable": "0",
-        "division_id": "bb8944ce-fdcd-460f-8d15-e062f786d04e",
+        "division_id": "245f2b3d-bb66-47f4-b940-476eac68b635",
         "parties_nonzero": 0
        },
        {
         "kind": "medicine",
         "payable": "0",
         "receivable": "0",
-        "division_id": "5b005c0f-30c8-4d37-a1ae-0b22ff50e628",
+        "division_id": "ef952ffe-33b4-4488-8988-305ab8de02fe",
         "parties_nonzero": 0
        }
       ],
@@ -11887,8 +11887,8 @@
     [
      "money",
      [
-      "لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر.",
-      "وأرصدة الصناديق في آخر الشهر: الصندوق 1,000,000 دينار والمصرف 0 دينار، ومجموعها 1,000,000 دينار.",
+      "لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر، عدا التحويل بينها وأرصدة البداية.",
+      "وأرصدة الصناديق في آخر الشهر: الصندوق (1,000,000 دينار) والمصرف (0 دينار)، ومجموعها 1,000,000 دينار.",
       "ولم يكن لنا دين عند أحد ولا علينا لأحد في آخر الشهر."
      ]
     ]

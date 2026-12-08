@@ -391,6 +391,35 @@ async function suite(m, t, env) {
     );
   });
 
+  // مراجعة ق S11: آخر يوم الشهر من الشهر نفسه لا من جوابٍ محمَّل؛ كان الضغط على «يوم» والشهر يُقرأ (أو تعذّر) يذهب إلى أوّل الشهر.
+  await step('N3b من الشهر إلى يومٍ أثناء قراءته', async () => {
+    fresh();
+    await mount(urlOf(DAY.query));
+    globalThis.__st.hold = deferred();
+    await click(radio('شهر'));
+    const month = globalThis.__st.location;
+    await click(radio('يوم'));
+    const reading = globalThis.__st.location;
+    const pending = globalThis.__st.hold;
+    globalThis.__st.hold = null;
+    pending.resolve();
+    await settle();
+    await unmount();
+    fresh({ hold: deferred() });
+    await mount(urlOf(PAST.query));
+    await click(radio('يوم'));
+    const unknown = globalThis.__st.location;
+    const opening = globalThis.__st.hold;
+    globalThis.__st.hold = null;
+    opening.resolve();
+    await settle();
+    t.same(
+      [month, reading, unknown],
+      ['/reports/story?month=2026-11', '/reports/story?day=2026-11-20', '/reports/story?day=2026-10-31'],
+      'N3b «يوم» والشهر يُقرأ: آخر يوم الشهر حتى يوم الخادم من آخر قراءة (20 ت2)، وبلا قراءةٍ بعدُ آخر يوم الشهر الماضي (31 ت1) لا أوّله',
+    );
+  });
+
   await step('N4 أثناء القراءة', async () => {
     fresh();
     await mount(urlOf(DAY.query));
@@ -660,7 +689,8 @@ const MUTANTS = [
   { id: 'P10', from: 'onClick={() => go({ mode, anchor: null })} data-action="story-current"', to: 'onClick={() => go({ mode, anchor })} data-action="story-current"', why: '«اليوم» يبقى على التاريخ' },
   { id: 'P11', from: 'if (anchor === null) go({ mode: to, anchor: null });', to: 'if (anchor === null) go({ mode: to, anchor: today });', why: 'المتابع يصير صريحاً' },
   { id: 'P12', from: "else if (to === 'month') go({ mode: to, anchor: `${monthOf(anchor)}-01` });", to: "else if (to === 'month') go({ mode: to, anchor: null });", why: 'شهر اليوم الصريح يصير متابعاً' },
-  { id: 'P13', from: "anchor: facts !== null && facts.mode === 'month' ? facts.to : anchor", to: 'anchor: anchor', why: 'من الشهر إلى أوّل يومه' },
+  { id: 'P13', from: 'const last = monthDays(monthOf(anchor)).at(-1) ?? anchor;', to: 'const last = anchor;', why: 'من الشهر إلى أوّل يومه' },
+  { id: 'P31', from: 'anchor: today !== null && last > today ? today : last', to: 'anchor: last', why: 'من الشهر الجاري إلى يومٍ لم يأتِ' },
   { id: 'P14', from: 'disabled={prev === null || state.loading}', to: 'disabled={prev === null}', why: 'السابق أثناء القراءة' },
   { id: 'P15', from: 'disabled={next === null || state.loading}', to: 'disabled={next === null}', why: 'التالي أثناء القراءة' },
   { id: 'P16', from: '  document.title = title;\n', to: '', why: 'الطباعة بعنوان الصفحة' },

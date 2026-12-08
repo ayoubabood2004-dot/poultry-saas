@@ -38,10 +38,22 @@ const settle = <T>(promise: Promise<T>): Promise<Settled<T>> =>
     (reason: unknown) => ({ read: NOT_READ, reason }),
   );
 
-/** ورقة كلّ فوج قام في المدّة (من التسكين حتى الإغلاق أو اليوم)؛ وقائمة الدورات المقصوصة (أكثر من حدّها) لا تكفي: تعذّرت. */
+/**
+ * قائمة الدورات المقصوصة (أكثر من حدّها) تكفي المدّة حين لا يغيب عنها إلّا ما أُغلق قبلها: flock_cycles يرسل القائمة الجارية أوّلاً ثمّ المغلقة بيوم الإغلاق
+ * الأحدث فالأقدم، فالغائب أُغلق يوم أقدم إغلاقٍ فيها أو قبله، وهو خارج المدّة إن بدأت بعده (مراجعة ق: «أكثر» وحدها كانت تُسقط أوراق كلّ تقرير بعد 500 دورة).
+ */
+export function coversPeriod(cycles: FlockCycles, from: Day): boolean {
+  if (!cycles.more) return true;
+  const closed = cycles.cycles.filter((cycle) => cycle.status === 'closed');
+  if (closed.length === 0 || closed.some((cycle) => cycle.closedOn === null)) return false;
+  const oldest = closed.reduce((low, cycle) => ((cycle.closedOn as Day) < low ? (cycle.closedOn as Day) : low), closed[0]?.closedOn as Day);
+  return from > oldest;
+}
+
+/** ورقة كلّ فوج قام في المدّة (من التسكين حتى الإغلاق أو اليوم)؛ وقائمة مقصوصة قد يغيب عنها فوجٌ في المدّة: تعذّرت. */
 async function loadSheets(cycles: FlockCycles | null, from: Day, to: Day): Promise<HallSheet[]> {
   if (cycles === null) throw new Error('flock_cycles');
-  if (cycles.more) throw new Error('flock_cycles.more');
+  if (!coversPeriod(cycles, from)) throw new Error('flock_cycles.more');
   const wanted = cycles.cycles.filter((cycle) => cycle.placedOn <= to && cycle.through >= from);
   const sheets: HallSheet[] = [];
   for (let start = 0; start < wanted.length; start += SHEETS_AT_ONCE) {

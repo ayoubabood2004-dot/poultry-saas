@@ -12,7 +12,8 @@ import type { BaseUnit } from './units';
 //   تقول ذلك، والمنشأة بلا أيّ فوج قطّ بلا قسم قاعات؛ والمخزن والمبيعات والمال حاضرة دائماً، وما لم يجرِ فيها يُقال بجملة.
 // • الغائب ليس صفراً: قراءةٌ تعذّرت جملتها «تعذّرت قراءة …» ولا رقم؛ ويومٌ بلا جولة «لم تُسجَّل جولة» لا «لم ينفق شيء»؛ والغاز والكاز والتسويق غير
 //   المسجَّلة لا تُذكر (لا «صفر»).
-// • العدد بصيغته الفصيحة (طير واحد، طيران، 5 طيور، 35 طيراً، 100 طير)، والمعدود بعد حرف جرّ مجرور («في قاعتين»)، والجمل اسمية حيث يتغيّر الإعراب
+// • العدد بصيغته الفصيحة (طير واحد، طائران، 5 طيور، 35 طيراً، 100 طير)، والمعدود بعد حرف جرّ مجرور («في قاعتين»)، والضمير بعد المثنّى للمثنّى
+//   («أكثرهما»، «منهما»)، والقائمة بأرقامها بين قوسين («قاعة 1 (5 كراتين)»)، والجمل اسمية حيث يتغيّر الإعراب
 //   («وإنتاج البيض كارتون واحد» لا «وكان إنتاج البيض كارتون واحد»). والأرقام من منسّقات format.ts وحدها، والبيض بمنسّق الجولة والورقة نفسه (كارتون
 //   وطبقة) يُمرَّر إلى buildStory فلا يجرّ المنطقُ حزمة شاشة.
 // • المدّة الجارية تُقال بزمنها: «الآن» في تقرير اليوم الحاليّ و«اليوم» في الشهر الجاري، و«في آخر اليوم» و«في آخر الشهر» لما مضى.
@@ -49,6 +50,11 @@ export interface SheetFacts {
   eggsOut: number | null;
   /** البيّاض: رصيد البيض في آخر المدّة لكلّ فوج قائم فيه. */
   balances: readonly HallFigure[];
+  /**
+   * القاعات التي بقي فيها طير حيّ في آخر يوم المدّة (live_end > 0 في ورقتها): عدد أفواج اليوم (halls_history) يعدّ قاعة أُغلقت دورتها فيه وقاعة بيع كلّ
+   * طيرها ولم تُغلق (مراجعة ق).
+   */
+  liveHalls: number;
 }
 
 /** أحداث المدّة من «منذ أن بدأنا» (halls_history.events). */
@@ -97,6 +103,11 @@ export interface HallsFacts {
   any: boolean;
   /** الأنواع التي كان لها فوج قائم في يوم من المدّة، اللاحم أوّلاً. */
   kinds: readonly KindFacts[];
+  /**
+   * كلّ قاعات جدول الحقل (flocks_overview) بحقولها، لتسمية القاعة بحقلها حين يتكرّر اسمها في حقل آخر ولو لم يُذكر ذاك في القسم (مراجعة ق)؛ فارغة إن
+   * تعذّرت قراءته.
+   */
+  places: readonly HallRef[];
 }
 
 export interface StockLine {
@@ -145,8 +156,11 @@ export interface StoryFacts {
   sales: Read<SalesFacts>;
   top: Read<readonly TopItem[]>;
   money: {
-    /** حركة الصناديق في المدّة عدا التحويل بينها وأرصدة البداية (تعريف خلاصة الشهر). */
-    flow: Read<{ inflow: Fils; outflow: Fils }>;
+    /**
+     * حركة الصناديق في المدّة عدا التحويل بينها وأرصدة البداية (تعريف خلاصة الشهر)، وexcluded: كان في المدّة تحويل أو رصيد بداية (فجملة «لم يدخل ولم
+     * يخرج» تحتاج استثناءهما، مراجعة ق).
+     */
+    flow: Read<{ inflow: Fils; outflow: Fils; excluded: boolean }>;
     boxes: Read<{ total: Fils; boxes: readonly { name: string; closing: Fils }[] }>;
     owed: Read<{ receivable: Fils; payable: Fils }>;
   };
@@ -184,8 +198,8 @@ interface Forms {
 }
 
 /**
- * «طير واحد»، «طيران» (وبعد الجرّ «طيرين»)، «5 طيور»، «35 طيراً»، «100 طير»: العدد موجبٌ دائماً (الإشارة بالكلمات)، والمعدود مرفوعٌ إلّا بعد حرف جرّ
- * أو مضاف (gen).
+ * «طير واحد»، «طائران» (وبعد الجرّ «طائرين»)، «5 طيور»، «35 طيراً»، «100 طير»: العدد موجبٌ دائماً (الإشارة بالكلمات)، والمعدود مرفوعٌ إلّا بعد حرف
+ * جرّ أو مضاف (gen).
  */
 function counted(n: number, forms: Forms, gen = false): string {
   if (n === 1) return forms.one;
@@ -199,8 +213,9 @@ const birds = (n: number, gen = false): string =>
     n,
     {
       one: t('story.n.bird.one', 'طير واحد'),
-      two: t('story.n.bird.two', 'طيران'),
-      twoGen: t('story.n.bird.two_gen', 'طيرين'),
+      // المثنّى من «طائر»: «طيران» تُقرأ «الطيران» (مراجعة ق).
+      two: t('story.n.bird.two', 'طائران'),
+      twoGen: t('story.n.bird.two_gen', 'طائرين'),
       few: t('story.n.bird.few', 'طيور'),
       many: t('story.n.bird.many', 'طيراً'),
       base: t('story.n.bird', 'طير'),
@@ -349,11 +364,21 @@ function atEnd(facts: StoryFacts): string {
 
 // ─── القاعات ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** القاعات الأكثر هلاكاً: كلّ قاعة بأكبر عدد (التعادل يسمّيها كلّها حتى ثلاث، وأكثر منها بعددها). */
+/**
+ * القاعات الأكثر هلاكاً بعد «في قاعتين» أو «في 5 قاعات»: كلّ قاعة بأكبر عدد (التعادل يسمّيها كلّها حتى ثلاث، وأكثر منها بعددها)، والضمير للمثنّى
+ * «أكثرهما» بعد قاعتين؛ وإن تساوت القاعات كلّها فلا «أكثر»: «في كلٍّ منهما (منها) …» (مراجعة ق).
+ */
 function worstHalls(rows: readonly HallFigure[], name: (ref: HallRef) => string): string {
   const max = rows.reduce((top, row) => (row.value > top ? row.value : top), 0);
   const tied = rows.filter((row) => row.value === max);
-  if (tied.length === 1) return t('story.dead.worst', 'أكثرها {hall} ({birds})', { hall: name(tied[0] as HallFigure), birds: birds(max) });
+  const two = rows.length === 2;
+  if (tied.length === rows.length) {
+    return two ? t('story.dead.even_two', 'في كلٍّ منهما {birds}', { birds: birds(max) }) : t('story.dead.even', 'في كلٍّ منها {birds}', { birds: birds(max) });
+  }
+  if (tied.length === 1) {
+    const args = { hall: name(tied[0] as HallFigure), birds: birds(max) };
+    return two ? t('story.dead.worst.of_two', 'أكثرهما {hall} ({birds})', args) : t('story.dead.worst', 'أكثرها {hall} ({birds})', args);
+  }
   if (tied.length === 2) return t('story.dead.worst_two', 'أكثرها {halls} ({birds} في كلٍّ منهما)', { halls: list(tied.map(name)), birds: birds(max) });
   if (tied.length === 3) return t('story.dead.worst_tied', 'أكثرها {halls} ({birds} في كلٍّ منها)', { halls: list(tied.map(name)), birds: birds(max) });
   return t('story.dead.worst_many', 'أكثرها {count}، في كلٍّ منها {birds}', { count: halls(tied.length), birds: birds(max) });
@@ -452,7 +477,8 @@ function eggSentences(k: KindFacts, facts: StoryFacts, eggs: EggsText, name: (re
     out.push(
       t('story.eggs.balance.many', 'وأرصدة البيض {when}: {list}، ومجموعها {eggs}.', {
         when,
-        list: list(balances.map((row) => t('story.eggs.balance.hall', '{hall} {eggs}', { hall: name(row), eggs: eggs(row.value) }))),
+        // الرقم بين قوسين بعد اسمه: «قاعة 1 11 كارتوناً» تلصق الرقمين، و«و» البيض لا تُميَّز من «و» القائمة (مراجعة ق).
+        list: list(balances.map((row) => t('story.eggs.balance.hall', '{hall} ({eggs})', { hall: name(row), eggs: eggs(row.value) }))),
         eggs: eggs(total),
       }),
     );
@@ -466,21 +492,25 @@ function liveSentence(k: KindFacts, facts: StoryFacts): string {
       ? t('story.live.month', 'وفي {day} كان في القاعات {birds}.', { day: fmtDay(facts.to), birds: birds(k.liveEnd) })
       : t('story.live.month_none', 'ولم يبقَ في القاعات طير حيّ في {day}.', { day: fmtDay(facts.to) });
   }
+  // عدد القاعات من الأوراق وحدها (القاعات التي فيها طير حيّ آخر اليوم)؛ وبلا أوراق تُقال الطيور بلا عدد قاعات.
+  const where = k.sheets.ok && k.sheets.value.liveHalls > 0 ? halls(k.sheets.value.liveHalls, true) : null;
   if (current(facts)) {
-    return k.liveEnd > 0
-      ? t('story.live.now', 'في القاعات الآن {birds} في {halls}.', { birds: birds(k.liveEnd), halls: halls(k.flocks, true) })
-      : t('story.live.now_none', 'لا طير حيّ في القاعات الآن.');
+    if (k.liveEnd <= 0) return t('story.live.now_none', 'لا طير حيّ في القاعات الآن.');
+    return where === null
+      ? t('story.live.now_bare', 'في القاعات الآن {birds}.', { birds: birds(k.liveEnd) })
+      : t('story.live.now', 'في القاعات الآن {birds} في {halls}.', { birds: birds(k.liveEnd), halls: where });
   }
-  return k.liveEnd > 0
-    ? t('story.live.day', 'كان في القاعات في آخر اليوم {birds} في {halls}.', { birds: birds(k.liveEnd), halls: halls(k.flocks, true) })
-    : t('story.live.day_none', 'لم يبقَ في القاعات طير حيّ في آخر اليوم.');
+  if (k.liveEnd <= 0) return t('story.live.day_none', 'لم يبقَ في القاعات طير حيّ في آخر اليوم.');
+  return where === null
+    ? t('story.live.day_bare', 'كان في القاعات في آخر اليوم {birds}.', { birds: birds(k.liveEnd) })
+    : t('story.live.day', 'كان في القاعات في آخر اليوم {birds} في {halls}.', { birds: birds(k.liveEnd), halls: where });
 }
 
-function kindSection(k: KindFacts, facts: StoryFacts, eggs: EggsText): StorySection {
+function kindSection(k: KindFacts, facts: StoryFacts, eggs: EggsText, places: readonly HallRef[]): StorySection {
   const day = facts.mode === 'day';
   const e = k.events;
   const sheets = k.sheets.ok ? k.sheets.value : null;
-  const name = hallNamer([...e.placed, ...e.closed, ...e.vaccines, ...e.weights, ...(sheets ? [...sheets.deadByHall, ...sheets.balances] : [])]);
+  const name = hallNamer([...places, ...e.placed, ...e.closed, ...e.vaccines, ...e.weights, ...(sheets ? [...sheets.deadByHall, ...sheets.balances] : [])]);
   const out: string[] = [];
   if (day) {
     out.push(liveSentence(k, facts));
@@ -515,7 +545,9 @@ function kindSection(k: KindFacts, facts: StoryFacts, eggs: EggsText): StorySect
   if (k.countDiff > 0) out.push(t('story.diff.up', 'وصُحّح العدد بزيادة {birds}.', { birds: birds(k.countDiff, true) }));
   if (k.countDiff < 0) out.push(t('story.diff.down', 'وصُحّح العدد بنقص {birds}.', { birds: birds(-k.countDiff, true) }));
   if (day) {
-    if (e.closed.length > 0) out.push(t('story.closed.day', 'وأُغلقت الدورة في {where}.', { where: list(e.closed.map(name)) }));
+    // دورة لكلّ قاعة: «وأُغلقت الدورة في قاعة 3 وقاعة 4» تُقرأ دورةً واحدة في قاعتين (مراجعة ق).
+    if (e.closed.length === 1) out.push(t('story.closed.day', 'وأُغلقت الدورة في {where}.', { where: name(e.closed[0] as HallRef) }));
+    else if (e.closed.length > 1) out.push(t('story.closed.day_many', 'وأُغلقت دورة كلٍّ من {where}.', { where: list(e.closed.map(name)) }));
     const byVaccine = new Map<string, string[]>();
     for (const v of e.vaccines) byVaccine.set(v.name, [...(byVaccine.get(v.name) ?? []), name(v)]);
     for (const [vaccine, where] of byVaccine) out.push(t('story.vaccine.day', 'وأُعطي لقاح {name} في {where}.', { name: vaccine, where: list(where) }));
@@ -538,8 +570,8 @@ function kindSection(k: KindFacts, facts: StoryFacts, eggs: EggsText): StorySect
 function hallsSections(facts: StoryFacts, eggs: EggsText): StorySection[] {
   const title = t('story.section.halls', 'القاعات');
   if (!facts.halls.ok) return [{ key: 'halls', title, sentences: [t('story.halls.failed', 'تعذّرت قراءة القاعات، فلا يُذكر هنا ما جرى فيها.')] }];
-  const { any, kinds } = facts.halls.value;
-  if (kinds.length > 0) return kinds.map((k) => kindSection(k, facts, eggs));
+  const { any, kinds, places } = facts.halls.value;
+  if (kinds.length > 0) return kinds.map((k) => kindSection(k, facts, eggs, places));
   if (!any) return [];
   return [
     {
@@ -569,11 +601,15 @@ function storeSection(facts: StoryFacts): StorySection {
   } else if (!month.ok) {
     out.push(t('story.store.month_failed', 'تعذّرت قراءة مشتريات الشهر وإنتاجه.'));
   } else {
+    // الشراء بلا سعر (0020) يُعدّ في خلاصة الشهر ولا يضيف إلى مبالغها شيئاً، وهو بالدين دائماً: المبلغ والنقد صفر «بلا سعر مكتوب» لا «دُفع كلّه نقداً»
+    // (مراجعة ق). والمبلغ = النقد + الدين، فبعده «لا دين» نقدٌ فوق الصفر.
     const p = month.value.purchases;
+    const count = purchases(p.count);
     if (p.count === 0) out.push(t('story.purchases.none', 'لم تُسجَّل مشتريات في هذا الشهر.'));
-    else if (p.credit === 0n) out.push(t('story.purchases.cash', 'سُجّلت {count} بمبلغ {total}، دُفع كلّه نقداً.', { count: purchases(p.count), total: dinar(p.total) }));
-    else if (p.cash === 0n) out.push(t('story.purchases.credit', 'سُجّلت {count} بمبلغ {total}، كلّه بالدين.', { count: purchases(p.count), total: dinar(p.total) }));
-    else out.push(t('story.purchases', 'سُجّلت {count} بمبلغ {total}: {cash} نقداً و{credit} بالدين.', { count: purchases(p.count), total: dinar(p.total), cash: dinar(p.cash), credit: dinar(p.credit) }));
+    else if (p.total === 0n && p.cash === 0n) out.push(t('story.purchases.unpriced', 'سُجّلت {count} بلا سعر مكتوب.', { count }));
+    else if (p.credit === 0n) out.push(t('story.purchases.cash', 'سُجّلت {count} بمبلغ {total}، دُفع كلّه نقداً.', { count, total: dinar(p.total) }));
+    else if (p.cash === 0n) out.push(t('story.purchases.credit', 'سُجّلت {count} بمبلغ {total}، كلّه بالدين.', { count, total: dinar(p.total) }));
+    else out.push(t('story.purchases', 'سُجّلت {count} بمبلغ {total}: {cash} نقداً و{credit} بالدين.', { count, total: dinar(p.total), cash: dinar(p.cash), credit: dinar(p.credit) }));
     // خلاصة الشهر بلا كتلة إنتاج (null) حين لا دفعة مرحَّلة في الشهر: لا جملة، فمنشأةٌ لا تشغّل المعمل لا يُقال لها «لم يُنتج».
     const made = month.value.production;
     if (made !== null && made.batches > 0) out.push(t('story.production', 'وأنتج المعمل {kg} في {batches}.', { kg: kg(made.outputKg), batches: batches(made.batches) }));
@@ -604,12 +640,24 @@ function salesSection(facts: StoryFacts): StorySection {
   if (items.count > 0) {
     const m = items.money;
     const count = saleInvoices(items.count);
+    // فاتورة بسعر صفر (تسليم بلا ثمن، 0033) لم يُقبض فيها شيء: «بلا ثمن» لا «قُبض كلّه» (مراجعة ق). والدين = المبلغ − المقبوض (0033).
     if (m === null) out.push(t('story.sales.bare', 'سُجّلت {invoices}.', { invoices: count }));
+    else if (m.revenue === 0n) out.push(t('story.sales.free', 'سُجّلت {invoices} بلا ثمن.', { invoices: count }));
     else if (m.credit === 0n) out.push(t('story.sales.cash', 'سُجّلت {invoices} بمبلغ {revenue}، قُبض كلّه عند البيع.', { invoices: count, revenue: dinar(m.revenue) }));
     else if (m.cash === 0n) out.push(t('story.sales.credit', 'سُجّلت {invoices} بمبلغ {revenue}، كلّه بالدين.', { invoices: count, revenue: dinar(m.revenue) }));
     else out.push(t('story.sales.split', 'سُجّلت {invoices} بمبلغ {revenue}: قُبض منه عند البيع {cash}، و{credit} بالدين.', { invoices: count, revenue: dinar(m.revenue), cash: dinar(m.cash), credit: dinar(m.credit) }));
     if (m !== null && m.open !== null && m.credit > 0n) {
-      out.push(m.open > 0n ? t('story.sales.open', 'والباقي منها على الزبائن الآن {open}.', { open: dinar(m.open) }) : t('story.sales.settled', 'وقد سُدّد دينها كلّه.'));
+      // الضمير للفاتورتين «منهما» و«دينهما» (مراجعة ق).
+      const pair = items.count === 2;
+      out.push(
+        m.open > 0n
+          ? pair
+            ? t('story.sales.open_two', 'والباقي منهما على الزبائن الآن {open}.', { open: dinar(m.open) })
+            : t('story.sales.open', 'والباقي منها على الزبائن الآن {open}.', { open: dinar(m.open) })
+          : pair
+            ? t('story.sales.settled_two', 'وقد سُدّد دينهما كلّه.')
+            : t('story.sales.settled', 'وقد سُدّد دينها كلّه.'),
+      );
     }
     if (!facts.top.ok) out.push(t('story.top.failed', 'وتعذّرت قراءة أكثر الموادّ بيعاً.'));
     else if (facts.top.value.length > 0) {
@@ -629,6 +677,7 @@ function salesSection(facts: StoryFacts): StorySection {
     const head = items.count > 0 ? t('story.birds', 'وسُجّلت {invoices}: {birds} بوزن صافٍ {kg}', args) : t('story.birds.lead', 'سُجّلت {invoices}: {birds} بوزن صافٍ {kg}', args);
     const m = bird.money;
     if (m === null) out.push(sentence(head));
+    else if (m.revenue === 0n) out.push(t('story.birds.free', '{head}، بلا ثمن.', { head }));
     else if (m.credit === 0n) out.push(t('story.birds.cash', '{head}، بمبلغ {revenue}، قُبض كلّه عند البيع.', { head, revenue: dinar(m.revenue) }));
     else if (m.paidNow === 0n) out.push(t('story.birds.credit', '{head}، بمبلغ {revenue}، كلّه بالدين.', { head, revenue: dinar(m.revenue) }));
     else out.push(t('story.birds.split', '{head}، بمبلغ {revenue}: قُبض منه عند البيع {paid}، و{credit} بالدين.', { head, revenue: dinar(m.revenue), paid: dinar(m.paidNow), credit: dinar(m.credit) }));
@@ -646,9 +695,18 @@ function moneySection(facts: StoryFacts): StorySection {
   const when = atEnd(facts);
   if (!flow.ok) out.push(t('story.flow.failed', 'تعذّرت قراءة حركة الصناديق.'));
   else {
-    const { inflow, outflow } = flow.value;
+    const { inflow, outflow, excluded } = flow.value;
     if (inflow === 0n && outflow === 0n) {
-      out.push(day ? t('story.flow.none.day', 'لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم.') : t('story.flow.none.month', 'لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر.'));
+      // يومٌ أو شهرٌ فيه تحويل أو رصيد بداية وحدهما: الجملة تستثنيهما كأخواتها، وإلّا ناقضت أرصدة الصناديق بعدها.
+      out.push(
+        excluded
+          ? day
+            ? t('story.flow.none.day_excluded', 'لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم، عدا التحويل بينها وأرصدة البداية.')
+            : t('story.flow.none.month_excluded', 'لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر، عدا التحويل بينها وأرصدة البداية.')
+          : day
+            ? t('story.flow.none.day', 'لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم.')
+            : t('story.flow.none.month', 'لم يدخل الصناديق مال ولم يخرج منها في هذا الشهر.'),
+      );
     } else if (outflow === 0n) out.push(t('story.flow.in', 'دخل الصناديق {inflow} ولم يخرج منها شيء، عدا التحويل بينها وأرصدة البداية.', { inflow: dinar(inflow) }));
     else if (inflow === 0n) out.push(t('story.flow.out', 'لم يدخل الصناديق شيء، وخرج منها {outflow}، عدا التحويل بينها وأرصدة البداية.', { outflow: dinar(outflow) }));
     else out.push(t('story.flow', 'دخل الصناديق {inflow} وخرج منها {outflow}، عدا التحويل بينها وأرصدة البداية.', { inflow: dinar(inflow), outflow: dinar(outflow) }));
@@ -662,7 +720,8 @@ function moneySection(facts: StoryFacts): StorySection {
     out.push(
       t('story.boxes', 'وأرصدة الصناديق {when}: {list}، ومجموعها {total}.', {
         when,
-        list: list(boxes.value.boxes.map((box) => t('story.boxes.box', '{box} {amount}', { box: box.name, amount: dinar(box.closing) }))),
+        // «صندوق 1 (250,000 دينار)»: بلا قوسين تُقرأ «صندوق 1 250,000» مليوناً ومئتين وخمسين ألفاً (مراجعة ق).
+        list: list(boxes.value.boxes.map((box) => t('story.boxes.box', '{box} ({amount})', { box: box.name, amount: dinar(box.closing) }))),
         total: dinar(boxes.value.total),
       }),
     );
