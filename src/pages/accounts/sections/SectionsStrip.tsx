@@ -34,7 +34,7 @@ function Card({ card }: { card: SectionCard }) {
       ) : null}
     </>
   );
-  if (!card.inScope || card.archived) {
+  if (card.inScope === false || card.archived) {
     return (
       <div className="flex flex-col gap-1 rounded-2xl border border-line p-4 text-ink-muted" aria-disabled="true" data-action="acs-card" data-section={card.code} data-disabled="">
         {body}

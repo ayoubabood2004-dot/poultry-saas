@@ -133,7 +133,7 @@ export function checkLine(section: Section, currency: Currency, party: string, f
       let bad = false;
       for (const flock of options.flocks) {
         const input = form.halls[flock.flockId];
-        if (!input) continue;
+        if (input === undefined) continue;
         const cartons = readWhole(input.cartons);
         const trays = readWhole(input.trays);
         if (cartons === null || trays === null) {
@@ -366,7 +366,7 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
             <Loading />
           ) : options.data.flocks.length > 0 ? (
             <fieldset className="flex flex-col gap-3" data-action="acs-line-halls">
-              <legend className="mb-2 font-medium">{t('acs.line.halls', 'القاعات التي خرج منها البيض')}</legend>
+              <legend className="mb-1.5 font-medium">{t('acs.line.halls', 'القاعات التي خرج منها البيض')}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 {options.data.flocks.map((flock) => {
                   const input = form.halls[flock.flockId] ?? { cartons: '', trays: '' };

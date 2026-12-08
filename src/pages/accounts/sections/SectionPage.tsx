@@ -23,7 +23,7 @@ import { Loading, SectionsMissing, Stats } from './ui';
 // فالرجوع من الورقة يعيد القائمة كما كانت، و«حساب جديد».
 
 const PILL = 'inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-sm font-semibold hover:bg-surface-2';
-const PILL_ON = 'inline-flex h-9 items-center rounded-full border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white';
+const PILL_ON = 'inline-flex h-9 items-center rounded-full border border-brand-200 bg-brand-50 px-4 text-sm font-semibold text-brand-900 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-100';
 const PILL_OFF = 'inline-flex h-9 items-center rounded-full border border-line px-4 text-sm text-ink-muted';
 
 /** أقراص الأقسام: القسم الحاليّ مضاء (aria-current)، والسادس معطّل. */

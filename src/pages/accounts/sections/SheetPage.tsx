@@ -57,8 +57,8 @@ function RowActions({ sheet, row, onPrice, onVoid }: { sheet: AccountSheet; row:
   const live = row.status === 'live' && !row.reverses && !row.reversed;
   const price = live && row.pending && line !== null && line.canPrice ? line : null;
   const plan = voidPlan(sheet, row);
-  const block = live && line !== null && !line.canVoid ? line.voidBlock : null;
-  if (!price && !plan && !block) return null;
+  const blocked = live && line !== null && !line.canVoid ? line.voidBlock : null;
+  if (price === null && plan === null && blocked === null) return null;
   return (
     <span className="mt-1 flex flex-wrap items-center gap-2" data-print="hide">
       {price ? (
@@ -71,9 +71,9 @@ function RowActions({ sheet, row, onPrice, onVoid }: { sheet: AccountSheet; row:
           {t('void.confirm', 'ألغِ')}
         </Button>
       ) : null}
-      {block ? (
+      {blocked ? (
         <span className="text-xs text-ink-muted" data-action="acs-void-block">
-          {voidBlockText(block)}
+          {voidBlockText(blocked)}
         </span>
       ) : null}
     </span>

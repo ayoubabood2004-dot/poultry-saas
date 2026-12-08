@@ -236,7 +236,7 @@ export function NewAccountDialog({ section, bookId, onClose, onOpened }: { secti
       ) : null}
       {bookId ? (
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 font-medium">{t('acs.account.opening', 'رصيد سابق (اختياري)')}</legend>
+          <legend className="mb-1.5 font-medium">{t('acs.account.opening', 'رصيد سابق (اختياري)')}</legend>
           <Choice label={t('acs.opening.side', 'الرصيد')} options={sideOptions()} value={side} onChange={setSide} />
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberField id={`${id}-opening`} label={t('acs.opening.amount', 'المبلغ ({currency})', { currency: currencyLabel(currency) })} value={opening} onChange={setOpening} error={errors.opening} />
