@@ -41,6 +41,7 @@ import { useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
 import { divisionLabel } from '../../lib/roles';
+import { freshly } from '../../lib/keptOwner';
 import { AmountField, BoxPicker, dinarText, parseDinar, SupplierPicker } from './purchase-shared';
 import { PriceCorrectionPanel, ReceiptReturnsPanel } from './ReceiptPostedPanels';
 import { AddItemDialog } from './ItemCreate';
@@ -817,7 +818,7 @@ function ReceiptEditor({ docId }: { docId: string }) {
   const [loaded, setLoaded] = useState<{ key: string; bundle: ReceiptBundle | null; error: unknown }>({ key: '', bundle: null, error: null });
   useEffect(() => {
     let cancelled = false;
-    purchasing.loadReceipt(docId, canPrice).then(
+    (tick > 0 ? freshly(() => purchasing.loadReceipt(docId, canPrice)) : purchasing.loadReceipt(docId, canPrice)).then(
       (next) => {
         if (!cancelled) setLoaded({ key: loadKey, bundle: next, error: null });
       },

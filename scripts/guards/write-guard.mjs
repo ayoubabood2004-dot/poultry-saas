@@ -211,8 +211,10 @@ function resolveSpecifier(file, specifier) {
  * و«احذف القاعة» (0037): ما سيُحذف والحذف (hallDelete) تستوردهما نافذة الحذف وحدها (حزمة القاعات).
  * و«سجلّ العملاء» (0042 §و): لنا وله وما تبقى لكلّ جهة (register، parties_register) تستوردها شاشتا السجلّ وسند القبض وحدهما (حزمة الحسابات).
  * و«التقرير المكتوب» (0043): عدد الشراء والإنتاج للمدّة (storyCounts، story_counts) تستورده صفحة التقرير المكتوب وحدها.
+ * ونسخ القراءة على الجهاز (المرحلة ٣ «ن»): منطق النسخ والقوائم وما عُرض من نسخة (kept؛ والقاعدة المحلّية في lib/keptStore خارج repo، فلا حذف في
+ * repo) يحمّلها core بـimport() مع أوّل قراءة لصاحب، ويستوردها شريط القشرة الكسول والتسخين في شاشات الحقول ونسيان الهويّة (lib/identity).
  */
-export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register', 'storyCounts']);
+export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register', 'storyCounts', 'kept']);
 
 /** المسار ملف وحدة كسول بـrepo (src/lib/repo/inventory.ts …). */
 const isPageModule = (resolved) => {

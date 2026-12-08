@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { visibleNav } from '../../lib/nav';
 import { useSession } from '../../lib/session';
 import { readJson, writeJson } from '../../lib/storage';
@@ -19,6 +19,13 @@ const BottomBar = lazy((): Promise<{ default: ComponentType<{ onMenu: () => void
   })),
 );
 
+// شريط نسخ القراءة (المرحلة ٣ «ن»): «بلا اتصال: المعروض آخر ما قُرئ…» وزرّ «اقرأ الصفحة من جديد»؛ كسول مثل الشريط السفلي (هامش الإقلاع).
+const KeptBanner = lazy((): Promise<{ default: ComponentType<{ onReread: () => void }> }> =>
+  import('./KeptBanner').catch(() => ({
+    default: () => null, // swallow-ok: حزمة الشريط ما انحمّلت؛ الصفحة تعرض ما قرأته كما هو
+  })),
+);
+
 export function Shell({ children }: { children: ReactNode }) {
   const session = useSession();
   const items = visibleNav(session);
@@ -26,6 +33,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => readJson(SIDEBAR_KEY) === true);
   // ثابتة حتى القائمة ما تعيد حبس التركيز وقفل التمرير ويّا كل رسم للقشرة.
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  // «اقرأ الصفحة من جديد» يعيد تركيب الصفحة (مفتاح على مخرج الطرق)، لا قراءة تلقائية تطوي حالة الأبناء (دروس WP5 وWP6).
+  const [view, setView] = useState(0);
+  const reread = useCallback(() => setView((n) => n + 1), []);
   // ما تنفتح قائمة ما تنشاف (md:hidden) وتقفل التمرير.
   const openDrawer = useCallback(() => setDrawerOpen(!window.matchMedia(WIDE_QUERY).matches), []);
 
@@ -58,7 +68,10 @@ export function Shell({ children }: { children: ReactNode }) {
             نحركها»): كان max-w-6xl (1152) يترك 512 بكسل فارغة بعرض 1920 والجداول تُمرَّر أفقيّاً، والشريط العلويّ معها. */}
         <main className="flex w-full flex-col gap-4 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
           <AppBanners />
-          {children}
+          <Suspense fallback={null}>
+            <KeptBanner onReread={reread} />
+          </Suspense>
+          <Fragment key={view}>{children}</Fragment>
           {/* فاصل بالهاتف بس: آخر الصفحة ما ينخبّى تحت الشريط السفلي (بأصناف موجودة، فما يكبر CSS الإقلاع). */}
           <div aria-hidden="true" className="h-16 md:hidden print:hidden" />
         </main>

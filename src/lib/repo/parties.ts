@@ -107,6 +107,7 @@ export async function listBooks(): Promise<BookRef[]> {
         db.from('divisions').select('id, kind, go_live_on').is('archived_at', null),
       ]),
     (answers) => answers,
+    { name: 'listBooks', args: null },
   );
   for (const answer of result) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
   const divisions = new Map(((result[1].data ?? []) as Row[]).map((row) => [str(row, 'id'), { kind: kindOf(row.kind, 'kind'), goLiveOn: optDay(row, 'go_live_on') }]));
@@ -335,6 +336,7 @@ async function written(make: (db: SupabaseClient) => Promise<Row[]>): Promise<Ro
       }
     },
     (answer) => [answer],
+    null /* not-kept: كتابة */,
   );
   if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'table', wasOnline));
   const [row] = result.rows;
@@ -372,6 +374,7 @@ export async function searchParties(search: string, limit = 20): Promise<PartySe
       return query.order('name_norm').order('id').limit(limit);
     },
     (answer) => [answer],
+    name ? null /* not-kept: بحثٌ يتغيّر بكلّ حرف، ونسخه تُخرج نسخ الصفحات */ : { name: 'searchParties', args: { limit } },
   );
   if (result.error) throw classifyPostgrest(result.error, result.status, 'table', wasOnline);
   if (typeof result.count !== 'number') throw new LedgerShapeError('count');

@@ -58,6 +58,7 @@ export async function loadStaff(): Promise<StaffList> {
         db.from('divisions').select('id, kind').is('archived_at', null),
       ]),
     (answers) => answers,
+    { name: 'loadStaff', args: null },
   );
   const [members, scopes, divisions] = result;
   for (const result of [members, scopes, divisions]) {

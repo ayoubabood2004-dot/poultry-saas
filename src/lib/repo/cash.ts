@@ -190,6 +190,7 @@ async function written(make: (db: SupabaseClient) => Promise<Row[]>): Promise<{ 
       }
     },
     (answer) => [answer],
+    null /* not-kept: كتابة */,
   );
   if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'table', wasOnline));
   const [row] = result.rows;
@@ -435,6 +436,7 @@ export async function listExpenseCategories(): Promise<ExpenseCategory[]> {
   const { result, wasOnline } = await send(
     (db) => db.from('expense_categories').select('id, name, system_code, archived_at').order('name') /* unbounded: تصنيفات المنشأة، عشرات */,
     (answer) => [answer],
+    { name: 'listExpenseCategories', args: null },
   );
   if (result.error) throw classifyPostgrest(result.error, result.status, 'table', wasOnline);
   return ((result.data ?? []) as unknown as Row[]).map((row) => ({ id: str(row, 'id'), name: str(row, 'name'), systemCode: optStr(row, 'system_code'), archived: row.archived_at !== null && row.archived_at !== undefined }));

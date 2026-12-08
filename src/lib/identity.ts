@@ -48,11 +48,20 @@ export async function loadIdentity(userId: string, name = DB_NAME): Promise<Work
   return saved && saved.userId === userId ? saved : null;
 }
 
+/**
+ * ينسى المستخدم على الجهاز: هويّته المحفوظة ونسخ قراءاته في كلّ منشآته (المرحلة ٣ «ن»، lib/repo/kept). كلّ طريق ينسى فيه الجهاز هويّة مستخدم يمرّ من
+ * هنا (deps.forget في الخروج وانتهاء الجلسة و«بلا منشأة» ومغادرة المنشأة)، والنسخ كسولة فلا تدخل حزمة الإقلاع.
+ */
 export async function forgetIdentity(userId: string, name = DB_NAME): Promise<void> {
   try {
     const db = await database(name);
     await transact(db, STORE, 'readwrite', (tx) => requestResult(tx.objectStore(STORE).delete(userId)).then(() => undefined));
   } catch {
     /* swallow-ok: ماكو قاعدة محلّية يعني ماكو هويّة محفوظة تنمسح */
+  }
+  try {
+    await (await import('./repo/kept')).purgeKept(userId);
+  } catch {
+    /* swallow-ok: حزمة النسخ ما انحمّلت (نشر جديد)؛ النسخ باسم صاحبها فلا يراها غيره، وتُمسح بالخروج التالي */
   }
 }

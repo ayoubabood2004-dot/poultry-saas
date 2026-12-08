@@ -189,16 +189,18 @@ export interface ReceiptOrigin {
 }
 
 export async function loadReceiptOrigin(id: string, withMoney: boolean): Promise<ReceiptOrigin> {
-  const list = await readAll((db) =>
-    Promise.all([
-      db.from('receipts').select('id, doc_no').eq('id', id),
-      ...(withMoney
-        ? [
-            db.from('receipt_amounts').select('paid_now::text').eq('doc_id', id) /* unbounded: صفّ واحد للمستند */,
-            db.from('receipt_charges').select('cash_account_id').eq('doc_id', id) /* unbounded: تحميلات مستند واحد */,
-          ]
-        : []),
-    ]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([
+        db.from('receipts').select('id, doc_no').eq('id', id),
+        ...(withMoney
+          ? [
+              db.from('receipt_amounts').select('paid_now::text').eq('doc_id', id) /* unbounded: صفّ واحد للمستند */,
+              db.from('receipt_charges').select('cash_account_id').eq('doc_id', id) /* unbounded: تحميلات مستند واحد */,
+            ]
+          : []),
+      ]),
+    { name: 'loadReceiptOrigin', args: { id, withMoney } },
   );
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
@@ -211,19 +213,21 @@ export async function loadReceiptOrigin(id: string, withMoney: boolean): Promise
 }
 
 export async function loadReceipt(id: string, withMoney: boolean): Promise<ReceiptBundle> {
-  const list = await readAll((db) =>
-    Promise.all([
-      db.from('receipts').select(RECEIPT_COLUMNS).eq('id', id),
-      db.from('receipt_lines').select(LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
-      ...(withMoney
-        ? [
-            db.from('receipt_line_amounts').select('id, line_id, line_total::text, zero_reason').eq('doc_id', id) /* unbounded: مبالغ سطور مستند واحد */,
-            db.from('receipt_amounts').select('id, discount::text, paid_now::text, cash_account_id').eq('doc_id', id) /* unbounded: صفّ واحد للمستند */,
-            db.from('receipt_charges').select('id, charge_no, label, amount::text, allocate_by, payee_party_id, cash_account_id, all_lines').eq('doc_id', id).order('charge_no') /* unbounded: تحميلات مستند واحد */,
-            db.from('receipt_charge_lines').select('charge_id, line_id').eq('doc_id', id) /* unbounded: اختيار تحميلات مستند واحد */,
-          ]
-        : []),
-    ]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([
+        db.from('receipts').select(RECEIPT_COLUMNS).eq('id', id),
+        db.from('receipt_lines').select(LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
+        ...(withMoney
+          ? [
+              db.from('receipt_line_amounts').select('id, line_id, line_total::text, zero_reason').eq('doc_id', id) /* unbounded: مبالغ سطور مستند واحد */,
+              db.from('receipt_amounts').select('id, discount::text, paid_now::text, cash_account_id').eq('doc_id', id) /* unbounded: صفّ واحد للمستند */,
+              db.from('receipt_charges').select('id, charge_no, label, amount::text, allocate_by, payee_party_id, cash_account_id, all_lines').eq('doc_id', id).order('charge_no') /* unbounded: تحميلات مستند واحد */,
+              db.from('receipt_charge_lines').select('charge_id, line_id').eq('doc_id', id) /* unbounded: اختيار تحميلات مستند واحد */,
+            ]
+          : []),
+      ]),
+    { name: 'loadReceipt', args: { id, withMoney } },
   );
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
@@ -272,6 +276,7 @@ export async function listReceipts(after: DocCursor | null = null, draftsOnly = 
       return Promise.all([receiptsPageQuery(db, after, draftsOnly), after ? null : draftsOnly ? head.eq('status', 'draft') : head]);
     },
     ([rows, total]) => (total ? [rows, total] : [rows]),
+    { name: 'listReceipts', args: { after, draftsOnly } },
   );
   const [rows, total] = result;
   for (const answer of total ? [rows, total] : [rows]) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
@@ -343,13 +348,13 @@ function amountChanged(): RejectedError {
 }
 
 async function lineAmountOf(lineId: string): Promise<ReceiptLineAmount | null> {
-  const list = await readAll((db) => Promise.all([db.from('receipt_line_amounts').select('id, line_id, line_total::text, zero_reason').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]));
+  const list = await readAll((db) => Promise.all([db.from('receipt_line_amounts').select('id, line_id, line_total::text, zero_reason').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]), null /* not-kept: يحسم نتيجة كتابة مشروطة (amount_changed) */);
   const [row] = list(0);
   return row ? { id: str(row, 'id'), lineId, lineTotal: fils(row, 'line_total'), zeroReason: optStr(row, 'zero_reason') } : null;
 }
 
 async function amountsOf(docId: string): Promise<ReceiptAmounts | null> {
-  const list = await readAll((db) => Promise.all([db.from('receipt_amounts').select('id, discount::text, paid_now::text, cash_account_id').eq('doc_id', docId) /* unbounded: صفّ واحد للمستند */]));
+  const list = await readAll((db) => Promise.all([db.from('receipt_amounts').select('id, discount::text, paid_now::text, cash_account_id').eq('doc_id', docId) /* unbounded: صفّ واحد للمستند */]), null /* not-kept: يحسم نتيجة كتابة مشروطة (amount_changed) */);
   const [row] = list(0);
   return row ? { id: str(row, 'id'), discount: fils(row, 'discount'), paidNow: fils(row, 'paid_now'), cashAccountId: optStr(row, 'cash_account_id') } : null;
 }
@@ -494,6 +499,7 @@ export async function searchSuppliers(search: string): Promise<{ parties: PartyP
       return query.order('name_norm').order('id').limit(20);
     },
     (answer) => [answer],
+    name ? null /* not-kept: بحثٌ يتغيّر بكلّ حرف، ونسخه تُخرج نسخ الصفحات */ : { name: 'searchSuppliers', args: null },
   );
   if (result.error) throw classifyPostgrest(result.error, result.status, 'table', wasOnline);
   if (typeof result.count !== 'number') throw new RowShapeError('count');
@@ -522,7 +528,7 @@ export interface BoxPick {
 
 /** الصناديق الفعّالة (أدوار الحسابات؛ للأمين صفر صفوف). */
 export async function listBoxes(): Promise<BoxPick[]> {
-  const list = await readAll((db) => Promise.all([db.from('cash_accounts').select('id, name').is('archived_at', null).order('name') /* unbounded: صناديق المنشأة قليلة */]));
+  const list = await readAll((db) => Promise.all([db.from('cash_accounts').select('id, name').is('archived_at', null).order('name') /* unbounded: صناديق المنشأة قليلة */]), { name: 'listBoxes', args: null });
   return list(0).map((row) => ({ id: str(row, 'id'), name: str(row, 'name') }));
 }
 
@@ -731,23 +737,27 @@ export interface SupplierReturnBundle {
 }
 
 export async function loadSupplierReturn(id: string, withMoney: boolean): Promise<SupplierReturnBundle> {
-  const list = await readAll((db) =>
-    Promise.all([
-      db.from('supplier_returns').select(RETURN_COLUMNS).eq('id', id),
-      db.from('supplier_return_lines').select(RETURN_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
-      ...(withMoney ? [db.from('supplier_return_line_amounts').select('id, line_id, credit_amount::text').eq('doc_id', id) /* unbounded: مبالغ سطور مستند واحد */] : []),
-    ]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([
+        db.from('supplier_returns').select(RETURN_COLUMNS).eq('id', id),
+        db.from('supplier_return_lines').select(RETURN_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
+        ...(withMoney ? [db.from('supplier_return_line_amounts').select('id, line_id, credit_amount::text').eq('doc_id', id) /* unbounded: مبالغ سطور مستند واحد */] : []),
+      ]),
+    { name: 'loadSupplierReturn', args: { id, withMoney } },
   );
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
   const doc = supplierReturnDoc(head);
   const lines = list(1).map(returnLine);
   const itemIds = [...new Set(lines.map((line) => line.itemId))];
-  const more = await readAll((db) =>
-    Promise.all([
-      db.from('receipts').select('id, doc_no, received_on, party:parties(name)').eq('id', doc.receiptId),
-      ...(itemIds.length > 0 ? [db.from('items').select('id, name, base_unit').in('id', itemIds) /* unbounded: مواد سطور مستند واحد */] : []),
-    ]),
+  const more = await readAll(
+    (db) =>
+      Promise.all([
+        db.from('receipts').select('id, doc_no, received_on, party:parties(name)').eq('id', doc.receiptId),
+        ...(itemIds.length > 0 ? [db.from('items').select('id, name, base_unit').in('id', itemIds) /* unbounded: مواد سطور مستند واحد */] : []),
+      ]),
+    { name: 'loadSupplierReturn.more', args: { receiptId: doc.receiptId, itemIds } },
   );
   const [receipt] = more(0);
   if (!receipt) throw new ZeroRowsError();
@@ -767,7 +777,7 @@ export async function loadSupplierReturn(id: string, withMoney: boolean): Promis
 
 /** مرتجعات استلام واحد (للصفحة المرحَّلة)، الأقدم أوّلاً. */
 export async function listReceiptReturns(receiptId: string): Promise<SupplierReturnDoc[]> {
-  const list = await readAll((db) => Promise.all([db.from('supplier_returns').select(RETURN_COLUMNS).eq('receipt_id', receiptId).order('created_at').order('id') /* unbounded: مرتجعات استلام واحد */]));
+  const list = await readAll((db) => Promise.all([db.from('supplier_returns').select(RETURN_COLUMNS).eq('receipt_id', receiptId).order('created_at').order('id') /* unbounded: مرتجعات استلام واحد */]), { name: 'listReceiptReturns', args: { receiptId } });
   return list(0).map(supplierReturnDoc);
 }
 
@@ -861,7 +871,7 @@ export function discardSupplierReturn(id: string, expectedVersion: number): Prom
 }
 
 async function returnCreditOf(lineId: string): Promise<ReturnCredit | null> {
-  const list = await readAll((db) => Promise.all([db.from('supplier_return_line_amounts').select('id, line_id, credit_amount::text').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]));
+  const list = await readAll((db) => Promise.all([db.from('supplier_return_line_amounts').select('id, line_id, credit_amount::text').eq('line_id', lineId) /* unbounded: صفّ واحد للسطر */]), null /* not-kept: يحسم نتيجة كتابة مشروطة (amount_changed) */);
   const [row] = list(0);
   return row ? creditRow(row) : null;
 }
@@ -1015,15 +1025,17 @@ const REVALUATION_STATUSES = ['posted', 'void'] as const;
 
 /** تصحيحات أسعار سطور استلام واحد (أدوار الكلفة؛ لغيرها صفر صفوف)، الأقدم أوّلاً. */
 export async function listLineRevaluations(receiptId: string): Promise<ReceiptRevaluation[]> {
-  const list = await readAll((db) =>
-    Promise.all([
-      db
-        .from('receipt_revaluations') /* unbounded: تصحيحات استلام واحد */
-        .select('id, receipt_line_id, new_total::text, old_total::text, diff::text, lot_share::text, expense_amount::text, reason, status, posted_at, void_reason, created_at')
-        .eq('receipt_id', receiptId)
-        .order('created_at')
-        .order('id'),
-    ]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([
+        db
+          .from('receipt_revaluations') /* unbounded: تصحيحات استلام واحد */
+          .select('id, receipt_line_id, new_total::text, old_total::text, diff::text, lot_share::text, expense_amount::text, reason, status, posted_at, void_reason, created_at')
+          .eq('receipt_id', receiptId)
+          .order('created_at')
+          .order('id'),
+      ]),
+    { name: 'listLineRevaluations', args: { receiptId } },
   );
   return list(0).map((row) => ({
     id: str(row, 'id'),

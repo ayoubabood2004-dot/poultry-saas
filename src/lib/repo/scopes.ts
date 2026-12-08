@@ -36,6 +36,7 @@ export async function loadScopeTargets(): Promise<ScopeTargets> {
         db.from('warehouses').select('id, division_id, site_id, name, archived_at').order('name'),
       ]),
     (answers) => answers,
+    { name: 'loadScopeTargets', args: null },
   );
   const [sites, warehouses] = result;
   for (const answer of result) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
