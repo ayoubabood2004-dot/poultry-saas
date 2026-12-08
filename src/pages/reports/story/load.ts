@@ -9,13 +9,15 @@ import { loadHallSheet, type HallSheet } from '../../../lib/repo/hallSheet';
 import { loadMoneyMoves, loadMonthSummary } from '../../../lib/repo/money';
 import { loadAccountsSummary } from '../../../lib/repo/parties';
 import { loadSalesReport } from '../../../lib/repo/purchases';
+import { loadStoryCounts } from '../../../lib/repo/storyCounts';
 import { monthDays, monthLabel, monthOf } from '../../halls/months';
-import { storyFacts, type StoryAnswers } from './facts';
+import { storyFacts, TRANSFER_ROWS, type StoryAnswers } from './facts';
 
-// قراءة «التقرير المكتوب» من قرّاء الخادم القائمين وحدها (لا دالّة جديدة): جولتان. الأولى halls_history وflock_cycles وflocks_overview (ترتيب القاعات
-// كجدول الحقل) معاً، ومنها يوم الخادم: المدّة تُحسب منه لا من ساعة الجهاز (درس 2026-11-13: «اليوم» و«هذا الشهر» يتبعان يوم الخادم، وكلّ اختيار
-// بتاريخ صريح). والثانية كلّ قارئ للمدّة معاً، وكلٌّ منها قراءةٌ نجحت أو تعذّرت (Read): الجملة تقول «تعذّرت قراءة …» ولا تكتب صفراً. وإن تعذّرت
-// القراءات كلّها رُميَ أوّل أسبابها (الصفحة تعرض «تعذّر التحميل» بزرّ إعادة) لا تقريرٌ كلّه «تعذّر».
+// قراءة «التقرير المكتوب» من قرّاء الخادم القائمين ومن story_counts (عدد الشراء والإنتاج للمدّة، 0043): جولتان. الأولى halls_history وflock_cycles
+// وflocks_overview (ترتيب القاعات كجدول الحقل) معاً، ومنها يوم الخادم: المدّة تُحسب منه لا من ساعة الجهاز (درس 2026-11-13: «اليوم» و«هذا الشهر» يتبعان
+// يوم الخادم، وكلّ اختيار بتاريخ صريح). والثانية كلّ قارئ للمدّة معاً، وكلٌّ منها قراءةٌ نجحت أو تعذّرت (Read): الجملة تقول «تعذّرت قراءة …» ولا تكتب
+// صفراً. وإن تعذّرت القراءات كلّها رُميَ أوّل أسبابها (الصفحة تعرض «تعذّر التحميل» بزرّ إعادة) لا تقريرٌ كلّه «تعذّر». والتحويل بين الصناديق نداءٌ
+// واحد بحدّ TRANSFER_ROWS وجهاً: مجاميعه تُطرح من حركة الصناديق، وصفوفه جملة التحويل.
 // وflocks_overview من repo/flocks نفسها يُبقي حزمتها المثبَّتة (flocks: sections وconstraints-flocks وrepo/flocks) كما هي: هذه الصفحة تبلغ sections من
 // hallSheet وconstraints-flocks من halls (أثرٌ جانبيّ عبر repo/flocks)، فلو لم تبلغ repo/flocks نفسها لانقسمت الحزمة المثبَّتة قسمين.
 
@@ -70,20 +72,21 @@ export async function loadStory(query: StoryQuery): Promise<StoryResult> {
   if (from > today) return { kind: 'future', today, from };
   const end = query.mode === 'day' ? from : (monthDays(monthOf(from)).at(-1) ?? from);
   const to = end > today ? today : end;
-  const [sheets, stock, month, sales, top, all, transfer, opening, boxes, owed] = await Promise.all([
+  const [sheets, stock, counts, month, sales, top, all, transfer, opening, boxes, owed] = await Promise.all([
     settle(loadSheets(cycles.read.ok ? cycles.read.value : null, from, to)),
     settle(loadDayBalanceSections(to)),
+    settle(loadStoryCounts(from, to)),
     query.mode === 'month' ? settle(loadMonthSummary(from)) : Promise.resolve(null),
     settle(loadSales(from, to)),
     settle(loadSalesReport(from, to, 'item')),
     settle(loadMoneyMoves({ from, to, limit: 1 })),
-    settle(loadMoneyMoves({ from, to, cls: 'transfer', limit: 1 })),
+    settle(loadMoneyMoves({ from, to, cls: 'transfer', limit: TRANSFER_ROWS })),
     settle(loadMoneyMoves({ from, to, cls: 'opening', limit: 1 })),
     settle(loadCashBalances(from, to)),
     settle(loadAccountsSummary(from, to)),
   ]);
   // الترتيب ليس رقماً: تقريرٌ لم يُقرأ منه إلّا ترتيب القاعات تعذّر كلّه.
-  const reads = [history, stock, month, sales, top, all, transfer, opening, boxes, owed].filter((entry) => entry !== null);
+  const reads = [history, stock, counts, month, sales, top, all, transfer, opening, boxes, owed].filter((entry) => entry !== null);
   if (reads.every((entry) => !entry.read.ok)) throw stock.reason;
   const answers: StoryAnswers = {
     mode: query.mode,
@@ -94,10 +97,12 @@ export async function loadStory(query: StoryQuery): Promise<StoryResult> {
     history: history.read,
     sheets: sheets.read,
     stock: stock.read,
+    counts: counts.read,
     month: month === null ? null : month.read,
     sales: sales.read,
     top: top.read,
     flow: all.read.ok && transfer.read.ok && opening.read.ok ? okRead({ all: all.read.value.totals, transfer: transfer.read.value.totals, opening: opening.read.value.totals }) : NOT_READ,
+    transfers: transfer.read,
     boxes: boxes.read,
     owed: owed.read,
     order: order.read,

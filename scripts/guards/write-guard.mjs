@@ -210,8 +210,9 @@ function resolveSpecifier(file, specifier) {
  * و«القاعة كالورقة» (0035): قارئ الورقة وإرسال العلف من «رصيد العلف» وإلغاؤه والقرار على المركون (hallSheet) تستوردها صفحات القاعات وحدها (حزمة القاعات).
  * و«احذف القاعة» (0037): ما سيُحذف والحذف (hallDelete) تستوردهما نافذة الحذف وحدها (حزمة القاعات).
  * و«سجلّ العملاء» (0042 §و): لنا وله وما تبقى لكلّ جهة (register، parties_register) تستوردها شاشتا السجلّ وسند القبض وحدهما (حزمة الحسابات).
+ * و«التقرير المكتوب» (0043): عدد الشراء والإنتاج للمدّة (storyCounts، story_counts) تستورده صفحة التقرير المكتوب وحدها.
  */
-export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register']);
+export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register', 'storyCounts']);
 
 /** المسار ملف وحدة كسول بـrepo (src/lib/repo/inventory.ts …). */
 const isPageModule = (resolved) => {

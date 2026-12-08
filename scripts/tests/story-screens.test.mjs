@@ -1,5 +1,5 @@
 // «التقرير المكتوب» (ق في المرحلة ٢، /reports/story؛ كلمة المالك «ملف تقرير يسولف كل شيء» وجوابه «تقرير واحد لليوم أو الشهر»): الصفحة بـreact-dom/client
-// الحقيقي على DOM صغير (dom.mjs)، وload.ts وrepo الحقيقيّان على core بديل يعيد أجوبة القاعدة الحقيقية (fixtures/story-0042.json، يكتبها
+// الحقيقي على DOM صغير (dom.mjs)، وload.ts وrepo الحقيقيّان على core بديل يعيد أجوبة القاعدة الحقيقية (fixtures/story-0043.json، يكتبها
 // supabase/tests/story.test) ويسجّل كلّ نداء، وhtml-to-image بديل يرجع JPEG حقيقيّاً صغيراً فيُبنى ملفّ PDF بـsrc/lib/pdf.ts الحقيقيّ.
 // U العنوان: ?day= و?month= و?mode=month وما سواها، والقيمة الفاسدة تتبع يوم الخادم، والعكس (storySearch)، واسم الملفّ.
 // X أجوبة القاعدة الحقيقية في الصفحة: النداءات هي المسجّلة بالضبط، والعنوان والمنشأة وشبكة البيانات ومُعِدّ التقرير، والأقسام بأسمائها وجملها.
@@ -20,7 +20,7 @@ import { Comment, descendants, Element, fire, installDom, settle, Text } from '.
 import { createHarness } from './harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const REAL = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0042.json'), 'utf8'));
+const REAL = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0043.json'), 'utf8'));
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
 const STUBS = {

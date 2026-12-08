@@ -1094,6 +1094,16 @@ export default async function (t, db) {
       value: true,
       expect: all('ok:400000:true'),
     },
+    // 0043 («التقرير المكتوب»: كلّ شراءٍ في مدّة تاريخه، و«لم يُنتج المعمل») تحت 0034: كلّ عضو فعّال كالمالك، والأرقام نفسها لكلّ دور: معمل المنشأة (وحدة
+    // feed_mill) بدفعة البذرة اليوم (كـmill_report)، وبسعر + بلا سعر = العدد.
+    story_counts: {
+      sql: () => [
+        "select (r -> 'mill' ->> 'exists') || ':' || (r -> 'mill' ->> 'batches') || ':' || ((r -> 'purchases' ->> 'priced')::int + (r -> 'purchases' ->> 'unpriced')::int = (r -> 'purchases' ->> 'count')::int)::text as v from public.story_counts(public.app_today(), public.app_today()) as r",
+        [],
+      ],
+      value: true,
+      expect: all('ok:true:1:true'),
+    },
   };
 
   const allowlisted = ALLOWLIST.authenticated.map((signature) => signature.slice('public.'.length, signature.indexOf('('))).sort();
