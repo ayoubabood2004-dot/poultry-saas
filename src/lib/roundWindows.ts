@@ -18,7 +18,8 @@ const isFeedSent = (value: unknown): value is FeedSent => {
   return (
     isRecord(issue) &&
     isRecord(day) &&
-    typeof issue.id === 'string' && typeof issue.itemId === 'string' && typeof issue.itemName === 'string' && typeof issue.qty === 'bigint' && typeof issue.unit === 'string' &&
+    typeof issue.id === 'string' && typeof issue.docNo === 'string' && typeof issue.itemId === 'string' && typeof issue.itemName === 'string' && typeof issue.qty === 'bigint' && typeof issue.unit === 'string' &&
+    typeof issue.issuedOn === 'string' &&
     typeof day.on === 'string' && (day.feedKg === null || typeof day.feedKg === 'bigint')
   );
 };

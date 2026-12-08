@@ -30,9 +30,9 @@ const SESSION = Math.random();
 
 /**
  * جواب إرسال علف حُفظ في هذه الجلسة (send_flock_feed، مباشرةً أو من الطابور): الصرف بمعرّفه (معرّف الطابور نفسه: ما رجع جوابه لا يُعدّ «على الجهاز» بعده)
- * وسطره بوحدة أساسه، ويوم ورقته ومجموع علفه بالكيلو بعده كما قاله الخادم، ورقمه في العدّاد.
+ * ومستنده ويوم خروجه وسطره بوحدة أساسه، ويوم ورقته ومجموع علفه بالكيلو بعده كما قاله الخادم، ورقمه في العدّاد.
  */
-export interface FedSave extends Pick<FeedSent['issue'], 'id' | 'itemId' | 'itemName' | 'qty' | 'unit'> {
+export interface FedSave extends Pick<FeedSent['issue'], 'id' | 'docNo' | 'itemId' | 'itemName' | 'qty' | 'unit' | 'issuedOn'> {
   key: string;
   flockId: string;
   day: string;
@@ -44,8 +44,8 @@ export const fedStore = createStore<FedSave[]>([]);
 
 /** يحفظ جواب إرسال علف لهذه الجلسة برقمه الآن في العدّاد (بعد جوابه): الجولة والنسخة تعرضانه حتى تصل قراءة بعده. */
 export function rememberFed(sent: FeedSent, key: string, flockId: string): void {
-  const { id, itemId, itemName, qty, unit } = sent.issue;
-  fedStore.set((list) => [...list, { id, itemId, itemName, qty, unit, key, flockId, day: sent.day.on, dayKg: sent.day.feedKg, mark: nextTick() }]);
+  const { id, docNo, itemId, itemName, qty, unit, issuedOn } = sent.issue;
+  fedStore.set((list) => [...list, { id, docNo, itemId, itemName, qty, unit, issuedOn, key, flockId, day: sent.day.on, dayKg: sent.day.feedKg, mark: nextTick() }]);
 }
 
 export interface OverviewCopy {
@@ -56,6 +56,12 @@ export interface OverviewCopy {
 }
 
 type Json = Record<string, unknown>;
+/**
+ * معرّفات الصرف التي تحملها النسخة (مراجعة «ع» أ، L1): ما كان في قراءة الخادم نفسها (أُرسل في هذه الجلسة قبلها) وما كُتب فوقها بعد. خانةٌ للجهاز وحده في
+ * JSON النسخة (parseOverview لا يقرؤها)، فتمرّ معها حيث تمرّ (الكتابة فوقها في أيّ نافذة، والجولة تعرضها بلا نت): نسخةٌ كتبتها نافذة أخرى (رقم قراءتها 0
+ * هنا) لا يُطرح منها ثانيةً صرفٌ تحمله، ولا يُطرح صرفٌ واحد مرّتين ولو حُفظ في الجلسة مرّتين.
+ */
+const FED_IDS = '$fed';
 const num = (value: unknown): number => (typeof value === 'number' ? value : 0);
 const milli = (text: unknown): bigint => {
   const value = typeof text === 'string' ? parseDecimal(text, 3) : null;
@@ -102,8 +108,12 @@ export function withSaved(json: unknown, key: string, read: number, runs: readon
     }
   }
   const items = (out.feed_items ?? []) as Json[];
+  const carried = new Set(Array.isArray(out[FED_IDS]) ? (out[FED_IDS] as unknown[]).filter((id): id is string => typeof id === 'string') : []);
   for (const sent of fed) {
-    if (sent.key !== key || sent.mark < read) continue;
+    if (sent.key !== key || carried.has(sent.id)) continue;
+    carried.add(sent.id);
+    // أُرسل قبل القراءة: هي تحمله.
+    if (sent.mark < read) continue;
     // «عندك» ناقصاً ما أُرسل بعد القراءة أيّاً كان يوم ورقته (المرحلة ٣ «ع»: علف يومٍ فات من الطابور): الصرف يخرج من المخزن يوم وصوله إلى الخادم.
     for (const item of items) if (item.item_id === sent.itemId) item.on_hand = decimalText(milli(item.on_hand) - sent.qty, 3);
     const flock = of(sent.key, sent.flockId, sent.day);
@@ -116,6 +126,7 @@ export function withSaved(json: unknown, key: string, read: number, runs: readon
     Object.assign(flock, { feed_today: lines, feed_today_kg: sent.dayKg === null ? null : decimalText(sent.dayKg, 3), last_feed_item_id: sent.itemId });
   }
   if (out.feed_items) out.feed_items = items.filter((item) => milli(item.on_hand) > 0n);
+  if (carried.size > 0) out[FED_IDS] = [...carried];
   return out;
 }
 

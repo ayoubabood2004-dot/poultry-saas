@@ -6,6 +6,7 @@ import { MAX_SECTIONS, validParts } from '../../domain/sections';
 import type { Milli } from '../../domain/money';
 import type { BaseUnit } from '../../domain/units';
 import { IdentityError, RejectedError, ZeroRowsError } from '../errors';
+import { warmly } from '../keptOwner';
 import type { OutboxOp, SendResult, Transport } from '../outbox';
 import './constraints-flocks';
 import { authed, call, classifyPostgrest, explained, send, type PostgrestFailure } from './core';
@@ -931,5 +932,7 @@ export const flockDayTransport: Transport = {
   // ورقة قاعةٍ حُفظ لها علف من الطابور تُقرأ من جديد في الخلفية (المرحلة ٣ «ع»): نسختها على الجهاز تتحدّث بما صُرف. القراءة خامٌ بمعاملات قراءة الورقة
   // نفسها (hallSheetArgs) بلا محلّلها: نسخة الجهاز تُحفظ في call بالاسم والمعاملات قبل أيّ محلّل (عقد «ن»)، والجواب لا يُعرض هنا. واستيراد hallSheet
   // (ولو كسولاً) يفصله حزمةً تذكرها حزمة الإقلاع (sheetFeed).
-  reread: (flockId) => call<unknown>('hall_sheet', hallSheetArgs(flockId)),
+  // والقراءة تسخينٌ (warmly): تحفظ النسخة ولا تُنسب إلى الصفحة المفتوحة، فتعذّرها لا يسجّل «المعروض من نسخة» على صفحة لا تعرضها (شريط كاذب)، ونجاحها
+  // لا يمحو شريط ورقةٍ ما زالت تعرض نسختها (مراجعة «ع» أ، M3).
+  reread: (flockId) => warmly(() => call<unknown>('hall_sheet', hallSheetArgs(flockId))),
 };

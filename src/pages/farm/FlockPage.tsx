@@ -14,7 +14,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import '../../components/ui/OfficialReport';
 import { toast } from '../../components/ui/Toast';
 import { WeightPad } from '../../components/ui/WeightPad';
-import { addDays, type Day } from '../../domain/dates';
+import { addDays, localDay, type Day } from '../../domain/dates';
 import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
 import { eggParts, eggsOf, MAX_EGGS, signedPart } from '../../domain/eggs';
 import type { FlockKind } from '../../domain/flocks';
@@ -22,6 +22,7 @@ import type { Milli } from '../../domain/money';
 import type { BaseUnit } from '../../domain/units';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
+import { fedStore, nextTick, type FedSave } from '../../lib/farmCopy';
 import { noSubmit } from '../../lib/formKeys';
 import { columnDecimals, fmtCounted, fmtDay, fmtInt, fmtMilli, fmtQty, fmtQtyCell } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -50,6 +51,7 @@ import { parseDayRow, parseEggsOpening, parseEggsOut, parseGas, parseKerosene, r
 import { listenOtherWindows } from '../../lib/roundWindows';
 import {
   decideFlockReject,
+  hallSheetArgs,
   loadHallSheet,
   toBaseQty,
   voidSheetFeed,
@@ -62,6 +64,7 @@ import {
   type SheetReject,
   type SheetUnit,
 } from '../../lib/repo/hallSheet';
+import { shownFromCopy } from '../../lib/repo/kept';
 import { refreshRoundQueue, roundQueueStore, stampKey, uploadRounds, type RoundRun } from '../../lib/roundUploads';
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
@@ -2139,26 +2142,169 @@ function gridLabel(field: GridField): string {
   return fieldLabel(field);
 }
 
+// ─── الورقة كما تُعرض: يوم الجهاز في نسخة قديمة، وما صُرف في هذه الجلسة (مراجعة «ع» أ) ─────────────────────────────────────
+
+/** قراءة الورقة ورقمها في عدّاد الجلسة لحظة بدئها (farmCopy.nextTick)، وهل عُرضت من نسخة الجهاز (لم يُجبها الخادم: shownFromCopy لحظة وصولها). */
+interface SheetRead {
+  sheet: HallSheet;
+  read: number;
+  copy: boolean;
+}
+
+/** صفّ يومٍ بعد آخر صفّ في نسخة قديمة: العمر ورقم اليوم يكملان، ولا شيء مسجَّل ولا رقم يُحسب (العدد والرصيد فارغان). */
+const blankDay = (last: SheetDay, n: number): SheetDay => ({
+  on: addDays(last.on, n),
+  age: last.age + n,
+  dayNo: last.dayNo + n,
+  dead: 0,
+  culled: 0,
+  dayVersion: null,
+  note: null,
+  gas: null,
+  gasVersion: null,
+  kerosene: null,
+  deadParts: null,
+  keroseneVersion: null,
+  feedKg: null,
+  carryInKg: null,
+  feedBackKg: null,
+  feed: [],
+  eggsTotal: null,
+  eggsCracked: null,
+  eggsBroken: null,
+  soldBirds: 0,
+  soldNetKg: null,
+  liveEnd: last.liveEnd,
+  liveStart: null,
+  eggsOut: null,
+  eggsOutVersion: null,
+  eggsBalance: null,
+});
+
+/** أشهر الورقة (0042) بعد تلك الصفوف: آخر شهر يمتدّ إليها، وشهرٌ جديد كما يرسل الخادم شهراً لا شيء فيه (مجاميعه صفر، والحيّ والرصيد كآخر ما قبله). */
+function monthsAfter(months: SheetMonth[] | null, added: readonly SheetDay[], layer: boolean): SheetMonth[] | null {
+  if (!months) return null;
+  const out = [...months];
+  for (const day of added) {
+    const tail = out[out.length - 1];
+    if (!tail) break;
+    const month = day.on.slice(0, 7);
+    if (tail.month === month) {
+      out[out.length - 1] = { ...tail, to: day.on, days: tail.days + 1 };
+    } else {
+      const eggs = layer ? 0 : null;
+      out.push({ month, from: day.on, to: day.on, days: 1, dead: 0, gas: 0, kerosene: 0, feedKg: 0n, liveStart: tail.liveEnd, liveEnd: tail.liveEnd, eggsTotal: eggs, eggsBroken: eggs, eggsOut: eggs, eggsBalanceStart: tail.eggsBalanceEnd, eggsBalanceEnd: tail.eggsBalanceEnd });
+    }
+  }
+  return out;
+}
+
+/**
+ * ورقةٌ من نسخة الجهاز قُرئت في يومٍ سبق يوم الجهاز (H1): «اليوم» فيها يوم الجهاز كالجولة (localDay)، وأيّام الوجبة القائمة بعد آخر صفّ في النسخة حتى يوم
+ * الجهاز صفوفٌ فارغة تُكتب ككلّ يوم. كانت تأخذ يوم النسخة: علفُ هذا الصباح يُحفظ ويُصرف لأمس، وصفّ اليوم «لم يأتِ بعد». ولا يُسأل يوم الجهاز إلّا هنا:
+ * قراءة الخادم يومُها يومُه (درس 2026-11-13)، وما يُكتب ليومٍ لم يأتِ عند الخادم يُردّ إلى رفّ المراجعة بجملته.
+ */
+export function deviceDaySheet(sheet: HallSheet, deviceDay: Day): HallSheet {
+  if (deviceDay <= sheet.today) return sheet;
+  const last = sheet.days[sheet.days.length - 1];
+  if (sheet.flock.status === 'closed' || !last || deviceDay <= last.on) return { ...sheet, today: deviceDay };
+  const added: SheetDay[] = [];
+  for (let n = 1; addDays(last.on, n) <= deviceDay; n += 1) added.push(blankDay(last, n));
+  return { ...sheet, today: deviceDay, through: deviceDay, days: [...sheet.days, ...added], months: monthsAfter(sheet.months, added, sheet.flock.kind === 'layer') };
+}
+
+/**
+ * علفٌ صُرف في هذه الجلسة وحسمته قراءةٌ لورقته: فيها صرفه، أو من الخادم وبدأت بعد جوابه (فيها صرفه، أو أُلغي فلا يُعرض). للجلسة كلّها: الرجوع إلى الورقة من
+ * نسخةٍ بعد إلغاءٍ لا يعيد ما أُلغي.
+ */
+const settledFed = new Set<string>();
+
+/** يحسم بقراءةٍ ما صُرف لفوجها قبلها (لحظة وصولها، لا في الرسم). */
+function settleFed(read: SheetRead, owner: string, flockId: string): void {
+  const issued = new Set(read.sheet.days.flatMap((day) => day.feed.map((line) => line.issueId)));
+  for (const save of fedStore.get()) {
+    if (save.key === owner && save.flockId === flockId && (issued.has(save.id) || (!read.copy && save.mark < read.read))) settledFed.add(save.id);
+  }
+}
+
+/**
+ * الورقة وفوقها ما صُرف لها في هذه الجلسة ولم تحسمه قراءة (M1؛ كالجولة: farmCopy.withSaved): سطره في «ما أُرسل» ليومه بمستنده (بلا «ألغِ»: يُلغى من قراءةٍ
+ * فيها)، وعلف اليوم كما قاله الخادم في جوابه والمجموع بفرقه، و«عندك» ناقصاً منه. كانت قراءةٌ بعد الرفع تتعذّر فتعرض نسخة الجهاز التي قبله، فلا يبقى للعلف
+ * أثر (خرج من الطابور وليس في النسخة)، فيُكتب ثانيةً ويُصرف ثانيةً.
+ */
+export function withFed(sheet: HallSheet, fed: readonly FedSave[]): HallSheet {
+  const issued = new Set(sheet.days.flatMap((day) => day.feed.map((line) => line.issueId)));
+  const shown = fed.filter((save) => !issued.has(save.id)).sort((a, b) => a.mark - b.mark);
+  if (shown.length === 0) return sheet;
+  const days = [...sheet.days];
+  const months = sheet.months ? [...sheet.months] : null;
+  const onHand = new Map(sheet.feedItems.map((item) => [item.itemId, item.onHand]));
+  let feedKg = sheet.totals.feedKg;
+  for (const save of shown) {
+    const have = onHand.get(save.itemId);
+    if (have !== undefined) onHand.set(save.itemId, have > save.qty ? have - save.qty : 0n);
+    const at = days.findIndex((day) => day.on === save.day);
+    const day = days[at];
+    if (!day) continue;
+    const kg = save.dayKg ?? day.feedKg;
+    const delta = (kg ?? 0n) - (day.feedKg ?? 0n);
+    const line: SheetFeedLine = { issueId: save.id, docNo: save.docNo, itemId: save.itemId, itemName: save.itemName, qty: save.qty, unit: save.unit, issuedOn: save.issuedOn, canVoid: false };
+    days[at] = { ...day, feedKg: kg, feed: [...day.feed, line] };
+    feedKg += delta;
+    const index = months ? months.findIndex((month) => month.from <= save.day && save.day <= month.to) : -1;
+    const month = months?.[index];
+    if (months && month) months[index] = { ...month, feedKg: month.feedKg + delta };
+  }
+  return { ...sheet, days, months, totals: { ...sheet.totals, feedKg }, feedItems: sheet.feedItems.map((item) => ({ ...item, onHand: onHand.get(item.itemId) ?? item.onHand })) };
+}
+
+/** الورقة كما تُعرض من قراءة: يوم الجهاز في نسخة قديمة (deviceDaySheet)، ثمّ ما صُرف لهذا الفوج في هذه الجلسة ولم تحسمه قراءة (withFed). */
+function shownSheet(loaded: SheetRead, fed: readonly FedSave[], owner: string | null, flockId: string, deviceDay: Day): HallSheet {
+  const sheet = loaded.copy ? deviceDaySheet(loaded.sheet, deviceDay) : loaded.sheet;
+  return owner === null ? sheet : withFed(sheet, fed.filter((save) => save.key === owner && save.flockId === flockId && !settledFed.has(save.id)));
+}
+
 /** الورقة لفوج: القاعة من قراءة الحقول (للسابقة والتالية والبيع والتعديل) حين تُفتح من صفحة القاعة. */
 function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: FlockKind; flockId: string; nav?: Nav; site?: SiteView; summary?: FlockSummary; onGone?: () => void }) {
   // رفعُ نافذة أخرى على الجهاز يصل الورقة (مراجعة 0036 R8؛ الاستماع هنا في حزمة القاعات لا في الرافع المحفوظ).
   useEffect(listenOtherWindows, []);
   const navigate = useNavigate();
   const online = useStore(onlineStore);
-  const load = useCallback(() => loadHallSheet(flockId), [flockId]);
+  const stamp = useStamp();
+  const owner = stamp ? stampKey(stamp) : null;
+  // القراءة ورقمها في عدّاد الجلسة، وهل عُرضت من نسخة الجهاز (shownFromCopy لحظة وصولها)، وما صُرف قبلها وحسمته (settleFed).
+  const load = useCallback(async (): Promise<SheetRead> => {
+    const read = nextTick();
+    const answer = await loadHallSheet(flockId);
+    const loaded: SheetRead = { sheet: answer, read, copy: owner !== null && shownFromCopy(owner, 'hall_sheet', hallSheetArgs(flockId)) };
+    if (owner !== null) settleFed(loaded, owner, flockId);
+    return loaded;
+  }, [flockId, owner]);
   // كلّ رفعٍ من هذا الجهاز مسّ الفوج (من الورقة أو من الخلفية) يعيد قراءة الورقة؛ وما حُفظ يُعرض وتُبنى عليه النسخة حتى تصلها.
   const uploadMark = useUploadMark(flockId);
   const state = useLoad(load, String(uploadMark));
-  const sheet = useKept(state.data);
+  const loaded = useKept(state.data);
   const [tick, setTick] = useState(0);
   const device = useDeviceOps(flockId, tick);
   const saved = useSavedEdits(flockId);
+  // الورقة كما تُعرض (مراجعة «ع» أ): نسخة الجهاز من يومٍ سبق يوم الجهاز بيوم الجهاز، وفوقها ما صُرف في هذه الجلسة ولم تحسمه قراءة.
+  const fed = useStore(fedStore);
+  const deviceDay = localDay();
+  const sheet = useMemo(() => (loaded ? shownSheet(loaded, fed, owner, flockId, deviceDay) : null), [loaded, fed, owner, flockId, deviceDay]);
+  // علف الجهاز الذي صُرف (M2): معرّفه في سطور الورقة، أو في جوابٍ حُفظ في هذه الجلسة (بين الجواب وقراءة الطابور بعده) — فلا يُعرض «على الجهاز» ولا يُنقص
+  // من «عندك» ثانيةً. كانت عمليةٌ ضاع جوابها وصُرفت تُعدّ مرّتين حتى رفعٍ تالٍ، فيُقفل «أرسل» بـ«أكثر ممّا عندك» والرصيد يكفي.
+  const issued = useMemo(
+    () => new Set([...(sheet?.days ?? []).flatMap((day) => day.feed.map((line) => line.issueId)), ...fed.filter((save) => save.key === owner).map((save) => save.id)]),
+    [sheet, fed, owner],
+  );
+  const deviceOps = useMemo(() => device.ops.filter((op) => !(isFeedOp(op) && issued.has(op.payload.issueId))), [device.ops, issued]);
+  const deviceFeed = useMemo(() => device.feed.filter((op) => !issued.has(op.payload.issueId)), [device.feed, issued]);
   // أوراق الأشهر للبيّاض (0042): الشهر المختار، وإلّا شهر يوم الخادم؛ والصفوف المعروضة أيّامه وقبلها سطر «رصيد سابق». والرصيد كما يُرى مرّة للورقة.
   const [monthPick, setMonthPick] = useState<string | null>(null);
   const months = useMemo(() => (sheet ? sheetMonths(sheet) : null), [sheet]);
   const month = sheet && months ? pickMonth(months, monthPick, sheet.today) : null;
   const rows = useMemo(() => (sheet ? sheetRows(sheet, month) : []), [sheet, month]);
-  const balances = useMemo(() => (sheet && eggsReady(sheet) ? balancesOf(sheet, device.ops, saved) : null), [sheet, device.ops, saved]);
+  const balances = useMemo(() => (sheet && eggsReady(sheet) ? balancesOf(sheet, deviceOps, saved) : null), [sheet, deviceOps, saved]);
   const [editing, setEditing] = useState<{ on: Day; field: CellField; submit: SheetSubmit } | null>(null);
   const [feeding, setFeeding] = useState<Day | null>(null);
   const [weighing, setWeighing] = useState(false);
@@ -2174,7 +2320,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
   const deviceChanged = () => setTick((n) => n + 1);
   // الجدول كإكسل: ما كتبه يُقرأ من الطابور بعده (والورقة تُقرأ من جديد مع نتيجة الرفع، useUploadMark).
   const written = useCallback(() => setTick((n) => n + 1), []);
-  const cells = useSheetCells(sheet, rows, balances, flockId, device.ops, saved, online, written);
+  const cells = useSheetCells(sheet, rows, balances, flockId, deviceOps, saved, online, written);
   // خانة في سطر «رصيد سابق» يومها قبل التسكين: من الصفوف المعروضة أوّلاً.
   const editDay = editing && sheet ? (rows.find((day) => day.on === editing.on) ?? sheet.days.find((day) => day.on === editing.on) ?? null) : null;
   const feedDay = feeding && sheet ? (sheet.days.find((day) => day.on === feeding) ?? null) : null;
@@ -2289,7 +2435,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
             openSheet={(day, field, submit) => setEditing({ on: day.on, field, submit })}
             openFeed={(day) => setFeeding(day.on)}
           >
-            {(view) => <SheetTable sheet={sheet} rows={rows} month={month} balances={balances} ops={device.ops} saved={saved} view={view} />}
+            {(view) => <SheetTable sheet={sheet} rows={rows} month={month} balances={balances} ops={deviceOps} saved={saved} view={view} />}
           </SheetGrid>
           <RejectsBanner rejects={parked?.rejects ?? []} canWrite={sheet.canWrite} onChanged={changed} />
           {parked && parked.deviceOnly.length > 0 ? (
@@ -2327,7 +2473,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
           key={`${editing.on}:${editing.field}`}
           day={editDay}
           field={editing.field}
-          shown={shownOf(editDay, device.ops, saved)}
+          shown={shownOf(editDay, deviceOps, saved)}
           opening={carryOf(editDay) === 'opening' ? (balances?.opening ?? null) : null}
           submit={editing.submit}
           onClose={() => setEditing(null)}
@@ -2338,7 +2484,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
           }}
         />
       ) : null}
-      {feeding && sheet && feedDay ? <FeedSheet key={feeding} sheet={sheet} day={feedDay} device={device.feed} onClose={() => setFeeding(null)} onChanged={changed} onQueued={deviceChanged} /> : null}
+      {feeding && sheet && feedDay ? <FeedSheet key={feeding} sheet={sheet} day={feedDay} device={deviceFeed} onClose={() => setFeeding(null)} onChanged={changed} onQueued={deviceChanged} /> : null}
       {weighing && sheet ? (
         <WeightDialog
           sheet={sheet}
