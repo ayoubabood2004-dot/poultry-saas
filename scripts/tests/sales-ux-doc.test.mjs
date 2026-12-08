@@ -343,8 +343,8 @@ export default async function (t) {
       const [capture] = captures;
       t.same(
         [captures.length, capture?.node.getAttribute('data-action'), capture?.options?.width, capture?.options?.backgroundColor, shared.length],
-        [1, 'sale-paper', m.INVOICE_IMAGE_WIDTH, 'rgb(255, 255, 255)', 0],
-        'I1 الصورة جُهّزت فور التحميل بلا لمس: الورقة بعرض 560 على ورق أبيض',
+        [1, 'sale-paper', 491, 'rgb(255, 255, 255)', 0],
+        'I1 الصورة جُهّزت فور التحميل بلا لمس: الورقة بعرض 560 مخطَّطةً أضيق بتكبير التصدير (491، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪) على ورق أبيض',
       );
       inClick = true;
       fire(first('send-image'), 'click', { button: 0 });

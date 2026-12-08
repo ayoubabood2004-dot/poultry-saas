@@ -10,12 +10,21 @@ import { imagePdf, jpegSize, pageCapacity, paginate } from '../../lib/pdf';
 // مراجعة 0036 R7)، ولو كانت الصفحة بالسمة الداكنة.
 
 /**
- * عرض الصورة بنقاط CSS: أعرض جداول التقرير (أيّام شهر البيّاض بثلاثة عشر عموداً) تتّسع له بخطّ 11 نقطة دون أن تُقصّ، وبالمقياس 2 تخرج 1,440 نقطة صورة
- * تُقرأ على الهاتف بتكبيرها كورقة مصوَّرة. وأضيق منه يقصّ أعمدة الجداول.
+ * عرض الصورة بنقاط CSS قبل تكبير التصدير: النسخة تُخطَّط أضيق منه بـEXPORT_FONT_SCALE (632 نقطة)، وأعرض جداول التقرير (أيّام شهر البيّاض بثلاثة عشر
+ * عموداً بخطّ 11 نقطة) يُزاد لها ما يفيض فلا تُقصّ (layOut)، وبالمقياس 3 تخرج نحو 1,900 نقطة صورة تُقرأ على الهاتف بتكبيرها كورقة مصوَّرة.
  */
 export const IMAGE_WIDTH = 720;
-/** المقياس المطلوب، وحدّ نقاط اللوحة (16.7 مليون في سفاري الآيفون): تقرير طويل جدّاً يُصغَّر مقياسه بدل صورة فارغة. */
-const PIXEL_RATIO = 2;
+/**
+ * كلّ تصدير أكبر بهذا (كلمة المالك 2026-12-07: «كبر الخط مال تصدير بكل النظام شوية اكبر واوضح»، عقد المرحلة ٢ خ): النسخة تُخطَّط بعرض التصدير مقسوماً
+ * عليه وتُرسم بعرضها هذا (layOut)، فالحرف في الصورة المعروضة بعرضها وفي صفحة PDF أكبر بنحو 14٪ (مقيس في Chromium: 13.5–14.6٪). مفتاحٌ واحد لكلّ
+ * صورة وملفّ PDF (reportImage وreportPdf ومن يناديهما)، والطباعة بمثله في index.css (zoom على main، وفحص export-font يقارنهما).
+ */
+export const EXPORT_FONT_SCALE = 1.14;
+/**
+ * المقياس المطلوب (3: الحرف أحدّ عند تكبير الصورة وفي الطباعة من PDF)، وحدّ نقاط اللوحة (16.7 مليون في سفاري الآيفون): تقرير طويل يُصغَّر مقياسه
+ * بدل صورة فارغة.
+ */
+const PIXEL_RATIO = 3;
 const MAX_PIXELS = 16_000_000;
 
 /** اسم ملفّ الصورة باليوم (لاتينيّ: يُحفظ بلا مشكلة في كلّ جهاز). */
@@ -79,11 +88,45 @@ export interface ImageOptions {
 }
 
 /**
- * نسخة الصفحة page خارج الشاشة بـdata-capture وعرض width، فاتحةً إن طُلب (ImageOptions)، تُعطى لـdraw ثمّ تُزال ولو رمى. المقياس ratio: 2 إلّا لتقرير
- * طويل جدّاً (حدّ نقاط اللوحة)؛ وwhole (ملفّ PDF) مقياسٌ صحيح وحده، 2 أو 1: بمقياس كسريّ يلتصق كلّ صفّ بنقاط الجهاز فيتراكم الفرق بين الصورة وقياس
- * النسخة (مقيس في Chromium، مراجعة 2026-11-27: 3 نقاط في 236 صفّاً و12 في 480، فانقسم صفّ بين صفحتين)، وبمقياس صحيح يبقى دون النقطة.
+ * عرض تخطيط النسخة لتصدير بعرض width: عرض التصدير مقسوماً على EXPORT_FONT_SCALE، والنسخة تُرسم بعرضها هذا، فكلّ ما فيها (النصّ والحشوات والجداول)
+ * أكبر بهذه النسبة في الصورة المعروضة بعرضها وفي صفحة PDF، كتكبير الطباعة (zoom في index.css)؛ وأحجام الخطّ نفسها كما على الشاشة: html-to-image
+ * ينزل بكلّ حجم خطّ إلى عدده الصحيح ناقصاً عُشر نقطة، فتكبير الأحجام نفسها أعطى في Chromium 8–12٪ لا 14٪ (مقيس 2026-12-07). إلّا جدولاً أضيقُ ما يكون
+ * أعرض من إطاره بهذا العرض: تُزاد النسخة بقدر ما يفيض (ولا تتجاوز width)، فلا يُقصّ الجدول ولا يدخل الحاشية.
  */
-async function withCopy<T>(page: HTMLElement, width: number, options: ImageOptions, draw: (copy: HTMLElement, ratio: number) => Promise<T>, whole = false): Promise<T> {
+function layOut(copy: HTMLElement, width: number): number {
+  const layout = Math.round(width / EXPORT_FONT_SCALE);
+  copy.style.width = `${layout}px`;
+  let over = 0;
+  for (const table of Array.from(copy.querySelectorAll('table'))) {
+    const frame = table.parentElement;
+    // إطارٌ بلا عرض (مخفيّ أو بلا تخطيط) لا يُقاس عليه.
+    if (!frame || !(frame.clientWidth > 0)) continue;
+    const style = window.getComputedStyle(frame);
+    const room = frame.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const spill = table.getBoundingClientRect().width - room;
+    if (spill > over) over = spill;
+  }
+  if (!(over > 0.5)) return layout;
+  const wider = Math.min(width, layout + Math.ceil(over));
+  copy.style.width = `${wider}px`;
+  return wider;
+}
+
+/**
+ * نسخة الصفحة page خارج الشاشة بـdata-capture، مخطَّطةً بعرضٍ أضيق من width (layOut)، فاتحةً إن طُلب (ImageOptions)، وبلا نصّ أفتح من الحبر (الخافت
+ * والأخفت بلونه في النسخة وحدها، العقد خ)، تُعطى لـdraw بعرض تخطيطها ثمّ تُزال ولو رمى. المقياس ratio: 3 إلّا لتقرير طويل (حدّ نقاط اللوحة)؛ وwhole
+ * (ملفّ PDF) مقياسٌ صحيح وحده، 3 أو 2 أو 1: بمقياس كسريّ يلتصق كلّ صفّ بنقاط الجهاز فيتراكم الفرق بين الصورة وقياس النسخة (مقيس في Chromium، مراجعة
+ * 2026-11-27: 3 نقاط في 236 صفّاً و12 في 480، فانقسم صفّ بين صفحتين)، وبمقياس صحيح يبقى دون النقطة. وexact: لوحة المقياس الصحيح داخل حدّ النقاط لا
+ * تُصغَّر بعده، فـhtml-to-image يصغّر من نفسه لوحةً ضلعها فوق 16,384 نقطة بنسبة كسرية (skipAutoScale يمنعه)، فتنقطع الحروف عند حدود الصفحات (مقيس في
+ * Chromium 2026-12-07). وفوق حدّ النقاط يبقى تصغيره كما كان: لوحةٌ أكبر تُرسم فارغة في سفاري الآيفون.
+ */
+async function withCopy<T>(
+  page: HTMLElement,
+  width: number,
+  options: ImageOptions,
+  draw: (copy: HTMLElement, layout: number, ratio: number, exact: boolean) => Promise<T>,
+  whole = false,
+): Promise<T> {
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.position = 'fixed';
@@ -99,14 +142,16 @@ async function withCopy<T>(page: HTMLElement, width: number, options: ImageOptio
   const copy = page.cloneNode(true) as HTMLElement;
   if (options.light) dropDarkVariants(copy);
   copy.setAttribute('data-capture', '');
-  copy.style.width = `${width}px`;
+  copy.style.setProperty('--ink-muted', 'var(--ink)');
+  copy.style.setProperty('--ink-subtle', 'var(--ink)');
   host.appendChild(copy);
   document.body.appendChild(host);
   try {
+    const layout = layOut(copy, width);
     const height = copy.clientHeight || copy.scrollHeight || 0;
-    const fit = height > 0 ? Math.sqrt(MAX_PIXELS / (width * height)) : PIXEL_RATIO;
-    const ratio = whole ? (fit >= PIXEL_RATIO ? PIXEL_RATIO : 1) : Math.min(PIXEL_RATIO, fit);
-    return await draw(copy, ratio);
+    const fit = height > 0 ? Math.sqrt(MAX_PIXELS / (layout * height)) : PIXEL_RATIO;
+    const ratio = whole ? Math.max(1, Math.min(PIXEL_RATIO, Math.floor(fit))) : Math.min(PIXEL_RATIO, fit);
+    return await draw(copy, layout, ratio, whole && fit >= 1);
   } finally {
     host.parentNode?.removeChild(host);
   }
@@ -119,12 +164,12 @@ const captureOptions = (width: number, ratio: number, options: ImageOptions) =>
     : { width, pixelRatio: ratio, backgroundColor: surfaceColor(), preferredFontFormat: 'woff2', style: { margin: '0' } };
 
 /**
- * صورة الصفحة page (جذر التقرير): نسخة منها خارج الشاشة بـdata-capture وعرض width (IMAGE_WIDTH للتقرير؛ وورقة فاتورة البيع أضيق، عقد 0033)، تُرسم ثمّ
- * تُزال. يرمي إن تعذّر الرسم (لا صورة فارغة صامتة).
+ * صورة الصفحة page (جذر التقرير): نسخة منها خارج الشاشة بـdata-capture لعرض width (IMAGE_WIDTH للتقرير؛ وورقة فاتورة البيع أضيق، عقد 0033) مخطَّطةً
+ * أضيق منه (layOut)، تُرسم بعرض تخطيطها ثمّ تُزال. يرمي إن تعذّر الرسم (لا صورة فارغة صامتة).
  */
 export async function reportImage(page: HTMLElement, name: string, width: number = IMAGE_WIDTH, options: ImageOptions = {}): Promise<File> {
-  return withCopy(page, width, options, async (copy, ratio) => {
-    const blob = await toBlob(copy, captureOptions(width, ratio, options));
+  return withCopy(page, width, options, async (copy, layout, ratio) => {
+    const blob = await toBlob(copy, captureOptions(layout, ratio, options));
     if (!blob) throw new Error('report_image_empty');
     return new File([blob], name, { type: 'image/png' });
   });
@@ -150,7 +195,7 @@ function dataUrlBytes(url: string): Uint8Array {
  * تعذّر الرسم.
  */
 export async function reportPdf(page: HTMLElement, name: string, title: string, width: number = IMAGE_WIDTH, options: ImageOptions = {}): Promise<File> {
-  return withCopy(page, width, options, async (copy, ratio) => {
+  return withCopy(page, width, options, async (copy, layout, ratio, exact) => {
     const box = copy.getBoundingClientRect();
     const top = box.top;
     const breaks = Array.from(copy.querySelectorAll(PDF_BREAKS)).map((node) => node.getBoundingClientRect().bottom - top);
@@ -164,7 +209,8 @@ export async function reportPdf(page: HTMLElement, name: string, title: string, 
     // (withCopy بـwhole).
     const measured = box.height;
     const url = await toJpeg(copy, {
-      ...captureOptions(width, ratio, { ...options, background: options.background ?? 'rgb(255, 255, 255)' }),
+      ...captureOptions(layout, ratio, { ...options, background: options.background ?? 'rgb(255, 255, 255)' }),
+      ...(exact ? { skipAutoScale: true } : {}),
       ...(measured > 0 ? { height: measured } : {}),
       quality: 0.92,
     });
@@ -172,8 +218,8 @@ export async function reportPdf(page: HTMLElement, name: string, title: string, 
     const size = jpegSize(bytes);
     if (!size) throw new Error('report_pdf_image');
     // وبلا تخطيط يُقاس (لا يقع في متصفّح) فمن نسبة الصورة.
-    const height = measured > 0 ? measured : (width * size.height) / size.width;
-    const pdf = imagePdf({ bytes, pixelWidth: size.width, pixelHeight: size.height }, { cssWidth: width, cssHeight: height, pages: paginate(breaks, height, pageCapacity(width), tables), title });
+    const height = measured > 0 ? measured : (layout * size.height) / size.width;
+    const pdf = imagePdf({ bytes, pixelWidth: size.width, pixelHeight: size.height }, { cssWidth: layout, cssHeight: height, pages: paginate(breaks, height, pageCapacity(layout), tables), title });
     return new File([pdf], name, { type: 'application/pdf' });
   }, true);
 }

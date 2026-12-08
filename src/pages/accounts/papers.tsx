@@ -45,13 +45,14 @@ export function pageCounterContent(template: string): string {
 
 /**
  * قياس الورقة للصفحة المفتوحة وحدها (القاعدة تُرسم مع الصفحة وتزول معها، فطباعة صفحة أخرى بعدها بقياسها): الكشف A4 عمودياً بترقيم
- * الصفحات أسفلها، والسند A5.
+ * الصفحات أسفلها، والسند A5. وترقيم الصفحات خارج main فلا يكبر بمقياس الطباعة (index.css)، فحجمه 9pt × 1.14 مكتوباً وبلون الحبر لا الخافت
+ * (عقد المرحلة ٢ خ).
  */
 export function PageStyle({ size }: { size: 'A4' | 'A5' }) {
   const numbers = pageCounterContent(t('paper.page_of', 'صفحة {page} من {pages}'));
   const css =
     size === 'A4'
-      ? `@page { size: A4 portrait; margin: 12mm 10mm 14mm; @bottom-center { content: ${numbers}; direction: rtl; font-size: 9pt; color: #56667e; } }`
+      ? `@page { size: A4 portrait; margin: 12mm 10mm 14mm; @bottom-center { content: ${numbers}; direction: rtl; font-size: 10.25pt; color: #0f1e35; } }`
       : '@page { size: A5 portrait; margin: 9mm; }';
   return <style data-page-style={size}>{css}</style>;
 }

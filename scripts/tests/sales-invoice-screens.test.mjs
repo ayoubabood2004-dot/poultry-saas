@@ -770,8 +770,8 @@ export default async function (t) {
       const file = shared[0]?.files?.[0];
       t.same(
         [captures.length, capture?.inBody, capture?.node.hasAttribute('data-capture'), capture?.node.getAttribute('data-action'), capture?.node.style.width, capture?.options?.width, capture?.html.includes('data-action="sale-paper-total"')],
-        [1, true, true, 'sale-paper', `${m.INVOICE_IMAGE_WIDTH}px`, 560, true],
-        'D2 الصورة نسخة من ورقة الفاتورة بـdata-capture في المستند وبعرض ثابت 560',
+        [1, true, true, 'sale-paper', '491px', 491, true],
+        'D2 الصورة نسخة من ورقة الفاتورة بـdata-capture في المستند وبعرض ثابت 560 مخطَّطةً أضيق بتكبير التصدير (491، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪)',
       );
       t.same([shared.length, file?.type, file?.name, shared[0]?.title, all().filter((n) => n.hasAttribute('data-capture')).length, clicked.length], [1, 'image/png', 'invoice-MS-2026-0007.png', 'فاتورة بيع MS-2026-0007', 0, 0], 'D2 ثمّ نافذة المشاركة بملفّ PNG باسم الفاتورة، والنسخة أُزيلت');
     });

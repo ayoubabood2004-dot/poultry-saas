@@ -637,8 +637,8 @@ export default async function (t) {
         const [shot] = captured;
         t.same(
           [captured.length, shot?.node.getAttribute('data-capture'), shot?.node.getAttribute('data-action'), shot?.options.width, shot?.options.backgroundColor, shot?.options.quality],
-          [1, '', 'day-view', 720, 'rgb(255, 255, 255)', 0.92],
-          'S11: تُصوَّر نسخةٌ من جذر العرض (data-capture) بعرض 720 على ورقة بيضاء، صورةً JPEG',
+          [1, '', 'day-view', 632, 'rgb(255, 255, 255)', 0.92],
+          'S11: تُصوَّر نسخةٌ من جذر العرض (data-capture) بعرض 720 مخطَّطةً أضيق بتكبير التصدير (632، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪) على ورقة بيضاء، صورةً JPEG',
         );
         t.ok(shot && descendants(shot.node).some((n) => n.getAttribute('data-action') === 'day-report') && descendants(shot.node).filter((n) => n.localName === 'table').length === 3, 'S11: والنسخة فيها الورقة بجداولها الثلاثة');
         t.same([globalThis.__db.toasts.length, byAction('day-pdf-send-ready').length], [0, 0], 'S11: بعد الإرسال بلا رسالة ولا «أرسله»');
@@ -711,7 +711,7 @@ export default async function (t) {
           return JPEG;
         };
         proto.getBoundingClientRect = function measure() {
-          return this.hasAttribute('data-capture') ? { top: 0, bottom: 1000, left: 0, right: 720, width: 720, height: 1000 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+          return this.hasAttribute('data-capture') ? { top: 0, bottom: 1000, left: 0, right: 632, width: 632, height: 1000 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
         };
         try {
           await mount(urlAt(OWN));
@@ -721,7 +721,8 @@ export default async function (t) {
           proto.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
         }
         const content = shared[0]?.files?.[0] ? await pdfText(shared[0].files[0]) : '';
-        const drawn = Math.round(((1000 * (595.28 - 2 * 28.35)) / 720) * 100) / 100;
+        // بعرض تخطيط النسخة (720 مخطَّطةً أضيق بتكبير التصدير: 632، عقد المرحلة ٢ خ)، فالنقطة من النسخة أكبر في الصفحة.
+        const drawn = Math.round(((1000 * (595.28 - 2 * 28.35)) / 632) * 100) / 100;
         t.same(
           [captured[0]?.height, content.includes(` 0 0 ${drawn} `)],
           [1000, true],
@@ -729,10 +730,11 @@ export default async function (t) {
         );
       });
       await step('S11-ratio', async () => {
-        // مقياس الصورة في ملفّ PDF صحيحٌ وحده (2، أو 1 حين لا يسع 2 حدّ نقاط اللوحة): بمقياس كسريّ يلتصق كلّ صفّ بنقاط الجهاز فيتراكم الفرق عن قياس
-        // النسخة وينقسم صفّ بين صفحتين (مقيس في Chromium: 3 نقاط في 236 صفّاً و12 في 480؛ وبمقياس صحيح دون النقطة).
+        // مقياس الصورة في ملفّ PDF صحيحٌ وحده (3، أو 2 أو 1 حين لا يسع الأكبرُ حدّ نقاط اللوحة): بمقياس كسريّ يلتصق كلّ صفّ بنقاط الجهاز فيتراكم الفرق
+        // عن قياس النسخة وينقسم صفّ بين صفحتين (مقيس في Chromium: 3 نقاط في 236 صفّاً و12 في 480؛ وبمقياس صحيح دون النقطة). وكان أعلاه 2 حتى عقد
+        // المرحلة ٢ خ (الخطّ الأكبر: «أوضح»، فالمقياس 3 حيث تسمح نقاط اللوحة؛ export-font يفحص المفتاح كلّه).
         const ratios = [];
-        for (const tall of [1000, 8000]) {
+        for (const tall of [1000, 4000, 8000]) {
           const shared = [];
           sharing(shared);
           fresh(MANAGER, {}, { day_balance_sections: answer(OWN) });
@@ -755,7 +757,7 @@ export default async function (t) {
           }
           await unmount();
         }
-        t.same(ratios, [2, 1], 'S11: مقياس الصورة 2 لتقرير قصير، و1 (لا كسريّ) لتقرير لا يسع 2 حدّ نقاط اللوحة');
+        t.same(ratios, [3, 2, 1], 'S11: مقياس الصورة 3 لتقرير قصير، و2 لأطول (لا كسريّ)، و1 لتقرير لا يسع 2 حدّ نقاط اللوحة');
       });
       // ── S11-xlsx: «إكسل» (عقد المرحلة ٢ «ت») ───────────────────────────────────────────────────────────────────────
       // جداول الأقسام المعروضة أوراقٌ في ملفّ واحد بأسمائها وترتيبها، وسطر كلّ ورقة الثاني عنوان الصفحة ورأس الورقة (اليوم وعدد موادّ كلّ قسم، بلا

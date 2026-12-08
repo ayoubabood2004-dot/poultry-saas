@@ -1097,8 +1097,8 @@ export default async function (t) {
       const [capture] = captures;
       t.same(
         [captures.length, capture?.node.getAttribute('data-action'), capture?.node.hasAttribute('data-capture'), capture?.node.hasAttribute('data-voucher'), capture?.options?.width, capture?.options?.backgroundColor, shared.length],
-        [1, 'voucher-paper', true, true, m.VOUCHER_IMAGE_WIDTH, 'rgb(255, 255, 255)', 0],
-        'W2 الصورة جُهّزت فور التحميل بلا لمس: نسخة الورقة بعرض 560 على ورق أبيض',
+        [1, 'voucher-paper', true, true, 491, 'rgb(255, 255, 255)', 0],
+        'W2 الصورة جُهّزت فور التحميل بلا لمس: نسخة الورقة بعرض 560 مخطَّطةً أضيق بتكبير التصدير (491، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪) على ورق أبيض',
       );
       inClick = true;
       fire(first('send-voucher'), 'click', { button: 0 });
@@ -1158,8 +1158,8 @@ export default async function (t) {
       const content = file ? Buffer.from(await file.arrayBuffer()).toString('latin1') : '';
       t.same(
         [shared.length, file?.name, file?.type, content.startsWith('%PDF-1.4'), content.includes('/Filter /DCTDecode'), jpegs[0]?.node.getAttribute('data-action'), jpegs[0]?.options?.width, jpegs[0]?.options?.backgroundColor],
-        [1, `voucher-${VOUCHER.doc_no}.pdf`, 'application/pdf', true, true, 'voucher-paper', m.VOUCHER_IMAGE_WIDTH, 'rgb(255, 255, 255)'],
-        'W5 «ملفّ PDF» ملفّ حقيقيّ من الورقة نفسها (بعرض 560 وورق أبيض) يُرسل',
+        [1, `voucher-${VOUCHER.doc_no}.pdf`, 'application/pdf', true, true, 'voucher-paper', 491, 'rgb(255, 255, 255)'],
+        'W5 «ملفّ PDF» ملفّ حقيقيّ من الورقة نفسها (بعرض 560 مخطَّطةً أضيق بتكبير التصدير (491، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪)، وورق أبيض) يُرسل',
       );
       await click(first('print-voucher'));
       t.same(printed, [fileTitle], 'W5 «اطبع» يطبع بعنوان السند ورقمه والجهة (اسم الملفّ عند «حفظ بصيغة PDF»)');

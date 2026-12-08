@@ -1,0 +1,529 @@
+// الخطّ الأكبر في كلّ تصدير (كلمة المالك 2026-12-07: «وايضا كبر الخط مال تصدير بكل النظام شوية اكبر واوضح»، عقد المرحلة ٢ خ): مفتاحان، واحدٌ للصور
+// وملفّات PDF وواحدٌ للطباعة، بالنسبة نفسها، وما يُبقي كلّ ورقة في صفحتها بعدهما. المقاسات نفسها في Chromium الحقيقي في
+// docs/plans/phase2/HANDOFF-font.md (الحرف أكبر 13.5–14.6٪ في كلّ ملفّ).
+// K المفتاح في src/pages/halls/reportImage.ts محزوماً بـesbuild (html-to-image بديلٌ يسجّل ما يُعطى، وpdf.ts الحقيقي) على DOM نموذجيّ يُخطَّط
+//   بعرض النسخة: النسخة تُخطَّط بعرض التصدير ÷ EXPORT_FONT_SCALE وتُرسم بعرضها (لا بعرض التصدير)، وجدولٌ أضيقُ ما يكون أعرض من إطاره يزيدها بقدر ما
+//   يفيض ولا تتجاوز عرض التصدير، والارتفاع يُقاس بعد التخطيط، والمقياس 3 (2 و1 لتقرير أطول؛ صحيحٌ لملفّ PDF وبلا تصغير html-to-image بعده)، والخافت
+//   والأخفت بلون الحبر في النسخة، والملفّ يُرسم بعرض التخطيط وتُقسم صفحاته بسعته.
+// P الطباعة: zoom على main في index.css بالنسبة نفسها، وبلا حاشية main، والخافت والأخفت بلون الحبر؛ ولا zoom غيره في المصدر.
+// E المداخل: html-to-image لا يُستورد إلّا في reportImage.ts (فكلّ صورة وملفّ PDF يمرّ بالمفتاح)، وكلّ صفحة تطبع داخل main القشرة.
+// L ما يُبقي كلّ ورقة في صفحتها بالخطّ الأكبر (كلّ واحد مقيس في Chromium 2026-12-07 وسببه في سطره).
+// M طفرات في reportImage.ts وفي نصوص الطباعة: كلّ طفرة يمسكها هذا الفحص نفسه.
+import { build } from 'esbuild';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHarness } from './harness.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
+const IMAGE = 'src/pages/halls/reportImage.ts';
+
+/** بديل html-to-image: يسجّل النسخة كما هي لحظة الرسم وخياراتها، ويعيد PNG أو JPEG بحجم اللوحة التي كانت سترسم. */
+const STUB = `
+export async function toBlob(node, options) { return globalThis.__shot('png', node, options); }
+export async function toJpeg(node, options) { return globalThis.__shot('jpeg', node, options); }
+`;
+
+/** الوحدة كما هي أو بطفرة: نصٌّ يوجد في reportImage.ts مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً ويفشل الفحص). */
+async function load(mutant) {
+  const result = await build({
+    stdin: {
+      contents: `export * from './${IMAGE}'; export { pageCapacity, paginate, pdfScale } from './src/lib/pdf.ts';`,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'export-font',
+        setup(b) {
+          b.onResolve({ filter: /^html-to-image$/ }, () => ({ path: 'html-to-image', namespace: 'stub' }));
+          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: STUB, loader: 'js' }));
+          if (mutant?.file === 'reportImage.ts') {
+            b.onLoad({ filter: /[\\/]src[\\/]pages[\\/]halls[\\/]reportImage\.ts$/ }, (args) => {
+              const parts = readFileSync(args.path, 'utf8').split(mutant.from);
+              if (parts.length !== 2) throw new Error(`${mutant.id}: the text is in reportImage.ts ${parts.length - 1} times`);
+              return { contents: parts.join(mutant.to), loader: 'ts' };
+            });
+          }
+        },
+      },
+    ],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+// ─── DOM نموذجيّ يُخطَّط بعرض النسخة ─────────────────────────────────────────────────────────────────────────────────────
+/** حاشية النسخة من كلّ جانب في النموذج (الإطار = عرض النسخة − حاشيتيها). */
+const PAD = 16;
+
+class El {
+  constructor(tag, model = {}) {
+    this.tagName = tag.toUpperCase();
+    this.namespaceURI = 'http://www.w3.org/1999/xhtml';
+    this.model = model;
+    this.attrs = new Map();
+    this.children = [];
+    this.parentNode = null;
+    const props = new Map();
+    this.style = {
+      setProperty: (name, value) => props.set(name, String(value)),
+      getPropertyValue: (name) => props.get(name) ?? '',
+    };
+  }
+  get parentElement() {
+    return this.parentNode;
+  }
+  setAttribute(name, value) {
+    this.attrs.set(name, String(value));
+  }
+  getAttribute(name) {
+    return this.attrs.has(name) ? this.attrs.get(name) : null;
+  }
+  hasAttribute(name) {
+    return this.attrs.has(name);
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  removeChild(child) {
+    this.children = this.children.filter((node) => node !== child);
+    child.parentNode = null;
+    return child;
+  }
+  cloneNode(deep) {
+    const copy = new El(this.tagName, { ...this.model });
+    for (const [name, value] of this.attrs) copy.attrs.set(name, value);
+    if (deep) for (const child of this.children) copy.appendChild(child.cloneNode(true));
+    return copy;
+  }
+  *walk() {
+    for (const child of this.children) {
+      yield child;
+      yield* child.walk();
+    }
+  }
+  querySelectorAll(selector) {
+    const all = [...this.walk()];
+    if (selector === 'table') return all.filter((node) => node.tagName === 'TABLE');
+    if (selector === 'tbody > tr, tfoot > tr, header, section, footer') return all.filter((node) => node.model.kind === 'row');
+    throw new Error(`selector ${selector}`);
+  }
+  get tHead() {
+    return this.children.find((node) => node.model.kind === 'thead') ?? null;
+  }
+  /** النسخة (أقرب سلفٍ بـdata-capture) إن كانت في المستند: بلا ذلك لا تخطيط. */
+  get capture() {
+    let node = this;
+    while (node && !node.hasAttribute('data-capture')) node = node.parentNode;
+    let up = node;
+    while (up && up !== globalThis.document.body) up = up.parentNode;
+    return up ? node : null;
+  }
+  /** عرض تخطيط النسخة: عرضها المكتوب وهي في المستند، وإلّا لا تخطيط (0). */
+  get laidWidth() {
+    const capture = this.capture;
+    const width = capture ? parseFloat(capture.style.width) : NaN;
+    return width > 0 ? width : 0;
+  }
+  get clientWidth() {
+    const width = this.laidWidth;
+    if (!width || this.model.inline) return 0;
+    if (this.model.kind === 'frame') return width - 2 * PAD;
+    if (this.model.kind === 'page') return width;
+    return 0;
+  }
+  get clientHeight() {
+    return this.model.kind === 'page' && this.laidWidth ? this.model.height : 0;
+  }
+  get scrollHeight() {
+    return this.clientHeight;
+  }
+  getBoundingClientRect() {
+    const box = (top, height, width) => ({ top, bottom: top + height, height, left: 0, right: width, width });
+    const width = this.laidWidth;
+    if (!width) return box(0, 0, 0);
+    const { kind } = this.model;
+    if (kind === 'page') return box(0, this.model.height, width);
+    if (kind === 'table') {
+      const frame = this.parentNode;
+      const room = frame.model.inline ? 0 : width - 2 * PAD - 2 * (frame.model.pad ?? 0);
+      return box(this.model.top, this.model.height, Math.max(this.model.min, room));
+    }
+    if (kind === 'thead') return box(this.model.top, 30, 0);
+    if (kind === 'row') return box(this.model.bottom - 40, 40, 0);
+    return box(0, 0, 0);
+  }
+}
+
+/** صفحة تقرير: جداول بأضيق عرضٍ لكلٍّ منها (min) في إطار بحاشية (pad) أو إطار سطريّ بلا عرض (inline)، وصفوف بـ40 نقطة تحت رأسٍ بـ30. */
+function reportPage({ height = 800, tables = [] } = {}) {
+  const root = new El('div', { kind: 'page', height });
+  root.setAttribute('data-action', 'report');
+  root.setAttribute('class', 'p-4 dark:bg-slate-900');
+  let top = 100;
+  for (const spec of tables) {
+    const rows = spec.rows ?? 0;
+    const frame = root.appendChild(new El('div', { kind: 'frame', pad: spec.pad ?? 0, inline: spec.inline ?? false }));
+    const table = frame.appendChild(new El('table', { kind: 'table', min: spec.min ?? 100, top, height: 30 + rows * 40 }));
+    table.appendChild(new El('thead', { kind: 'thead', top }));
+    for (let index = 0; index < rows; index += 1) table.appendChild(new El('tr', { kind: 'row', bottom: top + 30 + (index + 1) * 40 }));
+    top += 30 + rows * 40 + 20;
+  }
+  return root;
+}
+
+/** JPEG بمقطع SOF0 وحده بالأبعاد المطلوبة (ما يقرؤه jpegSize ويضعه imagePdf). */
+function jpegUrl(width, height) {
+  const bytes = [0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9];
+  return `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}`;
+}
+
+/** يركّب المستند النموذجيّ وبديل html-to-image، ويعيد ما سُجّل وأداة الإرجاع. */
+function installFakes() {
+  const saved = { window: globalThis.window, document: globalThis.document, shot: globalThis.__shot };
+  const shots = [];
+  const html = new El('html');
+  const body = html.appendChild(new El('body'));
+  globalThis.document = { createElement: (tag) => new El(tag), body, documentElement: html };
+  globalThis.window = {
+    getComputedStyle: (node) => ({
+      paddingLeft: `${node.model?.pad ?? 0}px`,
+      paddingRight: `${node.model?.pad ?? 0}px`,
+      getPropertyValue: () => '',
+    }),
+  };
+  globalThis.__shot = async (kind, node, options) => {
+    shots.push({
+      kind,
+      options,
+      width: node.style.width,
+      capture: node.hasAttribute('data-capture'),
+      connected: Boolean(node.capture),
+      ink: [node.style.getPropertyValue('--ink-muted'), node.style.getPropertyValue('--ink-subtle')],
+      dark: (node.getAttribute('class') ?? '').includes('dark:'),
+    });
+    if (kind === 'png') return new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
+    return jpegUrl(Math.round(options.width * options.pixelRatio), Math.round((options.height ?? 100) * options.pixelRatio));
+  };
+  return {
+    shots,
+    body,
+    restore() {
+      globalThis.window = saved.window;
+      globalThis.document = saved.document;
+      globalThis.__shot = saved.shot;
+    },
+  };
+}
+
+const pdfText = async (file) => Buffer.from(await file.arrayBuffer()).toString('latin1');
+const count = (content) => Number(/\/Count (\d+) >>/u.exec(content)?.[1] ?? 0);
+const round2 = (value) => Math.round(value * 100) / 100;
+
+/** K: المفتاح في reportImage.ts. */
+async function knobSuite(m, t) {
+  const fakes = installFakes();
+  try {
+    const { shots } = fakes;
+    t.ok(m.EXPORT_FONT_SCALE >= 1.12 && m.EXPORT_FONT_SCALE <= 1.15, `K0 التكبير بين 1.12 و1.15 («شوية اكبر»، العقد: 12–15٪): ${m.EXPORT_FONT_SCALE}`);
+    t.eq(m.IMAGE_WIDTH, 720, 'K0 عرض التقرير قبل التكبير 720 كما كان');
+
+    // K1 صورة تقرير قصيرة بعرض 720: النسخة تُخطَّط بـ632 وتُرسم بـ632 بالمقياس 3، بلا تصغير ممنوع (PNG)، فاتحةً بالحبر، وتُزال بعدها.
+    await m.reportImage(reportPage({ height: 900, tables: [{ min: 300, rows: 5 }] }), 'a.png', 720, { light: true });
+    const [one] = shots;
+    t.same(
+      [shots.length, one?.kind, one?.capture, one?.connected, one?.width, one?.options.width, one?.options.pixelRatio, 'skipAutoScale' in (one?.options ?? {}), one?.ink, one?.dark],
+      [1, 'png', true, true, '632px', 632, 3, false, ['var(--ink)', 'var(--ink)'], false],
+      'K1 صورة 720: النسخة في المستند تُخطَّط بعرض 632 (720 ÷ 1.14) وتُرسم بعرضها، بالمقياس 3، والخافت والأخفت بلون الحبر، وبلا المتغيّر الداكن',
+    );
+    t.eq(fakes.body.children.length, 0, 'K1 والنسخة تُزال بعد الرسم');
+
+    // K2 ورقة الفاتورة والسند بعرض 560: 491.
+    shots.length = 0;
+    await m.reportImage(reportPage({ height: 700 }), 'b.png', 560, { light: true, background: 'rgb(255, 255, 255)' });
+    t.same([shots[0]?.width, shots[0]?.options.width, shots[0]?.options.backgroundColor], ['491px', 491, 'rgb(255, 255, 255)'], 'K2 ورقة 560 (الفاتورة والسند): تُخطَّط وتُرسم بـ491');
+
+    // K3 جدولٌ أضيقُ ما يكون أعرض من إطاره: النسخة تزيد بقدر ما يفيض، ولا تتجاوز عرض التصدير، والإطار بحاشيته، والإطار بلا عرض لا يُقاس.
+    const widths = [];
+    for (const tables of [
+      [{ min: 500 }],
+      [{ min: 300 }, { min: 602.5 }],
+      [{ min: 590, pad: 6 }],
+      [{ min: 700 }],
+      [{ min: 300, inline: true }],
+    ]) {
+      shots.length = 0;
+      await m.reportImage(reportPage({ height: 600, tables }), 'c.png');
+      widths.push([shots[0]?.width, shots[0]?.options.width]);
+    }
+    t.same(
+      widths,
+      [
+        ['632px', 632],
+        ['635px', 635],
+        ['634px', 634],
+        ['720px', 720],
+        ['632px', 632],
+      ],
+      'K3 جدولٌ يسعه الإطار: 632؛ وأضيقه 602.5 في إطار 600: 635 (يفيض 2.5)؛ وفي إطار بحاشيتين 6: 634؛ و700: عرض التصدير 720 لا أكثر؛ وإطار سطريّ بلا عرض لا يُقاس',
+    );
+
+    // K4 المقياس: PNG حتى 3 بنسبة حدّ النقاط (كسريّ)، وPDF صحيحٌ 3 أو 2 أو 1 بلا تصغير html-to-image بعده ما دام داخل الحدّ، وفوقه يُترك تصغيره.
+    const ratios = [];
+    for (const height of [1000, 4000, 8000, 30000]) {
+      shots.length = 0;
+      await m.reportImage(reportPage({ height }), 'd.png');
+      await m.reportPdf(reportPage({ height }), 'd.pdf', 'T');
+      const [png, jpg] = shots;
+      ratios.push([height, round2(png?.options.pixelRatio ?? 0), jpg?.options.pixelRatio, jpg?.options.skipAutoScale ?? null, jpg?.options.height]);
+    }
+    const fit = (height) => round2(Math.min(3, Math.sqrt(16_000_000 / (632 * height))));
+    t.same(
+      ratios,
+      [
+        [1000, 3, 3, true, 1000],
+        [4000, fit(4000), 2, true, 4000],
+        [8000, fit(8000), 1, true, 8000],
+        [30000, fit(30000), 1, null, 30000],
+      ],
+      'K4 المقياس من ارتفاع النسخة بعد تخطيطها بعرض 632: الصورة 3 أو كسرُ حدّ النقاط (16 مليوناً)، والملفّ 3 أو 2 أو 1 بلا تصغير بعده (skipAutoScale)، وفوق الحدّ بتصغيره',
+    );
+
+    // K5 ملفّ PDF: يُرسم بعرض التخطيط (الصورة بعرض الورقة، والارتفاع بنسبتها)، وتُقسم صفحاته بسعة الورقة بعرض التخطيط.
+    shots.length = 0;
+    const tall = reportPage({ height: 2000, tables: [{ min: 300, rows: 45 }] });
+    const file = await m.reportPdf(tall, 'e.pdf', 'T', 720, { light: true, background: 'rgb(255, 255, 255)' });
+    const content = await pdfText(file);
+    const breaks = Array.from({ length: 45 }, (_, index) => 100 + 30 + (index + 1) * 40);
+    const tables = [{ headTop: 100, headBottom: 130, bottom: 130 + 45 * 40 }];
+    const pages = m.paginate(breaks, 2000, m.pageCapacity(632), tables).length;
+    const old = m.paginate(breaks, 2000, m.pageCapacity(720), tables).length;
+    const drawn = round2((2000 * (595.28 - 2 * 28.35)) / 632);
+    t.same(
+      [shots[0]?.width, shots[0]?.options.width, shots[0]?.options.height, count(content), content.includes(` 0 0 ${drawn} `), pages !== old],
+      ['632px', 632, 2000, pages, true, true],
+      `K5 ملفّ PDF من نسخة 632: الصورة بارتفاع ${drawn} نقطة (2000 × 538.58 ÷ 632) والصفحات ${pages} بسعة 632 (لا ${old} بسعة 720)`,
+    );
+  } finally {
+    fakes.restore();
+  }
+}
+
+// ─── الطباعة والمداخل وما يُبقي كلّ ورقة في صفحتها ─────────────────────────────────────────────────────────────────────────
+function walk(dir) {
+  return readdirSync(path.join(ROOT, dir)).flatMap((name) => {
+    const rel = `${dir}/${name}`;
+    return statSync(path.join(ROOT, rel)).isDirectory() ? walk(rel) : [rel];
+  });
+}
+
+const PRINT_BLOCK =
+  /@media print\s*\{\s*main\s*\{\s*zoom:\s*([\d.]+);\s*padding:\s*0 !important;\s*\}\s*:root\s*\{\s*--ink-muted:\s*var\(--ink\);\s*--ink-subtle:\s*var\(--ink\);\s*\}\s*\}/u;
+
+/** نصوص الطباعة كما هي في المصدر (والطفرات تبدّل فيها). */
+function printSources() {
+  const files = walk('src').filter((rel) => /\.(css|ts|tsx)$/u.test(rel));
+  return {
+    index: read('src/index.css'),
+    main: read('src/main.tsx'),
+    app: read('src/App.tsx'),
+    shell: read('src/components/shell/Shell.tsx'),
+    papersCss: read('src/pages/accounts/papers.css'),
+    papersTsx: read('src/pages/accounts/papers.tsx'),
+    docCss: read('src/pages/sales/doc.css'),
+    saleParts: read('src/pages/sales/saleParts.tsx'),
+    calendar: read('src/pages/halls/CalendarPage.tsx'),
+    official: read('src/components/ui/official.css'),
+    zooms: files.filter((rel) => rel !== 'src/index.css' && /\bzoom\s*:/u.test(read(rel))),
+    imports: files.filter((rel) => /from 'html-to-image'/u.test(read(rel))),
+    printers: files.filter((rel) => /\.print\(\)/u.test(read(rel))),
+  };
+}
+
+/** نصّ css بلا تعليقات مقسوماً: ما داخل كتل @media print (بموازنة الأقواس) وما خارجها. */
+function splitPrint(css) {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//gu, '');
+  const inside = [];
+  let outside = '';
+  let at = 0;
+  for (;;) {
+    const start = bare.indexOf('@media print', at);
+    if (start < 0) {
+      outside += bare.slice(at);
+      break;
+    }
+    outside += bare.slice(at, start);
+    const open = bare.indexOf('{', start);
+    let depth = 0;
+    let index = open;
+    for (; index < bare.length; index += 1) {
+      if (bare[index] === '{') depth += 1;
+      else if (bare[index] === '}') {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    inside.push(bare.slice(open + 1, index));
+    at = index + 1;
+  }
+  return { inside: inside.join('\n'), outside };
+}
+
+/** أجسام القواعد بمحدِّدها بالضبط (لا ذيلاً لمحدِّد أطول) داخل كتل @media print في css (print) أو خارجها، معاً كما تتراكب؛ وبلا قاعدة null. */
+function ruleBody(css, selector, { print = false } = {}) {
+  const { inside, outside } = splitPrint(css);
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, (ch) => `\\${ch}`);
+  const bodies = [...(print ? inside : outside).matchAll(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'gu'))].map((match) => match[1]);
+  return bodies.length ? bodies.join('\n') : null;
+}
+
+/** P وE وL. */
+function printSuite(src, m, t) {
+  const block = PRINT_BLOCK.exec(src.index);
+  t.ok(block, 'P1 index.css: @media print { main { zoom؛ padding: 0 !important } :root { الخافت والأخفت بلون الحبر } }');
+  t.eq(Number(block?.[1]), m.EXPORT_FONT_SCALE, 'P1 تكبير الطباعة = تكبير الصور وملفّات PDF (EXPORT_FONT_SCALE)');
+  t.ok(/^import '\.\/index\.css';$/mu.test(src.main), 'P2 index.css في CSS الإقلاع (main.tsx): كلّ صفحة تطبع به');
+  t.same(src.zooms, [], 'P3 لا zoom غيره في المصدر (لا يتضاعف التكبير في صفحة)');
+  t.ok(/<main\b[^>]*>[\s\S]*?\{children\}[\s\S]*?<\/main>/u.test(src.shell) && /<Shell>[\s\S]*<\/Shell>/u.test(src.app), 'E1 كلّ صفحة داخل main القشرة (App ثمّ Shell)، فالتكبير على كلّ ما يُطبع');
+  t.same(src.imports, ['src/pages/halls/reportImage.ts'], 'E2 html-to-image لا يُستورد إلّا في reportImage.ts: كلّ صورة وملفّ PDF يمرّ بالمفتاح');
+  t.ok(
+    src.printers.length >= 9 && src.printers.every((rel) => /^src\/(pages|components\/ui)\//u.test(rel) && !/\/(auth|welcome)\//u.test(rel)),
+    `E3 كلّ من يطبع صفحةٌ أو جزءٌ منها في القشرة، لا صفحات الدخول (${src.printers.join('، ')})`,
+  );
+
+  const sign = ruleBody(src.papersCss, "[data-capture][data-voucher] [data-action='signatures']");
+  const signItem = ruleBody(src.papersCss, '[data-capture][data-voucher] .paper-sign');
+  const signPrint = ruleBody(src.papersCss, "[data-voucher] [data-action='signatures']", { print: true });
+  const signItemPrint = ruleBody(src.papersCss, '[data-voucher] .paper-sign', { print: true });
+  t.ok(
+    [sign, signPrint].every((rule) => /flex-wrap: nowrap;/u.test(rule ?? '')) && [signItem, signItemPrint].every((rule) => /flex: 1 1 0;[\s\S]*min-width: 0;/u.test(rule ?? '')),
+    'L1 تواقيع السند الثلاثة في سطر واحد في الصورة والطباعة (بلاه صار ملفّ PDF صفحتين والطباعة A5 صفحتين)',
+  );
+  t.ok(/'\[data-action="cal-day"\] \{ min-height: 13mm !important;/u.test(src.calendar), 'L2 مربّع التقويم 13 مم (17 مم بالتكبير طال شهرٌ بستّة أسابيع عن صفحته)');
+  t.ok(
+    /'\[data-action="sale-paper"\] \{ box-shadow: none; border: 0; max-width: none; padding: 0; gap: 0\.5rem; \}'/u.test(src.saleParts) &&
+      /'\[data-action="sale-paper"\] \.inv-line \{ padding-block: 0\.25rem; \}'/u.test(src.saleParts) &&
+      /'\[data-action="sale-paper"\] \.inv-sign \{ padding-top: 1\.5rem; \}'/u.test(src.saleParts),
+    'L3 ورقة الفاتورة في الطباعة بلا حاشية وبفراغات أضيق (بلاها خرجت التواقيع إلى صفحة A5 ثانية)',
+  );
+  const slot = ruleBody(src.docCss, '.sale-paper-slot', { print: true });
+  t.ok(/--ink-muted: var\(--ink\);/u.test(slot ?? '') && /--ink-subtle: var\(--ink\);/u.test(slot ?? ''), 'L4 ورقة الفاتورة المطبوعة بلا نصّ أفتح من الحبر (حاويتها تعيد رموز السمة الفاتحة)');
+  t.ok(/\.sale-ui \[class~='print:hidden'\] \{\s*display: none !important;/u.test(src.docCss), 'L5 ما عليه print:hidden في صفحات المبيعات لا يُطبع (طُبعت بطاقات الشاشة قبل الورقة)');
+  t.ok(/@bottom-center \{ content: \$\{numbers\}; direction: rtl; font-size: 10\.25pt; color: #0f1e35; \}/u.test(src.papersTsx), 'L6 ترقيم صفحات الكشف خارج main: 9pt × 1.14 مكتوباً وبلون الحبر');
+  const notePrint = ruleBody(src.official, '.ofc-grid .text-xs', { print: true });
+  const noteCapture = ruleBody(src.official, '[data-capture] .ofc-grid .text-xs');
+  t.ok([notePrint, noteCapture].every((rule) => /text-wrap: balance;/u.test(rule ?? '')), 'L7 الكلمة الصغيرة تحت رقم الخلية تلتفّ متوازنة في الطباعة والصورة («الجولات 0 من 1» لا «1» وحده)');
+  const valueCapture = ruleBody(src.papersCss, '[data-capture][data-voucher] [data-voucher-value]');
+  const valuePrint = ruleBody(src.papersCss, '[data-voucher] [data-voucher-value]', { print: true });
+  t.ok([valueCapture, valuePrint].every((rule) => /text-wrap: balance;/u.test(rule ?? '')), 'L8 قيمة سطر السند تلتفّ متوازنة في الصورة والطباعة (مبلغ «وذلك عن» لا يبقى وحده في سطر)');
+}
+
+/** طفرات reportImage.ts: نصٌّ يوجد فيه مرّة واحدة بالضبط. */
+const IMAGE_MUTANTS = [
+  { id: 'K-scale', from: 'export const EXPORT_FONT_SCALE = 1.14;', to: 'export const EXPORT_FONT_SCALE = 1;', why: 'لا تكبير' },
+  { id: 'K-narrow', from: 'const layout = Math.round(width / EXPORT_FONT_SCALE);', to: 'const layout = width;', why: 'النسخة بعرض التصدير' },
+  { id: 'K-png-width', from: 'toBlob(copy, captureOptions(layout, ratio, options))', to: 'toBlob(copy, captureOptions(width, ratio, options))', why: 'الصورة تُرسم بعرض التصدير' },
+  { id: 'K-pdf-width', from: '...captureOptions(layout, ratio, {', to: '...captureOptions(width, ratio, {', why: 'صورة الملفّ بعرض التصدير' },
+  { id: 'K-pdf-css', from: '{ cssWidth: layout, cssHeight: height,', to: '{ cssWidth: width, cssHeight: height,', why: 'الملفّ يُرسم بعرض التصدير' },
+  { id: 'K-pdf-capacity', from: 'pageCapacity(layout)', to: 'pageCapacity(width)', why: 'الصفحات بسعة عرض التصدير' },
+  { id: 'K-ratio', from: 'const PIXEL_RATIO = 3;', to: 'const PIXEL_RATIO = 2;', why: 'المقياس 2 كما كان' },
+  { id: 'K-whole', from: 'Math.max(1, Math.min(PIXEL_RATIO, Math.floor(fit)))', to: 'Math.max(1, Math.min(PIXEL_RATIO, fit))', why: 'مقياس الملفّ كسريّ' },
+  { id: 'K-skip', from: '...(exact ? { skipAutoScale: true } : {}),', to: '...({}),', why: 'html-to-image يصغّر لوحة الملفّ' },
+  { id: 'K-skip-always', from: 'return await draw(copy, layout, ratio, whole && fit >= 1);', to: 'return await draw(copy, layout, ratio, whole);', why: 'بلا تصغير فوق حدّ النقاط' },
+  { id: 'K-spill', from: 'if (!(over > 0.5)) return layout;', to: 'return layout;', why: 'الجدول الأعرض يفيض' },
+  { id: 'K-cap', from: 'const wider = Math.min(width, layout + Math.ceil(over));', to: 'const wider = layout + Math.ceil(over);', why: 'أعرض من التصدير' },
+  { id: 'K-pad', from: ' - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)', to: '', why: 'حاشية الإطار' },
+  { id: 'K-inline', from: 'if (!frame || !(frame.clientWidth > 0)) continue;', to: 'if (!frame) continue;', why: 'إطار بلا عرض يُقاس' },
+  { id: 'K-muted', from: "copy.style.setProperty('--ink-muted', 'var(--ink)');", to: '', why: 'الخافت رماديّ' },
+  { id: 'K-subtle', from: "copy.style.setProperty('--ink-subtle', 'var(--ink)');", to: '', why: 'الأخفت رماديّ' },
+  {
+    id: 'K-measure-first',
+    from: '    const layout = layOut(copy, width);\n    const height = copy.clientHeight || copy.scrollHeight || 0;',
+    to: '    const height = copy.clientHeight || copy.scrollHeight || 0;\n    const layout = layOut(copy, width);',
+    why: 'الارتفاع قبل التخطيط',
+  },
+];
+
+/** طفرات نصوص الطباعة: { مفتاح النصّ، من، إلى }. */
+const PRINT_MUTANTS = [
+  { id: 'P-zoom', key: 'index', from: 'zoom: 1.14;', to: 'zoom: 1;', why: 'الطباعة بلا تكبير' },
+  { id: 'P-zoom-off', key: 'index', from: 'zoom: 1.14;', to: 'zoom: 1.2;', why: 'تكبير الطباعة غير الصور' },
+  { id: 'P-pad', key: 'index', from: 'padding: 0 !important;', to: 'padding: 0;', why: 'حاشية main تغلبها أصناف Tailwind' },
+  { id: 'P-subtle', key: 'index', from: '    --ink-subtle: var(--ink);\n', to: '', why: 'الأخفت رماديّ في الطباعة' },
+  { id: 'P-import', key: 'main', from: "import './index.css';", to: "import './other.css';", why: 'CSS الإقلاع بلا القاعدة' },
+  { id: 'P-zoom-page', key: 'zooms', from: null, to: ['src/pages/x.css'], why: 'zoom ثانٍ في صفحة' },
+  { id: 'E-children', key: 'shell', from: '{children}', to: '{null}', why: 'الصفحة خارج main' },
+  { id: 'E-import', key: 'imports', from: null, to: ['src/pages/halls/reportImage.ts', 'src/pages/x.tsx'], why: 'صورة لا تمرّ بالمفتاح' },
+  { id: 'E-printer', key: 'printers', from: null, to: (src) => [...src.printers, 'src/pages/auth/AuthPage.tsx'], why: 'طباعة من صفحة خارج القشرة' },
+  { id: 'L-sign-item', key: 'papersCss', from: '[data-capture][data-voucher] .paper-sign {\n  flex: 1 1 0;', to: '[data-capture][data-voucher] .paper-sign {\n  flex: none;', why: 'التوقيع بعرضه الأدنى' },
+  { id: 'L-sign', key: 'papersCss', from: "[data-capture][data-voucher] [data-action='signatures'] {\n  flex-wrap: nowrap;", to: "[data-capture][data-voucher] [data-action='signatures'] {\n  flex-wrap: wrap;", why: 'تواقيع الصورة تلتفّ' },
+  { id: 'L-sign-print', key: 'papersCss', from: "  [data-voucher] [data-action='signatures'] {\n    flex-wrap: nowrap;", to: "  [data-voucher] [data-action='signatures'] {\n    flex-wrap: wrap;", why: 'تواقيع الطباعة تلتفّ' },
+  { id: 'L-cal', key: 'calendar', from: 'min-height: 13mm !important;', to: 'min-height: 17mm !important;', why: 'مربّع التقويم القديم' },
+  { id: 'L-paper', key: 'saleParts', from: 'max-width: none; padding: 0; gap: 0.5rem; }', to: 'max-width: none; }', why: 'حاشية الورقة' },
+  { id: 'L-slot', key: 'docCss', from: '    --ink-muted: var(--ink);\n    --ink-subtle: var(--ink);\n  }', to: '  }', why: 'ورقة الفاتورة رماديّة' },
+  { id: 'L-hidden', key: 'docCss', from: ".sale-ui [class~='print:hidden'] {", to: ".sale-ui [class~='print:none'] {", why: 'بطاقات الشاشة تُطبع' },
+  { id: 'L-counter', key: 'papersTsx', from: 'font-size: 10.25pt; color: #0f1e35;', to: 'font-size: 9pt; color: #56667e;', why: 'الترقيم القديم' },
+  { id: 'L-balance', key: 'official', from: '  line-height: 1.3;\n  text-wrap: balance;\n}', to: '  line-height: 1.3;\n}', why: 'الملاحظة تلتفّ بلا توازن في الصورة' },
+  { id: 'L-value', key: 'papersCss', from: '[data-capture][data-voucher] [data-voucher-value] {\n  text-wrap: balance;\n}', to: '[data-capture][data-voucher] [data-voucher-value] {\n}', why: 'مبلغ السند وحده في سطر في الصورة' },
+  { id: 'L-value-print', key: 'papersCss', from: '  [data-voucher] [data-voucher-value] {\n    text-wrap: balance;\n  }\n', to: '', why: 'مبلغ السند وحده في سطر في الطباعة' },
+];
+
+export default async function (t) {
+  const m = await load(null);
+  await knobSuite(m, t);
+  const src = printSources();
+  printSuite(src, m, t);
+
+  let caught = 0;
+  const total = IMAGE_MUTANTS.length + PRINT_MUTANTS.length;
+  for (const mutant of IMAGE_MUTANTS) {
+    let mm;
+    try {
+      mm = await load({ ...mutant, file: 'reportImage.ts' });
+    } catch (error) {
+      t.ok(false, `${mutant.id} لا تنطبق: ${error.message}`);
+      continue;
+    }
+    const probe = createHarness();
+    try {
+      await knobSuite(mm, probe.t);
+      printSuite(src, mm, probe.t);
+    } catch {
+      probe.t.ok(false, 'crashed');
+    }
+    const hit = probe.result().failures.length > 0;
+    if (hit) caught += 1;
+    t.ok(hit, `${mutant.id} (${mutant.why}) يمسكها الفحص`);
+  }
+  for (const mutant of PRINT_MUTANTS) {
+    const changed = { ...src };
+    if (mutant.from === null) changed[mutant.key] = typeof mutant.to === 'function' ? mutant.to(src) : mutant.to;
+    else {
+      const parts = src[mutant.key].split(mutant.from);
+      if (parts.length !== 2) {
+        t.ok(false, `${mutant.id} لا تنطبق: النصّ ${parts.length - 1} مرّة في ${mutant.key}`);
+        continue;
+      }
+      changed[mutant.key] = parts.join(mutant.to);
+    }
+    const probe = createHarness();
+    try {
+      printSuite(changed, m, probe.t);
+    } catch {
+      probe.t.ok(false, 'crashed');
+    }
+    const hit = probe.result().failures.length > 0;
+    if (hit) caught += 1;
+    t.ok(hit, `${mutant.id} (${mutant.why}) يمسكها الفحص`);
+  }
+  console.log(`  export-font: ${caught} of ${total} mutants caught`);
+}

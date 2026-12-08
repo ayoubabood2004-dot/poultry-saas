@@ -824,10 +824,10 @@ export default async function (t) {
             true,
             true,
             'daily-page',
-            `${m.IMAGE_WIDTH}px`,
+            '632px',
             {
-              width: 720,
-              pixelRatio: 2,
+              width: 632,
+              pixelRatio: 3,
               backgroundColor: 'rgb(243, 248, 253)',
               preferredFontFormat: 'woff2',
               style: { margin: '0' },
@@ -835,7 +835,7 @@ export default async function (t) {
             },
             [true, true, true, true],
           ],
-          'I1 الصورة نسخةٌ من الصفحة كلّها (اليوم و«منذ أن بدأنا» والملاحظة) بـdata-capture في المستند وبعرض ثابت 720 ومقياس 2، وفاتحةٌ كالورقة المطبوعة ولو كان سطح الصفحة داكناً (مراجعة 0036 R7: خلفية سطح السمة الفاتحة لا سطح السمة الحاليّة)',
+          'I1 الصورة نسخةٌ من الصفحة كلّها (اليوم و«منذ أن بدأنا» والملاحظة) بـdata-capture في المستند وبعرض ثابت 720 مخطَّطةً أضيق بتكبير التصدير (632، عقد المرحلة ٢ خ: كلّ ما فيها أكبر 14٪) ومقياس 3 (كان 2 حتى عقد المرحلة ٢ خ: الحرف أحدّ)، وفاتحةٌ كالورقة المطبوعة ولو كان سطح الصفحة داكناً (مراجعة 0036 R7: خلفية سطح السمة الفاتحة لا سطح السمة الحاليّة)',
         );
         t.same(
           [shared.length, file instanceof File, file?.type, file?.name, shared[0]?.title, all().filter((n) => n.hasAttribute('data-capture')).length, toasts(), clicked.length],

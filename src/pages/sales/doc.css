@@ -641,6 +641,15 @@ button.sale-btn-icon {
 @media print {
   .sale-paper-slot {
     display: block !important;
+    /* ولا نصّ أفتح من الحبر في الطباعة (index.css على :root، عقد المرحلة ٢ خ): الحاوية تعيد رموز السمة الفاتحة فتغلب ما على :root، فيُعاد هنا. */
+    --ink-muted: var(--ink);
+    --ink-subtle: var(--ink);
+  }
+  /* ما عليه print:hidden في صفحات المبيعات لا يُطبع ولو أعطاه صنفه هنا display: هذا الملفّ يُحمَّل بعد CSS الإقلاع، فكان .sale-receipt وأمثاله
+     (display: flex) يغلب print:hidden بالترتيب وحده، فطُبعت بطاقات الشاشة وأزرارها قبل الورقة على ثلاث صفحات A5 (مقيس في Chromium 2026-12-07،
+     عقد المرحلة ٢ خ). */
+  .sale-ui [class~='print:hidden'] {
+    display: none !important;
   }
 }
 

@@ -42,7 +42,8 @@ const DIM = { opacity: 0.45 } as const;
 
 /**
  * الطباعة على A4 عرضاً (قاعدة تُضاف ما دامت الصفحة مفتوحة، لا في CSS الإقلاع): الشبكة بعرض الورقة بلا تمرير ولا عرض أدنى، والمربّع لا ينقسم،
- * وشريط العلف وخطوط اللقاحات تُطبع بألوانها، والبطاقة بلا إطار.
+ * وشريط العلف وخطوط اللقاحات تُطبع بألوانها، والبطاقة بلا إطار. وأقلّ ارتفاع للمربّع 13 مم يصير نحو 15 مم بمقياس الطباعة الأكبر (index.css، عقد
+ * المرحلة ٢ خ): كان 17 مم فصار نحو 19 فطال شهرٌ بستّة أسابيع عن صفحته (778 نقطة من 733، مقيس في Chromium 2026-12-07)؛ والخطّ أكبر بالمقياس نفسه.
  */
 const PRINT_STYLE = [
   '@page { size: A4 landscape; margin: 8mm; }',
@@ -50,7 +51,7 @@ const PRINT_STYLE = [
   '[data-action="cal-card"] { border: 0 !important; box-shadow: none !important; padding: 0 !important; }',
   '[data-action="cal-scroll"] { overflow: visible !important; }',
   '[data-action="cal-grid"] { min-width: 0 !important; gap: 2px !important; }',
-  '[data-action="cal-day"] { min-height: 17mm !important; font-size: 9px; padding: 2px !important; break-inside: avoid; }',
+  '[data-action="cal-day"] { min-height: 13mm !important; font-size: 9px; padding: 2px !important; break-inside: avoid; }',
   '[data-action="feed-band"], [data-action="vac-band"], [data-action="vac-swatch"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
   '}',
 ].join(' ');

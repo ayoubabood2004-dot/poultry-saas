@@ -63,15 +63,19 @@ export function checkoutBackLabel(path: string): string {
 
 /**
  * الطباعة A5 وصورة «أرسل على واتساب» (reportImage ينسخ الورقة بـdata-capture خارج الشاشة بعرض ثابت): بلا إطار البطاقة في الطباعة، والجدول بلا حدّ ارتفاع
- * ولا تمرير في الصورة، وخطّ الجدول أصغر قليلاً. وشكل الورقة نفسها (الرأس والمجاميع والختم) في doc.css الكسول.
+ * ولا تمرير في الصورة، وخطّ الجدول أصغر قليلاً. وشكل الورقة نفسها (الرأس والمجاميع والختم) في doc.css الكسول. وفي الطباعة بلا حاشية الورقة (هوامش
+ * @page تكفي) وبفراغات أضيق بين أجزائها وفوق التواقيع: بالخطّ الأكبر (index.css، عقد المرحلة ٢ خ) خرجت التواقيع إلى صفحة A5 ثانية (مقيس في
+ * Chromium 2026-12-07).
  */
 export const PAPER_STYLE = [
   '@page { size: A5 portrait; margin: 9mm; }',
   '@media print {',
-  '[data-action="sale-paper"] { box-shadow: none; border: 0; max-width: none; }',
+  '[data-action="sale-paper"] { box-shadow: none; border: 0; max-width: none; padding: 0; gap: 0.5rem; }',
   '[data-action="sale-paper"] table { font-size: 11px; }',
   '[data-action="sale-paper"] th, [data-action="sale-paper"] td { padding: 2px 4px; white-space: normal; min-width: 0; }',
   '[data-action="sale-paper"] > div { max-height: none; overflow: visible; }',
+  '[data-action="sale-paper"] .inv-line { padding-block: 0.25rem; }',
+  '[data-action="sale-paper"] .inv-sign { padding-top: 1.5rem; }',
   '}',
   '[data-capture] { padding: 20px; max-width: none; margin: 0; }',
   '[data-capture] > div { max-height: none; overflow: visible; }',

@@ -135,6 +135,21 @@
   box-shadow: none;
   padding: 1.75rem;
 }
+/* التواقيع الثلاثة في سطر واحد: النسخة تُخطَّط أضيق من عرض الصورة (reportImage، عقد المرحلة ٢ خ) فلا تسعها بعرضها الأدنى (9rem)، وخرج «المحاسب»
+   وحده إلى سطر ثانٍ وملفّ PDF إلى صفحتين (مقيس في Chromium 2026-12-07). كقاعدة الطباعة أدناه. */
+[data-capture][data-voucher] [data-action='signatures'] {
+  flex-wrap: nowrap;
+  gap: 1rem;
+}
+[data-capture][data-voucher] .paper-sign {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* قيمة السطر تلتفّ متوازنةً: بالخطّ الأكبر خرج مبلغ «وذلك عن» («(150,000)») وحده إلى سطر ثانٍ في الصورة وملفّ PDF والطباعة (مقيس في Chromium
+   2026-12-07)، ومتوازنةً يلتفّ التاريخ معه. كقاعدة الطباعة أدناه. */
+[data-capture][data-voucher] [data-voucher-value] {
+  text-wrap: balance;
+}
 
 /* علامة «حُفظ» في بطاقة النجاح بعد سند القبض: دائرة خضراء بعلامة بيضاء (الكلمة مكتوبة بجانبها دائماً). */
 .voucher-done-mark {
@@ -183,5 +198,18 @@
   }
   [data-voucher] .paper-sign {
     font-size: 11pt;
+  }
+  /* التواقيع الثلاثة في سطر واحد: بالخطّ الأكبر في الطباعة (zoom على main في index.css، عقد المرحلة ٢ خ) خرج «المحاسب» وحده إلى صفحة A5 ثانية
+     (مقيس في Chromium 2026-12-07)، وسطرٌ للتواقيع كلّها يُبقي السند في صفحته. */
+  [data-voucher] [data-action='signatures'] {
+    flex-wrap: nowrap;
+    gap: 1rem;
+  }
+  [data-voucher] .paper-sign {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  [data-voucher] [data-voucher-value] {
+    text-wrap: balance;
   }
 }
