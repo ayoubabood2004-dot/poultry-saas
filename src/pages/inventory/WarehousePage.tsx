@@ -1,5 +1,5 @@
 import { ChevronLeft, Plus } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
@@ -25,6 +25,7 @@ import { useSession } from '../../lib/session';
 import { warehouseKindLabel } from '../../lib/storeLabels';
 import { useLoad } from '../../lib/useLoad';
 import { AddItemDialog, notListedHere } from './ItemCreate';
+import { PhoneExport } from './PhoneExport';
 import { alerts } from './StockBoardPage';
 import { StoreBadges } from './StoresCardsPage';
 import { BuyLink, PageFooter, qtyColumns } from './stock-shared';
@@ -210,9 +211,13 @@ export function SectionTable({ section, warehouseId, costs, buy, exporting }: { 
   return <DataTable caption={t('stores.section.caption', 'مواد قسم {name}', { name: section.name })} columns={columns} rows={rows} rowKey={(row) => row.itemId} empty={t('stock.board.none', 'لا مواد.')} {...exporting} />;
 }
 
-/** قسم تصنيف قابل للطيّ: العنوان بعدد مواده ومجموع قيمتها لأدوار الكلفة. */
+/**
+ * قسم تصنيف قابل للطيّ: العنوان بعدد مواده ومجموع قيمتها لأدوار الكلفة. وبالهاتف البطاقات وفوقها «إكسل» و«PDF» للجدول المخفيّ بخصائص شريطه (PhoneExport،
+ * مراجعة المرحلة ٢ X4): ملفّ القسم نفسه كما في الحاسوب.
+ */
 export function SectionBlock({ section, warehouseId, costs, buy, exporting }: { section: Section; warehouseId: string; costs: boolean; buy?: (row: StockRow) => boolean; exporting?: TableExport }) {
   const total = costs ? sectionValue(section.rows) : null;
+  const tableBox = useRef<HTMLDivElement>(null);
   return (
     <details open className="card p-4">
       <summary className="flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold" data-action="toggle-section">
@@ -225,11 +230,12 @@ export function SectionBlock({ section, warehouseId, costs, buy, exporting }: { 
         ) : null}
       </summary>
       <div className="flex flex-col gap-2 pt-4 sm:hidden">
+        <PhoneExport table={tableBox} />
         {section.rows.map((row) => (
           <ItemCardRow key={row.itemId} row={row} warehouseId={warehouseId} costs={costs} buy={buy ? buy(row) : false} />
         ))}
       </div>
-      <div className="hidden pt-4 sm:block">
+      <div ref={tableBox} className="hidden pt-4 sm:block">
         <SectionTable section={section} warehouseId={warehouseId} costs={costs} buy={buy} exporting={exporting} />
       </div>
     </details>

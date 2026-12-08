@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
@@ -25,6 +25,7 @@ import type { ItemLots, ItemMoves, ItemPurchases, LastProduction, LotRow, MoveRo
 import { useSession } from '../../lib/session';
 import { baseUnitLabel, itemKindLabel } from '../../lib/storeLabels';
 import { useLoad, type LoadState } from '../../lib/useLoad';
+import { PhoneExport } from './PhoneExport';
 import { countingLabel, countName, PageFooter, qtyCell, qtyColumns, qtyDecimals, scopedStores, StoreSelect, storesOf, unitName } from './stock-shared';
 
 // بطاقة المادّة (الخطّة WP4، FOUNDATION ٧٨٥): دفعاتها المتبقّية بترتيب السحب بعمرها (ساعات من الفقس للأفراخ وتنبيه 48 ساعة،
@@ -346,11 +347,16 @@ export function PurchasesTable({ rows, costs, made = false, exporting }: { rows:
         key: 'landed',
         header: t('purchases.col.landed', 'الكلفة بعد التحميلات'),
         kind: 'number',
+        // «مصحَّح» ملاحظةٌ بجانب الرقم موسومةٌ للتصدير (data-export-note، مراجعة المرحلة ٢ X2): في إكسل الكلفة رقمٌ يُجمع والملاحظة في عمودٍ بجانبه.
         cell: (row) =>
           row.money ? (
             <span className="inline-flex items-center gap-1">
               <Num>{fmtMoney(row.money.landedValue)}</Num>
-              {row.money.corrected ? <span className="text-xs text-ink-muted">{t('purchases.corrected.short', 'مصحَّح')}</span> : null}
+              {row.money.corrected ? (
+                <span className="text-xs text-ink-muted" data-export-note="">
+                  {t('purchases.corrected.short', 'مصحَّح')}
+                </span>
+              ) : null}
             </span>
           ) : (
             '—'
@@ -566,6 +572,8 @@ function PurchasesTab({
 }) {
   const [pages, setPages] = useState<ItemPurchases[]>([]);
   const [more, setMore] = useState<More>({ busy: false, error: null });
+  // غلاف جدول المشتريات المخفيّ بالهاتف: «إكسل» و«PDF» فوق البطاقات تصدّره بخصائص شريطه (PhoneExport، مراجعة المرحلة ٢ X4).
+  const tableBox = useRef<HTMLDivElement>(null);
   if (first.error) return <LoadFailed what={t('purchases.what', 'مشتريات المادّة')} error={first.error} onRetry={first.retry} />;
   if (!first.data) return <p role="status" className="text-sm text-ink-muted">{t('page.loading', 'جارٍ الفتح…')}</p>;
   const data = first.data;
@@ -614,13 +622,14 @@ function PurchasesTab({
         </div>
       ) : null}
       <LastPurchase rows={rows} />
+      <PhoneExport table={tableBox} />
       <ul className="flex flex-col gap-2 sm:hidden">
         {rows.map((row) => (
           <PurchaseCard key={row.lotId} row={row} />
         ))}
         {rows.length === 0 ? <li className="card p-4 text-center text-sm text-ink-muted">{purchasesEmpty(made)}</li> : null}
       </ul>
-      <div className="hidden sm:block">
+      <div ref={tableBox} className="hidden sm:block">
         <PurchasesTable rows={rows} costs={costs} made={made} exporting={{ exportScope, exportAll }} />
       </div>
       <PageFooter shown={rows.length} total={data.total} next={Boolean(next)} busy={more.busy} error={more.error} what={t('purchases.what', 'مشتريات المادّة')} onMore={loadMore} action="more-purchases" />
