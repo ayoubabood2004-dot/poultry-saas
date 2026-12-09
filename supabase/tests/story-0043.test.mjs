@@ -13,7 +13,11 @@
 // (٤) عيّنات القاعدة الحقيقية تمرّ بقارئ الصفحة الحقيقيّ محزوماً (src/pages/reports/story/load.ts بمحلّلاته وfacts.ts وdomain/story) كفحص story، بعد
 //     بذرة تكمل الحالات الستّ: صندوقان بتحويل أكثر من حدّ القراءة في ت1، وتحويل أُلغي في اليوم التالي، وبيعٌ ترتيبه بالكمية غير ترتيبه بالمبلغ، وقاعة
 //     سُجّل غازها وكازها صفراً؛ والتحويل يُقارن بجدول حركات الصناديق نفسه (قارئ مستقلّ).
-// منشأتا هذا الملفّ وحدهما: المعرّفات a5430000 والهواتف 96477054300، والثانية (شراءٌ بتصحيحين) a5430a00 و96477054310.
+// (٦) «لم يُنتج المعمل» للمعمل المستعمَل وحده (جواب المالك 2026-12-09 «لمن أنتج أو عنده خلطة»): الخلطة مؤرشفة والدفعة مرحَّلة مستعمَلٌ، ومعها الدفعة
+//     ملغاة لا؛ ومنشأة ثالثة بوحدة المعمل من بذرتها: بلا خلطة لا، وبخلطة مسوّدة لا، وبتفعيلها مستعمَلٌ بلا إنتاج؛ وطفرةٌ لكلّ شقّ من الشرط يمسكها
+//     القارئ، والجسم الأوّل (وحدة المعمل وحدها) يمسكه الثابت.
+// منشآت هذا الملفّ وحدها: المعرّفات a5430000 والهواتف 96477054300، والثانية (شراءٌ بتصحيحين) a5430a00 و96477054310، والثالثة (معمل لم يُستعمل) a5430b00
+// و96477054320.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,6 +32,13 @@ const phone = (n) => `96477054300${String(n).padStart(2, '0')}`;
 /** المنشأة الثانية (شراءٌ بتصحيحَي سعر). */
 const id2 = (n) => `a5430a00-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const phone2 = (n) => `96477054310${String(n).padStart(2, '0')}`;
+/** المنشأة الثالثة (وحدة معمل من البذرة لم تُستعمل). */
+const id3 = (n) => `a5430b00-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const phone3 = (n) => `96477054320${String(n).padStart(2, '0')}`;
+/** شرط «المعمل المستعمَل» في story_counts كما في 0043 (جواب المالك 2026-12-09)، للطفرات. */
+const USED_PRODUCED = "where b.org_id = v_org and b.status = 'posted' and public.in_scope_wh(b.input_warehouse_id))";
+const USED_RECIPE = "\n      or exists (select 1 from public.recipes r join public.recipe_versions rv on rv.org_id = r.org_id and rv.recipe_id = r.id\n        where r.org_id = v_org and r.archived_at is null and rv.status = 'active')) then";
+const USED = `\n    and (exists (select 1 from public.production_batches b ${USED_PRODUCED}${USED_RECIPE}`;
 const SC = 'select public.story_counts($1, $2) as v';
 const DBS = 'select public.day_balance_sections($1) as v';
 const SC_SIG = 'public.story_counts(date, date)';
@@ -254,6 +265,15 @@ async function scenario(t, db) {
 
   // ── ٣) المعمل ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const millOf = (v) => [v.mill.exists, v.mill.batches, v.mill.output_kg];
+  // جواب المالك 2026-12-09 «لمن أنتج أو عنده خلطة»، في معاملة ترجع: خلطة المنشأة مؤرشفة، ودفعة يوم 12 ملغاة أيضاً حين voidA (الأخرى ملغاة من قبل)؛
+  // والجواب [ت2، ت1].
+  const usedWhen = (voidA, pairs = []) =>
+    mutant(db, U.owner, pairs, async ({ oq, attempt }) => {
+      await oq('update public.recipes set archived_at = now() where org_id = $1', [org]);
+      const voided = voidA ? await attempt(U.owner, (q) => q('select public.void_production($1, $2, $3)', [batch.a, 'تجربة الإلغاء', uid()])) : { ok: true };
+      if (!voided.ok) return { ok: false, code: `void_production: ${voided.code}` };
+      return attempt(U.owner, async (q) => [millOf((await q(SC, ['2026-11-01', TODAY])).rows[0].v), millOf((await q(SC, ['2026-10-01', '2026-10-31'])).rows[0].v)]);
+    });
   await section('المعمل', async () => {
     t.same(millOf(await counts('2026-11-01', TODAY)), [true, 1, OUTPUT_A], 'ت2: دفعة واحدة مرحَّلة (الملغاة خارجها) بوزنها');
     t.same(millOf(await counts('2026-11-12', '2026-11-12')), [true, 1, OUTPUT_A], 'يوم 12: الدفعة');
@@ -266,6 +286,9 @@ async function scenario(t, db) {
       return (await q(SC, ['2026-11-01', TODAY])).rows[0].v;
     }, U.owner);
     t.same(millOf(archived), [false, null, null], 'منشأة بلا وحدة معمل (أُرشفت في معاملة ترجع): exists = false والباقي فارغ');
+    const [kept, gone] = [await usedWhen(false), await usedWhen(true)];
+    t.same([kept, gone], [{ ok: true, value: [[true, 1, OUTPUT_A], [true, 0, '0']] }, { ok: true, value: [[false, null, null], [false, null, null]] }],
+      'المعمل المستعمَل (جواب المالك 2026-12-09): الخلطة مؤرشفة ودفعة يوم 12 مرحَّلة مستعمَلٌ بإنتاجه (ت2 دفعته، وت1 صفر)؛ ومعها الدفعة ملغاة لا معمل مستعمَل');
   });
 
   // ── ٤) القناع والمدّة ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -326,6 +349,38 @@ async function scenario(t, db) {
       'شراء ذرة 5 ت1 صُحّح سعره مرّتين في ت2 (500,000 ثمّ 520,000 ثمّ 510,000): لا شراء في ت2، و«من قبل» شراءٌ واحد بفرق التصحيحين 10,000');
   });
 
+  // ── معملٌ لم يُستعمل (منشأة ثالثة، جواب المالك 2026-12-09) ─────────────────────────────────────────────────────────────
+  // المنشأة الجديدة تُبذر بوحدة المعمل: بشراءٍ وحده لا معمل مستعمَل (فلا «لم يُنتج»)، وبخلطة مسوّدة كذلك، وبتفعيلها (في معاملة ترجع) مستعمَلٌ بلا إنتاج،
+  // فـ«لم يُنتج» صفراً لا فارغاً. في منشأة ثالثة فلا تتغيّر أرقام الأقسام قبلها ولا عيّنات ٧، والثابت يقرأها (لها شراء مرحَّل).
+  const idle = { owner: null, version: id3(302) };
+  const idleMill = (pairs = []) =>
+    mutant(db, idle.owner, pairs, async ({ oq, attempt }) => {
+      const read = () => attempt(idle.owner, async (q) => millOf((await q(SC, ['2026-11-01', TODAY])).rows[0].v));
+      const before = await read();
+      const row = (await oq('select version from public.recipe_versions where id = $1', [idle.version])).rows[0];
+      const activated = await attempt(idle.owner, (q) => q('select public.activate_recipe_version($1, $2)', [idle.version, row?.version ?? null]));
+      if (!before.ok || !activated.ok) return { ok: false, steps: [before, activated].map((x) => (x.ok ? 'ok' : x.code)) };
+      const after = await read();
+      return after.ok ? { ok: true, value: [before.value, after.value] } : after;
+    });
+  await section('معمل لم يُستعمل', async () => {
+    const G3 = await makeOrg(db, { name: 'مزرعة المعمل الساكت', id: id3, phone: phone3, roles: [['owner', 'owner']] });
+    idle.owner = G3.users.owner;
+    const own = (sql, params) => one(sql, params, idle.owner);
+    const W3 = Object.fromEntries((await db.admin('select kind, id from public.warehouses where org_id = $1', [G3.org])).rows.map((r) => [r.kind, r.id]));
+    const unit = (await fact("select count(*)::int as n from public.divisions where org_id = $1 and kind = 'feed_mill' and archived_at is null", [G3.org])).n;
+    const corn = await own("insert into public.items (name, kind, base_unit) values ('ذرة', 'raw', 'kg') returning id");
+    const feed = await own("insert into public.items (name, kind, base_unit) values ('علف نامي', 'feed', 'kg') returning id");
+    const seller = await own("insert into public.parties (name, is_supplier) values ('مورّد الذرة', true) returning id");
+    await at('2026-11-05', () =>
+      own("select public.record_purchase($1, $2, $3, $4, $5, '2026-11-05', 100, '500', null, 'credit', null, $6) as v", [uid(), id3(101), id3(201), corn, seller, W3.raw]));
+    const bare = millOf(await counts('2026-11-01', TODAY, idle.owner));
+    await at('2026-11-06', () =>
+      own("select public.create_recipe($1, $2, 'علف نامي', $3, null, $4::jsonb, '[]'::jsonb, false) as v", [id3(301), idle.version, feed, JSON.stringify([{ item_id: corn }])]));
+    t.same([unit, bare, await idleMill()], [1, [false, null, null], { ok: true, value: [[false, null, null], [true, 0, '0']] }],
+      'منشأة بوحدة معمل من بذرتها لم تُنتج: بلا خلطة لا معمل مستعمَل (لا «لم يُنتج»)، وبخلطة مسوّدة كذلك، وبتفعيلها مستعمَلٌ بلا إنتاج (صفر لا فارغ)');
+  });
+
   // ── ٥) الثابت وطفراته ─────────────────────────────────────────────────────────────────────────────────────────────
   const verifyAs = async (q) => Object.fromEntries((await q(VERIFY)).rows.map((r) => [r.check_name, r.n]));
   await section('الثابت', async () => {
@@ -347,6 +402,23 @@ async function scenario(t, db) {
     await caught('«من قبل» بلا مدّة القيد', "v.status = 'posted' and e.on_date between p_from and p_to and public.in_scope_book(e.book_id)",
       "v.status = 'posted' and public.in_scope_book(e.book_id)", 'story_later_before');
     await caught('وزن الناتج فارغاً بلا دفعة', 'coalesce(sum(b.output_qty_kg), 0)::text', 'sum(b.output_qty_kg)::text', 'story_mill_batches');
+    await caught('«لم يُنتج» لوحدة معمل لم تُستعمل (الجسم الأوّل، قبل جواب المالك 2026-12-09)', USED, ' then', 'story_mill_batches');
+    // وشقوق الشرط، كلٌّ يكسر حالةً من القسم ٣ أو المنشأة الثالثة: بلا الإنتاج (الخلطة مؤرشفة والدفعة مرحَّلة: لا)، وبالدفعة الملغاة (الخلطة مؤرشفة والدفعة
+    // ملغاة: نعم)، وبالخلطة المؤرشفة (نعم)، وبلا الخلطة (التفعيل: لا)، وبالمسوّدة (قبل التفعيل: نعم).
+    const sc = (anchor, replacement) => [[SC_SIG, [[anchor, replacement]]]];
+    t.same([
+      await usedWhen(false, sc(`\n    and (exists (select 1 from public.production_batches b ${USED_PRODUCED}\n      or exists`, '\n    and (exists')),
+      await usedWhen(true, sc(USED_PRODUCED, 'where b.org_id = v_org and public.in_scope_wh(b.input_warehouse_id))')),
+      await usedWhen(true, sc('where r.org_id = v_org and r.archived_at is null and rv.status', 'where r.org_id = v_org and rv.status')),
+      await idleMill(sc(USED_RECIPE, ') then')),
+      await idleMill(sc("and r.archived_at is null and rv.status = 'active')) then", "and r.archived_at is null and rv.status <> 'retired')) then")),
+    ], [
+      { ok: true, value: [[false, null, null], [false, null, null]] },
+      { ok: true, value: [[true, 0, '0'], [true, 0, '0']] },
+      { ok: true, value: [[true, 0, '0'], [true, 0, '0']] },
+      { ok: true, value: [[false, null, null], [false, null, null]] },
+      { ok: true, value: [[true, 0, '0'], [true, 0, '0']] },
+    ], 'طفرات شرط المعمل المستعمَل يمسكها القارئ: بلا الإنتاج، والدفعة الملغاة، والخلطة المؤرشفة، وبلا الخلطة، والمسوّدة');
     // «من قبل» يعدّ الشراءات لا التصحيحات: على شراء المنشأة الثانية بتصحيحَيه تقول الطفرة «سعر شراءين من قبل»، والثابت يمسكها وعدد القارئ يقولها.
     const distinct = "jsonb_build_object('count', (select count(distinct lt.receipt_id) from lt)::int";
     const plain = "jsonb_build_object('count', (select count(lt.receipt_id) from lt)::int";

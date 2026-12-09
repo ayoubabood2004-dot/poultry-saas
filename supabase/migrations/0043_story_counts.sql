@@ -10,12 +10,12 @@
 --   • public.story_counts(من، إلى) (قراءة، والأعضاء الفعّالون كلّهم كأخواته بعد 0034): purchases — الشراء المرحَّل بتاريخ استلامه في المدّة وبدفتر في
 --     النطاق، كلّ شراءٍ مرّة في مدّة تاريخه وحده: count، وunpriced ما فيه سطرٌ بلا سعر الآن (private.purchase_unpriced)، وpriced = count − unpriced، وlater
 --     تصحيحات السعر وإكمالاته المرحَّلة المقيَّدة في المدّة لشراءات تاريخها قبلها (count الشراءات المختلفة، وdiff مجموع الفرق بوحدة القيود لمن يرى الكلفة
---     وفارغ لغيره)؛ وmill — exists للمنشأة معملٌ في نطاق القارئ، وbatches وoutput_kg دفعات الإنتاج المرحَّلة بيومها في المدّة بتعريف
---     private.money_production (صفر لا فارغ)، وبلا معمل exists = false والباقي فارغ.
+--     وفارغ لغيره)؛ وmill — exists للمنشأة معملٌ في نطاق القارئ مستعمَلٌ (أنتج مرّة أو عنده خلطة مفعَّلة)، وbatches وoutput_kg دفعات الإنتاج المرحَّلة
+--     بيومها في المدّة بتعريف private.money_production (صفر لا فارغ)، وبلا معمل مستعمَل exists = false والباقي فارغ.
 --   • public.verify_story_counts (مفتاح الخادم)، بهويّة مالك كلّ منشأة لها شراء أو تصحيح سعر أو دفعة إنتاج مرحَّلة، لكلّ شهر فيه شيء منها (من أوّله حتى
 --     آخره أو اليوم): story_purchase_count (العدد = الشراءات المرحَّلة بتاريخها في الشهر)، وstory_later_before («من قبل» = الشراءات المختلفة التي قُيّد
 --     تصحيح سعرها في الشهر وتاريخها قبله، فلا شراء فيه تاريخه داخل الشهر)، وstory_priced_split (بسعر + بلا سعر = العدد، ولا سالب)، وstory_mill_batches
---     (للمعمل الوحدة نفسها، ودفعاته ووزنها = صفوف productions_overview المرحَّلة بيومها في الشهر)، وstory_purchases_total (مبلغ مشتريات الشهر في خلاصته =
+--     (المعمل المستعمَل نفسه، ودفعاته ووزنها = صفوف productions_overview المرحَّلة بيومها في الشهر)، وstory_purchases_total (مبلغ مشتريات الشهر في خلاصته =
 --     شراءات الشهر + فرق «من قبل» + فرق تصحيحات شراءات الشهر نفسه).
 -- قرارات بلا سؤال (داخل العقد):
 --   • entered عدٌّ في تجميع الرصيد نفسه (لا قراءة زائدة): الداخلة الأصلية حتى اليوم أكثر من عكوسها حتى اليوم. العكس بتاريخ يوم الإلغاء لا قبل أصله
@@ -23,8 +23,9 @@
 --   • later بمرشّح تصحيحات money_purchases حرفاً (القيد المرحَّل بتاريخه في المدّة وبدفتر في النطاق) وتاريخ الشراء قبل المدّة: فمبلغ مشتريات الشهر في خلاصته
 --     = شراءات الشهر + later.diff + فرق تصحيحات شراءات الشهر نفسه، وهو الفحص الخامس في الثابت. والإلغاء: الاستلام لا يُلغى وعليه تصحيح مرحَّل (has_revaluation)،
 --     فلا يُشرط حاله هنا كما لا يشرطه money_purchases.
---   • «المعمل» وحدة feed_mill غير مؤرشفة يلمسها النطاق: تعريف بند «معمل العلف» في التنقّل (my_workspace.divisions)، فالتقرير يقول «لم يُنتج» لمن يرى
---     المعمل في قائمته. والمنشأة الجديدة تُبذر بهذه الوحدة (seed_org_defaults)، فالجملة تُقال لكلّ منشأة لم تنتج في المدّة.
+--   • «المعمل» وحدة feed_mill غير مؤرشفة يلمسها النطاق (تعريف بند «معمل العلف» في التنقّل، my_workspace.divisions)، ومستعمَلٌ: دفعة إنتاج مرحَّلة قطّ
+--     بمخزن مدخلات في النطاق، أو خلطة غير مؤرشفة بنسخة مفعَّلة (جواب المالك 2026-12-09 «لمن أنتج أو عنده خلطة»: المنشأة الجديدة تُبذر بوحدة المعمل
+--     (seed_org_defaults)، فبلا هذا الشرط تُقال «لم يُنتج المعمل» لكلّ منشأة لا تستعمل المعمل). والدفعة الملغاة وحدها والخلطة المسوّدة لا تكفيان.
 --   • المدّة يومٌ إلى سنة بتلميحات mill_report (date_required وbad_range وrange_too_long)، ولا رفض لما بعد اليوم (العدّ صفر)؛ والثابت يقرأ كلّ شهر حتى اليوم.
 -- تراجع: rollback_0043.sql — يرجّع day_balance_sections كما في 0040 حرفاً بحرف، ويُسقط story_counts وverify_story_counts (لا جدول جديد، فلا طريق رفض).
 -- تنعاد بأمان: create or replace للدوالّ، وrevoke وgrant.
@@ -128,9 +129,12 @@ begin
     'later', jsonb_build_object('count', (select count(distinct lt.receipt_id) from lt)::int,
       'diff', case when public.can_see_cost() then (select coalesce(sum(lt.diff), 0) from lt)::text end))
   into v_purchases;
-  -- المعمل: وحدة feed_mill غير مؤرشفة يلمسها النطاق (my_workspace.divisions)، ودفعاته المرحَّلة بيومها في المدّة بتعريف money_production (مخزن المدخلات في
-  -- النطاق)، وصفرٌ لا فارغ.
-  if exists (select 1 from public.divisions d where d.org_id = v_org and d.kind = 'feed_mill' and d.archived_at is null and private.scope_touches_division(d.id)) then
+  -- المعمل: وحدة feed_mill غير مؤرشفة يلمسها النطاق (my_workspace.divisions) ومستعمَلٌ (جواب المالك 2026-12-09): دفعة مرحَّلة قطّ بمخزن مدخلات في النطاق، أو
+  -- خلطة غير مؤرشفة بنسخة مفعَّلة؛ ودفعاته المرحَّلة بيومها في المدّة بتعريف money_production (مخزن المدخلات في النطاق)، وصفرٌ لا فارغ.
+  if exists (select 1 from public.divisions d where d.org_id = v_org and d.kind = 'feed_mill' and d.archived_at is null and private.scope_touches_division(d.id))
+    and (exists (select 1 from public.production_batches b where b.org_id = v_org and b.status = 'posted' and public.in_scope_wh(b.input_warehouse_id))
+      or exists (select 1 from public.recipes r join public.recipe_versions rv on rv.org_id = r.org_id and rv.recipe_id = r.id
+        where r.org_id = v_org and r.archived_at is null and rv.status = 'active')) then
     select jsonb_build_object('exists', true, 'batches', count(*)::int, 'output_kg', coalesce(sum(b.output_qty_kg), 0)::text)
     into v_mill
     from public.production_batches b
@@ -145,7 +149,8 @@ $$;
 -- ─── ج. الثابت ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- بهويّة مالك كلّ منشأة لها شراء أو تصحيح سعر أو دفعة إنتاج مرحَّلة، لكلّ شهر فيه شيء منها حتى اليوم (من أوّله حتى آخره أو اليوم، كخلاصة الشهر):
 -- story_purchase_count العدد = الشراءات المرحَّلة بتاريخها في الشهر؛ وstory_later_before «من قبل» = الشراءات المختلفة التي قُيّد تصحيح سعرها المرحَّل
--- في الشهر وتاريخها قبله؛ وstory_priced_split بسعر + بلا سعر = العدد ولا سالب؛ وstory_mill_batches وحدة المعمل كما هي، ودفعاته ووزنها = صفوف
+-- في الشهر وتاريخها قبله؛ وstory_priced_split بسعر + بلا سعر = العدد ولا سالب؛ وstory_mill_batches المعمل المستعمَل كما هو (وحدة غير مؤرشفة، ودفعة
+-- مرحَّلة قطّ أو خلطة غير مؤرشفة بنسخة مفعَّلة)، ودفعاته ووزنها = صفوف
 -- productions_overview المرحَّلة بيومها في الشهر (صفحاتها كلّها)، وبلا معمل فارغان؛ وstory_purchases_total مبلغ مشتريات الشهر في خلاصته
 -- (private.money_purchases بمدّة month_summary نفسها) = شراءات الشهر كما يجمعها + later.diff + فرق تصحيحات شراءات الشهر نفسه، أي تصحيحات الشهر لشراءات
 -- تاريخها من أوّله فصاعداً (القيد لا يسبق شراءه، فهي شراءات الشهر نفسه؛ والحدّ المفتوح يقسم تصحيحات الشهر قسمين تامّين ولو عادت البيانات بالزمن). وجوابٌ
@@ -229,8 +234,11 @@ begin
             or (v_p ->> 'priced')::bigint < 0 or (v_p ->> 'unpriced')::bigint < 0 then
           v_split := v_split + 1;
         end if;
-        if (v_m ->> 'exists')::boolean is distinct from exists (select 1 from public.divisions d
+        if (v_m ->> 'exists')::boolean is distinct from (exists (select 1 from public.divisions d
               where d.org_id = v_org.org_id and d.kind = 'feed_mill' and d.archived_at is null)
+            and (exists (select 1 from public.production_batches b where b.org_id = v_org.org_id and b.status = 'posted')
+              or exists (select 1 from public.recipe_versions rv join public.recipes r on r.org_id = rv.org_id and r.id = rv.recipe_id
+                where rv.org_id = v_org.org_id and rv.status = 'active' and r.archived_at is null)))
             or (case when (v_m ->> 'exists')::boolean
               then (v_m ->> 'batches')::bigint is distinct from (select count(*) from jsonb_array_elements(v_rows) as r(j)
                   where r.j ->> 'status' = 'posted' and (r.j ->> 'produced_on')::date between v_month.m and v_to)

@@ -125,7 +125,7 @@ export interface StoreCounts {
    * أو تصحيحه في المدّة من شراءات قبلها عدداً وفرقاً (null لمن لا يرى الكلفة)، فلا يُعدّ شراءً مرّة ثانية.
    */
   purchases: { count: number; priced: number; unpriced: number; later: { count: number; diff: Fils | null } };
-  /** null: لا معمل في النطاق (فلا جملة)؛ والدفعات صفرٌ: «لم يُنتج المعمل». */
+  /** null: لا معمل مستعمَل في النطاق (فلا جملة)؛ والدفعات صفرٌ: «لم يُنتج المعمل». */
   mill: { batches: number; outputKg: Milli } | null;
 }
 
@@ -733,7 +733,7 @@ function countedStore(facts: StoryFacts, counts: Read<StoreCounts>): string[] {
   if (month !== null && !month.ok) out.push(t('story.month.failed', 'وتعذّرت قراءة مبلغ المشتريات والصرف إلى القاعات في هذا الشهر.'));
   const amount = month !== null && month.ok ? amountSentence(month.value.purchases) : null;
   if (amount !== null) out.push(amount);
-  // بلا معمل في النطاق (mill = null) لا جملة: منشأةٌ لا معمل لها لا يُقال لها «لم يُنتج».
+  // بلا معمل مستعمَل في النطاق (mill = null) لا جملة: منشأةٌ لم تُنتج قطّ ولا خلطة لها لا يُقال لها «لم يُنتج» (جواب المالك 2026-12-09).
   const mill = counts.ok ? counts.value.mill : null;
   if (mill !== null && mill.batches > 0) out.push(t('story.production', 'وأنتج المعمل {kg} في {batches}.', { kg: kg(mill.outputKg), batches: batches(mill.batches) }));
   else if (mill !== null) out.push(facts.mode === 'day' ? t('story.production.none.day', 'ولم يُنتج المعمل في هذا اليوم.') : t('story.production.none.month', 'ولم يُنتج المعمل في هذا الشهر.'));
