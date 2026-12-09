@@ -16,6 +16,7 @@ import { searchable } from '../../domain/normalize';
 import { can } from '../../domain/permissions';
 import type { ItemKind } from '../../domain/stores';
 import { kgToLiters, litersToKg, parseQty, type BaseUnit } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { noSubmit } from '../../lib/formKeys';
@@ -677,6 +678,8 @@ export default function ProducePage() {
   const load = useCallback(() => (canProduce ? loadProduceForm(recipeId) : Promise.resolve(null)), [canProduce, recipeId]);
   const formState = useKeptLoad<ProduceForm | null>(load, `${recipeId}#${canProduce}`);
   const form = formState.data;
+  // صفحة من نسخة الجهاز: يوم الإنتاج من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<ProduceForm>();
 
   const [edits, setEdits] = useState<Edits>(NO_EDITS);
   /** اختيار «عدّل الخلطة بهذه الموادّ» أو «لهذه المرّة فقط» لمجموعة الموادّ هذه على النسخة هذه: تغيّر أحدهما يطلب الاختيار من جديد. */
@@ -743,7 +746,7 @@ export default function ProducePage() {
   const storeName = stores.find((store) => store.id === from)?.name ?? '';
   const available = (itemId: string): Milli | null => stock.data?.get(itemId)?.available ?? null;
 
-  const locked = busy || frozen !== null || formState.refreshing;
+  const locked = busy || frozen !== null || formState.refreshing || copied.checking;
   const materials = form?.materials ?? [];
   const rows = produceRows(materials, edits);
   const topUp = edits.topUp;
@@ -778,7 +781,7 @@ export default function ProducePage() {
   const omitted = materials.filter((material) => !rows.some((row) => row.itemId === material.itemId));
 
   // اليوم والوزن والانتهاء.
-  const today = form?.today ?? null;
+  const today = copied.pick(form)?.today ?? null;
   const shownDay = dayText ?? (today ? fmtDay(today) : '');
   const day = parseDayText(shownDay);
   const dayProblem = day === null ? t('mill.weigh.day_bad', 'اكتب يوم الإنتاج يوم/شهر/سنة، مثل 04/11/2026.') : today !== null && day > today ? t('mill.produce.day_future', 'يوم الإنتاج بعد اليوم ({today}).', { today: fmtDay(today) }) : null;
@@ -1100,11 +1103,16 @@ export default function ProducePage() {
     }
   };
 
-  const send = (draft: boolean) => {
+  /** يوم الإنتاج الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const producedOnWith = (source: ProduceForm): string => {
+    const at = parseDayText(dayText ?? fmtDay(source.today));
+    return at === null ? 'bad' : at > source.today ? 'future' : at;
+  };
+
+  const go = (draft: boolean) => {
     if (!form?.active || locked || sending.current || day === null || saveRecipe === undefined || (draft ? !draftReady : !ready)) return;
     attempt.current ??= { id: crypto.randomUUID(), ref: crypto.randomUUID() };
     const ids = attempt.current;
-    setBusyDraft(draft);
     void submit(
       {
         id: ids.id,
@@ -1124,6 +1132,13 @@ export default function ProducePage() {
       },
       false,
     );
+  };
+
+  const send = (draft: boolean) => {
+    if (!form?.active || locked || sending.current || day === null || saveRecipe === undefined || (draft ? !draftReady : !ready)) return;
+    setBusyDraft(draft);
+    // من نسخة الجهاز: النموذج من الخادم أوّلاً، ولا يُرسل إن تغيّر يوم الإنتاج (copiedForm)؛ وبلا نسخة go فوراً.
+    copied.gate(() => loadProduceForm(recipeId), form, producedOnWith, () => go(draft));
   };
 
   /** «أنتج دفعة أخرى»: الشاشة من أوّلها بالخلطة كما هي الآن (قد تكون حُفظت نسخة جديدة، وكميات آخر إنتاج صارت هذه)، و«عندك» من جديد. */
@@ -1751,13 +1766,14 @@ export default function ProducePage() {
       </section>
 
       {failure ? <Notice tone="danger" title={failure} /> : null}
+      <CopyNoteView note={copied.note} />
       <div className="flex flex-wrap items-start gap-3">
-        <Button type="submit" size="lg" icon={<Factory className="size-5" aria-hidden="true" />} busy={busy && !busyDraft} disabled={!ready || locked} onClick={() => send(false)} data-action="produce-go">
+        <Button type="submit" size="lg" icon={<Factory className="size-5" aria-hidden="true" />} busy={(busy || copied.checking) && !busyDraft} disabled={!ready || locked} onClick={() => send(false)} data-action="produce-go">
           {t('mill.card.produce', 'أنتج')}
         </Button>
         {/* المسوّدة بما كُتب هنا كلّه، ثمّ صفحة الدفعة: تكاليف الدفعة ومعاينتها الكاملة قبل الترحيل (تلميحات الخادم تسمّي الزرّ باسمه). */}
         <div className="flex flex-col gap-1">
-          <Button size="lg" variant="secondary" busy={busy && busyDraft} disabled={!draftReady || locked} onClick={() => send(true)} data-action="save-batch-draft">
+          <Button size="lg" variant="secondary" busy={(busy || copied.checking) && busyDraft} disabled={!draftReady || locked} onClick={() => send(true)} data-action="save-batch-draft">
             {t('mill.produce.save_draft', 'احفظ مسوّدة')}
           </Button>
           <p className="text-sm text-ink-muted" data-action="draft-help">

@@ -10,6 +10,7 @@ import { toast } from '../../components/ui/Toast';
 import { decimalText } from '../../domain/decimal';
 import type { Milli } from '../../domain/money';
 import { parseQty, type BaseUnit } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { parseDayText } from '../../lib/dayText';
 import { RejectedError } from '../../lib/errors';
 import { noSubmit } from '../../lib/formKeys';
@@ -133,6 +134,8 @@ function CloseView({ flockId }: { flockId: string }) {
   const [kept, setKept] = useState<CloseForm | null>(null);
   if (state.data !== null && state.data !== kept) setKept(state.data);
   const form = state.data ?? kept;
+  // صفحة من نسخة الجهاز: يوم الإغلاق الافتراضيّ وحدّاه من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<CloseForm>();
   const back = ticketBack(params.get('back'), form ? flockPath(form.flock.kind, form.flock.id) : '/broiler');
 
   const [items, setItems] = useState<Record<string, ItemDraft>>({});
@@ -267,15 +270,21 @@ function CloseView({ flockId }: { flockId: string }) {
 
   const { flock, sales, feed } = form;
   const here = `/halls/close/${flockId}?${new URLSearchParams({ back }).toString()}`;
-  const text = dayText ?? fmtDay(form.defaultOn);
+  /** يوم الإغلاق الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const dayWith = (source: CloseForm): string => {
+    const at = parseDayText(dayText ?? fmtDay(source.defaultOn));
+    return at === null ? 'bad' : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
+  };
+  const days = copied.pick(form) ?? form;
+  const text = dayText ?? fmtDay(days.defaultOn);
   const day = parseDayText(text);
   const dayError =
     day === null
       ? t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.')
-      : day > form.today
+      : day > days.today
         ? t('day.future', 'التاريخ بعد اليوم.')
-        : day < form.earliestOn
-          ? t('halls.close.day_old', 'أقدم يوم يُقبل للإغلاق {day} (آخر ما سُجّل على الفوج، وحدّ الأيّام السبعة).', { day: fmtDay(form.earliestOn) })
+        : day < days.earliestOn
+          ? t('halls.close.day_old', 'أقدم يوم يُقبل للإغلاق {day} (آخر ما سُجّل على الفوج، وحدّ الأيّام السبعة).', { day: fmtDay(days.earliestOn) })
           : null;
   const needReason = flock.live > 0;
   const reasonError = needReason && reason.trim() === '' ? t('halls.close.reason_need', 'اكتب سبب «فرق العدّ».') : reason.trim().length > 500 ? t('halls.close.reason_long', 'السبب حتى 500 حرف.') : null;
@@ -308,9 +317,10 @@ function CloseView({ flockId }: { flockId: string }) {
   const problems = [dayError, reasonError, noteError, ...lineErrors].filter((problem): problem is string => problem !== null);
   // والنموذج يُقرأ من جديد (بعد رفضٍ أكيد) أو فشلت قراءته: المعروض قراءةٌ قديمة والطلب يُبنى ممّا يُعرض، فلا إغلاق حتى تصل القراءة (مراجعة 0028 S5،
   // درس 2026-11-09).
-  const ready = form.canClose && !pendingTickets && problems.length === 0 && day !== null && !busy && state.data !== null;
+  const ready = form.canClose && !pendingTickets && problems.length === 0 && day !== null && !busy && !copied.checking && state.data !== null;
+  const locked = busy || copied.checking;
 
-  const openConfirm = () => {
+  const confirmNow = () => {
     if (!ready || day === null) return;
     const names: Record<string, string> = {};
     const units: Record<string, BaseUnit> = {};
@@ -340,6 +350,12 @@ function CloseView({ flockId }: { flockId: string }) {
     setConfirm({ request, hall: flock.hallName, names, units, ...(dayText !== null ? { dayTyped: true } : {}) });
   };
 
+  const openConfirm = () => {
+    if (!ready || day === null) return;
+    // من نسخة الجهاز: النموذج من الخادم أوّلاً، ولا يُفتح التأكيد إن تغيّر يوم الإغلاق (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(() => loadCloseForm(flockId), form, dayWith, confirmNow);
+  };
+
   const itemColumns: Column<CloseItem>[] = [
     {
       key: 'item',
@@ -364,7 +380,7 @@ function CloseView({ flockId }: { flockId: string }) {
           autoComplete="off"
           aria-label={t('halls.close.left_label', 'باقي «{item}»', { item: item.name })}
           value={draftOf(item).qty}
-          disabled={busy}
+          disabled={locked}
           onChange={(event) => edit(item, { qty: event.target.value })}
           data-action="close-qty"
           data-item={item.itemId}
@@ -385,7 +401,7 @@ function CloseView({ flockId }: { flockId: string }) {
                 size="sm"
                 variant={draftOf(item).action === action ? 'primary' : 'secondary'}
                 aria-pressed={draftOf(item).action === action}
-                disabled={busy}
+                disabled={locked}
                 onClick={() => edit(item, { action })}
                 data-action="close-action"
                 data-value={action}
@@ -405,7 +421,7 @@ function CloseView({ flockId }: { flockId: string }) {
             className="input"
             aria-label={t('halls.close.store_label', 'مخزن «{item}»', { item: item.name })}
             value={draftOf(item).warehouseId ?? ''}
-            disabled={busy}
+            disabled={locked}
             onChange={(event) => edit(item, { warehouseId: event.target.value || null })}
             data-action="close-store"
             data-item={item.itemId}
@@ -528,7 +544,7 @@ function CloseView({ flockId }: { flockId: string }) {
               {t('halls.close.count_text', 'الحيّ في القاعة بحسب النظام {live}، بلا بيع ولا نفوق مسجَّل: يُكتب مع الإغلاق «فرق العدّ» {n} بسبب، ويظهر وحده لا مع النافق.', { live: birdsText(flock.live), n: signedCount(-flock.live) })}
             </p>
             <Field id={`${id}-reason`} label={t('halls.close.reason', 'سبب «فرق العدّ»')} error={reason !== '' || failure ? reasonError : null}>
-              <input id={`${id}-reason`} className="input" autoComplete="off" value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} data-action="close-reason" />
+              <input id={`${id}-reason`} className="input" autoComplete="off" value={reason} disabled={locked} onChange={(event) => setReason(event.target.value)} data-action="close-reason" />
             </Field>
           </>
         ) : (
@@ -539,8 +555,8 @@ function CloseView({ flockId }: { flockId: string }) {
       </section>
 
       <section className="card flex flex-col gap-3 p-4" data-action="close-day">
-        <Field id={`${id}-day`} label={t('halls.close.day', 'يوم الإغلاق')} error={dayError} hint={t('halls.close.day_hint', 'من {from} إلى {to}.', { from: fmtDay(form.earliestOn), to: fmtDay(form.today) })}>
-          <input id={`${id}-day`} className="input w-32 tabular-nums" dir="ltr" inputMode="numeric" autoComplete="off" value={text} disabled={busy} onChange={(event) => setDayText(event.target.value)} data-action="close-day-input" />
+        <Field id={`${id}-day`} label={t('halls.close.day', 'يوم الإغلاق')} error={dayError} hint={t('halls.close.day_hint', 'من {from} إلى {to}.', { from: fmtDay(days.earliestOn), to: fmtDay(days.today) })}>
+          <input id={`${id}-day`} className="input w-32 tabular-nums" dir="ltr" inputMode="numeric" autoComplete="off" value={text} disabled={locked} onChange={(event) => setDayText(event.target.value)} data-action="close-day-input" />
         </Field>
       </section>
 
@@ -559,7 +575,7 @@ function CloseView({ flockId }: { flockId: string }) {
           </p>
         ))}
         <Field id={`${id}-note`} label={t('halls.close.note', 'ملاحظة الإغلاق (اختياريّة)')} error={noteError}>
-          <input id={`${id}-note`} className="input" autoComplete="off" value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} data-action="close-note" />
+          <input id={`${id}-note`} className="input" autoComplete="off" value={note} disabled={locked} onChange={(event) => setNote(event.target.value)} data-action="close-note" />
         </Field>
       </section>
 
@@ -574,8 +590,9 @@ function CloseView({ flockId }: { flockId: string }) {
             {t('halls.close.reading', 'يُقرأ النموذج من جديد…')}
           </p>
         ) : null}
+        <CopyNoteView note={copied.note} />
         <div>
-          <Button type="submit" size="lg" disabled={!ready} busy={busy} onClick={openConfirm} data-action="close-go">
+          <Button type="submit" size="lg" disabled={!ready} busy={busy || copied.checking} onClick={openConfirm} data-action="close-go">
             {t('halls.close.go', 'أغلق الدورة')}
           </Button>
         </div>

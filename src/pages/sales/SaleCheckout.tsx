@@ -16,6 +16,7 @@ import { can } from '../../domain/permissions';
 import { baseQtyOf, convertUnitPrice, invoiceMath, unitPriceOf } from '../../domain/saleInvoice';
 import { ITEM_KINDS, type ItemKind, type WarehouseKind } from '../../domain/stores';
 import { parseQty } from '../../domain/units';
+import { useCopiedForm } from '../../lib/copiedForm';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { fmtDay, fmtInt, fmtMilli } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -433,6 +434,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   const location = useLocation();
   const online = useStore(onlineStore);
   const stores = useLoad(inventory.loadStoresOverview, 'stores');
+  // صفحة من نسخة الجهاز: يوم البيع من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<StoresOverview>();
   const memoryKey = sellMemoryKey(userId, orgId);
   const postedName = postedKey(userId, orgId);
   const [memory, setMemory] = useState(() => readSellMemory(memoryKey));
@@ -569,7 +572,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   const warehouseId = draft.warehouseId || defaultStore(storeRows, storeParam, memory.store);
   const store = storeRows.find((row) => row.id === warehouseId) ?? null;
   const storeName = store?.name ?? '';
-  const today: Day = stores.data?.today ?? localDay();
+  const today: Day = copied.pick(stores.data)?.today ?? localDay();
 
   // موادّ المخزن؛ وما قُرئ قبل الحفظ يحلّ محلّها حتى قراءة أحدث.
   const catalogState = useCatalog(warehouseId);
@@ -1066,6 +1069,25 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     const started = draft;
     setBusy(true);
     setFailure(null);
+    // صفحة من نسخة الجهاز (قرار المالك 2026-12-09): يوم الخادم يُقرأ قبل الحفظ؛ وإن تغيّر يوم البيع الذي تحمله الفاتورة تقف لتُراجَع،
+    // وتعذّر القراءة لا يُرسل شيئاً. والضغطة التالية ترسل (copiedForm).
+    if (stores.data) {
+      const shownStores = stores.data;
+      const soldOnOf = (source: StoresOverview): string => {
+        const at = postingDay(started.day ?? fmtDay(source.today), source.today);
+        return at.day ?? at.error ?? '';
+      };
+      const checked = await copied.check(inventory.loadStoresOverview, shownStores, soldOnOf);
+      if (!live.current) return;
+      // تغيّر اليوم أو تعذّرت القراءة: يقف بجملته؛ وبلا جملة فالقراءة الأولى ما زالت في الطريق وهي تكمل.
+      if (!checked.go) {
+        if (checked.note) {
+          setBusy(false);
+          setStop(checked.note.text);
+        }
+        return;
+      }
+    }
     let fresh: SaleCatalog;
     try {
       fresh = await freshly(() => loadSaleCatalog(warehouseId));

@@ -14,13 +14,14 @@ import type { Day } from '../../domain/dates';
 import type { Milli } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { parseQty, type BaseUnit } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { noSubmit } from '../../lib/formKeys';
 import { columnDecimals, countForm, fmtDay, fmtInt, fmtQty, fmtQtyCell } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { useDirtyForm } from '../../lib/pwa/dirty';
-import { loadIssueOptions, type IssueItem } from '../../lib/repo/flockIssues';
+import { loadIssueOptions, type IssueItem, type IssueOptions } from '../../lib/repo/flockIssues';
 import { loadOverview } from '../../lib/repo/flocks';
 import { giveToFlocks, type GiveLine } from '../../lib/repo/halls';
 import { useSession } from '../../lib/session';
@@ -412,6 +413,8 @@ function GiveForm({ flockId }: { flockId: string }) {
   const loadOptions = useCallback(() => loadIssueOptions(flockId), [flockId]);
   const optionsState = useLoad(loadOptions);
   const options = useKept(optionsState);
+  // صفحة من نسخة الجهاز: يوم الإضافة وأقدم يوم يُقبل من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<IssueOptions>();
   const overviewState = useLoad(loadOverview);
   const overview = useKept(overviewState);
 
@@ -470,9 +473,17 @@ function GiveForm({ flockId }: { flockId: string }) {
   // «كمية مختلفة لكلّ قاعة» لأكثر من قاعة وحدها: قاعة واحدة تعود إلى خانة الكمية المشتركة (لا خانات مخفيّة).
   const perHall = form.perHall && targets.length > 1;
 
-  const today = options?.today ?? null;
-  const earliest = options?.earliestOn ?? null;
-  const defaultDay = today !== null && earliest !== null && onParam !== null && /^\d{4}-\d{2}-\d{2}$/u.test(onParam) && onParam >= earliest && onParam <= today ? onParam : today;
+  /** اليوم الافتراضيّ بمصدر يوم: ?on بين أقدم يوم يُقبل واليوم، وإلّا اليوم. */
+  const defaultOf = (source: IssueOptions): Day => (onParam !== null && /^\d{4}-\d{2}-\d{2}$/u.test(onParam) && onParam >= source.earliestOn && onParam <= source.today ? onParam : source.today);
+  /** يوم الإضافة الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const dayWith = (source: IssueOptions): string => {
+    const at = parseDayText(form.day ?? fmtDay(defaultOf(source)));
+    return at === null ? 'bad' : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
+  };
+  const daySource = copied.pick(options);
+  const today = daySource?.today ?? null;
+  const earliest = daySource?.earliestOn ?? null;
+  const defaultDay = daySource ? defaultOf(daySource) : null;
   const dayText = form.day ?? (defaultDay ? fmtDay(defaultDay) : '');
   const day = parseDayText(dayText);
   const dayError =
@@ -491,7 +502,7 @@ function GiveForm({ flockId }: { flockId: string }) {
   const hallCount = new Set(plan.drafts.map((draft) => draft.flockId)).size;
   const first = targets.find((target) => target.flockId === plan.drafts[0]?.flockId)?.hall ?? '';
   const active = options?.flockStatus === 'active';
-  const ready = active && plan.drafts.length > 0 && problems.length === 0 && day !== null && !busy;
+  const ready = active && plan.drafts.length > 0 && problems.length === 0 && day !== null && !busy && !copied.checking;
   const label = plan.drafts.length ? goLabel(hallCount, first) : t('give.go.pick', 'اختر ما تضيفه للقاعة');
   const dirty = form.picks.length > 0 || form.logs.length > 0 || form.halls.length > 0 || form.day !== null;
   // والطلب في الطريق أو مجمَّد: «فيها ما لم يُحفظ»، فلا يعيد التحديث تحميلها والجواب لم يصل فيضيع المعرّف.
@@ -525,7 +536,7 @@ function GiveForm({ flockId }: { flockId: string }) {
     patch({ halls, hallQty: on ? seeded(form.perHall, [target]) : form.hallQty });
   };
 
-  const openConfirm = () => {
+  const confirmNow = () => {
     if (!ready || day === null) return;
     // المعرّفات مرّة لكلّ (فوج، مادّة) و(فوج، دواء): الموجود يبقى، والناقص يولد الآن ويُحفظ مع النموذج.
     const ids = { ...form.ids };
@@ -555,6 +566,12 @@ function GiveForm({ flockId }: { flockId: string }) {
     const next = { ...form, ids };
     setForm(next);
     setConfirm({ form: next, request: { clientRef: form.ref, on: day, lines, names, units } });
+  };
+
+  const openConfirm = () => {
+    if (!ready || day === null || !options) return;
+    // من نسخة الجهاز: «ما يُصرف» من الخادم أوّلاً، ولا يُفتح التأكيد إن تغيّر يوم الإضافة (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(() => loadIssueOptions(flockId), options, dayWith, confirmNow);
   };
 
   /** نداء give_to_flocks بطلب محفوظ: الأوّل من التأكيد، والإعادة بعد نتيجة مجهولة بالطلب نفسه حرفاً. */
@@ -647,7 +664,7 @@ function GiveForm({ flockId }: { flockId: string }) {
     );
   }
 
-  const locked = busy;
+  const locked = busy || copied.checking;
   const showGrid = perHall && form.picks.length > 0;
   const gridColumns: Column<Target>[] = [
     { key: 'hall', header: t('give.col.hall', 'القاعة'), sticky: true, cell: (target) => target.hall },
@@ -852,8 +869,9 @@ function GiveForm({ flockId }: { flockId: string }) {
               ))}
             </ul>
           ) : null}
+          <CopyNoteView note={copied.note} />
           <div className="flex justify-end">
-            <Button type="submit" size="lg" icon={<Plus aria-hidden="true" className="size-5" />} busy={busy} disabled={!ready} onClick={openConfirm} data-action="give-go">
+            <Button type="submit" size="lg" icon={<Plus aria-hidden="true" className="size-5" />} busy={busy || copied.checking} disabled={!ready} onClick={openConfirm} data-action="give-go">
               {label}
             </Button>
           </div>

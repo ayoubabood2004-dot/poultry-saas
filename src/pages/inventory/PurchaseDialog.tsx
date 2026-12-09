@@ -15,6 +15,7 @@ import { can } from '../../domain/permissions';
 import { RECEIVING_KINDS } from '../../domain/stock';
 import type { ItemKind } from '../../domain/stores';
 import { parseQty } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { parseDayText, parseMomentText } from '../../lib/dayText';
 import { describeError, RejectedError, UnknownOutcomeError } from '../../lib/errors';
 import { fmtDay, fmtMoney } from '../../lib/format';
@@ -50,7 +51,8 @@ import { readTime, scopedStores, StoreSelect, storesOf, type StoreRef } from './
 // وحده (لا مبلغ يُدفع نقداً بعد)، وسطر يقول ذلك مكان الدفع، ويُكمَّل السعر لاحقاً من ملفّ المادّة («أكمل السعر»).
 
 export interface PurchaseForm {
-  day: string;
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم (today)، فيتبعه إن قُرئ الملفّ من الخادم قبل الحفظ (copiedForm). */
+  day: string | null;
   party: PartyPick | null;
   qty: string;
   price: string;
@@ -59,9 +61,12 @@ export interface PurchaseForm {
   box: string;
   /** تاريخ الانتهاء يوم/شهر/سنة، لمادّة تتبّع الانتهاء وحدها. */
   expiry: string;
-  /** وقت الفقس «يوم/شهر/سنة ساعة:دقيقة»، للأفراخ وحدها. */
-  born: string;
+  /** وقت الفقس «يوم/شهر/سنة ساعة:دقيقة»، للأفراخ وحدها؛ أو null ما لم يُكتب: يوم الخادم الساعة 00:00 (bornDefault). */
+  born: string | null;
 }
+
+/** وقت فقس الأفراخ المشتراة يبدأ بيوم الشراء الافتراضيّ (E21، كورقة الاستلام). */
+const bornDefault = (today: string): string => `${fmtDay(today)} 00:00`;
 
 export type PurchaseField = 'day' | 'party' | 'qty' | 'price' | 'total' | 'sell' | 'box' | 'expiry' | 'born';
 
@@ -84,7 +89,7 @@ export function paymentOf(form: Pick<PurchaseForm, 'price' | 'payment'>): Paymen
 /** الشراء من النموذج (بلا المخزن)، أو أخطاء حقوله بأسمائها. today يوم الخادم (قاعدة التاريخ: اليوم أو قبله لحدّ 7 أيام). */
 export function purchaseInput(form: PurchaseForm, file: Pick<ItemFile, 'item' | 'today'>, box: string): { input: Omit<PurchaseInput, 'warehouseId'> | null; errors: Partial<Record<PurchaseField, string>> } {
   const errors: Partial<Record<PurchaseField, string>> = {};
-  const day = postingDay(form.day, file.today);
+  const day = postingDay(form.day ?? fmtDay(file.today), file.today);
   if (day.error) errors.day = day.error;
   if (!form.party) errors.party = t('purchase.party.required', 'اختر المورّد، أو أضفه باسمه.');
   const unit = file.item.baseUnit;
@@ -103,7 +108,7 @@ export function purchaseInput(form: PurchaseForm, file: Pick<ItemFile, 'item' | 
   // يحكمه الخادم بتلميح يسمّي الحقل.
   const expiryOn = file.item.tracksExpiry ? parseDayText(form.expiry) : null;
   if (file.item.tracksExpiry && !expiryOn) errors.expiry = t('receipt.line.expiry_required', 'اكتب تاريخ انتهاء «{item}».', { item: file.item.name });
-  const born = file.item.kind === 'chick' ? parseMomentText(form.born) : null;
+  const born = file.item.kind === 'chick' ? parseMomentText(form.born ?? bornDefault(file.today)) : null;
   if (file.item.kind === 'chick' && !born) errors.born = t('opening.born.invalid', 'اكتب وقت الفقس يوم/شهر/سنة ثم الساعة والدقيقة، مثل 28/10/2026 06:00.');
   if (qty !== null && qty > 0n && price !== null && price > 0n && !errors.qty && purchaseTotal(qty, price).total === 0n) {
     errors.total = t('purchase.total.zero', 'المجموع صفر بعد التقريب لأقرب دينار؛ راجع الكمية والسعر.');
@@ -182,9 +187,9 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
   // المعرّفات والمرجع مرّة لكلّ نافذة (FOUNDATION ٥١٩): كلّ إعادة بها حتى تُعرف النتيجة.
   const [ids] = useState(purchases.newPurchaseIds);
   const unit = baseUnitLabel(file.item.baseUnit);
-  // وقت فقس الأفراخ المشتراة يبدأ بيوم الشراء (E21، كورقة الاستلام).
+  // التاريخ ووقت فقس الأفراخ (يبدأ بيوم الشراء، E21) من يوم الخادم ما لم يُكتبا.
   const [form, setForm] = useState<PurchaseForm>(() => ({
-    day: fmtDay(file.today),
+    day: null,
     party: null,
     qty: '',
     price: '',
@@ -192,8 +197,11 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
     payment: 'credit',
     box: '',
     expiry: '',
-    born: file.item.kind === 'chick' ? `${fmtDay(file.today)} 00:00` : '',
+    born: file.item.kind === 'chick' ? null : '',
   }));
+  // صفحة من نسخة الجهاز: يوم الملفّ من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<ItemFile>();
+  const today = (copied.pick(file) ?? file).today;
   const [tried, setTried] = useState(false);
   const [state, setState] = useState<SendState>(IDLE);
   // store_required: الخادم وجد للمادّة أكثر من مخزن يستلمها، فتظهر القائمة (من المخازن بنطاقك التي تستلم نوعها). والمخازن نفسها تُقرأ
@@ -214,7 +222,7 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
   const box = effectiveBox(form, boxes);
   const set = (patch: Partial<PurchaseForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const { input, errors } = purchaseInput(form, file, box);
+  const { input, errors } = purchaseInput(form, { item: file.item, today }, box);
   const shown = tried ? errors : {};
   const qty = form.qty.trim() ? parseQty(form.qty) : null;
   const price = form.price.trim() ? parseMoneyText(form.price, false) : null;
@@ -241,16 +249,24 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
     }
   };
 
+  /** التاريخ ووقت الفقس اللذان سيُرسلان بيوم مصدر (أو خطؤهما): ما تقارنه القراءة قبل الحفظ. */
+  const carried = (source: ItemFile): string => {
+    const next = purchaseInput(form, { item: file.item, today: source.today }, box);
+    return `${next.input?.receivedOn ?? next.errors.day ?? ''}|${next.input?.bornAt ?? next.errors.born ?? ''}`;
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!online || state.busy) return;
+    if (!online || state.busy || copied.checking) return;
     if (pending) {
       void send(pending);
       return;
     }
     setTried(true);
     if (!input || storeMissing) return;
-    void send({ ...input, warehouseId: pickStore ? warehouseId : null });
+    const sent = { ...input, warehouseId: pickStore ? warehouseId : null };
+    // من نسخة الجهاز: الملفّ من الخادم أوّلاً، ولا يُرسل إن تغيّر التاريخ أو وقت الفقس (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(() => purchases.loadItemFile(file.item.id), file, carried, () => void send(sent));
   };
 
   const formId = `${id}-form`;
@@ -266,13 +282,13 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
       title={t('purchase.title', 'سجّل شراء «{name}»', { name: file.item.name })}
       size="wide"
       dirty={dirty && !pending}
-      locked={state.busy}
+      locked={state.busy || copied.checking}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={close} disabled={state.busy} data-action="purchase-cancel">
+          <Button variant="secondary" onClick={close} disabled={state.busy || copied.checking} data-action="purchase-cancel">
             {pending ? t('purchase.close', 'أغلق') : t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={state.busy} disabled={!online || (!pending && storeMissing)} data-action="save-purchase">
+          <Button type="submit" form={formId} busy={state.busy || copied.checking} disabled={!online || (!pending && storeMissing)} data-action="save-purchase">
             {pending ? t('purchase.retry', 'أعد المحاولة') : saveLabel(input, file, form.party?.name ?? '', boxName)}
           </Button>
         </div>
@@ -334,7 +350,7 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
                 ) : null}
               </div>
             ) : null}
-            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
+            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day ?? fmtDay(today)} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
             <div className="flex flex-col gap-1.5">
               <SupplierPicker id={`${id}-party`} label={t('receipt.party', 'المورّد')} value={form.party} onChange={(party) => set({ party })} />
               {shown.party ? (
@@ -426,11 +442,11 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
                 label={t('opening.born', 'وقت الفقس (يوم/شهر/سنة ساعة:دقيقة)')}
                 error={shown.born}
                 hint={(() => {
-                  const read = parseMomentText(form.born);
+                  const read = parseMomentText(form.born ?? bornDefault(today));
                   return read ? t('opening.born.read', 'يُقرأ: {day} الساعة {time}', { day: fmtDay(read.day), time: readTime(read.iso) }) : t('opening.born.hint', 'مثل 28/10/2026 06:00');
                 })()}
               >
-                <input id={`${id}-born`} className="input" dir="ltr" autoComplete="off" value={form.born} onChange={(event) => set({ born: toWesternDigits(event.target.value) })} data-action="purchase-born" />
+                <input id={`${id}-born`} className="input" dir="ltr" autoComplete="off" value={form.born ?? bornDefault(today)} onChange={(event) => set({ born: toWesternDigits(event.target.value) })} data-action="purchase-born" />
               </Field>
             ) : null}
             {pickStore ? (
@@ -452,6 +468,7 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
             ) : null}
           </div>
         )}
+        <CopyNoteView note={copied.note} />
         {failed ? (
           <Notice tone="danger" title={failed.title}>
             <span className="flex flex-col gap-2">
