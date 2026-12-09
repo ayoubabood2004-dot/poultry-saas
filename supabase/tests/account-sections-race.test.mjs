@@ -114,8 +114,12 @@ async function scenario(t, db) {
   const r3d = await race(db,
     { user: U.owner, sql: SQL.open, params: [uid(), P.usdD, 'medicine', 'USD'] },
     { user: U.accountant, sql: SQL.line, params: lineArgs({ party: P.usdD, section: 'medicine', amount: 25 }) });
-  t.same([r3d.first, r3d.state, r3d.second, v(r3d.rows[1])?.currency, v(r3d.rows[1])?.balance], ['ok', 'blocked', 'ok', 'USD', '25.00'],
-    'فتح دولار ثمّ سطر: السطر ينتظر ثمّ يأخذ عملة السجلّ (الدولار) ويقولها في جوابه');
+  // مراجعة الدمج: كان السطر الذي كتبته شاشةٌ رأت الحساب غير مسجَّل (بالدينار) يأخذ عملة السجلّ بعد الانتظار، فيصير «25» ديناراً 25 دولاراً بلا كلمة؛
+  // والآن العملة التي رأتها الشاشة شرط: يرفض currency_changed، والشاشة التي رأت الدولار تكتب بالدولار.
+  t.same([r3d.first, r3d.state, r3d.second], ['ok', 'blocked', 'currency_changed'],
+    'فتح دولار ثمّ سطر كُتب بالدينار: السطر ينتظر ثمّ يُرفض currency_changed (لا يصير المبلغ دولاراً بلا كلمة)');
+  const usdLine = await call(db, U.accountant, SQL.line, lineArgs({ party: P.usdD, section: 'medicine', amount: 25, currency: 'USD' }));
+  t.same([usdLine.ok, usdLine.value?.currency, usdLine.value?.balance], [true, 'USD', '25.00'], 'وبعد قراءة الحساب دولاراً: السطر بالدولار يُكتب ويقول عملته');
   const registry = (await db.admin(`select p.name, a.currency from public.party_accounts a join public.parties p on p.org_id = a.org_id and p.id = a.party_id
     where a.org_id = $1 and a.book_id = $2 order by p.name`, [org, BK.medicine])).rows;
   t.same(registry, [{ name: 'شركة الدولار أ', currency: 'USD' }, { name: 'شركة الدولار ب', currency: 'IQD' }, { name: 'شركة الدولار ج', currency: 'IQD' },
@@ -143,8 +147,8 @@ async function scenario(t, db) {
 
   // ── ٥) نقلان متعاكسان: بجلستين ينتظر الثاني ثمّ يمضي برقم تالٍ ─────────────────────────────────────────────────
   const r5 = await race(db,
-    { user: U.owner, sql: SQL.transfer, params: [uid(), uid(), P.x, 'chicks', P.y, 'chicks', 1000, TODAY, null] },
-    { user: U.accountant, sql: SQL.transfer, params: [uid(), uid(), P.y, 'chicks', P.x, 'chicks', 2000, TODAY, null] });
+    { user: U.owner, sql: SQL.transfer, params: [uid(), uid(), P.x, 'chicks', P.y, 'chicks', 1000, TODAY, null, 'IQD'] },
+    { user: U.accountant, sql: SQL.transfer, params: [uid(), uid(), P.y, 'chicks', P.x, 'chicks', 2000, TODAY, null, 'IQD'] });
   t.same([r5.first, r5.state, r5.second, v(r5.rows[0])?.transfer?.doc_no, v(r5.rows[1])?.transfer?.doc_no], ['ok', 'blocked', 'ok', 'OF-2026-0001', 'OF-2026-0002'],
     'نقلان متعاكسان: الثاني ينتظر ثمّ يمضي برقم تالٍ');
   t.same([await sheetOf(P.x, 'chicks'), await sheetOf(P.y, 'chicks')],
@@ -158,9 +162,9 @@ async function scenario(t, db) {
   const s2 = await db.session(U.owner);
   try {
     const held = await s0.run(SQL.line, lineArgs({ party: hi, section: 'chicks', unit: 'chick', qty: 1, price: 1000 }));
-    const p1 = s1.run(SQL.transfer, [uid(), uid(), hi, 'chicks', lo, 'chicks', 1000, TODAY, null]);
+    const p1 = s1.run(SQL.transfer, [uid(), uid(), hi, 'chicks', lo, 'chicks', 1000, TODAY, null, 'IQD']);
     const st1 = await db.settle(p1, s1.pid);
-    const p2 = s2.run(SQL.transfer, [uid(), uid(), lo, 'chicks', hi, 'chicks', 2000, TODAY, null]);
+    const p2 = s2.run(SQL.transfer, [uid(), uid(), lo, 'chicks', hi, 'chicks', 2000, TODAY, null, 'IQD']);
     const st2 = await db.settle(p2, s2.pid);
     await s0.commit();
     const finish = async (pending, s) => {

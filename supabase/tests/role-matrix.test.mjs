@@ -532,9 +532,9 @@ export default async function (t, db) {
       await q("select public.open_account(gen_random_uuid(), $1, 'hatching_eggs', 'USD')", [party]);
       const opening = await one("select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', 150.5, public.app_today() - 10) -> 'entry' ->> 'id'", [party]);
       await q("select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 40, public.app_today(), 1310)", [party]);
-      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 10, public.app_today(), null) -> 'transfer' ->> 'id'", [party]);
+      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 10, public.app_today(), null, 'USD') -> 'transfer' ->> 'id'", [party]);
       const line = await one('select gen_random_uuid()');
-      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 100, 'chick', null, null, null, null, false, null, null, null, null, null)", [line, party]);
+      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 100, 'chick', null, null, null, null, false, null, null, null, null, null, 'IQD')", [line, party]);
       return { party, opening, transfer, line, version: await one('select version from public.account_lines where id = $1', [line]) };
     },
     { commit: true },
@@ -1123,7 +1123,7 @@ export default async function (t, db) {
       expect: all('ok:opened:IQD'),
     },
     record_account_line: {
-      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'currency') || ':' || (r ->> 'balance') as v from public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null) as r", [p44.party]],
+      sql: () => ["select (r ->> 'status') || ':' || (r ->> 'currency') || ':' || (r ->> 'balance') as v from public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null, 'IQD') as r", [p44.party]],
       value: true,
       expect: all('ok:saved:IQD:75000'),
     },
@@ -1138,7 +1138,7 @@ export default async function (t, db) {
       expect: all('ok:void:0'),
     },
     record_account_transfer: {
-      sql: () => ["select (r ->> 'status') || ':' || (r -> 'transfer' ->> 'currency') || ':' || (r -> 'transfer' ->> 'amount') as v from public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', $1, 'medicine', 5, public.app_today(), null) as r", [p44.party]],
+      sql: () => ["select (r ->> 'status') || ':' || (r -> 'transfer' ->> 'currency') || ':' || (r -> 'transfer' ->> 'amount') as v from public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', $1, 'medicine', 5, public.app_today(), null, 'USD') as r", [p44.party]],
       value: true,
       expect: all('ok:saved:USD:5.00'),
     },
@@ -1530,7 +1530,7 @@ export default async function (t, db) {
     record_party_payment: ['select public.record_party_payment(gen_random_uuid(), $1, $2, 1000, $3, public.app_today(), gen_random_uuid()) as v', [ledger.debtor, millBook, ledger.box]],
     // 0044: أقسام الحسابات وسطر الحساب.
     account_sections: ['select public.account_sections() is not null as v', []],
-    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null) as v", [p44.party]],
+    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null, 'IQD') as v", [p44.party]],
   };
   const outsiders = { guest: SPARE.guest, pending: SPARE.pending, archived: archivedUser };
   const seen = {};
@@ -1580,11 +1580,11 @@ export default async function (t, db) {
       const one = async (sql, params) => Object.values((await q(sql, params)).rows[0])[0];
       const party = await one("insert into public.parties (name, is_customer) values ('زبون المنشأة الأخرى', true) returning id");
       const line = await one('select gen_random_uuid()');
-      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 50, 'chick', null, null, null, null, false, null, null, null, null, null)", [line, party]);
+      await q("select public.record_account_line(gen_random_uuid(), $1, $2, 'chicks', 1, public.app_today(), 50, 'chick', null, null, null, null, false, null, null, null, null, null, 'IQD')", [line, party]);
       await q("select public.open_account(gen_random_uuid(), $1, 'medicine', 'USD')", [party]);
       await q("select public.open_account(gen_random_uuid(), $1, 'hatching_eggs', 'USD')", [party]);
       const entry = await one("select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', 30, public.app_today() - 3) -> 'entry' ->> 'id'", [party]);
-      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 5, public.app_today(), null) -> 'transfer' ->> 'id'", [party]);
+      const transfer = await one("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $1, 'hatching_eggs', 5, public.app_today(), null, 'USD') -> 'transfer' ->> 'id'", [party]);
       return { party, line, entry, transfer };
     },
     { commit: true },
@@ -1613,10 +1613,10 @@ export default async function (t, db) {
     set_flock_eggs_opening_queued: ["select public.set_flock_eggs_opening($1, 2400, 0, gen_random_uuid(), true) ->> 'status' as v", [otherFlock]],
     // 0044: جهة منشأة أخرى وسطرها وقيدها ونقلها لكلّ كاتب وقارئ، والنقل من حساب في المنشأة إلى جهتها.
     open_account: ["select public.open_account(gen_random_uuid(), $1, 'feed', 'IQD') ->> 'status' as v", [otherAccounts.party]],
-    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null) ->> 'status' as v", [otherAccounts.party]],
+    record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null, 'IQD') ->> 'status' as v", [otherAccounts.party]],
     price_account_line: ["select public.price_account_line(gen_random_uuid(), $1, 1, 750, null) ->> 'status' as v", [otherAccounts.line]],
     void_account_line: ["select public.void_account_line(gen_random_uuid(), $1, 'سطر مكرّر') ->> 'status' as v", [otherAccounts.line]],
-    record_account_transfer: ["select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $2, 'medicine', 5, public.app_today(), null) ->> 'status' as v", [p44.party, otherAccounts.party]],
+    record_account_transfer: ["select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', $2, 'medicine', 5, public.app_today(), null, 'USD') ->> 'status' as v", [p44.party, otherAccounts.party]],
     void_account_transfer: ["select public.void_account_transfer(gen_random_uuid(), $1, 'نقل خاطئ') ->> 'status' as v", [otherAccounts.transfer]],
     record_fx_payment: ["select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 5, public.app_today(), null) ->> 'status' as v", [otherAccounts.party]],
     record_fx_opening: ["select public.record_fx_opening(gen_random_uuid(), gen_random_uuid(), $1, 'hatching_eggs', 5, public.app_today()) ->> 'status' as v", [otherAccounts.party]],

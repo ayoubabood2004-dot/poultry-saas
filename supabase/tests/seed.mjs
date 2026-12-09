@@ -1153,10 +1153,10 @@ const accountsSeed = (variant) => async (db) => {
     const abuAli = await value(q, ABU_ALI);
     const grain = await value(q, GRAIN_SUPPLIER);
     if (variant === 'line') {
-      await q("select public.record_account_line($1, $2, $3, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null)",
+      await q("select public.record_account_line($1, $2, $3, 'chicks', 1, public.app_today(), 100, 'chick', 750, null, null, null, false, null, null, null, null, null, 'IQD')",
         [H44(1), H44(2), abuAli]);
     }
-    if (variant === 'transfer') await q("select public.record_account_transfer($1, $2, $3, 'chicks', $4, 'feed', 25000, public.app_today(), null)", [H44(3), H44(4), abuAli, grain]);
+    if (variant === 'transfer') await q("select public.record_account_transfer($1, $2, $3, 'chicks', $4, 'feed', 25000, public.app_today(), null, 'IQD')", [H44(3), H44(4), abuAli, grain]);
     if (variant === 'usd') {
       await q("select public.open_account($1, $2, 'medicine', 'USD')", [H44(5), grain]);
       await q("select public.record_fx_opening($1, $2, $3, 'medicine', 150.5, public.app_today() - 10)", [H44(6), H44(7), grain]);
@@ -1199,7 +1199,7 @@ const accountsRedone = async (db) => {
       const abuAli = await value(q, ABU_ALI);
       const book = await value(q, LAYER_BOOK);
       const registry = await value(q, "select string_agg(a.currency, ',') from public.party_accounts a where a.party_id = $1 and a.book_id = $2", [abuAli, book]);
-      const line = await value(q, "select public.record_account_line($1, $2, $3, 'table_eggs', 1, public.app_today() - 1, 360, 'egg', 3000, null, null, null, false, null, $4::jsonb, null, null, null)",
+      const line = await value(q, "select public.record_account_line($1, $2, $3, 'table_eggs', 1, public.app_today() - 1, 360, 'egg', 3000, null, null, null, false, null, $4::jsonb, null, null, null, 'IQD')",
         [H44(26), H44(27), abuAli, JSON.stringify([{ flock, eggs: 360 }])]);
       const out = (await q('select on_date = public.app_today() as today, eggs, account_eggs, version::int as version from public.flock_day_eggs_out where flock_id = $1 order by on_date', [flock])).rows;
       let manual = 'saved';

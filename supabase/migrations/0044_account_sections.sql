@@ -45,6 +45,8 @@
 --   • القرّاء لا تعرض حساب النظام «زبون نقديّ» (كسجلّ العملاء 0042)، والقسم خارج نطاق القارئ أرقامه أصفار (in_scope = false)؛ وlines في
 --     section_accounts عدد صفوف الورقة، وlast_on آخر تاريخ قيد أو سطر؛ وconverted وunrated بلا القيد المُلغى وعكسه؛ وaccount_form_options.section
 --     رمز القسم؛ وfx_box_statement بلا صندوق box = null بأصفار. وp_halls بقيمة JSON null كأنّه بلا قاعات.
+--   • p_currency في السطر والنقل عملة الحساب التي رأتها الشاشة، شرطٌ تحت قفل الجهة (currency_required وcurrency_changed): حسابٌ غير مسجَّل فُتح
+--     بالدولار من جهاز آخر لا يجعل مبلغاً كُتب بالدينار دولاراً (مراجعة الدمج).
 --   • فحوص التاريخ في النقل لكلّ وحدة مرّة بترتيب المعرّف؛ ولا سياسة جديدة على audit_log (الصفوف الجديدة تُقرأ من سجلّ التدقيق بسياسته القائمة).
 -- تراجع: rollback_0044.sql — يرجّع post_receipt_core كما في 0017 وverify_stock كما في 0029 حرفاً، وقيد العدّاد كما في 0029؛ ويُسقط المحفّزات الخمسة على
 --   الموجود والدوالّ والجداول الجديدة وعمود account_eggs. **طريق رفض** بأربعة فروع: سطر حسابات (حيّ أو ملغى أو «باقٍ»،
@@ -1731,7 +1733,7 @@ $$;
 --    شراءً حقيقيّاً بـrecord_purchase، وقاعات البيض تملأ تسويق يومها.
 create or replace function public.record_account_line(p_client_ref uuid, p_id uuid, p_party uuid, p_section text, p_direction int, p_on_date date,
   p_qty numeric, p_qty_unit text, p_price numeric, p_amount numeric, p_rate numeric, p_item uuid, p_store boolean, p_warehouse uuid, p_halls jsonb,
-  p_note text, p_receipt_id uuid, p_receipt_line_id uuid) returns jsonb
+  p_note text, p_receipt_id uuid, p_receipt_line_id uuid, p_currency text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_fn constant text := 'record_account_line';
@@ -1773,7 +1775,7 @@ begin
   perform private.require(case when p_direction = -1 then 'purchase.record' else 'sale.record' end);
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('id', p_id, 'party', p_party, 'section', p_section, 'direction', p_direction,
     'on', p_on_date, 'qty', p_qty, 'qty_unit', p_qty_unit, 'price', p_price, 'amount', p_amount, 'rate', p_rate, 'item', p_item, 'store', p_store,
-    'warehouse', p_warehouse, 'halls', p_halls, 'note', p_note, 'receipt', p_receipt_id, 'receipt_line', p_receipt_line_id));
+    'warehouse', p_warehouse, 'halls', p_halls, 'note', p_note, 'receipt', p_receipt_id, 'receipt_line', p_receipt_line_id, 'currency', p_currency));
   if v_cached is not null then
     return v_cached;
   end if;
@@ -1806,6 +1808,15 @@ begin
   insert into public.party_accounts (org_id, party_id, book_id, currency) values (v_org, p.id, b.id, 'IQD')
   on conflict (org_id, party_id, book_id) do nothing;
   v_currency := private.account_currency(p.id, b.id);
+  -- العملة التي رأتها الشاشة شرط (مراجعة الدمج): حسابٌ غير مسجَّل يُفتح بالدولار من جهاز آخر بين القراءة والكتابة كان يجعل مبلغاً كُتب بالدينار
+  -- دولاراً بلا كلمة؛ والآن يُرفض السطر كلّه، والإعادة بالمرجع نفسه بعد الرفض ترفض مثله.
+  if p_currency is null or p_currency not in ('IQD', 'USD') then
+    raise exception 'currency_required' using hint = 'تعذّر الإرسال دون عملة الحساب التي تعرضها الشاشة. حدّث الصفحة وأعد المحاولة.';
+  end if;
+  if v_currency <> p_currency then
+    raise exception 'currency_changed' using hint = format('حساب «%s» في «%s» %s، والمبلغ مكتوب %s؛ لم يُسجَّل السطر. حدّث الورقة واكتبه بعملة الحساب.',
+      p.name, v_label, case when v_currency = 'USD' then 'بالدولار' else 'بالدينار' end, case when p_currency = 'USD' then 'بالدولار' else 'بالدينار' end);
+  end if;
   v_dp := case when v_currency = 'USD' then 2 else 0 end;
   if p_rate is not null then
     if v_currency <> 'USD' then
@@ -2252,7 +2263,7 @@ $$;
 
 -- ٥) النقل بين حسابين بالعملة نفسها: «له» في المصدر و«لنا» في المستلم برقم OF واحد.
 create or replace function public.record_account_transfer(p_client_ref uuid, p_id uuid, p_from_party uuid, p_from_section text, p_to_party uuid,
-  p_to_section text, p_amount numeric, p_on_date date, p_note text) returns jsonb
+  p_to_section text, p_amount numeric, p_on_date date, p_note text, p_currency text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_fn constant text := 'record_account_transfer';
@@ -2276,7 +2287,7 @@ begin
   set local lock_timeout = '5s';
   perform private.require('party.offset');
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('id', p_id, 'from_party', p_from_party, 'from_section', p_from_section,
-    'to_party', p_to_party, 'to_section', p_to_section, 'amount', p_amount, 'on', p_on_date, 'note', p_note));
+    'to_party', p_to_party, 'to_section', p_to_section, 'amount', p_amount, 'on', p_on_date, 'note', p_note, 'currency', p_currency));
   if v_cached is not null then
     return v_cached;
   end if;
@@ -2309,6 +2320,13 @@ begin
   if v_fc <> v_tc then
     raise exception 'currency_mismatch' using hint = format('حساب «%s» %s وحساب «%s» %s؛ النقل بين حسابين بالعملة نفسها.',
       fp.name, case when v_fc = 'USD' then 'بالدولار' else 'بالدينار' end, tp.name, case when v_tc = 'USD' then 'بالدولار' else 'بالدينار' end);
+  end if;
+  if p_currency is null or p_currency not in ('IQD', 'USD') then
+    raise exception 'currency_required' using hint = 'تعذّر الإرسال دون عملة الحسابين التي تعرضها الشاشة. حدّث الصفحة وأعد المحاولة.';
+  end if;
+  if v_fc <> p_currency then
+    raise exception 'currency_changed' using hint = format('الحسابان %s، والمبلغ مكتوب %s؛ لم يُسجَّل النقل. حدّث الورقة وأعد النقل بعملة الحسابين.',
+      case when v_fc = 'USD' then 'بالدولار' else 'بالدينار' end, case when p_currency = 'USD' then 'بالدولار' else 'بالدينار' end);
   end if;
   v_amount := private.check_account_amount(p_amount, v_fc);
   for v_div in select distinct x from unnest(array[fb.division_id, tb.division_id]) as x order by 1 loop
@@ -3022,16 +3040,16 @@ language sql stable security definer set search_path = public, pg_temp as $$
 $$;
 
 revoke all on function public.open_account(uuid, uuid, text, text),
-  public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid),
+  public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid, text),
   public.price_account_line(uuid, uuid, integer, numeric, numeric), public.void_account_line(uuid, uuid, text),
-  public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text), public.void_account_transfer(uuid, uuid, text),
+  public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text, text), public.void_account_transfer(uuid, uuid, text),
   public.record_fx_payment(uuid, uuid, uuid, text, integer, numeric, date, numeric), public.record_fx_opening(uuid, uuid, uuid, text, numeric, date),
   public.void_fx_entry(uuid, uuid, text), public.account_sections(), public.section_accounts(text, text), public.account_sheet(uuid, text, date),
   public.account_form_options(text, date), public.fx_box_statement(date, date) from public, anon;
 grant execute on function public.open_account(uuid, uuid, text, text),
-  public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid),
+  public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid, text),
   public.price_account_line(uuid, uuid, integer, numeric, numeric), public.void_account_line(uuid, uuid, text),
-  public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text), public.void_account_transfer(uuid, uuid, text),
+  public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text, text), public.void_account_transfer(uuid, uuid, text),
   public.record_fx_payment(uuid, uuid, uuid, text, integer, numeric, date, numeric), public.record_fx_opening(uuid, uuid, uuid, text, numeric, date),
   public.void_fx_entry(uuid, uuid, text), public.account_sections(), public.section_accounts(text, text), public.account_sheet(uuid, text, date),
   public.account_form_options(text, date), public.fx_box_statement(date, date) to authenticated;

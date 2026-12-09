@@ -788,10 +788,10 @@ drop trigger if exists parties_usd_archive on public.parties;
 
 -- ٣) الكتّاب والقرّاء والثابت، ثمّ المساعدات ودوالّ المحفّزات (ما يأخذ صفّ جدول جديد قبل جدوله).
 drop function if exists public.open_account(uuid, uuid, text, text);
-drop function if exists public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid);
+drop function if exists public.record_account_line(uuid, uuid, uuid, text, integer, date, numeric, text, numeric, numeric, numeric, uuid, boolean, uuid, jsonb, text, uuid, uuid, text);
 drop function if exists public.price_account_line(uuid, uuid, integer, numeric, numeric);
 drop function if exists public.void_account_line(uuid, uuid, text);
-drop function if exists public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text);
+drop function if exists public.record_account_transfer(uuid, uuid, uuid, text, uuid, text, numeric, date, text, text);
 drop function if exists public.void_account_transfer(uuid, uuid, text);
 drop function if exists public.record_fx_payment(uuid, uuid, uuid, text, integer, numeric, date, numeric);
 drop function if exists public.record_fx_opening(uuid, uuid, uuid, text, numeric, date);

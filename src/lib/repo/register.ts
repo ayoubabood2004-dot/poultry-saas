@@ -750,6 +750,8 @@ export function lineArgs(clientRef: string, ids: LineIds, line: NewLine): Record
     p_note: line.note,
     p_receipt_id: line.store ? ids.receiptId : null,
     p_receipt_line_id: line.store ? ids.receiptLineId : null,
+    // العملة التي تعرضها الورقة شرطٌ على الخادم (currency_changed): لا يصير مبلغٌ كُتب بالدينار دولاراً إن فُتح الحساب بالدولار من جهاز آخر.
+    p_currency: line.currency,
   };
 }
 
@@ -788,6 +790,7 @@ export const transferArgs = (clientRef: string, transfer: NewTransfer): Record<s
   p_amount: amountText(transfer.amount, transfer.currency),
   p_on_date: transfer.onDate,
   p_note: transfer.note,
+  p_currency: transfer.currency,
 });
 
 export const voidTransferArgs = (clientRef: string, id: string, reason: string): Record<string, unknown> => ({ p_client_ref: clientRef, p_id: id, p_reason: reason });

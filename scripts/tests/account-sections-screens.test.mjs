@@ -620,6 +620,7 @@ export default async function (t) {
       p_note: null,
       p_receipt_id: null,
       p_receipt_line_id: null,
+      p_currency: 'IQD',
     });
 
     await step('L table eggs', async () => {
@@ -787,6 +788,7 @@ export default async function (t) {
           p_note: null,
           p_receipt_id: args?.p_receipt_id,
           p_receipt_line_id: args?.p_receipt_line_id,
+          p_currency: 'IQD',
         },
         'L13 record_account_line: «له» بالأكياس إلى المخزن الوحيد بالمادّة',
       );
@@ -935,7 +937,7 @@ export default async function (t) {
       const [args] = env.calls('record_account_transfer');
       t.same(
         args,
-        { p_client_ref: args?.p_client_ref, p_id: args?.p_id, p_from_party: IDS.ali, p_from_section: 'table_eggs', p_to_party: IDS.ali, p_to_section: 'chicks', p_amount: '100000', p_on_date: TODAY, p_note: 'تسوية' },
+        { p_client_ref: args?.p_client_ref, p_id: args?.p_id, p_from_party: IDS.ali, p_from_section: 'table_eggs', p_to_party: IDS.ali, p_to_section: 'chicks', p_amount: '100000', p_on_date: TODAY, p_note: 'تسوية', p_currency: 'IQD' },
         'D7 record_account_transfer من هذا الحساب إلى حساب الأفراخ',
       );
       t.same([isOpen(), lastToast()?.title], [false, 'سُجّل النقل'], 'D7 سُجّل');

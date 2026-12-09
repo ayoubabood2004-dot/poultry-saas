@@ -584,8 +584,8 @@ export default async function (t, db) {
     await db.asUser(owner, async (q) => {
       const layer = await value(q, "select f.id from public.flocks f join public.halls h on h.org_id = f.org_id and h.id = f.hall_id where h.name = 'قاعة البيض' and f.status = 'active'");
       await q(`select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'table_eggs', 1, public.app_today(), 360, 'egg', 36000, null, null,
-        null, false, null, $2::jsonb, null, null, null)`, [party, JSON.stringify([{ flock: layer, eggs: 360 }])]);
-      await q("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'table_eggs', $1, 'chicks', 1000, public.app_today(), null)", [party]);
+        null, false, null, $2::jsonb, null, null, null, 'IQD')`, [party, JSON.stringify([{ flock: layer, eggs: 360 }])]);
+      await q("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'table_eggs', $1, 'chicks', 1000, public.app_today(), null, 'IQD')", [party]);
       await q("select public.open_account(gen_random_uuid(), $1, 'medicine', 'USD')", [party]);
       await q("select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 100, public.app_today(), 1300)", [party]);
     }, { commit: true });

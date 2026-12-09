@@ -265,10 +265,10 @@ async function scenario(t, db) {
 
   // ── بيض التفقيس بالدولار وبيض المائدة: القاعات تملأ التسويق ────────────────────────────────────────────────────
   await section('hatching_eggs_usd', async () => {
-    const before = await line({ party: P.usdHatch, section: 'hatching_eggs', on: day(-6), qty: 1800, unit: 'egg', price: 0.1 });
+    const before = await line({ party: P.usdHatch, section: 'hatching_eggs', on: day(-6), qty: 1800, unit: 'egg', price: 0.1, currency: 'USD' });
     t.same([before.status, before.currency, before.line?.debit, before.line?.kind, before.line?.rate, before.line?.line?.halls, before.balance],
       ['saved', 'USD', '180.00', 'line', null, [], '180.00'], 'التفقيس: قبل تسكين البيّاض بلا قاعات: 1,800 × 0.1 = 180.00 دولار بلا سعر صرف');
-    const base = { party: P.usdHatch, section: 'hatching_eggs', on: day(-2), qty: 3600, unit: 'egg', price: 0.12, rate: 1310 };
+    const base = { party: P.usdHatch, section: 'hatching_eggs', on: day(-2), qty: 3600, unit: 'egg', price: 0.12, rate: 1310, currency: 'USD' };
     const req = await line(base);
     same(req, { code: 'halls_required', hint: 'اختر القاعة التي خرج منها البيض، وكراتين كلّ قاعة.' }, 'التفقيس: بعد التسكين القاعات مطلوبة');
     const rejects = {
@@ -302,7 +302,7 @@ async function scenario(t, db) {
     samples.record_line_usd = saved;
     // الباقي بالدولار من «قاعة 2» يحفظ سعر صرفه، ثمّ يُسعَّر.
     L.h2 = uid();
-    const pend = await line({ id: L.h2, party: P.usdHatch, section: 'hatching_eggs', on: day(-1), qty: 720, unit: 'egg', rate: 1305, halls: [{ flock: F.f2, eggs: 720 }] });
+    const pend = await line({ id: L.h2, party: P.usdHatch, section: 'hatching_eggs', on: day(-1), qty: 720, unit: 'egg', rate: 1305, halls: [{ flock: F.f2, eggs: 720 }], currency: 'USD' });
     t.same([pend.line?.source, pend.line?.line?.rate, pend.line?.line?.amount, pend.balance], ['line', '1305', null, '612.00'], 'التفقيس: باقٍ بالدولار بسعر صرفه بلا مبلغ');
     same(await eggsOut(F.f2, day(-1)), { eggs: 720, account_eggs: 720, version: 1 }, 'التفقيس: الباقي يملأ التسويق كذلك');
     t.eq((await run(SQL.price, [uid(), L.h2, 1, 0.12345, null])).code, 'bad_price', 'التفقيس: سعر الدولار بخمس مراتب bad_price');
@@ -455,10 +455,10 @@ async function scenario(t, db) {
     for (const [name, [a]] of Object.entries(rejects)) got[name] = (await line(a)).code ?? 'ok';
     t.same(got, Object.fromEntries(Object.entries(rejects).map(([name, [, c]]) => [name, c])), 'الأدوية: كلّ رفض برمزه');
     // الدولار: مبلغ بسعر صرف، ثمّ «يدخل المخزن» بكلفته بالدينار بلا قيد مورّد بالدينار.
-    const usd = await line({ party: P.medUsd, section: 'medicine', direction: -1, on: day(-3), amount: 250.5, rate: 1305 });
+    const usd = await line({ party: P.medUsd, section: 'medicine', direction: -1, on: day(-3), amount: 250.5, rate: 1305, currency: 'USD' });
     t.same([usd.currency, usd.line?.credit, usd.line?.kind, usd.line?.converted, usd.balance], ['USD', '250.50', 'line', '-326903', '-250.50'],
       'الأدوية: 250.50 دولار «له» بسعر 1,305 (= −326,903 دينار نصفاً بعيداً عن الصفر)');
-    const usdBase = { party: P.medUsd, section: 'medicine', on: day(-2) };
+    const usdBase = { party: P.medUsd, section: 'medicine', on: day(-2), currency: 'USD' };
     const usdRejects = {
       cents: [{ ...usdBase, amount: 10.005 }, 'amount_not_cents'],
       over: [{ ...usdBase, amount: 100000000.01 }, 'amount_over'],
@@ -580,35 +580,50 @@ async function scenario(t, db) {
   await section('transfers', async () => {
     const tid = uid();
     const ref = uid();
-    const saved = await run(SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), 'تسوية بين الحسابين']);
+    const saved = await run(SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), 'تسوية بين الحسابين', 'IQD']);
     same(saved, { status: 'saved', transfer: { id: tid, doc_no: 'OF-2026-0001', currency: 'IQD', amount: '100000', on_date: day(-1), note: 'تسوية بين الحسابين', status: 'live',
       from: { party_id: P.ahmad, name: 'أحمد الفرّاخ', section: 'chicks' }, to: { party_id: P.tableEgg, name: 'تاجر البيض', section: 'table_eggs' } } }, 'النقل: 100,000 من «الأفراخ» إلى «بيض المائدة» برقم OF-2026-0001');
     samples.transfer = saved;
-    same(await run(SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), 'تسوية بين الحسابين']), saved, 'النقل: الإعادة بالمرجع = الجواب نفسه');
-    t.eq(code(await call(db, U.owner, SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100001, day(-1), null])), 'ref_reused', 'النقل: المرجع بوسائط أخرى ref_reused');
-    t.eq((await run(SQL.transfer, [uid(), tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), null])).code, 'id_reused', 'النقل: معرّف النقل نفسه id_reused');
+    same(await run(SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), 'تسوية بين الحسابين', 'IQD']), saved, 'النقل: الإعادة بالمرجع = الجواب نفسه');
+    t.eq(code(await call(db, U.owner, SQL.transfer, [ref, tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100001, day(-1), null, 'IQD'])), 'ref_reused', 'النقل: المرجع بوسائط أخرى ref_reused');
+    t.eq((await run(SQL.transfer, [uid(), tid, P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 100000, day(-1), null, 'IQD'])).code, 'id_reused', 'النقل: معرّف النقل نفسه id_reused');
     const legs = (await db.admin("select party_id, book_id, kind, amount::text as amount, doc_no from public.party_entries where doc_kind = 'account_transfer' and doc_id = $1 order by amount", [tid])).rows;
     same(legs, [{ party_id: P.ahmad, book_id: BK.chicks, kind: 'offset', amount: '-100000', doc_no: 'OF-2026-0001' }, { party_id: P.tableEgg, book_id: BK.layer, kind: 'offset', amount: '100000', doc_no: 'OF-2026-0001' }],
       'النقل: قيدان offset بالرقم نفسه: «له» في المصدر و«لنا» في المستلم');
-    const usd = await run(SQL.transfer, [uid(), uid(), P.usdHatch, 'hatching_eggs', P.medUsd, 'medicine', 50, TODAY, null]);
+    const usd = await run(SQL.transfer, [uid(), uid(), P.usdHatch, 'hatching_eggs', P.medUsd, 'medicine', 50, TODAY, null, 'USD']);
     t.same([usd.transfer?.doc_no, usd.transfer?.currency, usd.transfer?.amount], ['OF-2026-0002', 'USD', '50.00'], 'النقل: بالدولار بين حسابين دولار، والرقم OF يتبع');
     FX.usdTransfer = usd.transfer?.id;
     const rejects = {
-      mismatch: [[P.usdHatch, 'hatching_eggs', P.ahmad, 'chicks', 10, day(-1)], 'currency_mismatch'],
+      mismatch: [[P.usdHatch, 'hatching_eggs', P.ahmad, 'chicks', 10, day(-1)], 'currency_mismatch', 'USD'],
       same: [[P.ahmad, 'chicks', P.ahmad, 'chicks', 10, day(-1)], 'same_account'],
       zero: [[P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 0, day(-1)], 'amount_not_positive'],
       frac: [[P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10.5, day(-1)], 'amount_not_whole_dinar'],
-      cents: [[P.usdHatch, 'hatching_eggs', P.medUsd, 'medicine', 10.001, day(-1)], 'amount_not_cents'],
+      cents: [[P.usdHatch, 'hatching_eggs', P.medUsd, 'medicine', 10.001, day(-1)], 'amount_not_cents', 'USD'],
       section: [[P.ahmad, 'sixth', P.tableEgg, 'table_eggs', 10, day(-1)], 'section_unknown'],
       other: [[P.ahmad, 'chicks', otherParty, 'table_eggs', 10, day(-1)], 'party_not_found'],
       old: [[P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, day(-8)], 'date_too_old'],
       note: [[P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, day(-1), 'م'.repeat(501)], 'note_too_long'],
     };
     const got = {};
-    for (const [name, [a]] of Object.entries(rejects)) got[name] = (await run(SQL.transfer, [uid(), uid(), ...a, ...(a.length === 6 ? [null] : [])])).code ?? 'ok';
+    for (const [name, [a, , cur = 'IQD']] of Object.entries(rejects)) got[name] = (await run(SQL.transfer, [uid(), uid(), ...a, ...(a.length === 6 ? [null] : []), cur])).code ?? 'ok';
     t.same(got, Object.fromEntries(Object.entries(rejects).map(([name, [, c]]) => [name, c])), 'النقل: كلّ رفض برمزه');
+    // مراجعة الدمج: العملة التي رأتها الشاشة شرطٌ على السطر والنقل (p_currency)، فلا يصير مبلغٌ كُتب بالدينار دولاراً ولا العكس.
+    const expected = {
+      lineNull: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.ahmad, section: 'chicks', unit: 'chick', qty: 1, price: 750, currency: null }), { commit: false })),
+      lineUsdOnIqd: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.ahmad, section: 'chicks', unit: 'chick', qty: 1, price: 750, currency: 'USD' }), { commit: false })),
+      lineIqdOnUsd: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.usdHatch, section: 'hatching_eggs', on: day(-6), unit: 'egg', qty: 360, price: 150 }), { commit: false })),
+      lineOdd: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.ahmad, section: 'chicks', unit: 'chick', qty: 1, price: 750, currency: 'EUR' }), { commit: false })),
+      transferNull: code(await call(db, U.owner, SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, TODAY, null, null], { commit: false })),
+      transferUsdOnIqd: code(await call(db, U.owner, SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, TODAY, null, 'USD'], { commit: false })),
+      transferIqdOnUsd: code(await call(db, U.owner, SQL.transfer, [uid(), uid(), P.usdHatch, 'hatching_eggs', P.medUsd, 'medicine', 10, TODAY, null, 'IQD'], { commit: false })),
+    };
+    same(expected, { lineNull: 'currency_required', lineUsdOnIqd: 'currency_changed', lineIqdOnUsd: 'currency_changed', lineOdd: 'currency_required',
+      transferNull: 'currency_required', transferUsdOnIqd: 'currency_changed', transferIqdOnUsd: 'currency_changed' },
+    'العملة المتوقَّعة: بلا عملة currency_required، وعملة غير عملة الحساب currency_changed، في السطر والنقل');
+    t.eq((await run(SQL.line, lineArgs({ party: P.usdHatch, section: 'hatching_eggs', on: day(-6), unit: 'egg', qty: 360, price: 150 }))).hint,
+      'حساب «شركة التفقيس» في «بيض التفقيس» بالدولار، والمبلغ مكتوب بالدينار؛ لم يُسجَّل السطر. حدّث الورقة واكتبه بعملة الحساب.', 'العملة المتوقَّعة: الرفض يسمّي الحساب وعملتيه');
     // نقل بين قسمين للجهة نفسها جائز (حسابان مختلفان)، ثمّ يُلغى.
-    const self = await run(SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.ahmad, 'table_eggs', 5000, TODAY, null]);
+    const self = await run(SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.ahmad, 'table_eggs', 5000, TODAY, null, 'IQD']);
     t.eq(self.transfer?.doc_no, 'OF-2026-0003', 'النقل: الجهة نفسها بين قسمين');
     const vref = uid();
     const voided = await run(SQL.voidTransfer, [vref, self.transfer?.id, 'نقل خاطئ']);
@@ -689,8 +704,8 @@ async function scenario(t, db) {
       const ids = { chick: uid(), usd: uid(), transfer: uid(), pay: uid() };
       const made = [
         await step(SQL.line, lineArgs({ id: ids.chick, party: P.ahmad, section: 'chicks', unit: 'chick', on: TODAY, qty: 1, price: 1000 })),
-        await step(SQL.line, lineArgs({ id: ids.usd, party: P.medUsd, section: 'medicine', on: TODAY, amount: 5 })),
-        await step(SQL.transfer, [uid(), ids.transfer, P.medUsd, 'medicine', P.usdHatch, 'hatching_eggs', 1, TODAY, null]),
+        await step(SQL.line, lineArgs({ id: ids.usd, party: P.medUsd, section: 'medicine', on: TODAY, amount: 5, currency: 'USD' })),
+        await step(SQL.transfer, [uid(), ids.transfer, P.medUsd, 'medicine', P.usdHatch, 'hatching_eggs', 1, TODAY, null, 'USD']),
         await step(SQL.pay, [uid(), ids.pay, P.usdHatch, 'hatching_eggs', -1, 1, TODAY, null]),
       ].map((r) => r.ok || r.code);
       await oq('insert into public.period_locks (org_id, locked_through, locked_by) values ($1, $2, $3) on conflict (org_id) do update set locked_through = excluded.locked_through',
@@ -718,9 +733,9 @@ async function scenario(t, db) {
     t.eq(await one(U.owner, 'update public.parties set archived_at = now() where id = $1 returning id', [P.spare]), P.spare, 'الأرشفة: جهة دولار رصيدها صفر تُؤرشف');
     const archived = {
       open: code(await call(db, U.owner, SQL.open, [uid(), P.spare, 'chicks', 'IQD'], { commit: false })),
-      line: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.spare, section: 'medicine', on: TODAY, amount: 10 }), { commit: false })),
+      line: code(await call(db, U.owner, SQL.line, lineArgs({ party: P.spare, section: 'medicine', on: TODAY, amount: 10, currency: 'USD' }), { commit: false })),
       opening: code(await call(db, U.owner, SQL.opening, [uid(), uid(), P.spare, 'medicine', 10, day(-3)], { commit: false })),
-      transfer: code(await call(db, U.owner, SQL.transfer, [uid(), uid(), P.spare, 'medicine', P.medUsd, 'medicine', 10, TODAY, null], { commit: false })),
+      transfer: code(await call(db, U.owner, SQL.transfer, [uid(), uid(), P.spare, 'medicine', P.medUsd, 'medicine', 10, TODAY, null, 'USD'], { commit: false })),
       pay: code(await call(db, U.owner, SQL.pay, [uid(), uid(), P.spare, 'medicine', -1, 10, TODAY, null], { commit: false })),
     };
     same(archived, { open: 'party_archived', line: 'party_archived', opening: 'party_archived', transfer: 'party_archived', pay: 'ok' },
@@ -734,7 +749,7 @@ async function scenario(t, db) {
       const opened = await step(SQL.open, [uid(), who.value, 'hatching_eggs', 'USD']);
       const made = [
         await step(SQL.line, lineArgs({ id: ids.iqd, party: who.value, section: 'chicks', unit: 'chick', on: TODAY, qty: 10 })),
-        await step(SQL.line, lineArgs({ id: ids.usd, party: who.value, section: 'hatching_eggs', unit: 'egg', on: TODAY, qty: 10, halls: [{ flock: F.f2, eggs: 10 }] })),
+        await step(SQL.line, lineArgs({ id: ids.usd, party: who.value, section: 'hatching_eggs', unit: 'egg', on: TODAY, qty: 10, halls: [{ flock: F.f2, eggs: 10 }], currency: 'USD' })),
       ].map((r) => (r.ok ? r.value?.status : r.code));
       const gone = await step('update public.parties set archived_at = now() where id = $1 returning id as v', [who.value]);
       const priced = [await step(SQL.price, [uid(), ids.iqd, 1, 500, null]), await step(SQL.price, [uid(), ids.usd, 1, 0.1, null])].map((r) => (r.ok ? 'ok' : r.code));
@@ -871,7 +886,7 @@ async function scenario(t, db) {
     await probe('ترقيم السند', [[SIG.pay, [["  v_no := private.next_doc_no(case when p_direction = -1 then 'UR' else 'UP' end, p_on_date);", "  v_no := 'UR-2026-0099';"]]]],
       asOwner(SQL.pay, [uid(), uid(), P.usdHatch, 'hatching_eggs', -1, 5, TODAY, null]), 'fx_numbers');
     await probe('طرفا النقل', [[SIG.transfer, [["    e := private.write_entry(gen_random_uuid(), tp.id, tb.id, 'offset', v_amount,", "    e := private.write_entry(gen_random_uuid(), tp.id, tb.id, 'offset', v_amount + 1,"]]]],
-      asOwner(SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, TODAY, null]), 'transfer_legs');
+      asOwner(SQL.transfer, [uid(), uid(), P.ahmad, 'chicks', P.tableEgg, 'table_eggs', 10, TODAY, null, 'IQD']), 'transfer_legs');
     await probe('رصيد سابق مرّة', [[SIG.opening, [["    raise exception 'opening_exists' using hint", "    raise notice 'opening_exists' using hint"]]]],
       asOwner(SQL.opening, [uid(), uid(), P.usdHatch, 'hatching_eggs', 5, day(-20)]), 'fx_opening_once');
     // استلام سطر بالدولار بقيد مورّد بالدينار: post_receipt_core يتجاهل العلم، ومحفّز العملة مطفأ (الحارسان معاً) داخل المعاملة.
@@ -879,7 +894,7 @@ async function scenario(t, db) {
       async ({ oq, attempt }) => {
         await oq('alter table public.party_entries disable trigger party_entries_account');
         return attempt(U.owner, async (q) => (await q(SQL.line, lineArgs({ party: P.medUsd, section: 'medicine', direction: -1, on: TODAY, store: true, qty: 2, unit: 'base', price: 3,
-          rate: 1300, item: I.amoxi, receipt: uid(), receiptLine: uid() }))).rows[0].v);
+          rate: 1300, item: I.amoxi, receipt: uid(), receiptLine: uid(), currency: 'USD' }))).rows[0].v);
       }, 'usd_receipts');
     await zeros('بعد الطفرات (رجعت كلّها)');
   });

@@ -361,24 +361,24 @@ export default async function (t) {
       const base = { party: F.IDS.ali, section: 'table_eggs', direction: 1, onDate: F.TODAY, qty: 3_600_000n, qtyUnit: 'egg', price: 720_000_000n, amount: null, currency: 'IQD', rate: null, item: null, store: false, warehouse: 'ignored', halls: [{ flock: F.IDS.flocks[0], eggs: 2160 }, { flock: F.IDS.flocks[1], eggs: 1440 }], note: 'ملاحظة' };
       t.same(
         R.lineArgs('ref-1', ids, base),
-        { p_client_ref: 'ref-1', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'table_eggs', p_direction: 1, p_on_date: F.TODAY, p_qty: '3600', p_qty_unit: 'egg', p_price: '72000', p_amount: null, p_rate: null, p_item: null, p_store: false, p_warehouse: null, p_halls: [{ flock: F.IDS.flocks[0], eggs: 2160 }, { flock: F.IDS.flocks[1], eggs: 1440 }], p_note: 'ملاحظة', p_receipt_id: null, p_receipt_line_id: null },
+        { p_client_ref: 'ref-1', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'table_eggs', p_direction: 1, p_on_date: F.TODAY, p_qty: '3600', p_qty_unit: 'egg', p_price: '72000', p_amount: null, p_rate: null, p_item: null, p_store: false, p_warehouse: null, p_halls: [{ flock: F.IDS.flocks[0], eggs: 2160 }, { flock: F.IDS.flocks[1], eggs: 1440 }], p_note: 'ملاحظة', p_receipt_id: null, p_receipt_line_id: null, p_currency: 'IQD' },
         'A2 record_account_line لبيض بقاعتين: كلّ وسيط باسمه في العقد، والمخزن ومعرّفا الاستلام فارغة بلا «يدخل المخزن»',
       );
       t.same(
         R.lineArgs('ref-2', ids, { ...base, section: 'feed', direction: -1, qty: 20_000n, qtyUnit: 'bag', price: 1_250_000_000n, item: F.IDS.items.corn, store: true, warehouse: F.IDS.warehouses.mill, halls: null, note: null }),
-        { p_client_ref: 'ref-2', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'feed', p_direction: -1, p_on_date: F.TODAY, p_qty: '20', p_qty_unit: 'bag', p_price: '125000', p_amount: null, p_rate: null, p_item: F.IDS.items.corn, p_store: true, p_warehouse: F.IDS.warehouses.mill, p_halls: null, p_note: null, p_receipt_id: 'receipt-id', p_receipt_line_id: 'receipt-line-id' },
+        { p_client_ref: 'ref-2', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'feed', p_direction: -1, p_on_date: F.TODAY, p_qty: '20', p_qty_unit: 'bag', p_price: '125000', p_amount: null, p_rate: null, p_item: F.IDS.items.corn, p_store: true, p_warehouse: F.IDS.warehouses.mill, p_halls: null, p_note: null, p_receipt_id: 'receipt-id', p_receipt_line_id: 'receipt-line-id', p_currency: 'IQD' },
         'A2 علف يدخل المخزن: المادّة والمخزن ومعرّفا الاستلام وسطره من الجهاز',
       );
       t.same(
         R.lineArgs('ref-3', ids, { ...base, section: 'medicine', direction: -1, qty: null, qtyUnit: null, price: null, amount: 25_050n, currency: 'USD', rate: 146_050n, halls: [], note: null }),
-        { p_client_ref: 'ref-3', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'medicine', p_direction: -1, p_on_date: F.TODAY, p_qty: null, p_qty_unit: null, p_price: null, p_amount: '250.5', p_rate: '1460.5', p_item: null, p_store: false, p_warehouse: null, p_halls: null, p_note: null, p_receipt_id: null, p_receipt_line_id: null },
+        { p_client_ref: 'ref-3', p_id: 'line-id', p_party: F.IDS.ali, p_section: 'medicine', p_direction: -1, p_on_date: F.TODAY, p_qty: null, p_qty_unit: null, p_price: null, p_amount: '250.5', p_rate: '1460.5', p_item: null, p_store: false, p_warehouse: null, p_halls: null, p_note: null, p_receipt_id: null, p_receipt_line_id: null, p_currency: 'USD' },
         'A2 دواء بمبلغ بالدولار: المبلغ وسعر الصرف نصّين، والقاعات الفارغة null',
       );
       t.same(R.priceArgs('ref-4', F.IDS.lines.l2, 3, 720_000_000n, null), { p_client_ref: 'ref-4', p_line: F.IDS.lines.l2, p_expected_version: 3, p_price: '72000', p_rate: null }, 'A3 price_account_line بنسخة السطر');
       t.same(R.voidLineArgs('ref-5', F.IDS.lines.l1, 'سبب'), { p_client_ref: 'ref-5', p_line: F.IDS.lines.l1, p_reason: 'سبب' }, 'A4 void_account_line');
       t.same(
         R.transferArgs('ref-6', { id: 't-id', fromParty: F.IDS.ali, fromSection: 'table_eggs', toParty: F.IDS.samir, toSection: 'chicks', amount: 10_000_000n, currency: 'IQD', onDate: F.TODAY, note: null }),
-        { p_client_ref: 'ref-6', p_id: 't-id', p_from_party: F.IDS.ali, p_from_section: 'table_eggs', p_to_party: F.IDS.samir, p_to_section: 'chicks', p_amount: '100000', p_on_date: F.TODAY, p_note: null },
+        { p_client_ref: 'ref-6', p_id: 't-id', p_from_party: F.IDS.ali, p_from_section: 'table_eggs', p_to_party: F.IDS.samir, p_to_section: 'chicks', p_amount: '100000', p_on_date: F.TODAY, p_note: null, p_currency: 'IQD' },
         'A5 record_account_transfer',
       );
       t.same(R.voidTransferArgs('ref-7', 't-id', 'سبب'), { p_client_ref: 'ref-7', p_id: 't-id', p_reason: 'سبب' }, 'A5 void_account_transfer');
