@@ -118,6 +118,11 @@ export function kindDocType(kind: EntryKind, docKind: string | null): string {
       if (kind === 'purchase') return t('stmt.type.pricing', 'تسعير شراء');
       if (kind === 'adjustment') return t('stmt.type.revaluation', 'تصحيح سعر');
       return t('stmt.type.revalue_doc', 'تسعير أو تصحيح سعر');
+    // 0044: سطر ورقة القسم (لنا invoice وله bill، بيعاً أو شراءً أو مبلغاً) والنقل بين حسابين (offset)؛ صفحتهما ورقة الحساب، فلا رابط هنا.
+    case 'account_line':
+      return t('stmt.type.account_line', 'سطر من «الحسابات»');
+    case 'account_transfer':
+      return t('stmt.type.account_transfer', 'نقل بين حسابين');
     case null:
       if (kind === 'payment') return t('stmt.type.receipt_voucher', 'سند قبض');
       if (kind === 'payout') return t('stmt.type.payment_voucher', 'سند صرف');

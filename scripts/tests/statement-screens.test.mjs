@@ -1136,6 +1136,13 @@ export default async function (t) {
       );
       const charge = { entryId: 'c', kind: 'purchase', docKind: 'receipt', detail: { type: 'purchase_charge' }, reverses: null };
       t.eq(m.docType({ entryId: 'rc', kind: 'purchase', docKind: 'receipt', detail: null, reverses: 'c' }, [charge]), 'إلغاء أجور شراء', 'M5 إلغاء أجرة الشراء من أصلها في سطور الحساب (لا «فاتورة شراء»)');
+      // 0044: سطر «الحسابات» (account_line: لنا invoice وله bill) والنقل بين حسابين (account_transfer offset) باسميهما، لا «فاتورة بيع» و«مصروف بالدين» و«مقاصّة».
+      t.same(
+        [['invoice', 'account_line', null], ['bill', 'account_line', null], ['offset', 'account_transfer', null], ['bill', 'account_line', 'x'], ['offset', 'account_transfer', 'x']]
+          .map(([kind, docKind, reverses]) => m.docType({ entryId: 'a', kind, docKind, detail: null, reverses })),
+        ['سطر من «الحسابات»', 'سطر من «الحسابات»', 'نقل بين حسابين', 'إلغاء سطر من «الحسابات»', 'إلغاء نقل بين حسابين'],
+        '0044 نوع مستند سطر «الحسابات» والنقل بين حسابين، وإلغاؤهما',
+      );
     }
 
     // M6: إكسل لا يقرأ نصّاً صيغةً: في ملفّ .xlsx كلّ نصّ خليةُ نصّ (inlineStr) ولا صيغة (<f>) في أيّ ورقة، فاسم جهة أو منشأة أو مادّة يبدأ بـ= أو + أو
