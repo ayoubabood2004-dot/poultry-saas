@@ -1,5 +1,5 @@
 -- rollback_0044 — تراجع «أقسام الحسابات كورقة المالك» (0044_account_sections؛ مشغّل التراجع بالحزمة FOUNDATION ٨٢٠، ٨٧٦): يرجّع private.post_receipt_core
---   كما في 0017 وpublic.verify_stock كما في 0029 حرفاً بحرف (md5 نفسه بالكتالوج)، وقيد doc_counters_kind_check كما في 0029 (بلا UR وUP)؛ ويُسقط المحفّزات
+--   كما في 0017 وpublic.verify_stock كما في 0029 وprivate.delete_hall_blocks وpublic.delete_hall كما في 0039 حرفاً بحرف (md5 نفسه بالكتالوج)، وقيد doc_counters_kind_check كما في 0029 (بلا UR وUP)؛ ويُسقط المحفّزات
 --   الخمسة على الموجود (party_entries_account وflock_day_eggs_out_accounts وflocks_void_egg_sales وreceipts_account_void وparties_usd_archive)، ثمّ
 --   الكتّاب التسعة والقرّاء الخمسة وverify_account_sections ومساعداتها (ومنها ما يأخذ صفّ جدول جديد، فقبل الجداول)، ثمّ الجداول السبعة (بسياساتها
 --   ومحفّزاتها وفهارسها) من الفرع إلى الأصل، ثمّ عمود flock_day_eggs_out.account_eggs بقيده.
@@ -777,6 +777,231 @@ language sql stable security definer set search_path = public, pg_temp as $$
         and not exists (select 1 from public.receipt_revaluations v where v.org_id = x.org_id and v.expense_id = x.id)
     ) as v
   )
+$$;
+
+-- private.delete_hall_blocks كما في 0039_delete_hall.sql.
+create or replace function private.delete_hall_blocks(h public.halls, f public.flocks) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_blocks jsonb := '[]'::jsonb;
+  v_list text;
+  v_n int;
+  v_lock date;
+  v_from date;
+begin
+  -- ١) الصلاحية أوّلاً ووحدها (E49: لا يُسمّى شيء من قاعة خارج النطاق ولا من فوجها): حقل القاعة بنطاق الكاتب، وإدارة القاعات، ولما يُلغى من
+  --    صرف فعل الإلغاء ومخازنه بنطاقه، كإلغاء الصرف (void_flock_issue: الحركة العكسية تُكتب في مخزن الصرف).
+  if not public.in_scope_site(h.site_id) then
+    return jsonb_build_array(jsonb_build_object('code', 'permission', 'text',
+      format('القاعة «%s» خارج نطاقك، فلا تحذفها. اطلب من مالك المنشأة إضافة حقلها إلى نطاقك.', h.name)));
+  end if;
+  if not public.can('flock.manage') then
+    return jsonb_build_array(jsonb_build_object('code', 'permission', 'text', 'حذف القاعة لمن يدير القاعات، ودورك لا يديرها.'));
+  end if;
+  if f.id is not null and exists (select 1 from public.flock_issues x where x.org_id = f.org_id and x.flock_id = f.id and x.status = 'posted') then
+    if not public.can('void') then
+      return jsonb_build_array(jsonb_build_object('code', 'permission', 'text',
+        'في فوج القاعة صرف من المخزن يُلغى بحذفها، وإلغاء المستندات ليس من صلاحية دورك.'));
+    end if;
+    select string_agg(format('«%s»', w.name), '، ' order by w.name collate "C", w.id) into v_list
+    from public.warehouses w
+    where w.org_id = f.org_id and not public.in_scope_wh(w.id)
+      and w.id in (select x.warehouse_id from public.flock_issues x where x.org_id = f.org_id and x.flock_id = f.id and x.status = 'posted');
+    if v_list is not null then
+      return jsonb_build_array(jsonb_build_object('code', 'permission', 'text',
+        format('صُرف لفوج القاعة من مخزن خارج نطاقك (%s)، فلا يرجع إليه شيء منك. اطلب الحذف من مالك المنشأة.', v_list)));
+    end if;
+  end if;
+  if f.id is not null then
+    -- ٢) بيع الطيور (مال): فواتير مرحَّلة من الفوج.
+    select string_agg(b.doc_no, '، ' order by b.doc_no collate "C", b.id), count(*)::int into v_list, v_n
+    from public.bird_sales b
+    where b.org_id = f.org_id and b.status = 'posted'
+      and exists (select 1 from public.bird_sale_sources s where s.org_id = b.org_id and s.sale_id = b.id and s.flock_id = f.id);
+    if v_n > 0 then
+      v_blocks := v_blocks || jsonb_build_object('code', 'sales', 'text', format('في الفوج بيع طيور (%s %s)؛ ألغِ %s أوّلاً ثمّ احذف القاعة.',
+        case when v_n = 1 then 'فاتورة' else 'الفواتير' end, v_list, case when v_n = 1 then 'الفاتورة' else 'الفواتير' end));
+    end if;
+    -- ٣) تذاكر الوزن غير الملغاة (المسوّدة والمكتملة، ولو بفاتورة).
+    select string_agg(coalesce(t.ticket_no, format('مسوّدة %s', to_char(t.on_date, 'DD/MM/YYYY'))), '، ' order by t.on_date, t.ticket_no collate "C", t.id),
+      count(*)::int
+    into v_list, v_n
+    from public.weigh_tickets t
+    where t.org_id = f.org_id and t.status <> 'void'
+      and exists (select 1 from public.weigh_ticket_stops s where s.org_id = t.org_id and s.ticket_id = t.id and s.flock_id = f.id);
+    if v_n > 0 then
+      v_blocks := v_blocks || jsonb_build_object('code', 'tickets', 'text', format('في الفوج %s (%s)؛ ألغِ %s أوّلاً ثمّ احذف القاعة.',
+        case when v_n = 1 then 'تذكرة وزن' else 'تذاكر وزن' end, v_list, case when v_n = 1 then 'التذكرة' else 'التذاكر' end));
+    end if;
+    -- ٤) علف منقول إلى الفوج من الدورة السابقة وما زال مطبَّقاً: النقل لا يُلغى.
+    select string_agg(z.name, '، ' order by z.name collate "C") into v_list
+    from (select distinct format('«%s»', i.name) as name
+      from public.flock_close_lines l join public.items i on i.org_id = l.org_id and i.id = l.item_id
+      where l.org_id = f.org_id and l.to_flock_id = f.id and l.carry_status = 'applied') as z;
+    if v_list is not null then
+      v_blocks := v_blocks || jsonb_build_object('code', 'carry', 'text', format('في الفوج علف منقول من الدورة السابقة (%s)، والنقل المطبَّق لا يُلغى، فلا تُحذف القاعة وفوجها قائم. أغلق الدورة أوّلاً ثمّ احذف القاعة.', v_list));
+    end if;
+    -- ٥) قفل الفترة على أيّام الفوج (من تسكينه إلى اليوم، ويوم الإلغاء اليوم).
+    select l.locked_through into v_lock from public.period_locks l where l.org_id = f.org_id;
+    v_from := coalesce(f.placed_on, f.opened_on);
+    if v_lock is not null and v_lock >= v_from then
+      v_blocks := v_blocks || jsonb_build_object('code', 'period_locked', 'text', format('الحسابات مقفلة حتى %s، وأيّام الفوج من %s داخلها؛ اطلب من مالك المنشأة فتح الفترة ثمّ احذف القاعة.',
+        to_char(v_lock, 'DD/MM/YYYY'), to_char(v_from, 'DD/MM/YYYY')));
+    end if;
+    -- ٦) و٧) ما يرفض به apply_move عكس حركات الإرسال الأصلية للصرف المرحَّل (مرآة reopen_block لإعادة فتح الدورة في 0029، بترتيبه): تصحيح سعر حيّ
+    --    لعائلة الدفعة بعد السحب (شرط private.check_draw_not_revalued: lot_consumed)، ثمّ جرد معتمد لمادّة الحركة بمخزنها في يومها أو بعده ولو بلا فرق
+    --    (شرط private.check_move_not_counted: count_superseded). مخزن الجرد مخزن الصرف نفسه، وهو بنطاق الكاتب (أعلاه).
+    select string_agg(z.entry, '، ' order by z.item collate "C", z.doc collate "C", z.rev_no, z.id), count(distinct z.id)::int into v_list, v_n
+    from (select distinct i.name as item, r.doc_no as doc, v.rev_no, v.id,
+        format('«%s» (%s)', i.name, private.stock_doc_label('receipt_revalue', v.id)) as entry
+      from public.flock_issues x
+      join public.stock_moves m on m.org_id = x.org_id and m.doc_kind = 'flock_issue' and m.doc_id = x.id and m.reverses_move_id is null and m.qty < 0
+      join public.stock_lots l on l.org_id = m.org_id and l.id = m.lot_id
+      join public.stock_lots o on o.org_id = l.org_id and o.id = coalesce(l.origin_lot_id, l.id) and o.source_kind = 'receipt'
+      join public.receipt_revaluations v on v.org_id = m.org_id and v.receipt_line_id = o.source_line_id and v.status = 'posted'
+        and (v.marks ->> m.warehouse_id::text)::bigint >= m.seq
+      join public.receipts r on r.org_id = v.org_id and r.id = v.receipt_id
+      join public.items i on i.org_id = m.org_id and i.id = m.item_id
+      where x.org_id = f.org_id and x.flock_id = f.id and x.status = 'posted') as z;
+    if v_n > 0 then
+      v_blocks := v_blocks || jsonb_build_object('code', 'revalued', 'text', format('أُرسل إلى الفوج قبل تصحيح سعره: %s؛ ألغِ %s أوّلاً ثمّ احذف القاعة.',
+        v_list, case when v_n = 1 then 'التصحيح' else 'التصحيحات' end));
+    end if;
+    select string_agg(z.entry, '، ' order by z.item collate "C", z.counted_on, z.doc collate "C", z.id), count(distinct z.id)::int into v_list, v_n
+    from (select distinct i.name as item, c.counted_on, c.doc_no as doc, c.id,
+        format('«%s» (الجرد %s في «%s» بتاريخ %s)', i.name, c.doc_no, w.name, to_char(c.counted_on, 'DD/MM/YYYY')) as entry
+      from public.flock_issues x
+      join public.stock_moves m on m.org_id = x.org_id and m.doc_kind = 'flock_issue' and m.doc_id = x.id and m.reverses_move_id is null and m.qty <> 0
+      join public.stock_counts c on c.org_id = m.org_id and c.warehouse_id = m.warehouse_id and c.status = 'approved' and c.counted_on >= m.moved_on
+      join public.stock_count_lines n on n.org_id = c.org_id and n.doc_id = c.id and n.item_id = m.item_id and n.snapshot_seq >= m.seq
+      join public.items i on i.org_id = m.org_id and i.id = m.item_id
+      join public.warehouses w on w.org_id = c.org_id and w.id = c.warehouse_id
+      where x.org_id = f.org_id and x.flock_id = f.id and x.status = 'posted') as z;
+    if v_n > 0 then
+      v_blocks := v_blocks || jsonb_build_object('code', 'counted', 'text', format('أُرسل إلى الفوج قبل جرد مخزنه: %s؛ ألغِ %s أوّلاً ثمّ احذف القاعة.',
+        v_list, case when v_n = 1 then 'الجرد' else 'الجرود' end));
+    end if;
+  else
+    -- القاعة بلا فوج قائم: العلف المنقول المعلَّق من دورتها المنتهية يمنع أرشفتها (halls_check)، فيُقال هنا بسببه وما يُفعل.
+    select string_agg(z.name, '، ' order by z.name collate "C") into v_list
+    from (select distinct format('«%s»', i.name) as name
+      from public.flock_close_lines l
+      join public.flock_closes c on c.org_id = l.org_id and c.id = l.close_id
+      join public.items i on i.org_id = l.org_id and i.id = l.item_id
+      where l.org_id = h.org_id and l.hall_id = h.id and l.carry_status = 'pending' and c.status = 'closed') as z;
+    if v_list is not null then
+      v_blocks := v_blocks || jsonb_build_object('code', 'carry', 'text', format('في القاعة «%s» علف منقول للدورة التالية (%s)؛ أرجِعه إلى مخزن أوّلاً ثمّ احذف القاعة.', h.name, v_list));
+    end if;
+  end if;
+  return v_blocks;
+end
+$$;
+
+-- public.delete_hall كما في 0039_delete_hall.sql.
+create or replace function public.delete_hall(p_hall uuid, p_expected_version int, p_expected_plan text, p_client_ref uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_fn constant text := 'delete_hall';
+  v_org uuid := public.auth_org();
+  v_cached jsonb;
+  h public.halls;
+  f public.flocks;
+  x public.flock_issues;
+  v_flock uuid;
+  v_locked uuid[] := '{}';
+  v_now uuid[] := '{}';
+  v_items uuid[];
+  v_whs uuid[];
+  v_block jsonb;
+  v_reason text;
+  v_back jsonb;
+  v_voided int := 0;
+begin
+  set local lock_timeout = '5s';
+  perform private.require('flock.manage');
+  v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('hall', p_hall, 'version', p_expected_version, 'plan', p_expected_plan));
+  if v_cached is not null then
+    return v_cached;
+  end if;
+
+  -- ١) الأقفال بترتيبها الواحد (رأس الهجرة): قفل الفترة للمشاركة، ثمّ القاعة، ثمّ صرف الفوج القائم المرحَّل بترتيب معرّفاته (قبل صفّ الفوج، كإلغاء
+  --    الصرف وإلغاء التأشير المربوط)، ثمّ صفّ الفوج، ثمّ المخازن والموادّ، ثمّ الأرصدة، ثمّ تأشيرات «تمّ». القاعة والفوج for no key update: لا يمسّ
+  --    الحذف مفتاحاً، والأقوى (for update) يحبس فحص المفتاح الأجنبيّ (key share) لكاتب يمسك الفوج ويضيف صفّاً للقاعة، فيتقافلان.
+  perform private.period_guard();
+  select * into h from public.halls y where y.org_id = v_org and y.id = p_hall for no key update;
+  if h.id is null then
+    raise exception 'hall_not_found' using hint = 'هذه القاعة غير موجودة في منشأتك. حدّث الشاشة.';
+  end if;
+  -- محذوفة من قبل (أو مؤرشفة): الجواب نفسه بلا كتابة، فإعادة بعد جواب ضاع، ولو بمرجع جديد، لا تغيّر شيئاً.
+  if h.archived_at is not null then
+    return private.ref_store(v_fn, p_client_ref, jsonb_build_object('hall_id', h.id, 'name', h.name, 'deleted', true, 'already', true, 'back', '[]'::jsonb));
+  end if;
+  -- الفوج القائم في القاعة لا يتبدّل تحت قفلها (التسكين وإعادة الفتح والإغلاق تأخذه)؛ قد يُحذف بلا سجلّ (delete_flock) فيُرى أدناه.
+  select y.id into v_flock from public.flocks y where y.org_id = v_org and y.hall_id = h.id and y.status in ('preparing', 'active');
+  if v_flock is not null then
+    -- المقفول من جملة القفل نفسها (READ COMMITTED: قراءة ثانية لقطة أخرى، درس 2026-11-05).
+    select coalesce(array_agg(z.id order by z.id), '{}') into v_locked from (
+      select y.id from public.flock_issues y where y.org_id = v_org and y.flock_id = v_flock and y.status = 'posted' order by y.id for update) as z;
+    select * into f from public.flocks y where y.org_id = v_org and y.id = v_flock and y.status in ('preparing', 'active') for no key update;
+  end if;
+  if cardinality(v_locked) > 0 then
+    select array_agg(l.item_id order by l.issue_id, l.line_no), array_agg(l.warehouse_id order by l.issue_id, l.line_no) into v_items, v_whs
+    from public.flock_issue_lines l where l.org_id = v_org and l.issue_id = any (v_locked);
+    perform private.lock_masters(v_whs, v_items, false);
+    perform private.lock_balances(v_items, v_whs);
+  end if;
+  if f.id is not null then
+    perform 1 from public.flock_vaccinations m where m.org_id = v_org and m.flock_id = f.id and m.status = 'done' order by m.id for update;
+    select coalesce(array_agg(y.id order by y.id), '{}') into v_now from public.flock_issues y where y.org_id = v_org and y.flock_id = f.id and y.status = 'posted';
+  end if;
+
+  -- ٢) تحت الأقفال: النسخة، ثمّ البصمة (وصرف جديد بعد قفل الصرف يغيّرها)، ثمّ أوّل منع بسببه وما يُفعل (المنع نفسه الذي يعرضه delete_hall_preview).
+  if p_expected_version is null or h.version <> p_expected_version then
+    raise exception 'stale_hall' using hint = format('تغيّرت القاعة «%s» من جهاز آخر بعد فتح النافذة. حدّث الشاشة ثمّ احذفها.', h.name);
+  end if;
+  if p_expected_plan is null or p_expected_plan is distinct from private.delete_hall_plan(h, f) or v_now is distinct from v_locked then
+    raise exception 'stale_plan' using hint = 'تغيّر ما في القاعة بعد فتح النافذة. راجع ما سيُحذف ثمّ احذف.';
+  end if;
+  v_block := private.delete_hall_blocks(h, f) -> 0;
+  if v_block ->> 'code' = 'permission' then
+    raise exception 'forbidden' using hint = coalesce(v_block ->> 'text', 'لا تملك حذف هذه القاعة.');
+  elsif v_block ->> 'code' = 'sales' then
+    raise exception 'hall_has_sales' using hint = coalesce(v_block ->> 'text', 'في الفوج بيع طيور؛ ألغِ الفاتورة أوّلاً ثمّ احذف القاعة.');
+  elsif v_block ->> 'code' = 'tickets' then
+    raise exception 'hall_has_tickets' using hint = coalesce(v_block ->> 'text', 'في الفوج تذكرة وزن؛ ألغِ التذكرة أوّلاً ثمّ احذف القاعة.');
+  elsif v_block ->> 'code' = 'carry' then
+    raise exception 'hall_has_carry' using hint = coalesce(v_block ->> 'text', 'في القاعة علف منقول بين دورتين؛ عالجه أوّلاً ثمّ احذف القاعة.');
+  elsif v_block ->> 'code' = 'period_locked' then
+    raise exception 'period_locked' using hint = coalesce(v_block ->> 'text', 'الحسابات مقفلة على أيّام الفوج؛ اطلب من مالك المنشأة فتح الفترة ثمّ احذف القاعة.');
+  elsif v_block ->> 'code' = 'revalued' then
+    raise exception 'lot_consumed' using hint = coalesce(v_block ->> 'text', 'أُرسل إلى الفوج قبل تصحيح سعره؛ ألغِ التصحيح أوّلاً ثمّ احذف القاعة.');
+  elsif v_block ->> 'code' = 'counted' then
+    raise exception 'count_superseded' using hint = coalesce(v_block ->> 'text', 'أُرسل إلى الفوج قبل جرد مخزنه؛ ألغِ الجرد أوّلاً ثمّ احذف القاعة.');
+  elsif v_block is not null then
+    raise exception 'forbidden' using hint = 'تعذّر حذف القاعة. حدّث الشاشة وراجع ما يمنع الحذف.';
+  end if;
+  if cardinality(v_locked) > 0 then
+    perform private.require('void');
+  end if;
+
+  -- ٣) الكتابة بيوم اليوم، وما يرجع إلى المخازن قبلها: التأشيرات أوّلاً (حارس الصرف يمنع إلغاء صرف تحت تأشير «تمّ»)، ثمّ الصرف بالنواة المشتركة مع
+  --    void_flock_issue، ثمّ الفوج ملغى، ثمّ القاعة مؤرشفة. الجولات والزيارات والغاز والأوزان والأدوية والعدّ تبقى صفوفاً يخفيها إلغاء الفوج.
+  v_back := private.delete_hall_back(f);
+  v_reason := format('حُذفت القاعة «%s»', btrim(h.name));
+  if f.id is not null then
+    update public.flock_vaccinations m set status = 'void', voided_at = now(), voided_by = auth.uid(), void_reason = v_reason
+    where m.org_id = v_org and m.flock_id = f.id and m.status = 'done';
+    for x in select y.* from public.flock_issues y where y.org_id = v_org and y.id = any (v_locked) order by y.issued_on, y.doc_no collate "C", y.id loop
+      perform private.flock_issue_reverse(x, v_reason);
+      v_voided := v_voided + 1;
+    end loop;
+    update public.flocks y set status = 'void', voided_at = now(), voided_by = auth.uid(), void_reason = v_reason, version = y.version + 1
+    where y.org_id = v_org and y.id = f.id;
+  end if;
+  update public.halls y set archived_at = now(), version = y.version + 1 where y.org_id = v_org and y.id = h.id;
+  return private.ref_store(v_fn, p_client_ref, jsonb_build_object('hall_id', h.id, 'name', h.name, 'deleted', true, 'already', false,
+    'flock_id', f.id, 'voided_issues', v_voided, 'back', v_back));
+end
 $$;
 
 -- ٢) المحفّزات على الجداول القائمة (ودوالّها مع المساعدات بعدها).

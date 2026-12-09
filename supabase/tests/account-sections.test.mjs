@@ -4,7 +4,7 @@
 // وrecord_fx_payment وrecord_fx_opening وvoid_fx_entry)، والإعادة بالمرجع (الجواب نفسه، ومرجع بوسائط أخرى ref_reused، ومعرّف مستعمل id_reused)،
 // والمحفّزات الستّة (account_in_usd وaccount_not_usd وeggs_out_by_accounts وeggs_out_mismatch وhall_has_egg_sales وreceipt_from_account
 // وparty_has_balance)، والقرّاء الخمسة بأشكالهم وأرقامهم (الرصيد الجاري في الورقة = المرحَّل + المجموع لكلّ صفّ)، والثوابت verify_account_sections
-// صفر على البذرة وطفرة لكلّ فحص من العشرة (الجسم مكسور أو الصفّ مكسور داخل معاملة ترجع)، وverify_stock وverify_ledger وverify_purchases
+// صفر على البذرة وطفرة لكلّ فحص من الأحد عشر (الجسم مكسور أو الصفّ مكسور داخل معاملة ترجع)، وverify_stock وverify_ledger وverify_purchases
 // وverify_flock_eggs صفر بعد كلّ سيناريو. والسباقات بجلستين في account-sections-race.test.mjs.
 // منشأة هذا الملفّ: المعرّفات d4444000 والهواتف 96477044440؛ ومنشأة ثانية للعزل d4444100 و96477044441.
 // البذرة (اليوم المثبَّت 2026-12-08، وكلّ سطر بيومه ضمن الأيّام السبعة): «حقل البيض» بثلاث قاعات بيّاض مسكَّنة قبل خمسة أيّام (فقبلها لا قاعات تُطلب)،
@@ -720,10 +720,29 @@ async function scenario(t, db) {
     });
     t.same(lockedToday, [[true, true, true, true], ['period_locked', 'period_locked', 'period_locked', 'period_locked']],
       'القفل: اليوم داخل فترة مقفلة فلا يُلغى سطر دينار ولا سطر دولار ولا نقل ولا قبض بالدولار');
-    // حذف القاعة لا يمرّ وبيضها مبيع.
+    // حذف القاعة لا يمرّ وبيضها مبيع: المعاينة تسمّي السطر قبل الضغط (فلا زرّ حذف)، والكاتب يرفض بجملتها نفسها (delete_hall_blocks)، والمحفّز يبقى
+    // لأيّ طريق آخر يلغي الوجبة (داخل معاملة ترجع).
+    const dmy = (iso) => iso.split('-').reverse().join('/');
+    const eggBlock = `بيع بيض من هذه القاعة في «الحسابات»: «تاجر البيض» في «بيض المائدة» بتاريخ ${dmy(day(-2))}؛ ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة.`;
     const preview = await read('select public.delete_hall_preview($1) as v', [H.h2]);
+    same(preview.blocks, [{ code: 'egg_sales', text: eggBlock }], 'حذف القاعة: المعاينة تسمّي سطر بيع البيض الحيّ (egg_sales) فلا يُعرض زرّ الحذف');
     const del = await run('select public.delete_hall($1, $2, $3, $4) as v', [H.h2, preview.hall?.version, preview.plan, uid()]);
-    same(del, { code: 'hall_has_egg_sales', hint: 'بيع من بيض هذه القاعة في «الحسابات» لـ«تاجر البيض»؛ ألغِ السطر أوّلاً ثمّ احذف القاعة.' }, 'المحفّز: حذف قاعة باع من بيضها سطرٌ حيّ hall_has_egg_sales');
+    same(del, { code: 'hall_has_egg_sales', hint: eggBlock }, 'حذف القاعة: الكاتب يرفض بجملة المعاينة hall_has_egg_sales');
+    const trigger = await mutant(db, U.owner, [], async ({ attempt }) => attempt(U.owner, async (q) =>
+      (await q("update public.flocks set status = 'void', voided_at = now(), void_reason = 'تجربة' where id = $1 returning id", [F.f2])).rows[0]?.id, 'postgres'));
+    same(trigger, { ok: false, code: 'hall_has_egg_sales', hint: 'بيع من بيض هذه القاعة في «الحسابات» لـ«تاجر البيض»؛ ألغِ السطر أوّلاً ثمّ احذف القاعة.' },
+      'المحفّز: وجبة باع من بيضها سطرٌ حيّ لا تُلغى بأيّ طريق hall_has_egg_sales');
+    // أكثر من ثلاثة سطور: أوّل ثلاثة بالتاريخ ثمّ الاسم، ثمّ «وغيرها» بعددها كلّها (داخل معاملة ترجع؛ سطر «قاعة 3» L.t3 أُلغي قبلها).
+    const many = await mutant(db, U.owner, [], async ({ attempt }) => {
+      const sell = (who, on) => attempt(U.owner, async (q) => (await q(SQL.line, lineArgs({ party: who, section: 'table_eggs', unit: 'egg', on, qty: 30, price: 36000,
+        halls: [{ flock: F.f3, eggs: 30 }] }))).rows[0].v);
+      const made = [await sell(P.medIqd, day(-3)), await sell(P.ahmad, day(-1)), await sell(P.tableEgg, day(-4)), await sell(P.medIqd, day(-1))].map((r) => r.ok || r.code);
+      const view = await attempt(U.owner, async (q) => (await q('select public.delete_hall_preview($1) as v', [H.h3])).rows[0].v);
+      return [made, view.value?.blocks];
+    });
+    same(many, [[true, true, true, true], [{ code: 'egg_sales', text: `بيع بيض من هذه القاعة في «الحسابات»: «تاجر البيض» في «بيض المائدة» بتاريخ ${dmy(day(-4))}، `
+      + `«صيدلية النور» في «بيض المائدة» بتاريخ ${dmy(day(-3))}، «أحمد الفرّاخ» في «بيض المائدة» بتاريخ ${dmy(day(-1))}، وغيرها (عدد السطور 4)؛ ألغِ السطور من حساباتها أوّلاً ثمّ احذف القاعة.` }]],
+      'حذف القاعة: أربعة سطور على الوجبة: أوّل ثلاثة بالتاريخ ثمّ الاسم، ثمّ «وغيرها (عدد السطور 4)»');
     // جهة لها رصيد بالدولار لا تُؤرشف؛ وجهة دولار رصيدها صفر تُؤرشف، ثمّ لا يُكتب لها شيء.
     same(await run('update public.parties set archived_at = now() where id = $1 returning id', [P.medUsd]),
       { code: 'party_has_balance', hint: 'للجهة «شركة الأدوية» رصيد بالدولار في «دفتر مخزن الأدوية»، فلا تُؤرشف حتى تُسوّى أرصدتها في كل الدفاتر.' }, 'المحفّز: أرشفة جهة لها رصيد دولار party_has_balance');
@@ -896,6 +915,12 @@ async function scenario(t, db) {
         return attempt(U.owner, async (q) => (await q(SQL.line, lineArgs({ party: P.medUsd, section: 'medicine', direction: -1, on: TODAY, store: true, qty: 2, unit: 'base', price: 3,
           rate: 1300, item: I.amoxi, receipt: uid(), receiptLine: uid(), currency: 'USD' }))).rows[0].v);
       }, 'usd_receipts');
+    // سطر بيع حيّ على وجبة ملغاة: المحفّز مطفأ داخل المعاملة، والوجبة تُلغى مباشرةً.
+    await probe('بيع على وجبة ملغاة', [], async ({ oq }) => {
+      await oq('alter table public.flocks disable trigger flocks_void_egg_sales');
+      await oq("update public.flocks set status = 'void', voided_at = now(), void_reason = 'تجربة' where id = $1", [F.f2]);
+      return { ok: true };
+    }, 'void_flock_egg_sale');
     await zeros('بعد الطفرات (رجعت كلّها)');
   });
 

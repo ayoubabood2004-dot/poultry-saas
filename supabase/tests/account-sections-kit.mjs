@@ -35,6 +35,6 @@ export const lineArgs = (a) => [a.ref === undefined ? uid() : a.ref, a.id === un
   a.halls === undefined ? null : JSON.stringify(a.halls), a.note ?? null, a.receipt ?? null, a.receiptLine ?? null, a.currency === undefined ? 'IQD' : a.currency];
 export const VERIFY_ZERO = {
   account_registry: 0, account_line_entries: 0, account_line_math: 0, account_line_halls: 0, eggs_out_accounts: 0,
-  fx_payments: 0, fx_numbers: 0, transfer_legs: 0, fx_opening_once: 0, usd_receipts: 0,
+  fx_payments: 0, fx_numbers: 0, transfer_legs: 0, fx_opening_once: 0, usd_receipts: 0, void_flock_egg_sale: 0,
 };
 export const OTHER_VERIFIES = ['verify_stock', 'verify_ledger', 'verify_purchases', 'verify_flock_eggs'];

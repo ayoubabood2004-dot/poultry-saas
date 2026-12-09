@@ -20,12 +20,13 @@ import { hallLabel } from './shared';
 // وبصمة ما عُرض ومرجع واحد للنافذة تحمله كلّ إعادة؛ وتغيّرٌ بعد فتح النافذة (stale_plan وstale_hall أو منعٌ جديد) يُقرأ من جديد ويُقال.
 
 /** رفوض تعني أنّ ما عُرض قبل الحذف تغيّر: النافذة تقرأ ما في القاعة من جديد وتقول ذلك، والصفحة تقرأ الحقل من جديد. */
-const REREAD: ReadonlySet<string> = new Set(['stale_plan', 'stale_hall', 'hall_has_sales', 'hall_has_tickets', 'hall_has_carry', 'period_locked', 'forbidden', 'count_superseded', 'lot_consumed', 'flock_void', 'hall_not_found']);
+const REREAD: ReadonlySet<string> = new Set(['stale_plan', 'stale_hall', 'hall_has_sales', 'hall_has_egg_sales', 'hall_has_tickets', 'hall_has_carry', 'period_locked', 'forbidden', 'count_superseded', 'lot_consumed', 'flock_void', 'hall_not_found']);
 
 /** جمل رموز الحذف حين يرفض الخادم بلا تلميح (والتلميح أوّلاً حين يحمله). */
 const FAILURE_TEXT: Readonly<Record<string, () => string>> = {
   flock_void: () => t('hall.delete.error.flock_void', 'حُذفت قاعة هذا الفوج، فلا يُعرض ولا يُسجَّل له شيء.'),
   hall_has_sales: () => t('hall.delete.error.sales', 'في فوج القاعة بيع طيور: ألغِ فاتورته أوّلاً ثمّ احذف القاعة.'),
+  hall_has_egg_sales: () => t('hall.delete.error.egg_sales', 'بيع بيض من هذه القاعة في «الحسابات»: ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة.'),
   hall_has_tickets: () => t('hall.delete.error.tickets', 'لفوج القاعة تذكرة وزن: ألغِها أوّلاً ثمّ احذف القاعة.'),
   hall_has_carry: () => t('hall.delete.error.carry', 'في فوج القاعة علف منقول من الدورة السابقة ما زال مطبَّقاً، فلا تُحذف القاعة الآن.'),
   stale_plan: () => t('hall.delete.error.stale_plan', 'تغيّر ما في القاعة بعد فتح النافذة. راجع ما سيُحذف ثمّ احذف.'),

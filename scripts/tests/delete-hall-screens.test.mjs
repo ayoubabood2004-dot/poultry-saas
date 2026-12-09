@@ -873,6 +873,8 @@ export default async function (t) {
     for (const [code, block, text] of [
       ['count_superseded', 'counted', 'جُردت «علف م/1» في «رصيد العلف» بالجرد CT-2026-0003 بعد صرفها لهذا الفوج؛ ألغِ الجرد أوّلاً ثمّ احذف القاعة.'],
       ['lot_consumed', 'revalued', 'صُحّح سعر «علف م/1» بالتصحيح PU-2026-0002 بعد صرفها لهذا الفوج؛ ألغِ التصحيح أوّلاً ثمّ احذف القاعة.'],
+      // 0044: بيع بيض من القاعة في «الحسابات» بعد فتح النافذة (hall_has_egg_sales).
+      ['hall_has_egg_sales', 'egg_sales', 'بيع بيض من هذه القاعة في «الحسابات»: «تاجر البيض» في «بيض المائدة» بتاريخ 06/12/2026؛ ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة.'],
     ]) {
       await step(`S ${code}`, async () => {
         let previews = 0;
@@ -896,8 +898,10 @@ export default async function (t) {
       });
     }
     t.same(
-      [safe(() => p.deleteHallFailure(new p.RejectedError('count_superseded'))), safe(() => p.deleteHallFailure(new p.RejectedError('lot_consumed')))],
-      ['جُرد مخزن مادّة صُرفت لفوج القاعة بعد صرفها؛ ألغِ الجرد أوّلاً ثمّ احذف القاعة.', 'صُحّح سعر مادّة صُرفت لفوج القاعة بعد صرفها؛ ألغِ التصحيح أوّلاً ثمّ احذف القاعة.'],
+      [safe(() => p.deleteHallFailure(new p.RejectedError('count_superseded'))), safe(() => p.deleteHallFailure(new p.RejectedError('lot_consumed'))),
+        safe(() => p.deleteHallFailure(new p.RejectedError('hall_has_egg_sales')))],
+      ['جُرد مخزن مادّة صُرفت لفوج القاعة بعد صرفها؛ ألغِ الجرد أوّلاً ثمّ احذف القاعة.', 'صُحّح سعر مادّة صُرفت لفوج القاعة بعد صرفها؛ ألغِ التصحيح أوّلاً ثمّ احذف القاعة.',
+        'بيع بيض من هذه القاعة في «الحسابات»: ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة.'],
       'T جملتا الجرد والتصحيح حين يرفض الخادم بلا تلميح',
     );
 
