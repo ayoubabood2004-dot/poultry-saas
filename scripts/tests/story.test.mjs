@@ -81,6 +81,9 @@ async function load(contents, plugins) {
     write: false,
     format: 'esm',
     platform: 'node',
+    // نسخة ESM من الحزم (lucide-react وsupabase) لا CJS: تُهزّ أشجارها فتصغر الحزمة من 2.7 م.ب إلى 1.4 ويُستورد كلٌّ من 217 طفرة في ثلث الزمن، والشفرة
+    // المفحوصة كما هي (CI: lint-build تجاوز 15 دقيقة على 13a60c1).
+    mainFields: ['module', 'main'],
     target: 'node20',
     jsx: 'automatic',
     logLevel: 'silent',

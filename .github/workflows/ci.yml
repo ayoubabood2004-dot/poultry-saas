@@ -17,7 +17,8 @@ permissions:
 jobs:
   lint-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # فحوص الشاشات تجري مرّتين هنا (مع lint ومع build)، و133 ملفّاً بعد المرحلة ٣: على 13a60c1 أخذ lint 7.5 دقائق وانقطع build عند حدّ 15.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
