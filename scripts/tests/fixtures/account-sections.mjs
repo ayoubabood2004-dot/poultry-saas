@@ -84,6 +84,7 @@ export const SECTIONS_OVERVIEW = { today: TODAY, sections: [CARDS.chicks, CARDS.
 
 /** section_accounts('table_eggs', null): حساب حيّ وجهة مؤرشفة بلا سطر. */
 export const TABLE_EGGS_ACCOUNTS = {
+  today: TODAY,
   section: CARDS.table_eggs,
   accounts: [
     { party_id: IDS.ali, name: 'علي حسين', phone: '9647701112233', archived: false, currency: 'IQD', balance: '820000', last_on: '2026-12-05', lines: 7, pending: 1, converted: null, unrated: 0 },
@@ -94,6 +95,7 @@ export const TABLE_EGGS_ACCOUNTS = {
 
 /** section_accounts('hatching_eggs', null): حساب بالدولار وآخر بالدينار، ومجموع كلّ عملة منفصل. */
 export const HATCHING_ACCOUNTS = {
+  today: TODAY,
   section: CARDS.hatching_eggs,
   accounts: [
     { party_id: IDS.samir, name: 'سمير', phone: '9647809998877', archived: false, currency: 'USD', balance: '2300.00', last_on: '2026-12-03', lines: 3, pending: 0, converted: '2628000', unrated: 2 },
@@ -108,7 +110,7 @@ const HALL_1 = { flock_id: IDS.flocks[0], hall_id: IDS.halls[0], hall_name: 'ق�
 const HALL_2 = { flock_id: IDS.flocks[1], hall_id: IDS.halls[1], hall_name: 'قاعة 2' };
 const HALL_3 = { flock_id: IDS.flocks[2], hall_id: IDS.halls[2], hall_name: 'قاعة 3' };
 
-const baseLine = { rate: null, converted: null, item: null, store: false, receipt: null, halls: [], note: null, priced_on: null, version: 1, can_void: true, can_price: false, void_block: null };
+const baseLine = { rate: null, converted: null, item: null, store: false, receipt: null, halls: [], note: null, priced_on: null, price_on: null, version: 1, can_void: true, can_price: false, void_block: null };
 
 /** L1: عشرة كراتين (6 من «قاعة 1» و4 من «قاعة 2») بـ72,000 للكارتون، كُتب باقياً يوم 29/11 وسُعِّر يوم 01/12. */
 export const LINE_L1 = {
@@ -132,7 +134,7 @@ export const LINE_L1 = {
 /** L3: كارتونان من «قاعة 2» أُلغيا. */
 export const LINE_L3 = { ...baseLine, id: IDS.lines.l3, direction: 1, qty: 720, qty_unit: 'egg', price: 72000, price_unit: 'carton', amount: '144000', halls: [{ ...HALL_2, eggs: 720 }], on_date: '2026-12-03', priced_on: '2026-12-03', can_void: false };
 /** L2: خمسة كراتين من «قاعة 1» باقية بلا سعر. */
-export const LINE_L2 = { ...baseLine, id: IDS.lines.l2, direction: 1, qty: 1800, qty_unit: 'egg', price: null, price_unit: 'carton', amount: null, halls: [{ ...HALL_1, eggs: 1800 }], on_date: '2026-12-04', can_price: true };
+export const LINE_L2 = { ...baseLine, id: IDS.lines.l2, direction: 1, qty: 1800, qty_unit: 'egg', price: null, price_unit: 'carton', amount: null, halls: [{ ...HALL_1, eggs: 1800 }], on_date: '2026-12-04', price_on: '2026-12-04', can_price: true };
 
 const baseRow = { entry_id: null, doc_kind: null, doc_id: null, doc_no: null, debit: null, credit: null, pending: false, status: 'live', reverses: null, reversed: false, reason: null, rate: null, converted: null, line: null, transfer: null, voucher: null, detail: null };
 const CASH_BOX = { id: IDS.cashBox, name: 'الصندوق الرئيسي' };

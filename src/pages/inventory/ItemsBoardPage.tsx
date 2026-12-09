@@ -240,6 +240,15 @@ export function BoardBody({
   );
 }
 
+/**
+ * «أضف مادّة» من نافذة «سطر جديد» في ورقة حساب (أقسام الحسابات، UIF-3): ?add=<النوع> يفتح النافذة بنوعها، و?back= (ورقة حساب وحدها) يعيد إليها بعد
+ * الحفظ أو الإغلاق، فلا يبقى المستخدم في المخزن بلا طريق إلى ما كان يكتبه.
+ */
+const ADD_KINDS: readonly ItemKind[] = ['raw', 'medicine'];
+export const addKindParam = (value: string | null): ItemKind | null => ADD_KINDS.find((kind) => kind === value) ?? null;
+export const sheetBackParam = (value: string | null): string | null =>
+  value !== null && /^\/accounts\/sections\/[\w-]+\/[\w-]+(?:\?[\w\-/=&%.+*]*)?$/u.test(value) ? value : null;
+
 export default function ItemsBoardPage() {
   const session = useSession();
   const workspace = session.status === 'ready' ? session.workspace : null;
@@ -250,7 +259,11 @@ export default function ItemsBoardPage() {
   const loadOverview = useCallback(() => (view === 'cards' ? purchases.loadItemsOverview() : Promise.resolve(null)), [view]);
   const overview = useLoad(loadOverview, view);
   const [query, setQuery] = useState('');
-  const [adding, setAdding] = useState<{ name: string; kind?: ItemKind } | null>(null);
+  const sheetBack = sheetBackParam(search.get('back'));
+  const [adding, setAdding] = useState<{ name: string; kind?: ItemKind } | null>(() => {
+    const kind = addKindParam(search.get('add'));
+    return kind ? { name: '', kind } : null;
+  });
   const [arranging, setArranging] = useState<StoreSection | null>(null);
   const role = workspace?.role;
   const canAdd = overview.data?.canAddItem === true;
@@ -346,10 +359,14 @@ export default function ItemsBoardPage() {
         <SimpleItemDialog
           initialName={adding.name}
           initialKind={adding.kind}
-          onClose={() => setAdding(null)}
+          onClose={() => {
+            setAdding(null);
+            if (sheetBack) navigate(sheetBack);
+          }}
           onSaved={(item) => {
             setAdding(null);
-            navigate(itemFilePath(item.id));
+            if (sheetBack) toast({ tone: 'success', title: t('board.added.back', 'أُضيفت «{item}»: اكتب السطر في ورقة الحساب واخترها.', { item: item.name }) });
+            navigate(sheetBack ?? itemFilePath(item.id));
           }}
         />
       ) : null}

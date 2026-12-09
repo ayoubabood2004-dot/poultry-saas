@@ -182,13 +182,15 @@ export default async function (t) {
         ],
         'P3 section_accounts: كلّ حساب بعملته (الدولار سنتاً و«بالدينار» فلساً)',
       );
-      t.same([accounts.section.code, accounts.totals.USD, R.parseSectionAccounts(clone(F.TABLE_EGGS_ACCOUNTS)).accounts[1]], ['hatching_eggs', { owedToUs: 230_000n, owedByUs: 0n, balance: 230_000n }, { partyId: F.IDS.amana, name: 'محلّ الأمانة', phone: null, archived: true, currency: 'IQD', balance: -5_000_000n, lastOn: null, lines: 0, pending: 0, converted: null, unrated: 0 }], 'P3 القسم ومجموع كلّ عملة، والمؤرشفة بلا سطر ولا هاتف');
+      t.same([accounts.today, accounts.section.code, accounts.totals.USD, R.parseSectionAccounts(clone(F.TABLE_EGGS_ACCOUNTS)).accounts[1]], [F.TODAY, 'hatching_eggs', { owedToUs: 230_000n, owedByUs: 0n, balance: 230_000n }, { partyId: F.IDS.amana, name: 'محلّ الأمانة', phone: null, archived: true, currency: 'IQD', balance: -5_000_000n, lastOn: null, lines: 0, pending: 0, converted: null, unrated: 0 }], 'P3 يوم الخادم (لرصيد «حساب جديد»، UIF-5) والقسم ومجموع كلّ عملة، والمؤرشفة بلا سطر ولا هاتف');
       const spoiledAccounts = [
         ['الرصيد رقماً', (s) => (s.accounts[0].balance = 2300), /statement_shape:balance/u],
         ['العملة بغير قيمها', (s) => (s.accounts[0].currency = 'usd'), /statement_shape:currency/u],
         ['آخر سطر بغير شكله', (s) => (s.accounts[0].last_on = '2026-12-3'), /statement_shape:last_on/u],
         ['الباقي سالباً', (s) => (s.accounts[1].pending = -1), /statement_shape:pending/u],
         ['الحسابات كائناً', (s) => (s.accounts = {}), /statement_shape:accounts/u],
+        ['يوم الخادم غائب', (s) => delete s.today, /statement_shape:today/u],
+        ['يوم الخادم بغير شكله', (s) => (s.today = '6/12/2026'), /statement_shape:today/u],
       ];
       for (const [label, spoil, pattern] of spoiledAccounts) {
         const answer = clone(F.HATCHING_ACCOUNTS);
@@ -239,6 +241,7 @@ export default async function (t) {
           note: 'تسليم السيارة الأولى',
           onDate: '2026-11-29',
           pricedOn: '2026-12-01',
+          priceOn: null,
           version: 2,
           canVoid: true,
           canPrice: false,
@@ -246,7 +249,7 @@ export default async function (t) {
         },
         'P5 السطر: الكمية بالآلاف والسعر بأربع مراتب والمبلغ فلساً، والقاعات ببيض كلّ واحدة، ويوم التسعير والنسخة',
       );
-      t.same([sheet.rows[4].line.price, sheet.rows[4].line.amount, sheet.rows[4].line.canPrice, sheet.rows[6].transfer, sheet.rows[2].voucher], [null, null, true, { id: F.IDS.transfers.t1, docNo: 'OF-2026-0003', side: 'from', other: { partyId: F.IDS.samir, name: 'سمير', section: 'chicks' }, note: 'تسوية بين الحسابين', status: 'live' }, { entryId: F.IDS.entries.payment, docNo: 'RC-2026-0012', box: { id: F.IDS.cashBox, name: 'الصندوق الرئيسي' } }], 'P5 الباقي بلا سعر ولا مبلغ، والنقل بطرفه الآخر، والسند بصندوقه');
+      t.same([sheet.rows[4].line.priceOn, sheet.rows[4].line.price, sheet.rows[4].line.amount, sheet.rows[4].line.canPrice, sheet.rows[6].transfer, sheet.rows[2].voucher], ['2026-12-04', null, null, true, { id: F.IDS.transfers.t1, docNo: 'OF-2026-0003', side: 'from', other: { partyId: F.IDS.samir, name: 'سمير', section: 'chicks' }, note: 'تسوية بين الحسابين', status: 'live' }, { entryId: F.IDS.entries.payment, docNo: 'RC-2026-0012', box: { id: F.IDS.cashBox, name: 'الصندوق الرئيسي' } }], 'P5 الباقي بلا سعر ولا مبلغ وبيوم قيده إن سُعِّر (price_on، UIF-5)، والنقل بطرفه الآخر، والسند بصندوقه');
       const usd = R.parseAccountSheet(clone(F.SHEET_USD));
       t.same([usd.currency, usd.summary.converted, usd.summary.unrated, usd.rows[1].rate, usd.rows[1].converted, usd.rows[1].line.price, usd.rows[1].line.amount, usd.rows[1].line.rate, usd.rows[0].debit], ['USD', 262_800_000n, 2, 146_000n, 262_800_000n, 2_500n, 180_000n, 146_000n, 100_000n], 'P5 ورقة الدولار: المال سنتاً و«بالدينار» فلساً وسعر الصرف بمرتبتين والسعر 0.25 بأربع');
       const feed = R.parseAccountSheet(clone(F.SHEET_FEED));
@@ -279,6 +282,8 @@ export default async function (t) {
         ['الصفوف كائناً', (s) => (s.rows = {}), /statement_shape:rows/u],
         ['الرقم صفّاً نصّاً', (s) => (s.rows[0].n = '1'), /statement_shape:n/u],
         ['opening_exists غائب', (s) => delete s.summary.opening_exists, /statement_shape:opening_exists/u],
+        ['باقٍ يُسعَّر بلا يوم قيده', (s) => (s.rows[4].line.price_on = null), /statement_shape:price_on/u],
+        ['يوم القيد بغير شكله', (s) => (s.rows[4].line.price_on = '4/12/2026'), /statement_shape:price_on/u],
       ];
       for (const [label, spoil, pattern] of spoiledSheet) {
         const answer = clone(F.SHEET_IQD);

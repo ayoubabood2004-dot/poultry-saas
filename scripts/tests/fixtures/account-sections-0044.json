@@ -2,19 +2,19 @@
   "open_account": {
     "status": "opened",
     "account": {
-      "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+      "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
       "section": "hatching_eggs",
       "currency": "USD",
-      "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+      "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16"
     }
   },
   "record_line": {
     "line": {
       "n": 1,
-      "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+      "key": "e:882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
       "kind": "invoice",
       "line": {
-        "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+        "id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
         "qty": 1000,
         "item": null,
         "note": "دفعة أولى",
@@ -27,6 +27,7 @@
         "receipt": null,
         "version": 1,
         "can_void": true,
+        "price_on": null,
         "qty_unit": "chick",
         "can_price": false,
         "converted": null,
@@ -39,7 +40,7 @@
       "debit": "750000",
       "credit": null,
       "detail": null,
-      "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+      "doc_id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
       "doc_no": null,
       "reason": null,
       "source": "entry",
@@ -49,7 +50,7 @@
       "pending": false,
       "voucher": null,
       "doc_kind": "account_line",
-      "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+      "entry_id": "882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
       "reversed": false,
       "reverses": null,
       "transfer": null,
@@ -62,10 +63,10 @@
   "record_line_pending": {
     "line": {
       "n": 4,
-      "key": "l:9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+      "key": "l:df473e39-1bab-4bcb-b251-314e47564f55",
       "kind": "line",
       "line": {
-        "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "id": "df473e39-1bab-4bcb-b251-314e47564f55",
         "qty": 500,
         "item": null,
         "note": null,
@@ -78,6 +79,7 @@
         "receipt": null,
         "version": 1,
         "can_void": true,
+        "price_on": "2026-12-06",
         "qty_unit": "chick",
         "can_price": true,
         "converted": null,
@@ -113,10 +115,10 @@
   "price_line": {
     "line": {
       "n": 4,
-      "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+      "key": "e:1a46c134-7b7d-405b-b09d-896a8b96dede",
       "kind": "invoice",
       "line": {
-        "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "id": "df473e39-1bab-4bcb-b251-314e47564f55",
         "qty": 500,
         "item": null,
         "note": null,
@@ -129,6 +131,7 @@
         "receipt": null,
         "version": 2,
         "can_void": true,
+        "price_on": null,
         "qty_unit": "chick",
         "can_price": false,
         "converted": null,
@@ -141,7 +144,7 @@
       "debit": "400000",
       "credit": null,
       "detail": null,
-      "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+      "doc_id": "df473e39-1bab-4bcb-b251-314e47564f55",
       "doc_no": null,
       "reason": null,
       "source": "entry",
@@ -151,7 +154,7 @@
       "pending": false,
       "voucher": null,
       "doc_kind": "account_line",
-      "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+      "entry_id": "1a46c134-7b7d-405b-b09d-896a8b96dede",
       "reversed": false,
       "reverses": null,
       "transfer": null,
@@ -164,10 +167,10 @@
   "record_line_usd": {
     "line": {
       "n": 2,
-      "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+      "key": "e:9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
       "kind": "line",
       "line": {
-        "id": "08ee813c-edce-4968-9480-73ad12d006da",
+        "id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
         "qty": 3600,
         "item": null,
         "note": null,
@@ -175,8 +178,8 @@
         "halls": [
           {
             "eggs": 3600,
-            "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-            "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+            "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+            "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
             "hall_name": "قاعة 1"
           }
         ],
@@ -187,6 +190,7 @@
         "receipt": null,
         "version": 1,
         "can_void": true,
+        "price_on": null,
         "qty_unit": "egg",
         "can_price": false,
         "converted": "565920",
@@ -199,7 +203,7 @@
       "debit": "432.00",
       "credit": null,
       "detail": null,
-      "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+      "doc_id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
       "doc_no": null,
       "reason": null,
       "source": "entry",
@@ -209,7 +213,7 @@
       "pending": false,
       "voucher": null,
       "doc_kind": "account_line",
-      "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+      "entry_id": "9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
       "reversed": false,
       "reverses": null,
       "transfer": null,
@@ -222,13 +226,13 @@
   "record_line_store": {
     "line": {
       "n": 2,
-      "key": "e:e5a8b637-0901-4e70-a536-4da7a48933c4",
+      "key": "e:96e65b73-78f1-4513-9530-6aef821e114f",
       "kind": "purchase",
       "line": {
-        "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+        "id": "e9a4ac27-e947-42c7-8b3f-1a927fabd4e5",
         "qty": "2000",
         "item": {
-          "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+          "id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
           "name": "حنطة",
           "base_unit": "kg"
         },
@@ -240,7 +244,7 @@
         "amount": "1000000",
         "on_date": "2026-12-05",
         "receipt": {
-          "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "id": "6477a982-07e4-42bc-952b-fc92818432b1",
           "doc_no": "PU-2026-0001",
           "status": "posted",
           "stock_value": "1000000",
@@ -248,6 +252,7 @@
         },
         "version": 1,
         "can_void": true,
+        "price_on": null,
         "qty_unit": "kg",
         "can_price": false,
         "converted": null,
@@ -266,14 +271,14 @@
           {
             "qty": "2000",
             "amount": "1000000",
-            "item_id": "010920db-cd9e-43f8-846f-9a835422e06b",
+            "item_id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
             "line_no": 1,
             "item_name": "حنطة",
             "unit_label": "kg",
             "unit_price": "500.00"
           }
         ],
-        "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+        "doc_id": "6477a982-07e4-42bc-952b-fc92818432b1",
         "doc_no": "PU-2026-0001",
         "status": "posted",
         "account": null,
@@ -281,13 +286,13 @@
         "discount": "0",
         "paid_now": "0",
         "warehouse": {
-          "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+          "id": "63dc48e5-cc53-4494-a63f-fbfc8bb7b775",
           "name": "مخزن المواد الأوّلية"
         },
         "lines_total": "1000000",
         "received_on": "2026-12-05"
       },
-      "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+      "doc_id": "6477a982-07e4-42bc-952b-fc92818432b1",
       "doc_no": "PU-2026-0001",
       "reason": null,
       "source": "entry",
@@ -297,7 +302,7 @@
       "pending": false,
       "voucher": null,
       "doc_kind": "receipt",
-      "entry_id": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+      "entry_id": "96e65b73-78f1-4513-9530-6aef821e114f",
       "reversed": false,
       "reverses": null,
       "transfer": null,
@@ -309,12 +314,12 @@
   },
   "fx_payment": {
     "box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار",
       "balance": "200.00"
     },
     "entry": {
-      "id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+      "id": "f66d16fc-fda1-4ece-95fc-fcd815685c78",
       "kind": "payment",
       "rate": "1310",
       "amount": "-200.00",
@@ -326,7 +331,7 @@
   },
   "fx_opening": {
     "entry": {
-      "id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+      "id": "a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
       "kind": "opening",
       "rate": null,
       "amount": "1000.00",
@@ -338,12 +343,12 @@
   },
   "void_fx": {
     "box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار",
       "balance": "100.00"
     },
     "entry": {
-      "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+      "id": "f9206353-4945-417e-9239-6cc1100c4ba2",
       "kind": "payment",
       "rate": null,
       "amount": "-30.00",
@@ -353,7 +358,7 @@
     "status": "void",
     "balance": "1502.00",
     "reversal": {
-      "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+      "id": "70176a0a-c193-4334-91a2-dad47ba40a43",
       "kind": "payment",
       "rate": null,
       "amount": "30.00",
@@ -364,16 +369,16 @@
   "transfer": {
     "status": "saved",
     "transfer": {
-      "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+      "id": "64d51220-6155-4101-9811-9a2239d97b2a",
       "to": {
         "name": "تاجر البيض",
         "section": "table_eggs",
-        "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+        "party_id": "4acbdb1f-5d7e-4f06-bed2-c8aefb79d18e"
       },
       "from": {
         "name": "أحمد الفرّاخ",
         "section": "chicks",
-        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+        "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
       },
       "note": "تسوية بين الحسابين",
       "amount": "100000",
@@ -386,16 +391,16 @@
   "void_transfer": {
     "status": "void",
     "transfer": {
-      "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+      "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
       "to": {
         "name": "أحمد الفرّاخ",
         "section": "table_eggs",
-        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+        "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
       },
       "from": {
         "name": "أحمد الفرّاخ",
         "section": "chicks",
-        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+        "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
       },
       "note": null,
       "amount": "5000",
@@ -408,10 +413,10 @@
   "void_line": {
     "line": {
       "n": 2,
-      "key": "e:9d7cd600-25cb-4702-be87-3b0424e130dd",
+      "key": "e:4cac75c1-0ff4-4b24-9823-82311539f75c",
       "kind": "invoice",
       "line": {
-        "id": "a7989856-49d2-4640-9025-c20d73948434",
+        "id": "6db72ae3-7939-4afd-89cd-f645f4543355",
         "qty": 1440,
         "item": null,
         "note": null,
@@ -419,8 +424,8 @@
         "halls": [
           {
             "eggs": 1440,
-            "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-            "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+            "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+            "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
             "hall_name": "قاعة 3"
           }
         ],
@@ -431,6 +436,7 @@
         "receipt": null,
         "version": 2,
         "can_void": false,
+        "price_on": null,
         "qty_unit": "egg",
         "can_price": false,
         "converted": null,
@@ -443,7 +449,7 @@
       "debit": "144000",
       "credit": null,
       "detail": null,
-      "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+      "doc_id": "6db72ae3-7939-4afd-89cd-f645f4543355",
       "doc_no": null,
       "reason": null,
       "source": "entry",
@@ -453,7 +459,7 @@
       "pending": false,
       "voucher": null,
       "doc_kind": "account_line",
-      "entry_id": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+      "entry_id": "4cac75c1-0ff4-4b24-9823-82311539f75c",
       "reversed": true,
       "reverses": null,
       "transfer": null,
@@ -463,19 +469,19 @@
     "balance": "820000"
   },
   "delete_hall_preview_egg_sales": {
-    "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+    "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
     "preview": {
       "hall": {
-        "id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+        "id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
         "name": "قاعة 2",
         "site": "حقل البيض",
-        "site_id": "dcff904d-7d01-4f97-a828-c2a9aba6d293",
+        "site_id": "5714565e-ef25-4817-aa01-0cafa9e69f05",
         "version": 1
       },
-      "plan": "2c870653f1edc37432b550995748a137",
+      "plan": "cba8d05e4a46f3bfaa4989f832ecd46c",
       "ended": 0,
       "flock": {
-        "id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+        "id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
         "back": [],
         "days": 0,
         "logs": 0,
@@ -500,7 +506,7 @@
   "account_sections": {
     "today": "2026-12-08",
     "fx_box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار",
       "balance": "100.00"
     },
@@ -515,7 +521,7 @@
           },
           "USD": null
         },
-        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "book_id": "62afc0f5-a0da-4fd8-bf75-8ac2307f8779",
         "pending": 0,
         "accounts": 1,
         "archived": false,
@@ -539,7 +545,7 @@
             "owed_to_us": "1312.00"
           }
         },
-        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
         "pending": 0,
         "accounts": 2,
         "archived": false,
@@ -560,7 +566,7 @@
           },
           "USD": null
         },
-        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_id": "8fb27d39-8d75-49c4-a6ce-5453d2ab08b5",
         "pending": 0,
         "accounts": 2,
         "archived": false,
@@ -580,7 +586,7 @@
           },
           "USD": null
         },
-        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "book_id": "60988180-fc6c-4c70-91aa-8d5b95660687",
         "pending": 0,
         "accounts": 1,
         "archived": false,
@@ -604,7 +610,7 @@
             "owed_to_us": "0.00"
           }
         },
-        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
         "pending": 0,
         "accounts": 3,
         "archived": false,
@@ -618,6 +624,7 @@
     ]
   },
   "section_accounts": {
+    "today": "2026-12-08",
     "totals": {
       "IQD": {
         "balance": "90000",
@@ -644,7 +651,7 @@
           "owed_to_us": "0.00"
         }
       },
-      "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+      "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
       "pending": 0,
       "accounts": 3,
       "archived": false,
@@ -666,7 +673,7 @@
         "unrated": 2,
         "archived": true,
         "currency": "USD",
-        "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+        "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
         "converted": "0"
       },
       {
@@ -679,7 +686,7 @@
         "unrated": 1,
         "archived": false,
         "currency": "USD",
-        "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+        "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368",
         "converted": "-326903"
       },
       {
@@ -692,7 +699,7 @@
         "unrated": 0,
         "archived": false,
         "currency": "IQD",
-        "party_id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+        "party_id": "298a9af3-8d31-4adc-a1ef-aa86937c1cb6",
         "converted": null
       }
     ]
@@ -702,10 +709,10 @@
     "rows": [
       {
         "n": 1,
-        "key": "e:73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+        "key": "e:d0f601dd-75df-4abd-bc36-5a2f29bf0eb0",
         "kind": "invoice",
         "line": {
-          "id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+          "id": "d3e70d07-f1a6-4860-b9e4-c769a37bae66",
           "qty": 10,
           "item": null,
           "note": null,
@@ -718,6 +725,7 @@
           "receipt": null,
           "version": 1,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -730,7 +738,7 @@
         "debit": "15",
         "credit": null,
         "detail": null,
-        "doc_id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+        "doc_id": "d3e70d07-f1a6-4860-b9e4-c769a37bae66",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -740,7 +748,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+        "entry_id": "d0f601dd-75df-4abd-bc36-5a2f29bf0eb0",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -748,10 +756,10 @@
       },
       {
         "n": 2,
-        "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+        "key": "e:882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
         "kind": "invoice",
         "line": {
-          "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+          "id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
           "qty": 1000,
           "item": null,
           "note": "دفعة أولى",
@@ -764,6 +772,7 @@
           "receipt": null,
           "version": 1,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -776,7 +785,7 @@
         "debit": "750000",
         "credit": null,
         "detail": null,
-        "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+        "doc_id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -786,7 +795,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+        "entry_id": "882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -794,10 +803,10 @@
       },
       {
         "n": 3,
-        "key": "e:d412098e-5516-4b25-b51d-7916db6d15a6",
+        "key": "e:1402630c-2977-4250-8d30-1adabe5fbf55",
         "kind": "invoice",
         "line": {
-          "id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+          "id": "6aae3a25-f6d6-4cce-a0f2-dd16d1760516",
           "qty": 1,
           "item": null,
           "note": null,
@@ -810,6 +819,7 @@
           "receipt": null,
           "version": 1,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -822,7 +832,7 @@
         "debit": "1",
         "credit": null,
         "detail": null,
-        "doc_id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+        "doc_id": "6aae3a25-f6d6-4cce-a0f2-dd16d1760516",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -832,7 +842,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "d412098e-5516-4b25-b51d-7916db6d15a6",
+        "entry_id": "1402630c-2977-4250-8d30-1adabe5fbf55",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -840,10 +850,10 @@
       },
       {
         "n": 4,
-        "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+        "key": "e:1a46c134-7b7d-405b-b09d-896a8b96dede",
         "kind": "invoice",
         "line": {
-          "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+          "id": "df473e39-1bab-4bcb-b251-314e47564f55",
           "qty": 500,
           "item": null,
           "note": null,
@@ -856,6 +866,7 @@
           "receipt": null,
           "version": 2,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -868,7 +879,7 @@
         "debit": "400000",
         "credit": null,
         "detail": null,
-        "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "doc_id": "df473e39-1bab-4bcb-b251-314e47564f55",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -878,7 +889,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+        "entry_id": "1a46c134-7b7d-405b-b09d-896a8b96dede",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -886,10 +897,10 @@
       },
       {
         "n": 5,
-        "key": "l:7166ea65-81b4-4f22-a4c7-f398b746d28c",
+        "key": "l:a1cf2491-32b6-4838-96ea-8c9ae8d94583",
         "kind": "line",
         "line": {
-          "id": "7166ea65-81b4-4f22-a4c7-f398b746d28c",
+          "id": "a1cf2491-32b6-4838-96ea-8c9ae8d94583",
           "qty": 50,
           "item": null,
           "note": null,
@@ -902,6 +913,7 @@
           "receipt": null,
           "version": 2,
           "can_void": false,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -932,14 +944,14 @@
       },
       {
         "n": 6,
-        "key": "e:247c308a-38a9-4fea-89d1-1e4a9b552b93",
+        "key": "e:d63847cd-c9cb-4a2a-8511-a54c263359be",
         "kind": "offset",
         "line": null,
         "rate": null,
         "debit": null,
         "credit": "100000",
         "detail": null,
-        "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+        "doc_id": "64d51220-6155-4101-9811-9a2239d97b2a",
         "doc_no": "OF-2026-0001",
         "reason": null,
         "source": "entry",
@@ -949,17 +961,17 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_transfer",
-        "entry_id": "247c308a-38a9-4fea-89d1-1e4a9b552b93",
+        "entry_id": "d63847cd-c9cb-4a2a-8511-a54c263359be",
         "reversed": false,
         "reverses": null,
         "transfer": {
-          "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "id": "64d51220-6155-4101-9811-9a2239d97b2a",
           "note": "تسوية بين الحسابين",
           "side": "from",
           "other": {
             "name": "تاجر البيض",
             "section": "table_eggs",
-            "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+            "party_id": "4acbdb1f-5d7e-4f06-bed2-c8aefb79d18e"
           },
           "doc_no": "OF-2026-0001",
           "status": "live"
@@ -968,14 +980,14 @@
       },
       {
         "n": 7,
-        "key": "e:35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "key": "e:c9f594ea-a8aa-430c-93be-b8422cd2a091",
         "kind": "offset",
         "line": null,
         "rate": null,
         "debit": null,
         "credit": "5000",
         "detail": null,
-        "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+        "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
         "doc_no": "OF-2026-0003",
         "reason": null,
         "source": "entry",
@@ -985,17 +997,17 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_transfer",
-        "entry_id": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "entry_id": "c9f594ea-a8aa-430c-93be-b8422cd2a091",
         "reversed": true,
         "reverses": null,
         "transfer": {
-          "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "note": null,
           "side": "from",
           "other": {
             "name": "أحمد الفرّاخ",
             "section": "table_eggs",
-            "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
           },
           "doc_no": "OF-2026-0003",
           "status": "void"
@@ -1004,14 +1016,14 @@
       },
       {
         "n": 8,
-        "key": "e:7a9f5619-d631-4398-9944-77ed30305f8d",
+        "key": "e:4620aaa9-e2bf-441c-989f-91b2636f63cf",
         "kind": "offset",
         "line": null,
         "rate": null,
         "debit": "5000",
         "credit": null,
         "detail": null,
-        "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+        "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
         "doc_no": "OF-2026-0003",
         "reason": "نقل خاطئ",
         "source": "entry",
@@ -1021,17 +1033,17 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_transfer",
-        "entry_id": "7a9f5619-d631-4398-9944-77ed30305f8d",
+        "entry_id": "4620aaa9-e2bf-441c-989f-91b2636f63cf",
         "reversed": false,
-        "reverses": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "reverses": "c9f594ea-a8aa-430c-93be-b8422cd2a091",
         "transfer": {
-          "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "note": null,
           "side": "from",
           "other": {
             "name": "أحمد الفرّاخ",
             "section": "table_eggs",
-            "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
           },
           "doc_no": "OF-2026-0003",
           "status": "void"
@@ -1040,10 +1052,10 @@
       },
       {
         "n": 9,
-        "key": "e:a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "key": "e:2af0893f-0936-4e30-9ea3-cea7ff220107",
         "kind": "invoice",
         "line": {
-          "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
           "qty": 100,
           "item": null,
           "note": null,
@@ -1056,6 +1068,7 @@
           "receipt": null,
           "version": 3,
           "can_void": false,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -1068,7 +1081,7 @@
         "debit": "70000",
         "credit": null,
         "detail": null,
-        "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+        "doc_id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -1078,7 +1091,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "entry_id": "2af0893f-0936-4e30-9ea3-cea7ff220107",
         "reversed": true,
         "reverses": null,
         "transfer": null,
@@ -1086,10 +1099,10 @@
       },
       {
         "n": 10,
-        "key": "e:5f5b6592-8c5a-495c-937c-781d7e76b26a",
+        "key": "e:98202b73-95e0-4a6c-913a-676fd2a7fc56",
         "kind": "invoice",
         "line": {
-          "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
           "qty": 100,
           "item": null,
           "note": null,
@@ -1102,6 +1115,7 @@
           "receipt": null,
           "version": 3,
           "can_void": false,
+          "price_on": null,
           "qty_unit": "chick",
           "can_price": false,
           "converted": null,
@@ -1114,7 +1128,7 @@
         "debit": null,
         "credit": "70000",
         "detail": null,
-        "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+        "doc_id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
         "doc_no": null,
         "reason": "سعر خاطئ",
         "source": "entry",
@@ -1124,15 +1138,15 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "5f5b6592-8c5a-495c-937c-781d7e76b26a",
+        "entry_id": "98202b73-95e0-4a6c-913a-676fd2a7fc56",
         "reversed": false,
-        "reverses": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "reverses": "2af0893f-0936-4e30-9ea3-cea7ff220107",
         "transfer": null,
         "converted": null
       }
     ],
     "party": {
-      "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+      "id": "6eb897ac-3d1e-425e-9a23-263d15de255c",
       "name": "أحمد الفرّاخ",
       "phone": "07701112233",
       "archived": false
@@ -1140,7 +1154,7 @@
     "today": "2026-12-08",
     "section": {
       "code": "chicks",
-      "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+      "book_id": "62afc0f5-a0da-4fd8-bf75-8ac2307f8779",
       "book_name": "دفتر الأفراخ",
       "currencies": [
         "IQD"
@@ -1170,7 +1184,7 @@
     "rows": [
       {
         "n": 1,
-        "key": "e:d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "key": "e:a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
         "kind": "opening",
         "line": null,
         "rate": null,
@@ -1187,7 +1201,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": null,
-        "entry_id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "entry_id": "a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
         "reversed": true,
         "reverses": null,
         "transfer": null,
@@ -1195,7 +1209,7 @@
       },
       {
         "n": 2,
-        "key": "e:6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+        "key": "e:b748d870-a4c1-4192-96b6-9c10fccdd6e7",
         "kind": "opening",
         "line": null,
         "rate": null,
@@ -1212,7 +1226,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": null,
-        "entry_id": "6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+        "entry_id": "b748d870-a4c1-4192-96b6-9c10fccdd6e7",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -1220,10 +1234,10 @@
       },
       {
         "n": 3,
-        "key": "e:a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+        "key": "e:a5730679-4557-4b35-8e3d-aa02b9399497",
         "kind": "line",
         "line": {
-          "id": "cf144378-659d-484c-a155-28346d234bc3",
+          "id": "e88aac77-b266-44cb-8f9f-234a87f2ebee",
           "qty": 1800,
           "item": null,
           "note": null,
@@ -1236,6 +1250,7 @@
           "receipt": null,
           "version": 1,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "egg",
           "can_price": false,
           "converted": null,
@@ -1248,7 +1263,7 @@
         "debit": "180.00",
         "credit": null,
         "detail": null,
-        "doc_id": "cf144378-659d-484c-a155-28346d234bc3",
+        "doc_id": "e88aac77-b266-44cb-8f9f-234a87f2ebee",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -1258,7 +1273,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+        "entry_id": "a5730679-4557-4b35-8e3d-aa02b9399497",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -1266,10 +1281,10 @@
       },
       {
         "n": 4,
-        "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+        "key": "e:9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
         "kind": "line",
         "line": {
-          "id": "08ee813c-edce-4968-9480-73ad12d006da",
+          "id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
           "qty": 3600,
           "item": null,
           "note": null,
@@ -1277,8 +1292,8 @@
           "halls": [
             {
               "eggs": 3600,
-              "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-              "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+              "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+              "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
               "hall_name": "قاعة 1"
             }
           ],
@@ -1289,6 +1304,7 @@
           "receipt": null,
           "version": 1,
           "can_void": true,
+          "price_on": null,
           "qty_unit": "egg",
           "can_price": false,
           "converted": "565920",
@@ -1301,7 +1317,7 @@
         "debit": "432.00",
         "credit": null,
         "detail": null,
-        "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+        "doc_id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -1311,7 +1327,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+        "entry_id": "9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -1319,10 +1335,10 @@
       },
       {
         "n": 5,
-        "key": "e:8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "key": "e:c16b1b18-e454-4ea4-9341-b8b06e254d33",
         "kind": "line",
         "line": {
-          "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
           "qty": 720,
           "item": null,
           "note": null,
@@ -1330,8 +1346,8 @@
           "halls": [
             {
               "eggs": 720,
-              "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-              "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+              "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+              "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
               "hall_name": "قاعة 2"
             }
           ],
@@ -1342,6 +1358,7 @@
           "receipt": null,
           "version": 3,
           "can_void": false,
+          "price_on": null,
           "qty_unit": "egg",
           "can_price": false,
           "converted": "117000",
@@ -1354,7 +1371,7 @@
         "debit": "90.00",
         "credit": null,
         "detail": null,
-        "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+        "doc_id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
         "doc_no": null,
         "reason": null,
         "source": "entry",
@@ -1364,7 +1381,7 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "entry_id": "c16b1b18-e454-4ea4-9341-b8b06e254d33",
         "reversed": true,
         "reverses": null,
         "transfer": null,
@@ -1372,7 +1389,7 @@
       },
       {
         "n": 6,
-        "key": "e:6e5a46e4-be1d-475c-a6b2-5139ad021029",
+        "key": "e:f66d16fc-fda1-4ece-95fc-fcd815685c78",
         "kind": "payment",
         "line": null,
         "rate": "1310",
@@ -1389,14 +1406,14 @@
         "pending": false,
         "voucher": {
           "box": {
-            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
             "name": "صندوق الدولار"
           },
           "doc_no": "UR-2026-0001",
-          "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029"
+          "entry_id": "f66d16fc-fda1-4ece-95fc-fcd815685c78"
         },
         "doc_kind": null,
-        "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+        "entry_id": "f66d16fc-fda1-4ece-95fc-fcd815685c78",
         "reversed": false,
         "reverses": null,
         "transfer": null,
@@ -1404,7 +1421,7 @@
       },
       {
         "n": 7,
-        "key": "e:8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "key": "e:f9206353-4945-417e-9239-6cc1100c4ba2",
         "kind": "payment",
         "line": null,
         "rate": null,
@@ -1421,14 +1438,14 @@
         "pending": false,
         "voucher": {
           "box": {
-            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
             "name": "صندوق الدولار"
           },
           "doc_no": "UR-2026-0002",
-          "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e"
+          "entry_id": "f9206353-4945-417e-9239-6cc1100c4ba2"
         },
         "doc_kind": null,
-        "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "entry_id": "f9206353-4945-417e-9239-6cc1100c4ba2",
         "reversed": true,
         "reverses": null,
         "transfer": null,
@@ -1436,7 +1453,7 @@
       },
       {
         "n": 8,
-        "key": "e:3eaf6797-360e-4407-b3b2-662b97083e34",
+        "key": "e:70176a0a-c193-4334-91a2-dad47ba40a43",
         "kind": "payment",
         "line": null,
         "rate": null,
@@ -1453,22 +1470,22 @@
         "pending": false,
         "voucher": {
           "box": {
-            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
             "name": "صندوق الدولار"
           },
           "doc_no": "UR-2026-0002",
-          "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34"
+          "entry_id": "70176a0a-c193-4334-91a2-dad47ba40a43"
         },
         "doc_kind": null,
-        "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+        "entry_id": "70176a0a-c193-4334-91a2-dad47ba40a43",
         "reversed": false,
-        "reverses": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "reverses": "f9206353-4945-417e-9239-6cc1100c4ba2",
         "transfer": null,
         "converted": null
       },
       {
         "n": 9,
-        "key": "e:785dea8b-5808-4bec-a837-11316f046a90",
+        "key": "e:35ca1d32-a25a-4b20-8e00-15db1d364919",
         "kind": "opening",
         "line": null,
         "rate": null,
@@ -1485,22 +1502,22 @@
         "pending": false,
         "voucher": null,
         "doc_kind": null,
-        "entry_id": "785dea8b-5808-4bec-a837-11316f046a90",
+        "entry_id": "35ca1d32-a25a-4b20-8e00-15db1d364919",
         "reversed": false,
-        "reverses": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "reverses": "a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
         "transfer": null,
         "converted": null
       },
       {
         "n": 10,
-        "key": "e:57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "key": "e:7352cf34-b7b6-40bf-90d3-49ca1bb96446",
         "kind": "offset",
         "line": null,
         "rate": null,
         "debit": null,
         "credit": "50.00",
         "detail": null,
-        "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+        "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
         "doc_no": "OF-2026-0002",
         "reason": null,
         "source": "entry",
@@ -1510,17 +1527,17 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_transfer",
-        "entry_id": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "entry_id": "7352cf34-b7b6-40bf-90d3-49ca1bb96446",
         "reversed": true,
         "reverses": null,
         "transfer": {
-          "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "note": null,
           "side": "from",
           "other": {
             "name": "شركة الأدوية",
             "section": "medicine",
-            "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+            "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368"
           },
           "doc_no": "OF-2026-0002",
           "status": "void"
@@ -1529,14 +1546,14 @@
       },
       {
         "n": 11,
-        "key": "e:4660a241-7223-48a2-b40c-ab69cd81c4c4",
+        "key": "e:6d2f5f84-e012-41fe-b919-48be3586a723",
         "kind": "offset",
         "line": null,
         "rate": null,
         "debit": "50.00",
         "credit": null,
         "detail": null,
-        "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+        "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
         "doc_no": "OF-2026-0002",
         "reason": "نقل خاطئ",
         "source": "entry",
@@ -1546,17 +1563,17 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_transfer",
-        "entry_id": "4660a241-7223-48a2-b40c-ab69cd81c4c4",
+        "entry_id": "6d2f5f84-e012-41fe-b919-48be3586a723",
         "reversed": false,
-        "reverses": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "reverses": "7352cf34-b7b6-40bf-90d3-49ca1bb96446",
         "transfer": {
-          "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "note": null,
           "side": "from",
           "other": {
             "name": "شركة الأدوية",
             "section": "medicine",
-            "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+            "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368"
           },
           "doc_no": "OF-2026-0002",
           "status": "void"
@@ -1565,10 +1582,10 @@
       },
       {
         "n": 12,
-        "key": "e:34d7e81f-e7d6-4701-993d-d20383434c91",
+        "key": "e:38abe446-f009-4459-8aa0-69c28467961e",
         "kind": "line",
         "line": {
-          "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
           "qty": 720,
           "item": null,
           "note": null,
@@ -1576,8 +1593,8 @@
           "halls": [
             {
               "eggs": 720,
-              "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-              "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+              "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+              "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
               "hall_name": "قاعة 2"
             }
           ],
@@ -1588,6 +1605,7 @@
           "receipt": null,
           "version": 3,
           "can_void": false,
+          "price_on": null,
           "qty_unit": "egg",
           "can_price": false,
           "converted": "117000",
@@ -1600,7 +1618,7 @@
         "debit": null,
         "credit": "90.00",
         "detail": null,
-        "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+        "doc_id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
         "doc_no": null,
         "reason": "خطأ في العدد",
         "source": "entry",
@@ -1610,15 +1628,15 @@
         "pending": false,
         "voucher": null,
         "doc_kind": "account_line",
-        "entry_id": "34d7e81f-e7d6-4701-993d-d20383434c91",
+        "entry_id": "38abe446-f009-4459-8aa0-69c28467961e",
         "reversed": false,
-        "reverses": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "reverses": "c16b1b18-e454-4ea4-9341-b8b06e254d33",
         "transfer": null,
         "converted": "-117000"
       }
     ],
     "party": {
-      "id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+      "id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
       "name": "شركة التفقيس",
       "phone": "07802223344",
       "archived": false
@@ -1626,7 +1644,7 @@
     "today": "2026-12-08",
     "section": {
       "code": "hatching_eggs",
-      "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+      "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
       "book_name": "دفتر بيض التفقيس",
       "currencies": [
         "IQD",
@@ -1657,24 +1675,24 @@
     "items": [],
     "flocks": [
       {
-        "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-        "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+        "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+        "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
         "hall_name": "قاعة 1",
         "placed_on": "2026-12-03",
         "site_name": "حقل البيض",
         "eggs_balance": -7300
       },
       {
-        "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-        "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+        "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+        "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
         "hall_name": "قاعة 2",
         "placed_on": "2026-12-03",
         "site_name": "حقل البيض",
         "eggs_balance": -3600
       },
       {
-        "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-        "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+        "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+        "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
         "hall_name": "قاعة 3",
         "placed_on": "2026-12-03",
         "site_name": "حقل البيض",
@@ -1682,7 +1700,7 @@
       }
     ],
     "fx_box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار",
       "balance": "100.00"
     },
@@ -1696,7 +1714,7 @@
   "fx_box_statement": {
     "to": "2026-12-08",
     "box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار"
     },
     "from": "2026-11-08",
@@ -1705,16 +1723,16 @@
         "seq": 1,
         "kind": "party_payment",
         "entry": {
-          "id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "id": "f66d16fc-fda1-4ece-95fc-fcd815685c78",
           "kind": "payment",
           "doc_no": "UR-2026-0001",
           "section": "hatching_eggs",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "party_name": "شركة التفقيس"
         },
         "amount": "200.00",
         "balance": "200.00",
-        "move_id": "72518198-a79b-4ab0-be4d-cf71441a43cd",
+        "move_id": "e6d7216f-8e1d-4753-acb4-065ce0e11b00",
         "on_date": "2026-12-07",
         "reverses": null
       },
@@ -1722,16 +1740,16 @@
         "seq": 2,
         "kind": "party_payout",
         "entry": {
-          "id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "id": "1ac57b9f-83a9-42b9-8f36-8105a8a2e699",
           "kind": "payout",
           "doc_no": "UP-2026-0001",
           "section": "medicine",
-          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368",
           "party_name": "شركة الأدوية"
         },
         "amount": "-100.00",
         "balance": "100.00",
-        "move_id": "abac93eb-9cbd-44bf-be18-f54d53f8b049",
+        "move_id": "cb4d2928-387b-4b0e-b7e3-0273c94dea18",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -1739,16 +1757,16 @@
         "seq": 3,
         "kind": "party_payment",
         "entry": {
-          "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "id": "f9206353-4945-417e-9239-6cc1100c4ba2",
           "kind": "payment",
           "doc_no": "UR-2026-0002",
           "section": "hatching_eggs",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "party_name": "شركة التفقيس"
         },
         "amount": "30.00",
         "balance": "130.00",
-        "move_id": "4a99f16e-230d-40cb-9c45-c652bb2c2586",
+        "move_id": "ebe0ce89-e64e-41c8-92ec-3d910788bc8d",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -1756,33 +1774,33 @@
         "seq": 4,
         "kind": "party_payment",
         "entry": {
-          "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "id": "70176a0a-c193-4334-91a2-dad47ba40a43",
           "kind": "payment",
           "doc_no": "UR-2026-0002",
           "section": "hatching_eggs",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "party_name": "شركة التفقيس"
         },
         "amount": "-30.00",
         "balance": "100.00",
-        "move_id": "7ee6e4f2-068e-4465-ab2b-53c40a0a278c",
+        "move_id": "6d2f594f-5bd9-40f0-81fd-a5824b032206",
         "on_date": "2026-12-08",
-        "reverses": "4a99f16e-230d-40cb-9c45-c652bb2c2586"
+        "reverses": "ebe0ce89-e64e-41c8-92ec-3d910788bc8d"
       },
       {
         "seq": 5,
         "kind": "party_payment",
         "entry": {
-          "id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "id": "e478f938-4b36-441a-bb82-89012029880e",
           "kind": "payment",
           "doc_no": "UR-2026-0003",
           "section": "medicine",
-          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
           "party_name": "جهة للأرشفة"
         },
         "amount": "40.00",
         "balance": "140.00",
-        "move_id": "56b2bb91-79ff-42ed-a52a-00ef1512d507",
+        "move_id": "2eb38ce6-1992-4b64-a672-aa661fc06750",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -1790,16 +1808,16 @@
         "seq": 6,
         "kind": "party_payout",
         "entry": {
-          "id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "id": "886a75db-c16f-47d0-9feb-e3b3624e6809",
           "kind": "payout",
           "doc_no": "UP-2026-0002",
           "section": "medicine",
-          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
           "party_name": "جهة للأرشفة"
         },
         "amount": "-40.00",
         "balance": "100.00",
-        "move_id": "c465e115-59c9-40e8-886a-a32df4ad1d64",
+        "move_id": "365f17e9-19bc-47b3-a34e-3c5d08fa1cdb",
         "on_date": "2026-12-08",
         "reverses": null
       }
@@ -1813,10 +1831,10 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+          "key": "e:d0f601dd-75df-4abd-bc36-5a2f29bf0eb0",
           "kind": "invoice",
           "line": {
-            "id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+            "id": "d3e70d07-f1a6-4860-b9e4-c769a37bae66",
             "qty": 10,
             "item": null,
             "note": null,
@@ -1829,6 +1847,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -1841,7 +1860,7 @@
           "debit": "15",
           "credit": null,
           "detail": null,
-          "doc_id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+          "doc_id": "d3e70d07-f1a6-4860-b9e4-c769a37bae66",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -1851,7 +1870,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+          "entry_id": "d0f601dd-75df-4abd-bc36-5a2f29bf0eb0",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -1859,10 +1878,10 @@
         },
         {
           "n": 2,
-          "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+          "key": "e:882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
           "kind": "invoice",
           "line": {
-            "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+            "id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
             "qty": 1000,
             "item": null,
             "note": "دفعة أولى",
@@ -1875,6 +1894,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -1887,7 +1907,7 @@
           "debit": "750000",
           "credit": null,
           "detail": null,
-          "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+          "doc_id": "71bb9b3c-40b5-4cc9-9e48-eb825de32537",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -1897,7 +1917,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+          "entry_id": "882a1147-34cb-4dfb-8a0b-da847aa9e6a1",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -1905,10 +1925,10 @@
         },
         {
           "n": 3,
-          "key": "e:d412098e-5516-4b25-b51d-7916db6d15a6",
+          "key": "e:1402630c-2977-4250-8d30-1adabe5fbf55",
           "kind": "invoice",
           "line": {
-            "id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+            "id": "6aae3a25-f6d6-4cce-a0f2-dd16d1760516",
             "qty": 1,
             "item": null,
             "note": null,
@@ -1921,6 +1941,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -1933,7 +1954,7 @@
           "debit": "1",
           "credit": null,
           "detail": null,
-          "doc_id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+          "doc_id": "6aae3a25-f6d6-4cce-a0f2-dd16d1760516",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -1943,7 +1964,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "d412098e-5516-4b25-b51d-7916db6d15a6",
+          "entry_id": "1402630c-2977-4250-8d30-1adabe5fbf55",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -1951,10 +1972,10 @@
         },
         {
           "n": 4,
-          "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+          "key": "e:1a46c134-7b7d-405b-b09d-896a8b96dede",
           "kind": "invoice",
           "line": {
-            "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+            "id": "df473e39-1bab-4bcb-b251-314e47564f55",
             "qty": 500,
             "item": null,
             "note": null,
@@ -1967,6 +1988,7 @@
             "receipt": null,
             "version": 2,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -1979,7 +2001,7 @@
           "debit": "400000",
           "credit": null,
           "detail": null,
-          "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+          "doc_id": "df473e39-1bab-4bcb-b251-314e47564f55",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -1989,7 +2011,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+          "entry_id": "1a46c134-7b7d-405b-b09d-896a8b96dede",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -1997,10 +2019,10 @@
         },
         {
           "n": 5,
-          "key": "l:7166ea65-81b4-4f22-a4c7-f398b746d28c",
+          "key": "l:a1cf2491-32b6-4838-96ea-8c9ae8d94583",
           "kind": "line",
           "line": {
-            "id": "7166ea65-81b4-4f22-a4c7-f398b746d28c",
+            "id": "a1cf2491-32b6-4838-96ea-8c9ae8d94583",
             "qty": 50,
             "item": null,
             "note": null,
@@ -2013,6 +2035,7 @@
             "receipt": null,
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -2043,14 +2066,14 @@
         },
         {
           "n": 6,
-          "key": "e:247c308a-38a9-4fea-89d1-1e4a9b552b93",
+          "key": "e:d63847cd-c9cb-4a2a-8511-a54c263359be",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": null,
           "credit": "100000",
           "detail": null,
-          "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "doc_id": "64d51220-6155-4101-9811-9a2239d97b2a",
           "doc_no": "OF-2026-0001",
           "reason": null,
           "source": "entry",
@@ -2060,17 +2083,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "247c308a-38a9-4fea-89d1-1e4a9b552b93",
+          "entry_id": "d63847cd-c9cb-4a2a-8511-a54c263359be",
           "reversed": false,
           "reverses": null,
           "transfer": {
-            "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+            "id": "64d51220-6155-4101-9811-9a2239d97b2a",
             "note": "تسوية بين الحسابين",
             "side": "from",
             "other": {
               "name": "تاجر البيض",
               "section": "table_eggs",
-              "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+              "party_id": "4acbdb1f-5d7e-4f06-bed2-c8aefb79d18e"
             },
             "doc_no": "OF-2026-0001",
             "status": "live"
@@ -2079,14 +2102,14 @@
         },
         {
           "n": 7,
-          "key": "e:35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "key": "e:c9f594ea-a8aa-430c-93be-b8422cd2a091",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": null,
           "credit": "5000",
           "detail": null,
-          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "doc_no": "OF-2026-0003",
           "reason": null,
           "source": "entry",
@@ -2096,17 +2119,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "entry_id": "c9f594ea-a8aa-430c-93be-b8422cd2a091",
           "reversed": true,
           "reverses": null,
           "transfer": {
-            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
             "note": null,
             "side": "from",
             "other": {
               "name": "أحمد الفرّاخ",
               "section": "table_eggs",
-              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+              "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
             },
             "doc_no": "OF-2026-0003",
             "status": "void"
@@ -2115,14 +2138,14 @@
         },
         {
           "n": 8,
-          "key": "e:7a9f5619-d631-4398-9944-77ed30305f8d",
+          "key": "e:4620aaa9-e2bf-441c-989f-91b2636f63cf",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": "5000",
           "credit": null,
           "detail": null,
-          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "doc_no": "OF-2026-0003",
           "reason": "نقل خاطئ",
           "source": "entry",
@@ -2132,17 +2155,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "7a9f5619-d631-4398-9944-77ed30305f8d",
+          "entry_id": "4620aaa9-e2bf-441c-989f-91b2636f63cf",
           "reversed": false,
-          "reverses": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "reverses": "c9f594ea-a8aa-430c-93be-b8422cd2a091",
           "transfer": {
-            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
             "note": null,
             "side": "from",
             "other": {
               "name": "أحمد الفرّاخ",
               "section": "table_eggs",
-              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+              "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
             },
             "doc_no": "OF-2026-0003",
             "status": "void"
@@ -2151,10 +2174,10 @@
         },
         {
           "n": 9,
-          "key": "e:a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "key": "e:2af0893f-0936-4e30-9ea3-cea7ff220107",
           "kind": "invoice",
           "line": {
-            "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+            "id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
             "qty": 100,
             "item": null,
             "note": null,
@@ -2167,6 +2190,7 @@
             "receipt": null,
             "version": 3,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -2179,7 +2203,7 @@
           "debit": "70000",
           "credit": null,
           "detail": null,
-          "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "doc_id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -2189,7 +2213,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "entry_id": "2af0893f-0936-4e30-9ea3-cea7ff220107",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -2197,10 +2221,10 @@
         },
         {
           "n": 10,
-          "key": "e:5f5b6592-8c5a-495c-937c-781d7e76b26a",
+          "key": "e:98202b73-95e0-4a6c-913a-676fd2a7fc56",
           "kind": "invoice",
           "line": {
-            "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+            "id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
             "qty": 100,
             "item": null,
             "note": null,
@@ -2213,6 +2237,7 @@
             "receipt": null,
             "version": 3,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "chick",
             "can_price": false,
             "converted": null,
@@ -2225,7 +2250,7 @@
           "debit": null,
           "credit": "70000",
           "detail": null,
-          "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "doc_id": "ba7dd953-47a0-420f-af2d-fa552ddd2131",
           "doc_no": null,
           "reason": "سعر خاطئ",
           "source": "entry",
@@ -2235,15 +2260,15 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "5f5b6592-8c5a-495c-937c-781d7e76b26a",
+          "entry_id": "98202b73-95e0-4a6c-913a-676fd2a7fc56",
           "reversed": false,
-          "reverses": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "reverses": "2af0893f-0936-4e30-9ea3-cea7ff220107",
           "transfer": null,
           "converted": null
         }
       ],
       "party": {
-        "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+        "id": "6eb897ac-3d1e-425e-9a23-263d15de255c",
         "name": "أحمد الفرّاخ",
         "phone": "07701112233",
         "archived": false
@@ -2251,7 +2276,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "chicks",
-        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "book_id": "62afc0f5-a0da-4fd8-bf75-8ac2307f8779",
         "book_name": "دفتر الأفراخ",
         "currencies": [
           "IQD"
@@ -2281,10 +2306,10 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:e89c83a5-3ff4-4cc0-9128-8bdf8f594e6c",
+          "key": "e:bf865b4f-598a-400a-9221-1b5a66da5c95",
           "kind": "invoice",
           "line": {
-            "id": "654a8daa-08bd-4a0a-b4f2-129478e4352d",
+            "id": "6db5bb6e-50e0-4543-9f43-529200b47229",
             "qty": 360,
             "item": null,
             "note": null,
@@ -2297,6 +2322,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": null,
@@ -2309,7 +2335,7 @@
           "debit": "90000",
           "credit": null,
           "detail": null,
-          "doc_id": "654a8daa-08bd-4a0a-b4f2-129478e4352d",
+          "doc_id": "6db5bb6e-50e0-4543-9f43-529200b47229",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -2319,7 +2345,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "e89c83a5-3ff4-4cc0-9128-8bdf8f594e6c",
+          "entry_id": "bf865b4f-598a-400a-9221-1b5a66da5c95",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -2327,7 +2353,7 @@
         }
       ],
       "party": {
-        "id": "a7b9c418-d27a-4d12-a336-8fd88edef9cf",
+        "id": "a7dd0c18-726a-481f-9b47-5f0d80645ae0",
         "name": "زبون التفقيس",
         "phone": null,
         "archived": false
@@ -2335,7 +2361,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "hatching_eggs",
-        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
         "book_name": "دفتر بيض التفقيس",
         "currencies": [
           "IQD",
@@ -2366,7 +2392,7 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "key": "e:a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
           "kind": "opening",
           "line": null,
           "rate": null,
@@ -2383,7 +2409,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": null,
-          "entry_id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "entry_id": "a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -2391,7 +2417,7 @@
         },
         {
           "n": 2,
-          "key": "e:6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+          "key": "e:b748d870-a4c1-4192-96b6-9c10fccdd6e7",
           "kind": "opening",
           "line": null,
           "rate": null,
@@ -2408,7 +2434,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": null,
-          "entry_id": "6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+          "entry_id": "b748d870-a4c1-4192-96b6-9c10fccdd6e7",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -2416,10 +2442,10 @@
         },
         {
           "n": 3,
-          "key": "e:a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+          "key": "e:a5730679-4557-4b35-8e3d-aa02b9399497",
           "kind": "line",
           "line": {
-            "id": "cf144378-659d-484c-a155-28346d234bc3",
+            "id": "e88aac77-b266-44cb-8f9f-234a87f2ebee",
             "qty": 1800,
             "item": null,
             "note": null,
@@ -2432,6 +2458,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": null,
@@ -2444,7 +2471,7 @@
           "debit": "180.00",
           "credit": null,
           "detail": null,
-          "doc_id": "cf144378-659d-484c-a155-28346d234bc3",
+          "doc_id": "e88aac77-b266-44cb-8f9f-234a87f2ebee",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -2454,7 +2481,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+          "entry_id": "a5730679-4557-4b35-8e3d-aa02b9399497",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -2462,10 +2489,10 @@
         },
         {
           "n": 4,
-          "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+          "key": "e:9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
           "kind": "line",
           "line": {
-            "id": "08ee813c-edce-4968-9480-73ad12d006da",
+            "id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
             "qty": 3600,
             "item": null,
             "note": null,
@@ -2473,8 +2500,8 @@
             "halls": [
               {
                 "eggs": 3600,
-                "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-                "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+                "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+                "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
                 "hall_name": "قاعة 1"
               }
             ],
@@ -2485,6 +2512,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": "565920",
@@ -2497,7 +2525,7 @@
           "debit": "432.00",
           "credit": null,
           "detail": null,
-          "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+          "doc_id": "82d827ec-5f7f-467b-be98-deba8debbc4d",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -2507,7 +2535,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+          "entry_id": "9a7983eb-eda0-4d0a-ac31-6a0b8e056ad8",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -2515,10 +2543,10 @@
         },
         {
           "n": 5,
-          "key": "e:8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "key": "e:c16b1b18-e454-4ea4-9341-b8b06e254d33",
           "kind": "line",
           "line": {
-            "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+            "id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
             "qty": 720,
             "item": null,
             "note": null,
@@ -2526,8 +2554,8 @@
             "halls": [
               {
                 "eggs": 720,
-                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+                "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
                 "hall_name": "قاعة 2"
               }
             ],
@@ -2538,6 +2566,7 @@
             "receipt": null,
             "version": 3,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": "117000",
@@ -2550,7 +2579,7 @@
           "debit": "90.00",
           "credit": null,
           "detail": null,
-          "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "doc_id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -2560,7 +2589,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "entry_id": "c16b1b18-e454-4ea4-9341-b8b06e254d33",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -2568,7 +2597,7 @@
         },
         {
           "n": 6,
-          "key": "e:6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "key": "e:f66d16fc-fda1-4ece-95fc-fcd815685c78",
           "kind": "payment",
           "line": null,
           "rate": "1310",
@@ -2585,14 +2614,14 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UR-2026-0001",
-            "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029"
+            "entry_id": "f66d16fc-fda1-4ece-95fc-fcd815685c78"
           },
           "doc_kind": null,
-          "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "entry_id": "f66d16fc-fda1-4ece-95fc-fcd815685c78",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -2600,7 +2629,7 @@
         },
         {
           "n": 7,
-          "key": "e:8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "key": "e:f9206353-4945-417e-9239-6cc1100c4ba2",
           "kind": "payment",
           "line": null,
           "rate": null,
@@ -2617,14 +2646,14 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UR-2026-0002",
-            "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e"
+            "entry_id": "f9206353-4945-417e-9239-6cc1100c4ba2"
           },
           "doc_kind": null,
-          "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "entry_id": "f9206353-4945-417e-9239-6cc1100c4ba2",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -2632,7 +2661,7 @@
         },
         {
           "n": 8,
-          "key": "e:3eaf6797-360e-4407-b3b2-662b97083e34",
+          "key": "e:70176a0a-c193-4334-91a2-dad47ba40a43",
           "kind": "payment",
           "line": null,
           "rate": null,
@@ -2649,22 +2678,22 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UR-2026-0002",
-            "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34"
+            "entry_id": "70176a0a-c193-4334-91a2-dad47ba40a43"
           },
           "doc_kind": null,
-          "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "entry_id": "70176a0a-c193-4334-91a2-dad47ba40a43",
           "reversed": false,
-          "reverses": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "reverses": "f9206353-4945-417e-9239-6cc1100c4ba2",
           "transfer": null,
           "converted": null
         },
         {
           "n": 9,
-          "key": "e:785dea8b-5808-4bec-a837-11316f046a90",
+          "key": "e:35ca1d32-a25a-4b20-8e00-15db1d364919",
           "kind": "opening",
           "line": null,
           "rate": null,
@@ -2681,22 +2710,22 @@
           "pending": false,
           "voucher": null,
           "doc_kind": null,
-          "entry_id": "785dea8b-5808-4bec-a837-11316f046a90",
+          "entry_id": "35ca1d32-a25a-4b20-8e00-15db1d364919",
           "reversed": false,
-          "reverses": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "reverses": "a3ede04c-c2a8-4ae8-875c-b0b8fd431db7",
           "transfer": null,
           "converted": null
         },
         {
           "n": 10,
-          "key": "e:57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "key": "e:7352cf34-b7b6-40bf-90d3-49ca1bb96446",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": null,
           "credit": "50.00",
           "detail": null,
-          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "doc_no": "OF-2026-0002",
           "reason": null,
           "source": "entry",
@@ -2706,17 +2735,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "entry_id": "7352cf34-b7b6-40bf-90d3-49ca1bb96446",
           "reversed": true,
           "reverses": null,
           "transfer": {
-            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
             "note": null,
             "side": "from",
             "other": {
               "name": "شركة الأدوية",
               "section": "medicine",
-              "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+              "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368"
             },
             "doc_no": "OF-2026-0002",
             "status": "void"
@@ -2725,14 +2754,14 @@
         },
         {
           "n": 11,
-          "key": "e:4660a241-7223-48a2-b40c-ab69cd81c4c4",
+          "key": "e:6d2f5f84-e012-41fe-b919-48be3586a723",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": "50.00",
           "credit": null,
           "detail": null,
-          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "doc_no": "OF-2026-0002",
           "reason": "نقل خاطئ",
           "source": "entry",
@@ -2742,17 +2771,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "4660a241-7223-48a2-b40c-ab69cd81c4c4",
+          "entry_id": "6d2f5f84-e012-41fe-b919-48be3586a723",
           "reversed": false,
-          "reverses": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "reverses": "7352cf34-b7b6-40bf-90d3-49ca1bb96446",
           "transfer": {
-            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
             "note": null,
             "side": "from",
             "other": {
               "name": "شركة الأدوية",
               "section": "medicine",
-              "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+              "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368"
             },
             "doc_no": "OF-2026-0002",
             "status": "void"
@@ -2761,10 +2790,10 @@
         },
         {
           "n": 12,
-          "key": "e:34d7e81f-e7d6-4701-993d-d20383434c91",
+          "key": "e:38abe446-f009-4459-8aa0-69c28467961e",
           "kind": "line",
           "line": {
-            "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+            "id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
             "qty": 720,
             "item": null,
             "note": null,
@@ -2772,8 +2801,8 @@
             "halls": [
               {
                 "eggs": 720,
-                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+                "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
                 "hall_name": "قاعة 2"
               }
             ],
@@ -2784,6 +2813,7 @@
             "receipt": null,
             "version": 3,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": "117000",
@@ -2796,7 +2826,7 @@
           "debit": null,
           "credit": "90.00",
           "detail": null,
-          "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "doc_id": "c5513d58-eee2-4fb3-afd7-e30f97e6a558",
           "doc_no": null,
           "reason": "خطأ في العدد",
           "source": "entry",
@@ -2806,18 +2836,18 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "34d7e81f-e7d6-4701-993d-d20383434c91",
+          "entry_id": "38abe446-f009-4459-8aa0-69c28467961e",
           "reversed": false,
-          "reverses": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "reverses": "c16b1b18-e454-4ea4-9341-b8b06e254d33",
           "transfer": null,
           "converted": "-117000"
         },
         {
           "n": 13,
-          "key": "l:62d142aa-9034-4184-a5c6-3d77ffff4ce6",
+          "key": "l:b08849bf-f223-4701-84ab-54a7f84eb96f",
           "kind": "line",
           "line": {
-            "id": "62d142aa-9034-4184-a5c6-3d77ffff4ce6",
+            "id": "b08849bf-f223-4701-84ab-54a7f84eb96f",
             "qty": 360,
             "item": null,
             "note": null,
@@ -2825,8 +2855,8 @@
             "halls": [
               {
                 "eggs": 360,
-                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+                "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
                 "hall_name": "قاعة 3"
               }
             ],
@@ -2837,6 +2867,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": "2026-12-08",
             "qty_unit": "egg",
             "can_price": true,
             "converted": null,
@@ -2867,7 +2898,7 @@
         }
       ],
       "party": {
-        "id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+        "id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
         "name": "شركة التفقيس",
         "phone": "07802223344",
         "archived": false
@@ -2875,7 +2906,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "hatching_eggs",
-        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
         "book_name": "دفتر بيض التفقيس",
         "currencies": [
           "IQD",
@@ -2906,14 +2937,14 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "key": "e:11a1fe0b-5b15-4227-8146-1a7db27f1e9e",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": "5000",
           "credit": null,
           "detail": null,
-          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "doc_no": "OF-2026-0003",
           "reason": null,
           "source": "entry",
@@ -2923,17 +2954,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "entry_id": "11a1fe0b-5b15-4227-8146-1a7db27f1e9e",
           "reversed": true,
           "reverses": null,
           "transfer": {
-            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
             "note": null,
             "side": "to",
             "other": {
               "name": "أحمد الفرّاخ",
               "section": "chicks",
-              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+              "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
             },
             "doc_no": "OF-2026-0003",
             "status": "void"
@@ -2942,14 +2973,14 @@
         },
         {
           "n": 2,
-          "key": "e:cd4e061f-ce82-4deb-b049-cd7e0dcba5d0",
+          "key": "e:7313f642-a564-46c8-a753-7da4937ff731",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": null,
           "credit": "5000",
           "detail": null,
-          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
           "doc_no": "OF-2026-0003",
           "reason": "نقل خاطئ",
           "source": "entry",
@@ -2959,17 +2990,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "cd4e061f-ce82-4deb-b049-cd7e0dcba5d0",
+          "entry_id": "7313f642-a564-46c8-a753-7da4937ff731",
           "reversed": false,
-          "reverses": "d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "reverses": "11a1fe0b-5b15-4227-8146-1a7db27f1e9e",
           "transfer": {
-            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "id": "37066b2c-7497-4483-a0cd-fe7adb1f7217",
             "note": null,
             "side": "to",
             "other": {
               "name": "أحمد الفرّاخ",
               "section": "chicks",
-              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+              "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
             },
             "doc_no": "OF-2026-0003",
             "status": "void"
@@ -2978,7 +3009,7 @@
         }
       ],
       "party": {
-        "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+        "id": "6eb897ac-3d1e-425e-9a23-263d15de255c",
         "name": "أحمد الفرّاخ",
         "phone": "07701112233",
         "archived": false
@@ -2986,7 +3017,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "table_eggs",
-        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_id": "8fb27d39-8d75-49c4-a6ce-5453d2ab08b5",
         "book_name": "دفتر حقول البيض",
         "currencies": [
           "IQD"
@@ -3016,10 +3047,10 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:3c63556c-05bb-4ce4-9cc9-d88d818b8adb",
+          "key": "e:cd63f2cd-f13c-46c2-8ff6-83f7e196cbd3",
           "kind": "invoice",
           "line": {
-            "id": "0ae55f6d-52b2-4b8a-9536-5fb7de8332af",
+            "id": "7dfec162-5785-47a8-aa52-21f8a4adb24f",
             "qty": 7200,
             "item": null,
             "note": null,
@@ -3027,14 +3058,14 @@
             "halls": [
               {
                 "eggs": 3600,
-                "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-                "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+                "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+                "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
                 "hall_name": "قاعة 1"
               },
               {
                 "eggs": 3600,
-                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+                "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
                 "hall_name": "قاعة 2"
               }
             ],
@@ -3045,6 +3076,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": null,
@@ -3057,7 +3089,7 @@
           "debit": "720000",
           "credit": null,
           "detail": null,
-          "doc_id": "0ae55f6d-52b2-4b8a-9536-5fb7de8332af",
+          "doc_id": "7dfec162-5785-47a8-aa52-21f8a4adb24f",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -3067,7 +3099,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "3c63556c-05bb-4ce4-9cc9-d88d818b8adb",
+          "entry_id": "cd63f2cd-f13c-46c2-8ff6-83f7e196cbd3",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3075,10 +3107,10 @@
         },
         {
           "n": 2,
-          "key": "e:9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "key": "e:4cac75c1-0ff4-4b24-9823-82311539f75c",
           "kind": "invoice",
           "line": {
-            "id": "a7989856-49d2-4640-9025-c20d73948434",
+            "id": "6db72ae3-7939-4afd-89cd-f645f4543355",
             "qty": 1440,
             "item": null,
             "note": null,
@@ -3086,8 +3118,8 @@
             "halls": [
               {
                 "eggs": 1440,
-                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+                "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
                 "hall_name": "قاعة 3"
               }
             ],
@@ -3098,6 +3130,7 @@
             "receipt": null,
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": null,
@@ -3110,7 +3143,7 @@
           "debit": "144000",
           "credit": null,
           "detail": null,
-          "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+          "doc_id": "6db72ae3-7939-4afd-89cd-f645f4543355",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -3120,7 +3153,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "entry_id": "4cac75c1-0ff4-4b24-9823-82311539f75c",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -3128,14 +3161,14 @@
         },
         {
           "n": 3,
-          "key": "e:743a3594-c5bc-46af-be5a-9aef14df5cde",
+          "key": "e:765478f8-47c8-4c7a-a1b9-7ce55576aa62",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": "100000",
           "credit": null,
           "detail": null,
-          "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "doc_id": "64d51220-6155-4101-9811-9a2239d97b2a",
           "doc_no": "OF-2026-0001",
           "reason": null,
           "source": "entry",
@@ -3145,17 +3178,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "743a3594-c5bc-46af-be5a-9aef14df5cde",
+          "entry_id": "765478f8-47c8-4c7a-a1b9-7ce55576aa62",
           "reversed": false,
           "reverses": null,
           "transfer": {
-            "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+            "id": "64d51220-6155-4101-9811-9a2239d97b2a",
             "note": "تسوية بين الحسابين",
             "side": "to",
             "other": {
               "name": "أحمد الفرّاخ",
               "section": "chicks",
-              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+              "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c"
             },
             "doc_no": "OF-2026-0001",
             "status": "live"
@@ -3164,10 +3197,10 @@
         },
         {
           "n": 4,
-          "key": "e:394386a2-f6db-4b5d-aa5e-72792a75d2d0",
+          "key": "e:b68f8a1a-daa0-46d1-a9ae-4f89f70a33b4",
           "kind": "invoice",
           "line": {
-            "id": "a7989856-49d2-4640-9025-c20d73948434",
+            "id": "6db72ae3-7939-4afd-89cd-f645f4543355",
             "qty": 1440,
             "item": null,
             "note": null,
@@ -3175,8 +3208,8 @@
             "halls": [
               {
                 "eggs": 1440,
-                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+                "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
                 "hall_name": "قاعة 3"
               }
             ],
@@ -3187,6 +3220,7 @@
             "receipt": null,
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "egg",
             "can_price": false,
             "converted": null,
@@ -3199,7 +3233,7 @@
           "debit": null,
           "credit": "144000",
           "detail": null,
-          "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+          "doc_id": "6db72ae3-7939-4afd-89cd-f645f4543355",
           "doc_no": null,
           "reason": "بيع مكرّر",
           "source": "entry",
@@ -3209,15 +3243,15 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "394386a2-f6db-4b5d-aa5e-72792a75d2d0",
+          "entry_id": "b68f8a1a-daa0-46d1-a9ae-4f89f70a33b4",
           "reversed": false,
-          "reverses": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "reverses": "4cac75c1-0ff4-4b24-9823-82311539f75c",
           "transfer": null,
           "converted": null
         }
       ],
       "party": {
-        "id": "12889507-2db2-4d9f-b1fc-c93c92d667ce",
+        "id": "4acbdb1f-5d7e-4f06-bed2-c8aefb79d18e",
         "name": "تاجر البيض",
         "phone": null,
         "archived": false
@@ -3225,7 +3259,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "table_eggs",
-        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_id": "8fb27d39-8d75-49c4-a6ce-5453d2ab08b5",
         "book_name": "دفتر حقول البيض",
         "currencies": [
           "IQD"
@@ -3255,13 +3289,13 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:10c1a97f-56d6-4193-b6da-fd90bbe4e9e9",
+          "key": "e:f457cfdf-1391-4165-80f9-03a89a9ff973",
           "kind": "bill",
           "line": {
-            "id": "cde8a271-696e-4fc2-96fc-2ea944d66c42",
+            "id": "4289870f-a103-42ec-884f-08c811966c0a",
             "qty": "1000",
             "item": {
-              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
               "name": "حنطة",
               "base_unit": "kg"
             },
@@ -3275,6 +3309,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "kg",
             "can_price": false,
             "converted": null,
@@ -3287,7 +3322,7 @@
           "debit": null,
           "credit": "450000",
           "detail": null,
-          "doc_id": "cde8a271-696e-4fc2-96fc-2ea944d66c42",
+          "doc_id": "4289870f-a103-42ec-884f-08c811966c0a",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -3297,7 +3332,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "10c1a97f-56d6-4193-b6da-fd90bbe4e9e9",
+          "entry_id": "f457cfdf-1391-4165-80f9-03a89a9ff973",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3305,13 +3340,13 @@
         },
         {
           "n": 2,
-          "key": "e:e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "key": "e:96e65b73-78f1-4513-9530-6aef821e114f",
           "kind": "purchase",
           "line": {
-            "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+            "id": "e9a4ac27-e947-42c7-8b3f-1a927fabd4e5",
             "qty": "2000",
             "item": {
-              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
               "name": "حنطة",
               "base_unit": "kg"
             },
@@ -3323,7 +3358,7 @@
             "amount": "1000000",
             "on_date": "2026-12-05",
             "receipt": {
-              "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+              "id": "6477a982-07e4-42bc-952b-fc92818432b1",
               "doc_no": "PU-2026-0001",
               "status": "void",
               "stock_value": "1000000",
@@ -3331,6 +3366,7 @@
             },
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "kg",
             "can_price": false,
             "converted": null,
@@ -3349,14 +3385,14 @@
               {
                 "qty": "2000",
                 "amount": "1000000",
-                "item_id": "010920db-cd9e-43f8-846f-9a835422e06b",
+                "item_id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
                 "line_no": 1,
                 "item_name": "حنطة",
                 "unit_label": "kg",
                 "unit_price": "500.00"
               }
             ],
-            "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+            "doc_id": "6477a982-07e4-42bc-952b-fc92818432b1",
             "doc_no": "PU-2026-0001",
             "status": "void",
             "account": null,
@@ -3364,13 +3400,13 @@
             "discount": "0",
             "paid_now": "0",
             "warehouse": {
-              "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+              "id": "63dc48e5-cc53-4494-a63f-fbfc8bb7b775",
               "name": "مخزن المواد الأوّلية"
             },
             "lines_total": "1000000",
             "received_on": "2026-12-05"
           },
-          "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "doc_id": "6477a982-07e4-42bc-952b-fc92818432b1",
           "doc_no": "PU-2026-0001",
           "reason": null,
           "source": "entry",
@@ -3380,7 +3416,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "receipt",
-          "entry_id": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "entry_id": "96e65b73-78f1-4513-9530-6aef821e114f",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -3388,13 +3424,13 @@
         },
         {
           "n": 3,
-          "key": "e:3307f04b-ac53-4f2f-81f4-0b94c886fb71",
+          "key": "e:cbe94293-233f-4508-adc1-972b1811d2b4",
           "kind": "purchase",
           "line": {
-            "id": "34640ab0-265f-4243-ad39-9562fb788c02",
+            "id": "f51073a6-c2df-48d6-888b-1660c4ff7a78",
             "qty": 40,
             "item": {
-              "id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+              "id": "fb6853b5-7ae3-4b8d-a729-6d97f264c666",
               "name": "مخلوط",
               "base_unit": "kg"
             },
@@ -3406,7 +3442,7 @@
             "amount": "1000000",
             "on_date": "2026-12-06",
             "receipt": {
-              "id": "6834df20-90f1-498a-8863-cbeca9502d90",
+              "id": "fb28dce0-a379-45ec-8bc8-e94b5fafabf2",
               "doc_no": "PU-2026-0002",
               "status": "posted",
               "stock_value": "1000000",
@@ -3414,6 +3450,7 @@
             },
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "bag",
             "can_price": false,
             "converted": null,
@@ -3432,14 +3469,14 @@
               {
                 "qty": "2000",
                 "amount": "1000000",
-                "item_id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+                "item_id": "fb6853b5-7ae3-4b8d-a729-6d97f264c666",
                 "line_no": 1,
                 "item_name": "مخلوط",
                 "unit_label": "kg",
                 "unit_price": "500.00"
               }
             ],
-            "doc_id": "6834df20-90f1-498a-8863-cbeca9502d90",
+            "doc_id": "fb28dce0-a379-45ec-8bc8-e94b5fafabf2",
             "doc_no": "PU-2026-0002",
             "status": "posted",
             "account": null,
@@ -3447,13 +3484,13 @@
             "discount": "0",
             "paid_now": "0",
             "warehouse": {
-              "id": "b5734b49-be9b-4f56-bdb0-60dc0abb81fe",
+              "id": "0a641262-a44e-469d-8475-35748026d775",
               "name": "رصيد العلف"
             },
             "lines_total": "1000000",
             "received_on": "2026-12-06"
           },
-          "doc_id": "6834df20-90f1-498a-8863-cbeca9502d90",
+          "doc_id": "fb28dce0-a379-45ec-8bc8-e94b5fafabf2",
           "doc_no": "PU-2026-0002",
           "reason": null,
           "source": "entry",
@@ -3463,7 +3500,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "receipt",
-          "entry_id": "3307f04b-ac53-4f2f-81f4-0b94c886fb71",
+          "entry_id": "cbe94293-233f-4508-adc1-972b1811d2b4",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3471,13 +3508,13 @@
         },
         {
           "n": 4,
-          "key": "l:4f79834c-72a7-4161-a3fa-f5fcf6e8d5cb",
+          "key": "l:538f4989-9a70-4f0f-87e9-de7ed72616de",
           "kind": "line",
           "line": {
-            "id": "4f79834c-72a7-4161-a3fa-f5fcf6e8d5cb",
+            "id": "538f4989-9a70-4f0f-87e9-de7ed72616de",
             "qty": "100.5",
             "item": {
-              "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+              "id": "bb992cbb-8b47-48a4-bbef-b24dce52bb12",
               "name": "ذرة",
               "base_unit": "kg"
             },
@@ -3491,6 +3528,7 @@
             "receipt": null,
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "kg",
             "can_price": false,
             "converted": null,
@@ -3521,13 +3559,13 @@
         },
         {
           "n": 5,
-          "key": "e:72ff5638-e649-4981-b331-83c4d77aa287",
+          "key": "e:b0117f5d-5143-406c-9259-18123b468184",
           "kind": "purchase",
           "line": {
-            "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+            "id": "e9a4ac27-e947-42c7-8b3f-1a927fabd4e5",
             "qty": "2000",
             "item": {
-              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
               "name": "حنطة",
               "base_unit": "kg"
             },
@@ -3539,7 +3577,7 @@
             "amount": "1000000",
             "on_date": "2026-12-05",
             "receipt": {
-              "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+              "id": "6477a982-07e4-42bc-952b-fc92818432b1",
               "doc_no": "PU-2026-0001",
               "status": "void",
               "stock_value": "1000000",
@@ -3547,6 +3585,7 @@
             },
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "kg",
             "can_price": false,
             "converted": null,
@@ -3559,7 +3598,7 @@
           "debit": "1000000",
           "credit": null,
           "detail": null,
-          "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "doc_id": "6477a982-07e4-42bc-952b-fc92818432b1",
           "doc_no": "PU-2026-0001",
           "reason": "شحنة مرفوضة",
           "source": "entry",
@@ -3569,21 +3608,21 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "receipt",
-          "entry_id": "72ff5638-e649-4981-b331-83c4d77aa287",
+          "entry_id": "b0117f5d-5143-406c-9259-18123b468184",
           "reversed": false,
-          "reverses": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "reverses": "96e65b73-78f1-4513-9530-6aef821e114f",
           "transfer": null,
           "converted": null
         },
         {
           "n": 6,
-          "key": "l:8548e1b8-8925-467f-9ecd-a013ceee65c2",
+          "key": "l:d57a6d94-febf-4884-bc90-b88bd9017dc0",
           "kind": "line",
           "line": {
-            "id": "8548e1b8-8925-467f-9ecd-a013ceee65c2",
+            "id": "d57a6d94-febf-4884-bc90-b88bd9017dc0",
             "qty": "250.25",
             "item": {
-              "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+              "id": "bb992cbb-8b47-48a4-bbef-b24dce52bb12",
               "name": "ذرة",
               "base_unit": "kg"
             },
@@ -3597,6 +3636,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": "2026-12-08",
             "qty_unit": "kg",
             "can_price": true,
             "converted": null,
@@ -3627,7 +3667,7 @@
         }
       ],
       "party": {
-        "id": "0d66e171-7eca-4b7d-a75e-8ee640a82923",
+        "id": "88b402aa-c29f-42b9-b6ba-f3bf2f292254",
         "name": "مورّد الحنطة",
         "phone": null,
         "archived": false
@@ -3635,7 +3675,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "feed",
-        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "book_id": "60988180-fc6c-4c70-91aa-8d5b95660687",
         "book_name": "دفتر معمل العلف",
         "currencies": [
           "IQD"
@@ -3665,7 +3705,7 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:92001784-c773-4695-8d0b-aaacb89837f5",
+          "key": "e:e478f938-4b36-441a-bb82-89012029880e",
           "kind": "payment",
           "line": null,
           "rate": null,
@@ -3682,14 +3722,14 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UR-2026-0003",
-            "entry_id": "92001784-c773-4695-8d0b-aaacb89837f5"
+            "entry_id": "e478f938-4b36-441a-bb82-89012029880e"
           },
           "doc_kind": null,
-          "entry_id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "entry_id": "e478f938-4b36-441a-bb82-89012029880e",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3697,7 +3737,7 @@
         },
         {
           "n": 2,
-          "key": "e:c563e0f2-5872-4d37-85ba-df79030d3684",
+          "key": "e:886a75db-c16f-47d0-9feb-e3b3624e6809",
           "kind": "payout",
           "line": null,
           "rate": null,
@@ -3714,14 +3754,14 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UP-2026-0002",
-            "entry_id": "c563e0f2-5872-4d37-85ba-df79030d3684"
+            "entry_id": "886a75db-c16f-47d0-9feb-e3b3624e6809"
           },
           "doc_kind": null,
-          "entry_id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "entry_id": "886a75db-c16f-47d0-9feb-e3b3624e6809",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3729,7 +3769,7 @@
         }
       ],
       "party": {
-        "id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+        "id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
         "name": "جهة للأرشفة",
         "phone": null,
         "archived": true
@@ -3737,7 +3777,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "medicine",
-        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
         "book_name": "دفتر مخزن الأدوية",
         "currencies": [
           "IQD",
@@ -3768,10 +3808,10 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:359131e4-2155-4357-ba34-5520cb3be68a",
+          "key": "e:86fe39f6-cb23-4558-8474-e596b812c57d",
           "kind": "line",
           "line": {
-            "id": "a2f7fbf5-76f9-4462-9864-a7ac60e5faf9",
+            "id": "f2fdbe19-0b33-41dc-9deb-b3e164abedc4",
             "qty": null,
             "item": null,
             "note": null,
@@ -3784,6 +3824,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": null,
             "can_price": false,
             "converted": "326903",
@@ -3796,7 +3837,7 @@
           "debit": null,
           "credit": "250.50",
           "detail": null,
-          "doc_id": "a2f7fbf5-76f9-4462-9864-a7ac60e5faf9",
+          "doc_id": "f2fdbe19-0b33-41dc-9deb-b3e164abedc4",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -3806,7 +3847,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "359131e4-2155-4357-ba34-5520cb3be68a",
+          "entry_id": "86fe39f6-cb23-4558-8474-e596b812c57d",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3814,13 +3855,13 @@
         },
         {
           "n": 2,
-          "key": "e:4556539b-a810-4d03-9abe-4871253856d7",
+          "key": "e:5702ac05-f9a4-430d-ace0-bc4c1f330dd5",
           "kind": "line",
           "line": {
-            "id": "e42b0284-904c-41b3-96ea-81d97d698269",
+            "id": "128d0514-3a2d-44c4-87a8-5ffea3594189",
             "qty": "10",
             "item": {
-              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "id": "0cff96a7-9472-431e-983a-08716b555580",
               "name": "أموكسي",
               "base_unit": "pc"
             },
@@ -3832,7 +3873,7 @@
             "amount": "125.00",
             "on_date": "2026-12-06",
             "receipt": {
-              "id": "8322e586-ad19-4fa7-a930-a0b8c11ad009",
+              "id": "fc01e02f-757d-48ec-b57d-9f08c189f0a8",
               "doc_no": "PU-2026-0003",
               "status": "void",
               "stock_value": "163750",
@@ -3840,6 +3881,7 @@
             },
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "base",
             "can_price": false,
             "converted": "163750",
@@ -3852,7 +3894,7 @@
           "debit": null,
           "credit": "125.00",
           "detail": null,
-          "doc_id": "e42b0284-904c-41b3-96ea-81d97d698269",
+          "doc_id": "128d0514-3a2d-44c4-87a8-5ffea3594189",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -3862,7 +3904,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "4556539b-a810-4d03-9abe-4871253856d7",
+          "entry_id": "5702ac05-f9a4-430d-ace0-bc4c1f330dd5",
           "reversed": true,
           "reverses": null,
           "transfer": null,
@@ -3870,7 +3912,7 @@
         },
         {
           "n": 3,
-          "key": "e:10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "key": "e:1ac57b9f-83a9-42b9-8f36-8105a8a2e699",
           "kind": "payout",
           "line": null,
           "rate": null,
@@ -3887,14 +3929,14 @@
           "pending": false,
           "voucher": {
             "box": {
-              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
               "name": "صندوق الدولار"
             },
             "doc_no": "UP-2026-0001",
-            "entry_id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84"
+            "entry_id": "1ac57b9f-83a9-42b9-8f36-8105a8a2e699"
           },
           "doc_kind": null,
-          "entry_id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "entry_id": "1ac57b9f-83a9-42b9-8f36-8105a8a2e699",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -3902,14 +3944,14 @@
         },
         {
           "n": 4,
-          "key": "e:000c1ae9-7242-47c5-9655-511951f936f6",
+          "key": "e:97e1ecff-9c98-4f0a-b1f1-df4fcdb560e4",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": "50.00",
           "credit": null,
           "detail": null,
-          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "doc_no": "OF-2026-0002",
           "reason": null,
           "source": "entry",
@@ -3919,17 +3961,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "000c1ae9-7242-47c5-9655-511951f936f6",
+          "entry_id": "97e1ecff-9c98-4f0a-b1f1-df4fcdb560e4",
           "reversed": true,
           "reverses": null,
           "transfer": {
-            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
             "note": null,
             "side": "to",
             "other": {
               "name": "شركة التفقيس",
               "section": "hatching_eggs",
-              "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+              "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16"
             },
             "doc_no": "OF-2026-0002",
             "status": "void"
@@ -3938,14 +3980,14 @@
         },
         {
           "n": 5,
-          "key": "e:cc24cff8-0b76-4548-9f38-d6facb276098",
+          "key": "e:e4f01deb-ad01-42aa-bee0-ce982b6dfe63",
           "kind": "offset",
           "line": null,
           "rate": null,
           "debit": null,
           "credit": "50.00",
           "detail": null,
-          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
           "doc_no": "OF-2026-0002",
           "reason": "نقل خاطئ",
           "source": "entry",
@@ -3955,17 +3997,17 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_transfer",
-          "entry_id": "cc24cff8-0b76-4548-9f38-d6facb276098",
+          "entry_id": "e4f01deb-ad01-42aa-bee0-ce982b6dfe63",
           "reversed": false,
-          "reverses": "000c1ae9-7242-47c5-9655-511951f936f6",
+          "reverses": "97e1ecff-9c98-4f0a-b1f1-df4fcdb560e4",
           "transfer": {
-            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "id": "a3a11c02-cb7d-455c-8980-88e781e83bd4",
             "note": null,
             "side": "to",
             "other": {
               "name": "شركة التفقيس",
               "section": "hatching_eggs",
-              "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+              "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16"
             },
             "doc_no": "OF-2026-0002",
             "status": "void"
@@ -3974,13 +4016,13 @@
         },
         {
           "n": 6,
-          "key": "e:c9ce4d7b-d755-4dc4-84ab-85b72939dc5f",
+          "key": "e:f782d6da-64ad-4838-9e03-086cf4e3d397",
           "kind": "line",
           "line": {
-            "id": "e42b0284-904c-41b3-96ea-81d97d698269",
+            "id": "128d0514-3a2d-44c4-87a8-5ffea3594189",
             "qty": "10",
             "item": {
-              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "id": "0cff96a7-9472-431e-983a-08716b555580",
               "name": "أموكسي",
               "base_unit": "pc"
             },
@@ -3992,7 +4034,7 @@
             "amount": "125.00",
             "on_date": "2026-12-06",
             "receipt": {
-              "id": "8322e586-ad19-4fa7-a930-a0b8c11ad009",
+              "id": "fc01e02f-757d-48ec-b57d-9f08c189f0a8",
               "doc_no": "PU-2026-0003",
               "status": "void",
               "stock_value": "163750",
@@ -4000,6 +4042,7 @@
             },
             "version": 2,
             "can_void": false,
+            "price_on": null,
             "qty_unit": "base",
             "can_price": false,
             "converted": "163750",
@@ -4012,7 +4055,7 @@
           "debit": "125.00",
           "credit": null,
           "detail": null,
-          "doc_id": "e42b0284-904c-41b3-96ea-81d97d698269",
+          "doc_id": "128d0514-3a2d-44c4-87a8-5ffea3594189",
           "doc_no": null,
           "reason": "شحنة مرفوضة",
           "source": "entry",
@@ -4022,15 +4065,15 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "c9ce4d7b-d755-4dc4-84ab-85b72939dc5f",
+          "entry_id": "f782d6da-64ad-4838-9e03-086cf4e3d397",
           "reversed": false,
-          "reverses": "4556539b-a810-4d03-9abe-4871253856d7",
+          "reverses": "5702ac05-f9a4-430d-ace0-bc4c1f330dd5",
           "transfer": null,
           "converted": "163750"
         }
       ],
       "party": {
-        "id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+        "id": "a6c5c915-f579-46c2-ada1-b9f62a722368",
         "name": "شركة الأدوية",
         "phone": null,
         "archived": false
@@ -4038,7 +4081,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "medicine",
-        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
         "book_name": "دفتر مخزن الأدوية",
         "currencies": [
           "IQD",
@@ -4069,10 +4112,10 @@
       "rows": [
         {
           "n": 1,
-          "key": "e:f8ab3f1f-2a83-415b-b5f4-d73e4193e629",
+          "key": "e:a0915189-d48d-42b5-bc6f-7f4961566cd6",
           "kind": "invoice",
           "line": {
-            "id": "bd60a5fa-ccba-4d5d-b9e1-9ae89693588f",
+            "id": "4f4eb72e-36b2-4e75-8957-65e508a81eec",
             "qty": null,
             "item": null,
             "note": null,
@@ -4085,6 +4128,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": null,
             "can_price": false,
             "converted": null,
@@ -4097,7 +4141,7 @@
           "debit": "150000",
           "credit": null,
           "detail": null,
-          "doc_id": "bd60a5fa-ccba-4d5d-b9e1-9ae89693588f",
+          "doc_id": "4f4eb72e-36b2-4e75-8957-65e508a81eec",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -4107,7 +4151,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "f8ab3f1f-2a83-415b-b5f4-d73e4193e629",
+          "entry_id": "a0915189-d48d-42b5-bc6f-7f4961566cd6",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -4115,10 +4159,10 @@
         },
         {
           "n": 2,
-          "key": "e:425bd8f1-850d-43cf-ae84-8b4a9b3ce1f7",
+          "key": "e:1c8ae334-748f-45cd-b23d-49a5ce71578d",
           "kind": "bill",
           "line": {
-            "id": "fd1641a4-9b76-452a-9d9d-ce97c1822df0",
+            "id": "ce92c2c1-a0bd-4645-bf13-91461c18713f",
             "qty": null,
             "item": null,
             "note": "فاتورة 17",
@@ -4131,6 +4175,7 @@
             "receipt": null,
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": null,
             "can_price": false,
             "converted": null,
@@ -4143,7 +4188,7 @@
           "debit": null,
           "credit": "50000",
           "detail": null,
-          "doc_id": "fd1641a4-9b76-452a-9d9d-ce97c1822df0",
+          "doc_id": "ce92c2c1-a0bd-4645-bf13-91461c18713f",
           "doc_no": null,
           "reason": null,
           "source": "entry",
@@ -4153,7 +4198,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "account_line",
-          "entry_id": "425bd8f1-850d-43cf-ae84-8b4a9b3ce1f7",
+          "entry_id": "1c8ae334-748f-45cd-b23d-49a5ce71578d",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -4161,13 +4206,13 @@
         },
         {
           "n": 3,
-          "key": "e:1c39125c-549c-4110-ba6d-4dac247ce4a9",
+          "key": "e:4682eeb7-ac97-4d61-8e15-74276dc102e0",
           "kind": "purchase",
           "line": {
-            "id": "e28c0808-599a-4f6f-92f9-9a489c3fd146",
+            "id": "bdc50d38-f876-4eaf-b381-c2026813f09b",
             "qty": "4",
             "item": {
-              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "id": "0cff96a7-9472-431e-983a-08716b555580",
               "name": "أموكسي",
               "base_unit": "pc"
             },
@@ -4179,7 +4224,7 @@
             "amount": "10000",
             "on_date": "2026-12-07",
             "receipt": {
-              "id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+              "id": "1f3e3f0a-2fde-46dd-ac29-a90ca177a91c",
               "doc_no": "PU-2026-0004",
               "status": "posted",
               "stock_value": "10000",
@@ -4187,6 +4232,7 @@
             },
             "version": 1,
             "can_void": true,
+            "price_on": null,
             "qty_unit": "base",
             "can_price": false,
             "converted": null,
@@ -4205,14 +4251,14 @@
               {
                 "qty": "4",
                 "amount": "10000",
-                "item_id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+                "item_id": "0cff96a7-9472-431e-983a-08716b555580",
                 "line_no": 1,
                 "item_name": "أموكسي",
                 "unit_label": "pc",
                 "unit_price": "2500.00"
               }
             ],
-            "doc_id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+            "doc_id": "1f3e3f0a-2fde-46dd-ac29-a90ca177a91c",
             "doc_no": "PU-2026-0004",
             "status": "posted",
             "account": null,
@@ -4220,13 +4266,13 @@
             "discount": "0",
             "paid_now": "0",
             "warehouse": {
-              "id": "b24d6160-7313-410b-aa6f-b8a0d74c10c5",
+              "id": "cf354f78-c14b-481f-8f15-b010358a74b5",
               "name": "مخزن الأدوية"
             },
             "lines_total": "10000",
             "received_on": "2026-12-07"
           },
-          "doc_id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+          "doc_id": "1f3e3f0a-2fde-46dd-ac29-a90ca177a91c",
           "doc_no": "PU-2026-0004",
           "reason": null,
           "source": "entry",
@@ -4236,7 +4282,7 @@
           "pending": false,
           "voucher": null,
           "doc_kind": "receipt",
-          "entry_id": "1c39125c-549c-4110-ba6d-4dac247ce4a9",
+          "entry_id": "4682eeb7-ac97-4d61-8e15-74276dc102e0",
           "reversed": false,
           "reverses": null,
           "transfer": null,
@@ -4244,7 +4290,7 @@
         }
       ],
       "party": {
-        "id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+        "id": "298a9af3-8d31-4adc-a1ef-aa86937c1cb6",
         "name": "صيدلية النور",
         "phone": null,
         "archived": false
@@ -4252,7 +4298,7 @@
       "today": "2026-12-08",
       "section": {
         "code": "medicine",
-        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
         "book_name": "دفتر مخزن الأدوية",
         "currencies": [
           "IQD",
@@ -4281,6 +4327,7 @@
   },
   "section_accounts_all": {
     "chicks": {
+      "today": "2026-12-08",
       "totals": {
         "IQD": {
           "balance": "1050016",
@@ -4299,7 +4346,7 @@
           },
           "USD": null
         },
-        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "book_id": "62afc0f5-a0da-4fd8-bf75-8ac2307f8779",
         "pending": 0,
         "accounts": 1,
         "archived": false,
@@ -4320,12 +4367,13 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+          "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c",
           "converted": null
         }
       ]
     },
     "hatching_eggs": {
+      "today": "2026-12-08",
       "totals": {
         "IQD": {
           "balance": "90000",
@@ -4352,7 +4400,7 @@
             "owed_to_us": "1312.00"
           }
         },
-        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_id": "330a100b-4e91-4ec3-924d-8bec4f70f239",
         "pending": 1,
         "accounts": 2,
         "archived": false,
@@ -4374,7 +4422,7 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "a7b9c418-d27a-4d12-a336-8fd88edef9cf",
+          "party_id": "a7dd0c18-726a-481f-9b47-5f0d80645ae0",
           "converted": null
         },
         {
@@ -4387,12 +4435,13 @@
           "unrated": 2,
           "archived": false,
           "currency": "USD",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "converted": "303920"
         }
       ]
     },
     "table_eggs": {
+      "today": "2026-12-08",
       "totals": {
         "IQD": {
           "balance": "820000",
@@ -4411,7 +4460,7 @@
           },
           "USD": null
         },
-        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_id": "8fb27d39-8d75-49c4-a6ce-5453d2ab08b5",
         "pending": 0,
         "accounts": 2,
         "archived": false,
@@ -4432,7 +4481,7 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+          "party_id": "6eb897ac-3d1e-425e-9a23-263d15de255c",
           "converted": null
         },
         {
@@ -4445,12 +4494,13 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce",
+          "party_id": "4acbdb1f-5d7e-4f06-bed2-c8aefb79d18e",
           "converted": null
         }
       ]
     },
     "feed": {
+      "today": "2026-12-08",
       "totals": {
         "IQD": {
           "balance": "-1450000",
@@ -4469,7 +4519,7 @@
           },
           "USD": null
         },
-        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "book_id": "60988180-fc6c-4c70-91aa-8d5b95660687",
         "pending": 1,
         "accounts": 1,
         "archived": false,
@@ -4490,12 +4540,13 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "0d66e171-7eca-4b7d-a75e-8ee640a82923",
+          "party_id": "88b402aa-c29f-42b9-b6ba-f3bf2f292254",
           "converted": null
         }
       ]
     },
     "medicine": {
+      "today": "2026-12-08",
       "totals": {
         "IQD": {
           "balance": "90000",
@@ -4522,7 +4573,7 @@
             "owed_to_us": "0.00"
           }
         },
-        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_id": "b4f12438-7659-464c-8abb-c5dab9bfd248",
         "pending": 0,
         "accounts": 3,
         "archived": false,
@@ -4544,7 +4595,7 @@
           "unrated": 2,
           "archived": true,
           "currency": "USD",
-          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
           "converted": "0"
         },
         {
@@ -4557,7 +4608,7 @@
           "unrated": 1,
           "archived": false,
           "currency": "USD",
-          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368",
           "converted": "-326903"
         },
         {
@@ -4570,7 +4621,7 @@
           "unrated": 0,
           "archived": false,
           "currency": "IQD",
-          "party_id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+          "party_id": "298a9af3-8d31-4adc-a1ef-aa86937c1cb6",
           "converted": null
         }
       ]
@@ -4582,7 +4633,7 @@
       "items": [],
       "flocks": [],
       "fx_box": {
-        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
         "name": "صندوق الدولار",
         "balance": "100.00"
       },
@@ -4598,24 +4649,24 @@
       "items": [],
       "flocks": [
         {
-          "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-          "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+          "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+          "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
           "hall_name": "قاعة 1",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
           "eggs_balance": -7300
         },
         {
-          "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-          "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+          "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+          "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
           "hall_name": "قاعة 2",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
           "eggs_balance": -3600
         },
         {
-          "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-          "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+          "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+          "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
           "hall_name": "قاعة 3",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
@@ -4623,7 +4674,7 @@
         }
       ],
       "fx_box": {
-        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
         "name": "صندوق الدولار",
         "balance": "100.00"
       },
@@ -4640,24 +4691,24 @@
       "items": [],
       "flocks": [
         {
-          "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
-          "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+          "hall_id": "9079a43a-b4c6-46d2-9b5a-2a4a498ad162",
+          "flock_id": "6797a048-d94b-49d5-9a25-74a2c78a51ef",
           "hall_name": "قاعة 1",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
           "eggs_balance": -7300
         },
         {
-          "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
-          "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+          "hall_id": "7f97fe75-9689-49ed-98c3-43762cb4f0d0",
+          "flock_id": "d05a004d-98ee-46ed-86c7-d740d15ccd01",
           "hall_name": "قاعة 2",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
           "eggs_balance": -3600
         },
         {
-          "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
-          "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+          "hall_id": "b1cb2b07-e305-4a03-b3f7-8ad4f57f92e4",
+          "flock_id": "ec15d5be-a059-499e-b2e1-1fdc96611621",
           "hall_name": "قاعة 3",
           "placed_on": "2026-12-03",
           "site_name": "حقل البيض",
@@ -4665,7 +4716,7 @@
         }
       ],
       "fx_box": {
-        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
         "name": "صندوق الدولار",
         "balance": "100.00"
       },
@@ -4680,28 +4731,28 @@
       "on": "2026-12-08",
       "items": [
         {
-          "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+          "id": "fb152c56-5c8b-44c6-ae9f-64e73285a56b",
           "kind": "raw",
           "name": "حنطة",
           "store_ok": true,
           "base_unit": "kg"
         },
         {
-          "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+          "id": "bb992cbb-8b47-48a4-bbef-b24dce52bb12",
           "kind": "raw",
           "name": "ذرة",
           "store_ok": true,
           "base_unit": "kg"
         },
         {
-          "id": "95a15b65-26a8-4b8d-81f8-851117d1cfc7",
+          "id": "8dbd6a30-48be-4f93-9ef4-ebd0119aebf3",
           "kind": "raw",
           "name": "زيت",
           "store_ok": false,
           "base_unit": "L"
         },
         {
-          "id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+          "id": "fb6853b5-7ae3-4b8d-a729-6d97f264c666",
           "kind": "feed",
           "name": "مخلوط",
           "store_ok": true,
@@ -4710,7 +4761,7 @@
       ],
       "flocks": [],
       "fx_box": {
-        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
         "name": "صندوق الدولار",
         "balance": "100.00"
       },
@@ -4720,12 +4771,12 @@
       ],
       "warehouses": [
         {
-          "id": "b5734b49-be9b-4f56-bdb0-60dc0abb81fe",
+          "id": "0a641262-a44e-469d-8475-35748026d775",
           "kind": "feed",
           "name": "رصيد العلف"
         },
         {
-          "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+          "id": "63dc48e5-cc53-4494-a63f-fbfc8bb7b775",
           "kind": "raw",
           "name": "مخزن المواد الأوّلية"
         }
@@ -4736,14 +4787,14 @@
       "on": "2026-12-08",
       "items": [
         {
-          "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+          "id": "0cff96a7-9472-431e-983a-08716b555580",
           "kind": "medicine",
           "name": "أموكسي",
           "store_ok": true,
           "base_unit": "pc"
         },
         {
-          "id": "549b3ceb-3008-4b74-a788-7f293e85841e",
+          "id": "ceadc40c-7f9c-4b3f-bab9-ddaff8a55293",
           "kind": "vaccine",
           "name": "لقاح نيوكاسل",
           "store_ok": false,
@@ -4752,7 +4803,7 @@
       ],
       "flocks": [],
       "fx_box": {
-        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
         "name": "صندوق الدولار",
         "balance": "100.00"
       },
@@ -4763,7 +4814,7 @@
       ],
       "warehouses": [
         {
-          "id": "b24d6160-7313-410b-aa6f-b8a0d74c10c5",
+          "id": "cf354f78-c14b-481f-8f15-b010358a74b5",
           "kind": "medicine",
           "name": "مخزن الأدوية"
         }
@@ -4774,7 +4825,7 @@
   "fx_box_statement_from": {
     "to": "2026-12-08",
     "box": {
-      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "id": "436cfd39-6c58-4676-bbbb-2ec4271d7689",
       "name": "صندوق الدولار"
     },
     "from": "2026-12-08",
@@ -4783,16 +4834,16 @@
         "seq": 2,
         "kind": "party_payout",
         "entry": {
-          "id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "id": "1ac57b9f-83a9-42b9-8f36-8105a8a2e699",
           "kind": "payout",
           "doc_no": "UP-2026-0001",
           "section": "medicine",
-          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "party_id": "a6c5c915-f579-46c2-ada1-b9f62a722368",
           "party_name": "شركة الأدوية"
         },
         "amount": "-100.00",
         "balance": "100.00",
-        "move_id": "abac93eb-9cbd-44bf-be18-f54d53f8b049",
+        "move_id": "cb4d2928-387b-4b0e-b7e3-0273c94dea18",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -4800,16 +4851,16 @@
         "seq": 3,
         "kind": "party_payment",
         "entry": {
-          "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "id": "f9206353-4945-417e-9239-6cc1100c4ba2",
           "kind": "payment",
           "doc_no": "UR-2026-0002",
           "section": "hatching_eggs",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "party_name": "شركة التفقيس"
         },
         "amount": "30.00",
         "balance": "130.00",
-        "move_id": "4a99f16e-230d-40cb-9c45-c652bb2c2586",
+        "move_id": "ebe0ce89-e64e-41c8-92ec-3d910788bc8d",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -4817,33 +4868,33 @@
         "seq": 4,
         "kind": "party_payment",
         "entry": {
-          "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "id": "70176a0a-c193-4334-91a2-dad47ba40a43",
           "kind": "payment",
           "doc_no": "UR-2026-0002",
           "section": "hatching_eggs",
-          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_id": "6cd7526c-362e-4ee1-b542-5ec5aaac8b16",
           "party_name": "شركة التفقيس"
         },
         "amount": "-30.00",
         "balance": "100.00",
-        "move_id": "7ee6e4f2-068e-4465-ab2b-53c40a0a278c",
+        "move_id": "6d2f594f-5bd9-40f0-81fd-a5824b032206",
         "on_date": "2026-12-08",
-        "reverses": "4a99f16e-230d-40cb-9c45-c652bb2c2586"
+        "reverses": "ebe0ce89-e64e-41c8-92ec-3d910788bc8d"
       },
       {
         "seq": 5,
         "kind": "party_payment",
         "entry": {
-          "id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "id": "e478f938-4b36-441a-bb82-89012029880e",
           "kind": "payment",
           "doc_no": "UR-2026-0003",
           "section": "medicine",
-          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
           "party_name": "جهة للأرشفة"
         },
         "amount": "40.00",
         "balance": "140.00",
-        "move_id": "56b2bb91-79ff-42ed-a52a-00ef1512d507",
+        "move_id": "2eb38ce6-1992-4b64-a672-aa661fc06750",
         "on_date": "2026-12-08",
         "reverses": null
       },
@@ -4851,16 +4902,16 @@
         "seq": 6,
         "kind": "party_payout",
         "entry": {
-          "id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "id": "886a75db-c16f-47d0-9feb-e3b3624e6809",
           "kind": "payout",
           "doc_no": "UP-2026-0002",
           "section": "medicine",
-          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_id": "f4e2f444-7a53-4a98-8f1f-c5e170fe7ffb",
           "party_name": "جهة للأرشفة"
         },
         "amount": "-40.00",
         "balance": "100.00",
-        "move_id": "c465e115-59c9-40e8-886a-a32df4ad1d64",
+        "move_id": "365f17e9-19bc-47b3-a34e-3c5d08fa1cdb",
         "on_date": "2026-12-08",
         "reverses": null
       }

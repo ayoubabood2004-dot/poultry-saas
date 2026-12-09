@@ -865,6 +865,53 @@ export default async function (t) {
       const itemPanel = all().find((n) => n.getAttribute('role') === 'dialog' && itemGrid && n.contains(itemGrid));
       t.ok((itemPanel?.getAttribute('class') ?? '').split(' ').includes('sm:max-w-3xl') && (itemGrid?.getAttribute('class') ?? '').split(' ').includes('sm:grid-cols-2'), 'ي٢: و«أضف مادّة» عريضة بعمودين');
     });
+
+    // ── «أضف مادّة» من «سطر جديد» في ورقة حساب (أقسام الحسابات، المراجعة الثانية UIF-3): ?add= يفتح النافذة بنوعها، و?back= (ورقة حساب وحدها)
+    //    يعيد إليها بعد الحفظ أو الإغلاق بما كان في رابطها (رجوعها هي)، فلا يبقى المستخدم في المخزن بلا طريق إلى ما كان يكتبه.
+    const SHEET_BACK = `/accounts/sections/feed/p-noor?${new URLSearchParams({ back: '/accounts/sections/feed?q=علي' }).toString()}`;
+    const kindPicked = () => (byAction('simple-item-kind')[0]?.options ?? []).find((option) => option.selected === true)?.getAttribute('value') ?? null;
+    const isDialog = () => all().some((n) => n.getAttribute('role') === 'dialog');
+    await step('A1-sheet-back', async () => {
+      const { calls } = fresh(
+        { status: 'ready', workspace: KEEPER },
+        { findItemTwins: () => [], createItem: (fields) => itemRow('i-new', fields.name, fields.kind, fields.base_unit) },
+        { items_overview: async () => overviewJson() },
+      );
+      await mount(`/inventory?${new URLSearchParams({ add: 'raw', back: SHEET_BACK }).toString()}`);
+      t.same([isDialog(), kindPicked()], [true, 'raw'], 'A1: ?add=raw يفتح «أضف مادّة» بنوع «مادّة للمعمل»');
+      type(byAction('simple-item-name')[0], 'ذرة صفراء');
+      await settle();
+      await submit();
+      await settle();
+      t.same(
+        [named(calls, 'createItem')[0]?.[0]?.kind, `${where?.pathname}${where?.search}`, globalThis.__sp.toasts.at(-1)?.title],
+        ['raw', SHEET_BACK, 'أُضيفت «ذرة صفراء»: اكتب السطر في ورقة الحساب واخترها.'],
+        'A1: بعد الحفظ تعود إلى ورقة الحساب برابطها كما كان، وتقول ما بعده',
+      );
+    });
+    await step('A1-close', async () => {
+      fresh({ status: 'ready', workspace: KEEPER }, {}, { items_overview: async () => overviewJson() });
+      await mount(`/inventory?${new URLSearchParams({ add: 'medicine', back: SHEET_BACK }).toString()}`);
+      t.eq(kindPicked(), 'medicine', 'A1: ?add=medicine بنوع «دواء»');
+      await click(buttonWith('لا، تراجع'));
+      t.same([isDialog(), `${where?.pathname}${where?.search}`], [false, SHEET_BACK], 'A1: الإغلاق بلا حفظ يعيد إلى الورقة');
+    });
+    await step('A1-foreign', async () => {
+      const { calls } = fresh(
+        { status: 'ready', workspace: KEEPER },
+        { findItemTwins: () => [], createItem: (fields) => itemRow('i-new', fields.name, fields.kind, fields.base_unit) },
+        { items_overview: async () => overviewJson(), item_file: async () => fileJson() },
+      );
+      await mount(`/inventory?${new URLSearchParams({ add: 'bogus', back: SHEET_BACK }).toString()}`);
+      t.eq(isDialog(), false, 'A1: نوع غير معروف في ?add= لا يفتح شيئاً');
+      await unmount();
+      await mount(`/inventory?${new URLSearchParams({ add: 'raw', back: 'https://evil.example/x' }).toString()}`);
+      type(byAction('simple-item-name')[0], 'ذرة صفراء');
+      await settle();
+      await submit();
+      await settle();
+      t.same([named(calls, 'createItem').length, where?.pathname], [1, '/inventory/items/i-new'], 'A1: رجوع غير ورقة حساب يُهمل: بعد الحفظ ملفّ المادّة كما كان');
+    });
   } finally {
     if (root) {
       const mounted = root;

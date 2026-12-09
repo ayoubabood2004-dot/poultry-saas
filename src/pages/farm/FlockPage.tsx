@@ -2268,7 +2268,7 @@ function SheetScreen({ kind, flockId, nav, site, summary, onGone }: { kind: Floc
           {/* الرصيد السالب (0042) جملةٌ تقول ما يُراجَع، لا رقمٌ أحمر وحده. */}
           {balances?.firstNegative ? (
             <p className="text-sm font-semibold text-danger-700 dark:text-danger-300" data-action="sheet-eggs-negative">
-              {t('sheet.eggs.negative', 'رصيد البيض سالب من يوم {day}: راجع الرصيد السابق أو التسويق حتى ذلك اليوم.', { day: fmtDay(balances.firstNegative) })}
+              {t('sheet.eggs.negative', 'رصيد البيض سالب من يوم {day}: راجع الرصيد السابق، أو التسويق في «الحسابات» حتى ذلك اليوم.', { day: fmtDay(balances.firstNegative) })}
             </p>
           ) : null}
           <SheetGrid

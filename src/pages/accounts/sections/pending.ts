@@ -14,6 +14,11 @@ export interface PendingWrite {
   args: Readonly<Record<string, unknown>>;
   /** جملة الطلب كما عُرضت حين أُرسل. */
   summary: string;
+  /**
+   * كتابة تتبعه حين يُحفظ أو يُسجَّل من قبل (UIF-1: رصيد «حساب جديد» السابق بعد open_account)، بمرجعها ومعرّفها: الإعادة بعد نتيجة مجهولة تعيد
+   * الاثنين بالوسائط نفسها، فلا يضيع التالي بإعادة الأوّل وحده. مستوى واحد (التالي بلا تالٍ).
+   */
+  next?: PendingWrite;
 }
 
 const memory = new Map<string, string | null>();
@@ -35,6 +40,17 @@ export function storePending(key: string, pending: PendingWrite | null): void {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** طلبٌ كما كتبه storePending (والتالي مستوى واحداً)، أو null لشكل لم يكتبه. */
+function pendingOf(value: unknown, nested: boolean): PendingWrite | null {
+  if (!isRecord(value) || value.v !== 1 || typeof value.fn !== 'string' || !(WRITERS as readonly string[]).includes(value.fn)) return null;
+  if (!isRecord(value.args) || typeof value.args.p_client_ref !== 'string' || value.args.p_client_ref === '') return null;
+  if (typeof value.summary !== 'string' || value.summary === '') return null;
+  const pending: PendingWrite = { v: 1, fn: value.fn as WriterName, args: value.args, summary: value.summary };
+  if (value.next === undefined) return pending;
+  const next = nested ? null : pendingOf(value.next, true);
+  return next ? { ...pending, next } : null;
+}
+
 /** الطلب المعلَّق كما كتبه storePending، أو null (لا طلب، أو نصّ تالف لم يكتبه). */
 export function readPending(key: string): PendingWrite | null {
   if (key === '') return null;
@@ -53,10 +69,7 @@ export function readPending(key: string): PendingWrite | null {
   } catch { // swallow-ok: نصّ لم يكتبه storePending (تخزين تالف)؛ لا طلب معلَّق يُستعاد منه
     return null;
   }
-  if (!isRecord(value) || value.v !== 1 || typeof value.fn !== 'string' || !(WRITERS as readonly string[]).includes(value.fn)) return null;
-  if (!isRecord(value.args) || typeof value.args.p_client_ref !== 'string' || value.args.p_client_ref === '') return null;
-  if (typeof value.summary !== 'string' || value.summary === '') return null;
-  return { v: 1, fn: value.fn as WriterName, args: value.args, summary: value.summary };
+  return pendingOf(value, false);
 }
 
 /** نتيجة الإرسال: حُفظ، أو سُجّل من محاولة سابقة (ref_reused)، أو فشل ومعه ما يبقى: fresh مرجع جديد، same المحاولة كما هي، frozen مجمَّدة. */

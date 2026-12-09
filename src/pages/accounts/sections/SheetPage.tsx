@@ -6,6 +6,7 @@ import { DataTable, Num, type Column } from '../../../components/ui/DataTable';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
 import { Notice } from '../../../components/ui/Notice';
 import { toast } from '../../../components/ui/Toast';
+import type { Section } from '../../../domain/accountLines';
 import { describeError, NotConnectedError } from '../../../lib/errors';
 import { fmtDay, fmtInt } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
@@ -17,7 +18,7 @@ import { PaymentDialog, VoidDialog } from '../shared';
 import { asPartyRow, FxPaymentDialog, OpeningDialog, PriceDialog, TransferDialog, voidPlan, type VoidPlan } from './dialogs';
 import { LineDialog } from './LineDialog';
 import { SectionPills } from './SectionPage';
-import { currencyLabel, linesText, moneyIn, pendingText, qtyPriceText, rowNote, sectionLabel, sectionOfParam, sectionPath, SideMoney, sideText } from './text';
+import { currencyLabel, FX_BOX_PATH, linesText, moneyIn, pendingText, qtyPriceText, rowNote, sectionLabel, sectionOfParam, sectionPath, SideMoney, sideText } from './text';
 import { Loading, SectionsMissing, Stats } from './ui';
 import './sheet.css';
 
@@ -55,7 +56,7 @@ function voidBlockText(block: NonNullable<SheetLine['voidBlock']>): string {
 function RowActions({ sheet, row, onPrice, onVoid }: { sheet: AccountSheet; row: SheetRow; onPrice: (line: SheetLine) => void; onVoid: (plan: VoidPlan) => void }) {
   const line = row.line;
   const live = row.status === 'live' && !row.reverses && !row.reversed;
-  const price = live && row.pending && line !== null && line.canPrice ? line : null;
+  const price = live && row.pending && line !== null && line.canPrice && !sheet.party.archived ? line : null;
   const plan = voidPlan(sheet, row);
   const blocked = live && line !== null && !line.canVoid ? line.voidBlock : null;
   if (price === null && plan === null && blocked === null) return null;
@@ -114,7 +115,7 @@ export function SheetTable({ sheet, onPrice, onVoid }: { sheet: AccountSheet; on
       rows={sheet.rows}
       rowKey={(row) => row.key}
       rowTone={(row) => (row.pending && row.status === 'live' ? 'warn' : null)}
-      empty={t('acs.sheet.empty', 'لا سطر في هذا الحساب بعد. أضف أوّل سطر بـ«سطر جديد».')}
+      empty={sheet.party.archived ? t('acs.sheet.empty.archived', 'لا سطر في هذا الحساب.') : t('acs.sheet.empty', 'لا سطر في هذا الحساب بعد. أضف أوّل سطر بـ«سطر جديد».')}
       exportScope={t('acs.sheet.scope', '«{section}»، بال{currency}', { section, currency: currencyLabel(currency) })}
     />
   );
@@ -134,7 +135,7 @@ export function SheetTotal({ sheet }: { sheet: AccountSheet }) {
           {
             key: 'converted',
             label: t('acs.sheet.converted', 'بالدينار (لما له سعر صرف)'),
-            value: summary.converted === null ? '—' : t('acs.money', '{amount} {currency}', { amount: moneyIn(summary.converted, 'IQD'), currency: currencyLabel('IQD') }),
+            value: summary.converted === null ? '—' : sideText(summary.converted, 'IQD'),
           },
         ]
       : []),
@@ -157,6 +158,11 @@ export function SheetTotal({ sheet }: { sheet: AccountSheet }) {
   );
 }
 
+/** اسم وجهة الرجوع (UIF-7): «صندوق الدولار» حين جاءت الورقة منه، وإلّا القسم. */
+export function backLabel(back: string, section: Section): string {
+  return back === FX_BOX_PATH || back.startsWith(`${FX_BOX_PATH}?`) ? t('acs.back.fx_box', 'رجوع إلى «صندوق الدولار»') : t('acs.back.section', 'رجوع إلى «{section}»', { section: sectionLabel(section) });
+}
+
 export default function SheetPage() {
   const params = useParams();
   const section = sectionOfParam(params.section);
@@ -170,37 +176,45 @@ export default function SheetPage() {
   if (!section) return <Notice tone="info" title={t('acs.section.unknown', 'لا قسم بهذا الاسم في الحسابات.')} />;
   const back = backTarget(new URLSearchParams(location.search).get('back'), sectionPath(section));
   const data = sheet.data;
-  const close = () => setDialog(null);
+  // الإغلاق بعد رفضٍ أو نتيجة مجهولة يقرأ الورقة (UIF-4): رفضٌ يقول «حدّث الورقة» لا يتكرّر بنسختها القديمة.
+  const close = (reread = false) => {
+    setDialog(null);
+    if (reread) sheet.retry();
+  };
   const saved = () => {
     setDialog(null);
     sheet.retry();
   };
   const header = (
     <>
-      <BackLink to={back} label={t('acs.back.section', 'رجوع إلى «{section}»', { section: sectionLabel(section) })} />
+      <BackLink to={back} label={backLabel(back, section)} />
       <PageHeader
         title={data ? t('acs.sheet.page', 'حساب «{name}»', { name: data.party.name }) : sectionLabel(section)}
         subtitle={data ? t('acs.sheet.subtitle', 'في «{section}»، بال{currency}', { section: sectionLabel(section), currency: currencyLabel(data.currency) }) : undefined}
         actions={
           data ? (
             <>
-              <Button onClick={() => setDialog({ kind: 'line' })} data-action="acs-new-line">
-                {t('acs.line.new', 'سطر جديد')}
-              </Button>
-              <Button variant="secondary" onClick={() => setDialog(data.currency === 'IQD' ? { kind: 'cash', payment: 'payment' } : { kind: 'fx', direction: -1 })} data-action="acs-receive">
+              {data.party.archived ? null : (
+                <Button onClick={() => setDialog({ kind: 'line' })} data-action="acs-new-line" data-print="hide">
+                  {t('acs.line.new', 'سطر جديد')}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setDialog(data.currency === 'IQD' ? { kind: 'cash', payment: 'payment' } : { kind: 'fx', direction: -1 })} data-action="acs-receive" data-print="hide">
                 {t('acs.receive', 'قبض')}
               </Button>
-              <Button variant="secondary" onClick={() => setDialog(data.currency === 'IQD' ? { kind: 'cash', payment: 'payout' } : { kind: 'fx', direction: 1 })} data-action="acs-pay">
+              <Button variant="secondary" onClick={() => setDialog(data.currency === 'IQD' ? { kind: 'cash', payment: 'payout' } : { kind: 'fx', direction: 1 })} data-action="acs-pay" data-print="hide">
                 {t('acs.pay', 'صرف')}
               </Button>
-              {!data.summary.openingExists ? (
-                <Button variant="secondary" onClick={() => setDialog({ kind: 'opening' })} data-action="acs-opening">
+              {!data.summary.openingExists && !data.party.archived ? (
+                <Button variant="secondary" onClick={() => setDialog({ kind: 'opening' })} data-action="acs-opening" data-print="hide">
                   {t('acs.opening', 'رصيد سابق')}
                 </Button>
               ) : null}
-              <Button variant="secondary" onClick={() => setDialog({ kind: 'transfer' })} data-action="acs-transfer">
-                {t('acs.transfer', 'نقل')}
-              </Button>
+              {data.party.archived ? null : (
+                <Button variant="secondary" onClick={() => setDialog({ kind: 'transfer' })} data-action="acs-transfer" data-print="hide">
+                  {t('acs.transfer', 'نقل')}
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -230,13 +244,17 @@ export default function SheetPage() {
         <Loading />
       ) : (
         <>
-          {data.party.archived ? <Notice tone="warning" title={t('acs.sheet.archived', 'الجهة مؤرشفة: لا يُكتب على حسابها حتى تُعاد.')} /> : null}
+          {data.party.archived ? (
+            <div data-print="hide">
+              <Notice tone="warning" title={t('acs.sheet.archived.accepts', 'الجهة مؤرشفة: تقبل القبض والصرف والإلغاء، ولا يُكتب لها سطر ولا رصيد سابق ولا نقل حتى تُعاد.')} />
+            </div>
+          ) : null}
           <SheetTotal sheet={data} />
           <SheetTable sheet={data} onPrice={(line) => setDialog({ kind: 'price', line })} onVoid={(plan) => setDialog({ kind: 'void', plan })} />
         </>
       )}
       {data && dialog?.kind === 'line' ? <LineDialog sheet={data} onClose={close} onSaved={saved} /> : null}
-      {data && dialog?.kind === 'cash' ? <PaymentDialog kind={dialog.payment} party={asPartyRow(data.party)} bookId={data.section.bookId} onClose={close} onPosted={saved} /> : null}
+      {data && dialog?.kind === 'cash' ? <PaymentDialog kind={dialog.payment} party={asPartyRow(data.party)} bookId={data.section.bookId} onClose={() => close()} onPosted={saved} /> : null}
       {data && dialog?.kind === 'fx' ? <FxPaymentDialog sheet={data} direction={dialog.direction} onClose={close} onSaved={saved} /> : null}
       {data && dialog?.kind === 'opening' ? <OpeningDialog sheet={data} onClose={close} onSaved={saved} /> : null}
       {data && dialog?.kind === 'transfer' ? <TransferDialog sheet={data} onClose={close} onSaved={saved} /> : null}
@@ -247,7 +265,7 @@ export default function SheetPage() {
           title={dialog.plan.title}
           consequence={dialog.plan.consequence}
           run={dialog.plan.run}
-          onClose={close}
+          onClose={() => close()}
           onDone={() => {
             toast({ tone: 'success', title: t('void.done', 'أُلغيت الحركة') });
             saved();

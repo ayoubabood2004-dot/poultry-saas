@@ -30,7 +30,7 @@ export function screenParsers() {
     stdin: {
       contents: [
         "export { parseSectionsOverview, parseSectionAccounts, parseAccountSheet, parseFormOptions, parseFxStatement, parseWritten, WRITERS } from './src/lib/repo/register.ts';",
-        "export { lineAmount, divisorOf, convertedFils, runningBalances, stockUnitPrice, stockQty } from './src/domain/accountLines.ts';",
+        "export { lineAmount, divisorOf, convertedFils, runningBalances, stockUnitPrice, stockQty, stockValue } from './src/domain/accountLines.ts';",
         "export { roundHalfAway } from './src/domain/money.ts';",
         "export { parseDeleteHallPreview } from './src/lib/repo/hallDelete.ts';",
       ].join('\n'),

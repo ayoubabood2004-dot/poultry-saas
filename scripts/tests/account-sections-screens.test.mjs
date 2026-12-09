@@ -405,8 +405,8 @@ export default async function (t) {
       t.same(opened, { p_client_ref: opened?.p_client_ref, p_party: IDS.ali, p_section: 'table_eggs', p_currency: 'IQD' }, 'S9 open_account بالجهة والقسم والعملة');
       t.same(
         opening,
-        { p_id: opening?.p_id, p_party: IDS.ali, p_book: IDS.books.table_eggs, p_amount: '-25000', p_on_date: m.localDay(), p_client_ref: opening?.p_client_ref },
-        'S9 ثمّ الرصيد السابق «له» بدفتر القسم موقَّعاً سالباً، بتاريخ اليوم',
+        { p_id: opening?.p_id, p_party: IDS.ali, p_book: IDS.books.table_eggs, p_amount: '-25000', p_on_date: TODAY, p_client_ref: opening?.p_client_ref },
+        'S9 ثمّ الرصيد السابق «له» بدفتر القسم موقَّعاً سالباً، بيوم الخادم (section_accounts.today، لا ساعة الجهاز)',
       );
       t.ok([opened?.p_client_ref, opening?.p_id, opening?.p_client_ref].every((id) => UUID.test(id ?? '')) && opening?.p_client_ref !== opened?.p_client_ref, 'S9 مراجع الجهاز ومعرّف القيد UUID، ولكلّ كتابة مرجعها');
       t.same([lastToast()?.title, where(), isOpen()], ['فُتح حساب «علي حسين»', sheetHref('table_eggs', IDS.ali, sectionPath('table_eggs')), false], 'S9 «فُتح» ثمّ ورقة الحساب برجوع القسم');
@@ -425,7 +425,7 @@ export default async function (t) {
       const [opening] = env.calls('record_fx_opening');
       t.same(
         [opened?.p_currency, opening],
-        ['USD', { p_client_ref: opening?.p_client_ref, p_id: opening?.p_id, p_party: IDS.samir, p_section: 'hatching_eggs', p_amount: '250.5', p_on_date: m.localDay() }],
+        ['USD', { p_client_ref: opening?.p_client_ref, p_id: opening?.p_id, p_party: IDS.samir, p_section: 'hatching_eggs', p_amount: '250.5', p_on_date: TODAY }],
         'S10 حساب بالدولار ورصيده السابق «لنا» بـrecord_fx_opening بالقسم',
       );
       t.eq(env.calls('record_opening_balance').length, 0, 'S10 لا قيد دينار لحساب بالدولار');
@@ -535,9 +535,9 @@ export default async function (t) {
           ['debit', '2,800.00 دولار'],
           ['credit', '500.00 دولار'],
           ['pending', 'لا شيء'],
-          ['converted', '2,628,000 دينار'],
+          ['converted', 'لنا 2,628,000 دينار'],
         ],
-        'W11 «بالدينار» لما له سعر صرف',
+        'W11 «بالدينار» لما له سعر صرف، بكلمته كالرصيد (UI-P5)',
       );
       t.eq(first('acs-total-unrated')?.textContent, 'سطران بلا سعر صرف', 'W11 وعدد ما بلا سعر صرف');
       t.same(
@@ -573,10 +573,18 @@ export default async function (t) {
       env.fresh({ session: owner, rpc: { account_sheet: () => archived } });
       await env.mount(`/accounts/sections/chicks/${IDS.ali}?back=${encodeURIComponent('https://evil.example/x')}`, ROUTES);
       t.same(
-        [first('back')?.getAttribute('href'), text().includes('الجهة مؤرشفة: لا يُكتب على حسابها حتى تُعاد.'), text().includes('لا سطر في هذا الحساب بعد. أضف أوّل سطر بـ«سطر جديد».')],
-        [sectionPath('chicks'), true, true],
-        'W14 رجوع غريب يصير القسم، والجهة المؤرشفة تُقال، والورقة الفارغة تقول كيف تبدأ',
+        [
+          first('back')?.getAttribute('href'),
+          text().includes('الجهة مؤرشفة: تقبل القبض والصرف والإلغاء، ولا يُكتب لها سطر ولا رصيد سابق ولا نقل حتى تُعاد.'),
+          text().includes('لا سطر في هذا الحساب.'),
+          text().includes('أضف أوّل سطر بـ«سطر جديد».'),
+        ],
+        [sectionPath('chicks'), true, true, false],
+        'W14 رجوع غريب يصير القسم، والجهة المؤرشفة تُقال بما تقبله، وورقتها الفارغة لا تدلّ على «سطر جديد» الغائب (UI-P2)',
       );
+      await env.unmount();
+      await openSheet(IDS.ali, 'chicks');
+      t.same([text().includes('لا سطر في هذا الحساب بعد. أضف أوّل سطر بـ«سطر جديد».'), byAction('acs-new-line').length], [true, 1], 'W14 والورقة الفارغة لجهة قائمة تقول كيف تبدأ');
     });
 
     await step('W missing', async () => {

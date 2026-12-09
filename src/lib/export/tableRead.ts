@@ -39,7 +39,8 @@ export const children = (node: Node): Element[] => Array.from(node.childNodes).f
 export const range = (from: number, count: number): number[] => Array.from({ length: count }, (_, index) => from + index);
 
 /**
- * ما لا يُرى في الملفّ (إكسل وورقة PDF معاً، paper.ts): الأزرار والرسوم والنماذج، والمخفيّ، وما لا يُطبع (print:hidden: الملفّ ورقةٌ كالمطبوع)، ونصّ
+ * ما لا يُرى في الملفّ (إكسل وورقة PDF معاً، paper.ts): الأزرار والرسوم والنماذج، والمخفيّ، وما لا يُطبع (print:hidden، وdata-print="hide" الذي يخفيه
+ * print.css في شاشات الحسابات، UI-P3: الملفّ ورقةٌ كالمطبوع)، ونصّ
  * قارئ الشاشة sr-only إلّا ما يظهر بعد حدّ شاشة (sm:not-sr-only).
  */
 export function unseen(element: Element): boolean {
@@ -48,6 +49,7 @@ export function unseen(element: Element): boolean {
     UNSEEN.has(element.localName) ||
     element.getAttribute('hidden') !== null ||
     classes.includes('print:hidden') ||
+    element.getAttribute('data-print') === 'hide' ||
     // يظهر بعد حدّ شاشة: متغيّرٌ و«:not-» ثمّ «sr-only». النصّان مجزّآن عمداً: كاملاً يقرؤه Tailwind صنفاً بلا متغيّر فيولّد قاعدته في CSS الإقلاع
     // (التكامل 2026-12-08)، وجزءٌ ليس صنفاً يولَّد (كالشرطة قبل sr-only) يرفضه حارس الأصناف.
     (classes.includes('sr-only') && !classes.some((name) => name.includes(':not-') && name.endsWith('sr-only')))

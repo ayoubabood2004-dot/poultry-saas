@@ -264,6 +264,8 @@ export interface AccountRow {
 }
 
 export interface SectionAccounts {
+  /** يوم الخادم: تاريخ الرصيد السابق في «حساب جديد» وحدّه (لا ساعة الجهاز، UIF-5). */
+  today: Day;
   section: SectionCard;
   accounts: readonly AccountRow[];
   totals: CurrencyTotals;
@@ -272,6 +274,7 @@ export interface SectionAccounts {
 export function parseSectionAccounts(value: unknown): SectionAccounts {
   const json = object(value, 'section_accounts');
   return {
+    today: day(json, 'today'),
     section: parseSectionCard(json.section),
     accounts: list(json.accounts, 'accounts').map((item) => {
       const row = object(item, 'accounts');
@@ -325,6 +328,8 @@ export interface SheetLine {
   note: string | null;
   onDate: Day;
   pricedOn: Day | null;
+  /** يوم قيد التسعير كما يكتبه price_account_line (account_price_on) للباقي الحيّ، وإلّا null. */
+  priceOn: Day | null;
   version: number;
   canVoid: boolean;
   canPrice: boolean;
@@ -409,6 +414,10 @@ function sheetLine(value: unknown): SheetLine {
   if (direction !== 1 && direction !== -1) fail('direction');
   const item = row.item === null || row.item === undefined ? null : object(row.item, 'item');
   const receipt = row.receipt === null || row.receipt === undefined ? null : object(row.receipt, 'receipt');
+  const canPrice = flag(row, 'can_price');
+  // ما يُسعَّر يحمل يوم قيده من الخادم (account_price_on): بلاه جوابٌ بغير شكله، لا يومٌ يخمّنه الجهاز.
+  const priceOn = optDay(row, 'price_on');
+  if (canPrice && priceOn === null) fail('price_on');
   return {
     id: str(row, 'id'),
     direction: direction as Direction,
@@ -431,9 +440,10 @@ function sheetLine(value: unknown): SheetLine {
     note: optStr(row, 'note'),
     onDate: day(row, 'on_date'),
     pricedOn: optDay(row, 'priced_on'),
+    priceOn,
     version: whole(row, 'version'),
     canVoid: flag(row, 'can_void'),
-    canPrice: flag(row, 'can_price'),
+    canPrice,
     voidBlock: row.void_block === null || row.void_block === undefined ? null : oneOf(row, 'void_block', VOID_BLOCKS),
   };
 }

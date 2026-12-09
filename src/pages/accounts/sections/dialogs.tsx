@@ -6,7 +6,7 @@ import { Field } from '../../../components/ui/Field';
 import { Notice } from '../../../components/ui/Notice';
 import { toast } from '../../../components/ui/Toast';
 import { divisorOf, lineAmount, priceUnitOf, SECTIONS, sectionCurrencies, type Currency, type Direction, type Section } from '../../../domain/accountLines';
-import { addDays, localDay, type Day } from '../../../domain/dates';
+import type { Day } from '../../../domain/dates';
 import { parseDayText } from '../../../lib/dayText';
 import { describeError } from '../../../lib/errors';
 import { fmtDay, fmtMoney } from '../../../lib/format';
@@ -52,11 +52,16 @@ export async function sendWith(write: Write, pending: PendingWrite, done: (saved
   }
 }
 
-/** نافذة كتابة: الطلب المجمَّد يعود بالإعادة وحدها، وإلّا النموذج بزرّ الحفظ (Enter في آخر خانة يحفظ، lib/formKeys). */
+/**
+ * نافذة كتابة: الطلب المجمَّد يعود بالإعادة وحدها، وإلّا النموذج بزرّ الحفظ (Enter في آخر خانة يحفظ، lib/formKeys). والنافذة مقفولة ما دامت كتابتها أو
+ * ما يتبعها في الطريق، و«فيها ما لم يُحفظ» بنموذجها (كلّ إرسال يحتاج خانة مكتوبة، فالمرسَل لا يكون نظيفاً) وبالمجمَّدة (FrozenWriteDialog، UIF-2).
+ * والإغلاق بعد رفضٍ أو نتيجة مجهولة يطلب قراءة الورقة (onClose(true)، UIF-4): الرفض الذي يقول «حدّث الورقة» لا يتكرّر بالنسخة القديمة نفسها.
+ */
 export function WriteDialog({
   title,
   write,
   dirty,
+  busy = false,
   saveLabel,
   action,
   disabled = false,
@@ -69,34 +74,38 @@ export function WriteDialog({
   title: string;
   write: Write;
   dirty: boolean;
+  /** انشغال يتبع الكتابة (رصيد «حساب جديد» السابق بعد فتحه): يقفل النافذة كالكتابة نفسها. */
+  busy?: boolean;
   saveLabel?: string;
   action: string;
   disabled?: boolean;
   wide?: boolean;
-  onClose: () => void;
+  onClose: (reread?: boolean) => void;
   onSubmit: () => void;
   onRetry: (pending: PendingWrite) => void;
   children: ReactNode;
 }) {
   const formId = useId();
+  const working = write.busy || busy;
+  const close = () => onClose(write.failure !== null);
   if (write.frozen) {
     const frozen = write.frozen;
-    return <FrozenWriteDialog title={title} pending={frozen} busy={write.busy} failure={write.failure} onRetry={() => onRetry(frozen)} onClose={onClose} />;
+    return <FrozenWriteDialog title={title} pending={frozen} busy={working} failure={write.failure} onRetry={() => onRetry(frozen)} onClose={() => onClose(true)} />;
   }
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={title}
       dirty={dirty}
-      locked={write.busy}
+      locked={working}
       size={wide ? 'wide' : 'normal'}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={onClose} disabled={write.busy}>
+          <Button variant="secondary" onClick={close} disabled={working}>
             {t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={write.busy} disabled={disabled} data-action={action}>
+          <Button type="submit" form={formId} busy={working} disabled={disabled} data-action={action}>
             {saveLabel ?? t('org.save', 'احفظ')}
           </Button>
         </div>
@@ -107,7 +116,7 @@ export function WriteDialog({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!write.busy) onSubmit();
+          if (!working) onSubmit();
         }}
         noValidate
       >
@@ -151,7 +160,12 @@ export function openingPending(ids: { clientRef: string; id: string }, account: 
 
 // ─── حساب جديد ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function NewAccountDialog({ section, bookId, onClose, onOpened }: { section: Section; bookId: string; onClose: () => void; onOpened: (partyId: string) => void }) {
+/**
+ * «حساب جديد» (UIF-1): الرصيد السابق المكتوب تالٍ (next) في طلب open_account نفسه بمرجعه ومعرّفه، فالإعادة بعد نتيجة مجهولة تفتح الحساب ثمّ ترسله
+ * بالوسائط نفسها ولا يضيع. وحين يُفتح الحساب يُرسل الرصيد بخانة نافذة «رصيد سابق» في ورقته: نتيجته المجهولة تبقى هناك مجمَّدة تُعاد من «رصيد سابق»،
+ * وتقول الرسالة ذلك؛ والرفض والانقطاع يقولان إنّه لم يُحفظ. واليوم من الخادم (section_accounts.today) لا من ساعة الجهاز (UIF-5).
+ */
+export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: { section: Section; bookId: string; today: Day; onClose: () => void; onOpened: (partyId: string) => void }) {
   const id = useId();
   const session = useSession();
   const write = useWrite(`open-account:${section}`);
@@ -161,24 +175,42 @@ export function NewAccountDialog({ section, bookId, onClose, onOpened }: { secti
   const [currency, setCurrency] = useState<Currency>('IQD');
   const [side, setSide] = useState<Side>('ours');
   const [opening, setOpening] = useState('');
-  const [dayText, setDayText] = useState(() => fmtDay(localDay()));
+  const [dayText, setDayText] = useState(() => fmtDay(today));
   const [errors, setErrors] = useState<Partial<Record<'party' | 'opening' | 'day', string>>>({});
   const [busy, setBusy] = useState(false);
   const title = t('acs.account.new.title', 'حساب جديد في «{section}»', { section: sectionLabel(section) });
 
-  const finish = async (partyRow: { id: string; name: string }, chosen: Currency, extra: { amount: bigint; onDate: Day } | null) => {
-    if (extra && session.status === 'ready') {
-      const key = pendingKey(session.workspace.userId, session.workspace.orgId, `opening:${partyRow.id}:${section}`);
-      setBusy(true);
-      const outcome = await runWrite(key, openingPending({ clientRef: crypto.randomUUID(), id: crypto.randomUUID() }, { party: partyRow.id, partyName: partyRow.name, section, bookId, currency: chosen }, extra.amount, extra.onDate), false);
-      setBusy(false);
-      if (outcome.kind === 'failed') {
-        const { title: failTitle, detail } = describeError(outcome.error);
-        toast({ tone: 'warning', title: t('acs.account.opening_failed', 'فُتح الحساب ولم يُحفظ الرصيد السابق'), detail: `${failTitle}: ${detail}` });
-      }
+  /** الرصيد السابق بعد فتح الحساب، بخانة «رصيد سابق» في ورقته. */
+  const sendOpening = async (partyId: string, next: PendingWrite) => {
+    const key = session.status === 'ready' ? pendingKey(session.workspace.userId, session.workspace.orgId, `opening:${partyId}:${section}`) : '';
+    setBusy(true);
+    const outcome = await runWrite(key, next, false);
+    setBusy(false);
+    if (outcome.kind !== 'failed') return;
+    if (outcome.keep === 'frozen') {
+      toast({
+        tone: 'warning',
+        title: t('acs.account.opening_unknown', 'فُتح الحساب، ونتيجة الرصيد السابق غير معروفة'),
+        detail: t('acs.account.opening_unknown.detail', 'افتح «رصيد سابق» في ورقة الحساب لإعادة المحاولة بالطلب نفسه؛ لا يُسجَّل مرّتين.'),
+      });
+      return;
     }
-    toast({ tone: 'success', title: t('acs.account.opened', 'فُتح حساب «{party}»', { party: partyRow.name }) });
-    onOpened(partyRow.id);
+    const { title: failTitle, detail } = describeError(outcome.error);
+    toast({ tone: 'warning', title: t('acs.account.opening_failed', 'فُتح الحساب ولم يُحفظ الرصيد السابق'), detail: `${failTitle}: ${detail}` });
+  };
+
+  /** يفتح الحساب ثمّ رصيده السابق إن كان؛ والفشل يبقى في النافذة (والمجهول مجمَّد بالاثنين). */
+  const send = async (pending: PendingWrite) => {
+    const outcome = await write.run(pending);
+    if (outcome.kind === 'failed') return;
+    const partyId = String(pending.args.p_party);
+    if (outcome.kind === 'recorded') recordedToast();
+    if (pending.next) await sendOpening(partyId, pending.next);
+    if (outcome.kind === 'done') {
+      const name = party?.id === partyId ? party.name : null;
+      toast({ tone: 'success', title: name ? t('acs.account.opened', 'فُتح حساب «{party}»', { party: name }) : t('acs.account.opened.bare', 'فُتح الحساب') });
+    }
+    onOpened(partyId);
   };
 
   const submit = () => {
@@ -186,14 +218,17 @@ export function NewAccountDialog({ section, bookId, onClose, onOpened }: { secti
     if (!party) found.party = t('party.required', 'اختر الجهة.');
     const amount = blank(opening) ? null : readAmount(opening, currency);
     if (!blank(opening) && amount === null) found.opening = amountError(currency);
-    const day = blank(opening) ? null : openingDay(dayText, localDay());
+    const day = blank(opening) ? null : openingDay(dayText, today);
     if (day?.error) found.day = day.error;
     setErrors(found);
     if (Object.keys(found).length || !party) return;
-    const extra = amount !== null && day?.day ? { amount: signed(amount, side), onDate: day.day } : null;
     const chosen = currency;
-    const summary = t('acs.account.summary', 'فتح حساب «{party}» في «{section}» بالـ{currency}.', { party: party.name, section: sectionLabel(section), currency: currencyLabel(chosen) });
-    void sendWith(write, { v: 1, fn: 'open_account', args: openAccountArgs(write.ids.clientRef, party.id, section, chosen), summary }, () => void finish(party, chosen, extra));
+    // معرّفا الرصيد من معرّفات المحاولة (تبقى حتى جواب نهائي)، ومرجعه غير مرجع فتح الحساب.
+    const next = amount !== null && day?.day ? openingPending({ clientRef: write.ids.receiptId, id: write.ids.id }, { party: party.id, partyName: party.name, section, bookId, currency: chosen }, signed(amount, side), day.day) : null;
+    const head = t('acs.account.summary', 'فتح حساب «{party}» في «{section}» بال{currency}.', { party: party.name, section: sectionLabel(section), currency: currencyLabel(chosen) });
+    const summary = next ? t('acs.account.summary.opening', '{account} ثمّ {opening}', { account: head, opening: next.summary }) : head;
+    const args = openAccountArgs(write.ids.clientRef, party.id, section, chosen);
+    void send(next ? { v: 1, fn: 'open_account', args, summary, next } : { v: 1, fn: 'open_account', args, summary });
   };
 
   if (creating) {
@@ -213,12 +248,12 @@ export function NewAccountDialog({ section, bookId, onClose, onOpened }: { secti
       title={title}
       write={write}
       dirty={party !== null || opening !== ''}
+      busy={busy}
       saveLabel={t('acs.account.open', 'افتح الحساب')}
       action="acs-open-account"
-      disabled={busy}
       onClose={onClose}
       onSubmit={submit}
-      onRetry={(pending) => void sendWith(write, pending, () => onOpened(String(pending.args.p_party)))}
+      onRetry={(pending) => void send(pending)}
     >
       <PartyPicker id={`${id}-party`} value={party} onChange={setParty} />
       {errors.party ? (
@@ -250,7 +285,7 @@ export function NewAccountDialog({ section, bookId, onClose, onOpened }: { secti
 
 // ─── رصيد سابق ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function OpeningDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: () => void; onSaved: () => void }) {
+export function OpeningDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`opening:${sheet.party.id}:${section}`);
@@ -293,7 +328,7 @@ export function OpeningDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet
 
 // ─── قبض وصرف بالدولار ─────────────────────────────────────────────────────────────────────────────────────────
 
-export function FxPaymentDialog({ sheet, direction, onClose, onSaved }: { sheet: AccountSheet; direction: Direction; onClose: () => void; onSaved: () => void }) {
+export function FxPaymentDialog({ sheet, direction, onClose, onSaved }: { sheet: AccountSheet; direction: Direction; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`fx-pay:${direction}:${sheet.party.id}:${section}`);
@@ -344,7 +379,7 @@ export function FxPaymentDialog({ sheet, direction, onClose, onSaved }: { sheet:
 
 // ─── نقل ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: () => void; onSaved: () => void }) {
+export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`transfer:${sheet.party.id}:${section}`);
@@ -441,7 +476,7 @@ export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountShee
 
 // ─── سعّر الباقي ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountSheet; line: SheetLine; onClose: () => void; onSaved: () => void }) {
+export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountSheet; line: SheetLine; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
   const section = sheet.section.code;
   const currency = sheet.currency;
@@ -453,8 +488,8 @@ export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountS
   const price = readPrice(priceInput, currency);
   const amount = price !== null && line.qty !== null ? lineAmount(line.qty, price, divisorOf(section), currency) : null;
   const qty = line.qty !== null ? qtyText(line.qty, unit, line.item?.baseUnit ?? null) : '';
-  // تاريخ القيد يوم السطر إن لم يكن أقدم من سبعة أيام، وإلّا اليوم (price_account_line).
-  const entryDay = line.onDate >= addDays(sheet.today, -7) ? line.onDate : sheet.today;
+  // تاريخ القيد كما يكتبه price_account_line (account_price_on): يوم السطر ضمن الأيّام السبعة وخارج فترة مقفلة، وإلّا اليوم؛ من الخادم (UIF-5).
+  const entryDay = line.priceOn ?? sheet.today;
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: t('acs.price.saved', 'سُعِّر السطر') });
     onSaved();

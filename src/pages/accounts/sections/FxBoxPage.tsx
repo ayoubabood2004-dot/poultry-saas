@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/PageHeader';
 import { LedgerTable, type LinkedEntry, type SideLabels } from '../../../components/ui/LedgerTable';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
@@ -10,13 +10,15 @@ import { t } from '../../../lib/i18n';
 import { isMissingFunction, loadFxStatement, type FxMove, type FxStatement } from '../../../lib/repo/register';
 import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
+import { dayParam } from '../money/shared';
 import { BackLink } from '../papers';
 import { defaultPeriod, PeriodFilter } from '../shared';
 import { sectionLabel, sheetHref } from './text';
 import { Loading, SectionsMissing } from './ui';
 
 // كشف «صندوق الدولار» (عقد 0044، الشاشات ٦): التاريخ | المستند | البيان | داخل | خارج | الرصيد بمدّة، بالدولار بمرتبتين. الرصيد الجاري يحسبه
-// الجدول من رصيد أوّل المدّة (opening من الخادم) كما في كشف الصندوق، وصفّ المستند يفتح ورقة حساب الجهة في قسمه.
+// الجدول من رصيد أوّل المدّة (opening من الخادم) كما في كشف الصندوق، وصفّ المستند يفتح ورقة حساب الجهة في قسمه. والمدّة بالرابط (?from=&to=، UIF-7)
+// كما في كشف الجهة: الرجوع من الورقة يعيد الكشف بمدّته لا بأوّل السنة.
 
 const fxSides = (): SideLabels => ({ debit: t('acs.fx.in', 'داخل'), credit: t('acs.fx.out', 'خارج'), balanceDebit: null, balanceCredit: null });
 
@@ -39,10 +41,15 @@ export function fxEntries(statement: FxStatement, back: string): LinkedEntry[] {
 
 export default function FxBoxPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const session = useSession();
   const orgId = session.status === 'ready' ? session.workspace.orgId : 'none';
-  const [period, setPeriod] = useState(defaultPeriod);
-  const load = useCallback(() => loadFxStatement(period.from, period.to), [period]);
+  const params = new URLSearchParams(location.search);
+  const urlFrom = dayParam(params.get('from'));
+  const urlTo = dayParam(params.get('to'));
+  const period = urlFrom && urlTo && urlFrom <= urlTo ? { from: urlFrom, to: urlTo } : defaultPeriod();
+  const setPeriod = (next: { from: string; to: string }) => navigate({ search: `?${new URLSearchParams({ from: next.from, to: next.to }).toString()}` }, { replace: true });
+  const load = useCallback(() => loadFxStatement(period.from, period.to), [period.from, period.to]);
   const statement = useLoad(load, `${orgId}|${period.from}|${period.to}`);
   const data = statement.data;
   const header = (
@@ -76,7 +83,7 @@ export default function FxBoxPage() {
   return (
     <div className="flex flex-col gap-4" data-print-area>
       {header}
-      <PeriodFilter from={period.from} to={period.to} onApply={setPeriod} />
+      <PeriodFilter key={`${period.from}|${period.to}`} from={period.from} to={period.to} onApply={setPeriod} />
       {isMissingFunction(statement.error) ? (
         <SectionsMissing />
       ) : statement.error ? (

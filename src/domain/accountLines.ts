@@ -91,6 +91,12 @@ export function stockUnitPrice(price: bigint, unit: QtyUnit, currency: Currency,
 /** كمية المخزن بالآلاف: الكيلو كما هو، والأكياس × 50، ووحدة الدواء كما هي. */
 export const stockQty = (qty: bigint, unit: QtyUnit): bigint => (unit === 'bag' ? qty * BAG_KG : qty);
 
+/**
+ * كلفة ما يدخل المخزن بالفلس (مرآة `_mul_div_round(qty, unit_price, 1, 0)` في record_purchase: كمية المخزن × سعر وحدته بالدينار، مقرّباً إلى دينار صحيح).
+ * للدولار تختلف عن «بالدينار» (round(المبلغ × سعر الصرف)) بتقريبين (عقد 0044 د٣، DB-W3)، فتُعرض وحدها حيث يدخل المخزن.
+ */
+export const stockValue = (qty: bigint, unit: QtyUnit, unitFils: bigint): bigint => roundHalfAway(stockQty(qty, unit) * unitFils, 10n ** BigInt(QTY_SCALE + MINOR_SCALE)) * FILS_PER_DINAR;
+
 export interface Signed {
   debit: bigint | null;
   credit: bigint | null;

@@ -157,13 +157,15 @@ export function pendingText(summary: Pick<SheetSummary, 'pending' | 'pendingQty'
   return parts.length ? t('acs.sheet.pending.qty', '{lines}: {qty}', { lines, qty: parts.join(SEPARATOR()) }) : lines;
 }
 
-function linePart(row: SheetRow, line: SheetLine): string[] {
+function linePart(row: SheetRow, line: SheetLine, currency: Currency): string[] {
   const parts: string[] = [];
   if (line.item) parts.push(line.item.name);
   if (line.halls.length) parts.push(t('acs.note.halls', 'من {halls}', { halls: hallsText(line.halls) }));
   if (line.store && line.receipt) {
     const doc = line.receipt.docNo ?? '';
     parts.push(line.receipt.warehouseName ? t('acs.note.store', 'دخل مخزن «{store}» بالاستلام {doc}', { store: line.receipt.warehouseName, doc }) : t('acs.note.store_bare', 'دخل المخزن بالاستلام {doc}', { doc }));
+    // بالدولار: كلفة المخزن بالدينار كما سُجّلت (قد تختلف عن «بالدينار» بتقريبين، DB-W3)؛ وبالدينار هي المبلغ نفسه.
+    if (currency === 'USD' && line.receipt.stockValue !== null) parts.push(t('acs.note.store_cost', 'بكلفة {value} دينار في المخزن', { value: moneyIn(line.receipt.stockValue, 'IQD') }));
   }
   if (row.pending) parts.push(t('acs.note.pending', 'باقٍ — يُسعَّر لاحقاً'));
   if (line.pricedOn !== null && line.pricedOn !== line.onDate) parts.push(t('acs.note.priced_on', 'سُعِّر يوم {day}', { day: fmtDay(line.pricedOn) }));
@@ -177,7 +179,7 @@ function linePart(row: SheetRow, line: SheetLine): string[] {
 export function rowNote(row: SheetRow, currency: Currency): string {
   const parts: string[] = [];
   if (row.line) {
-    parts.push(...linePart(row, row.line));
+    parts.push(...linePart(row, row.line, currency));
   } else if (row.transfer) {
     const vars = { name: row.transfer.other.name, section: sectionLabel(row.transfer.other.section), doc: row.transfer.docNo };
     parts.push(row.transfer.side === 'from' ? t('acs.note.transfer_to', 'نقل إلى «{name}» في «{section}» ({doc})', vars) : t('acs.note.transfer_from', 'نقل من «{name}» في «{section}» ({doc})', vars));
@@ -187,7 +189,7 @@ export function rowNote(row: SheetRow, currency: Currency): string {
     parts.push(docNo && (row.kind === 'payment' || row.kind === 'payout') ? t('acs.note.voucher', '{doc} — {memo}', { doc: docNo, memo }) : memo);
   }
   if (currency === 'USD' && (row.debit !== null || row.credit !== null)) {
-    parts.push(row.rate !== null ? t('acs.note.rate', 'سعر الصرف {rate}، بالدينار {converted}', { rate: rateNumber(row.rate), converted: row.converted === null ? '—' : moneyIn(row.converted, 'IQD') }) : t('acs.note.unrated', 'بلا سعر صرف'));
+    parts.push(row.rate !== null ? t('acs.note.rate', 'سعر الصرف {rate}، بالدينار {converted}', { rate: rateNumber(row.rate), converted: row.converted === null ? '—' : moneyIn(abs(row.converted), 'IQD') }) : t('acs.note.unrated', 'بلا سعر صرف'));
   }
   const note = row.line?.note ?? row.transfer?.note ?? null;
   if (note) parts.push(note);

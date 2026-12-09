@@ -7,6 +7,7 @@ import { Segmented, type SegmentedOption } from '../../../components/ui/Segmente
 import { toWesternDigits } from '../../../domain/normalize';
 import { describeError } from '../../../lib/errors';
 import { t } from '../../../lib/i18n';
+import { useDirtyForm } from '../../../lib/pwa/dirty';
 import { FrozenAttempt } from '../shared';
 import type { PendingWrite } from './pending';
 
@@ -80,8 +81,12 @@ export function Loading() {
   );
 }
 
-/** نافذة طلبٍ لم تُعرف نتيجته: الجملة كما أُرسلت، و«أعد المحاولة» بالوسائط نفسها، و«لاحقاً» تغلقها ويبقى محفوظاً. */
+/**
+ * نافذة طلبٍ لم تُعرف نتيجته: الجملة كما أُرسلت، و«أعد المحاولة» بالوسائط نفسها، و«لاحقاً» تغلقها ويبقى محفوظاً. والنافذة «فيها ما لم يُحفظ» ما دامت
+ * مفتوحة (درس 2026-11-10، UIF-2): التحديث لا يعيد تحميلها، فطلبٌ في ذاكرة التبويب وحدها (التخزين يرفض) لا يضيع ويُعاد بمرجع جديد.
+ */
 export function FrozenWriteDialog({ title, pending, busy, failure, onRetry, onClose }: { title: string; pending: PendingWrite; busy: boolean; failure: unknown; onRetry: () => void; onClose: () => void }) {
+  useDirtyForm(true);
   return (
     <Dialog
       open

@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { DayField, postingDay } from '../../../components/ui/DayField';
 import { Dialog } from '../../../components/ui/Dialog';
 import { Field } from '../../../components/ui/Field';
@@ -16,6 +17,7 @@ import {
   priceUnitOf,
   sectionDirections,
   stockUnitPrice,
+  stockValue,
   storeAllowed,
   type Currency,
   type Direction,
@@ -25,11 +27,12 @@ import {
 import type { Day } from '../../../domain/dates';
 import { fmtDay } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
+import { useDirtyForm } from '../../../lib/pwa/dirty';
 import { lineArgs, loadFormOptions, type AccountSheet, type FormOptions, type NewLine } from '../../../lib/repo/register';
 import { useLoad } from '../../../lib/useLoad';
 import { blank, readAmount, readPrice, readQty, readRate, readWhole } from './form';
 import { useWrite } from './pending';
-import { currencyLabel, directionLabel, eggsPhrase, moneyIn, priceLabel, priceText, qtyText, sectionLabel } from './text';
+import { currencyLabel, directionLabel, eggsPhrase, moneyIn, perUnitText, priceLabel, priceText, qtyText, sectionLabel } from './text';
 import { Choice, Failure, FrozenWriteDialog, Loading, NumberField } from './ui';
 
 // نافذة «سطر جديد» في ورقة الحساب (عقد 0044، الشاشات ٤) بحسب القسم: التاريخ (اليوم افتراضياً)، و«لنا/له» حيث يُسمح، والعدد (الأفراخ عدداً؛ البيض
@@ -80,6 +83,17 @@ export interface LineCheck {
   qty: bigint | null;
   qtyUnit: QtyUnit | null;
   price: bigint | null;
+}
+
+/**
+ * لماذا لا تدخل المادّة المخزن من سطر الحساب (store_ok كاذب، 0044): العلف بوحدة غير الكيلو (store_unit_kg)، وإلّا تتابع تاريخ الانتهاء ولا خانة له في
+ * السطر (store_expiry_tracked) — للعلف والأدوية معاً (UIF-6)؛ والبديل بحسب القسم: «أطفئ «يدخل المخزن»» للعلف، و«مبلغ» للأدوية.
+ */
+export function storeRefusal(section: Section, item: { name: string; baseUnit: string }): string {
+  if (section === 'feed' && item.baseUnit !== 'kg') return t('acs.line.item.not_kg', '«{item}» تُستلم بوحدة غير الكيلو؛ سجّل شراءها من ملفّ المادّة، أو أطفئ «يدخل المخزن».', { item: item.name });
+  return section === 'feed'
+    ? t('acs.line.item.expiry.feed', '«{item}» تتابع تاريخ الانتهاء؛ سجّل شراءها من ملفّ المادّة لتكتب تاريخ انتهائها، أو أطفئ «يدخل المخزن».', { item: item.name })
+    : t('acs.line.item.expiry.medicine', '«{item}» تتابع تاريخ الانتهاء؛ سجّل شراءها من ملفّ المادّة لتكتب تاريخ انتهائها، أو اكتب السطر «مبلغ».', { item: item.name });
 }
 
 /** «له» افتراضاً للعلف والأدوية (الشراء)، و«لنا» لما لا يكون إلّا بيعاً. */
@@ -173,7 +187,7 @@ export function checkLine(section: Section, currency: Currency, party: string, f
   const needsItem = section === 'feed' || store;
   const item = needsItem ? (options?.items.find((option) => option.id === form.item) ?? null) : null;
   if (needsItem && !item) errors.item = t('acs.line.item.required', 'اختر المادّة.');
-  if (section === 'feed' && store && item && !item.storeOk) errors.item = t('acs.line.item.not_kg', '«{item}» تُستلم بوحدة غير الكيلو؛ سجّل شراءها من ملفّ المادّة، أو أطفئ «يدخل المخزن».', { item: item.name });
+  if (store && item && !item.storeOk) errors.item = storeRefusal(section, item);
   let price: bigint | null = null;
   let amount: bigint | null = null;
   let pending = false;
@@ -234,6 +248,18 @@ export function checkLine(section: Section, currency: Currency, party: string, f
   };
 }
 
+/**
+ * كلفة ما يدخل المخزن بالدينار لسطر بالدولار (DB-W3): كمية المخزن × سعر وحدته بالدينار (round(السعر × سعر الصرف, 2))، مقرّبةً إلى دينار كما يكتبها
+ * record_purchase؛ قد تختلف عن «بالدينار» بدنانير قليلة لتقريبين، فتُقال وحدها. null لما لا يدخل المخزن أو للدينار (الكلفة = المبلغ بالضبط).
+ */
+export function storeCostText(line: NewLine): string | null {
+  if (!line.store || line.currency !== 'USD' || line.price === null || line.qty === null || line.qtyUnit === null) return null;
+  const unit = stockUnitPrice(line.price, line.qtyUnit, line.currency, line.rate);
+  if (!unit.ok) return null;
+  const per = perUnitText(line.qtyUnit === 'bag' || line.qtyUnit === 'kg' ? 'kg' : 'base');
+  return t('acs.line.store.cost', 'يدخل المخزن بكلفة {value} دينار ({unit} دينار {per}).', { value: moneyIn(stockValue(line.qty, line.qtyUnit, unit.fils), 'IQD'), unit: moneyIn(unit.fils, 'IQD'), per });
+}
+
 /** جملة السطر للمعاينة والطلب المحفوظ: «لنا لـ«فلان» في «الأفراخ» يوم 05/12/2026: 1,000 فرخ × 750 دينار للفرخ = 750,000 دينار». */
 export function lineSummary(sheet: Pick<AccountSheet, 'party' | 'currency'> & { section: { code: Section } }, line: NewLine, check: Pick<LineCheck, 'amount' | 'pending'>, baseUnit: string | null): string {
   const head = t('acs.line.summary.head', '{side} «{party}» في «{section}» يوم {day}', { side: directionLabel(line.direction), party: sheet.party.name, section: sectionLabel(line.section), day: fmtDay(line.onDate) });
@@ -257,8 +283,11 @@ const SECTION_HINT: Readonly<Record<Section, () => string>> = {
   medicine: () => t('acs.line.hint.medicine', 'مبلغ، أو مادّة تدخل المخزن بكميتها وسعر الوحدة.'),
 };
 
-export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: () => void; onSaved: () => void }) {
+export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [leaving, setLeaving] = useState(false);
   const section = sheet.section.code;
   const currency = sheet.currency;
   const write = useWrite(`line:${sheet.party.id}:${section}`);
@@ -275,6 +304,12 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
   const item = options.data?.items.find((option) => option.id === form.item) ?? null;
   const formId = `${id}-form`;
   const title = t('acs.line.title', 'سطر جديد — {section}', { section: sectionLabel(section) });
+  // ما كُتب يبقى «لم يُحفظ» أثناء سؤال «أضف مادّة» (النافذة مستبدلة بالسؤال، UIF-3).
+  useDirtyForm(leaving && dirty);
+  // بعد رفضٍ أو نتيجة مجهولة يُطلب قراءة الورقة عند الإغلاق (UIF-4).
+  const close = () => onClose(write.failure !== null);
+  // «أضف مادّة» في المخزن ثمّ الرجوع إلى هذه الورقة (?add=&back=، UIF-3): العلف مادّة للمعمل، والأدوية دواء.
+  const addItem = () => navigate(`/inventory?${new URLSearchParams({ add: section === 'feed' ? 'raw' : 'medicine', back: `${location.pathname}${location.search}` }).toString()}`);
 
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: t('acs.line.saved', 'حُفظ السطر') });
@@ -298,23 +333,39 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
 
   if (write.frozen) {
     const frozen = write.frozen;
-    return <FrozenWriteDialog title={title} pending={frozen} busy={write.busy} failure={write.failure} onRetry={() => void send(frozen)} onClose={onClose} />;
+    return <FrozenWriteDialog title={title} pending={frozen} busy={write.busy} failure={write.failure} onRetry={() => void send(frozen)} onClose={() => onClose(true)} />;
+  }
+  if (leaving) {
+    return (
+      <ConfirmDialog
+        open
+        tone="primary"
+        title={t('acs.line.leave.title', 'تترك السطر الذي كتبته؟')}
+        consequence={t('acs.line.leave.detail', 'ما كتبته في «سطر جديد» لا يُحفظ. تُفتح «أضف مادّة» في المخزن، وبعد حفظ المادّة تعود إلى ورقة «{party}» لتكتب السطر من جديد.', { party: sheet.party.name })}
+        confirmLabel={t('acs.line.leave.confirm', 'اترك السطر وأضف المادّة')}
+        cancelLabel={t('acs.line.leave.cancel', 'ابقَ في السطر')}
+        action="acs-line-leave"
+        onConfirm={addItem}
+        onCancel={() => setLeaving(false)}
+      />
+    );
   }
   const error = (field: LineField) => shown[field] ?? null;
   const directions = sectionDirections(section);
   const unit = check.qtyUnit ?? (section === 'feed' ? form.unit : section === 'chicks' ? 'chick' : hasHalls(section) ? 'egg' : 'base');
   const preview = check.line ? lineSummary(sheet, check.line, check, item?.baseUnit ?? null) : null;
+  const storeCost = check.line ? storeCostText(check.line) : null;
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={title}
       dirty={dirty}
       locked={write.busy}
       size="wide"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={onClose} disabled={write.busy}>
+          <Button variant="secondary" onClick={close} disabled={write.busy}>
             {t('confirm.cancel', 'لا، تراجع')}
           </Button>
           <Button type="submit" form={formId} busy={write.busy} disabled={!options.data} data-action="acs-line-save">
@@ -344,7 +395,7 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
         ) : null}
         {section === 'feed' || store ? (
           options.error ? null : (
-            <Field id={`${id}-item`} label={t('acs.line.item', 'المادّة')} error={error('item')} hint={t('acs.line.item.hint', 'مادّة غير موجودة؟ أضفها من «المخزن» ثمّ عد إلى هنا.')}>
+            <Field id={`${id}-item`} label={t('acs.line.item', 'المادّة')} error={error('item')} hint={t('acs.line.item.hint.back', 'مادّة غير موجودة؟ أضفها من «المخزن»، وبعد حفظها تعود إلى هذه الورقة.')}>
               <select id={`${id}-item`} className="input" value={form.item} onChange={(event) => set({ item: event.target.value })} data-action="acs-line-item">
                 <option value="">{t('acs.line.item.none', 'اختر المادّة')}</option>
                 {(options.data?.items ?? []).map((option) => (
@@ -357,9 +408,9 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
           )
         ) : null}
         {section === 'feed' || store ? (
-          <Link to="/inventory" className="self-start text-sm text-brand-700 hover:underline dark:text-brand-200" data-action="acs-line-add-item">
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => (dirty ? setLeaving(true) : addItem())} disabled={write.busy} data-action="acs-line-add-item">
             {t('acs.line.item.add', 'أضف مادّة من «المخزن»')}
-          </Link>
+          </Button>
         ) : null}
         {hasHalls(section) ? (
           options.error ? null : !options.data ? (
@@ -470,12 +521,17 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
           )
         ) : null}
         <Field id={`${id}-note`} label={t('acs.line.note', 'الملاحظة (اختيارية)')}>
-          <textarea id={`${id}-note`} className="input min-h-20" maxLength={500} value={form.note} onChange={(event) => set({ note: event.target.value })} />
+          <input id={`${id}-note`} className="input" maxLength={500} value={form.note} onChange={(event) => set({ note: event.target.value })} />
         </Field>
         {options.error ? <LoadFailed what={t('acs.line.options', 'خيارات السطر')} error={options.error} onRetry={options.retry} /> : null}
         {preview ? (
           <Notice tone="info" title={t('acs.line.preview', 'المعاينة')}>
             <span data-action="acs-line-preview">{preview}</span>
+            {storeCost ? (
+              <span className="block" data-action="acs-line-store-cost">
+                {storeCost}
+              </span>
+            ) : null}
           </Notice>
         ) : null}
         <Failure error={write.failure} />

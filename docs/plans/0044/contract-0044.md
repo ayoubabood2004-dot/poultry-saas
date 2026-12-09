@@ -127,7 +127,7 @@ public.flock_day_eggs_out  -- عمود جديد
 ### ب. المحفّزات
 
 1. `party_entries_account` (قبل الإدراج في `party_entries`): `insert into party_accounts (…, 'IQD') on conflict do nothing`، ثمّ إن كان الحساب USD:
-   `raise 'account_in_usd'` بتلميح «حساب «الاسم» في «اسم الدفتر» بالدولار، فلا يُكتب عليه قيد بالدينار. سجّله في حسابه من «الحسابات».»
+   `raise 'account_in_usd'` بتلميح «حساب «الاسم» في «اسم الدفتر» بالدولار، فلا يُكتب عليه قيد بالدينار: القبض والصرف له من ورقته في «الحسابات»، وشراءٌ بالدولار دخل المخزن يُصحَّح بإلغاء سطره ثمّ كتابته من جديد.»
    (القفل الفريد على السجلّ يرتّب فتح حساب دولار ضدّ قيد دينار متزامن: الثاني يرى الأوّل.)
 2. `fx_entries_account` (قبل الإدراج في `fx_entries`): الحساب مسجَّل USD وإلّا `account_not_usd`.
 3. `flock_day_eggs_out_accounts` (قبل التحديث): إن تغيّر `account_eggs` فالجزء اليدويّ (`coalesce(eggs,0) − account_eggs`) لا يتغيّر وإلّا
@@ -138,7 +138,10 @@ public.flock_day_eggs_out  -- عمود جديد
    «الحسابات» لـ«…»؛ ألغِ السطر أوّلاً ثمّ احذف القاعة.») — حذف القاعة (0039) يمرّ بتحديث الوجبة إلى void.
 5. `receipts_account_void` (قبل تحديث `status` إلى `void`): استلام سطر حسابات حيّ لا يُلغى إلّا من `void_account_line` (علم
    `poultry.account_void` = معرّف السطر) وإلّا `raise 'receipt_from_account'` («هذا الشراء سُجّل من حساب «…» في «…»؛ ألغِه من سطره هناك.»).
-6. `parties_usd_archive` (قبل تحديث `archived_at` من فارغ): رصيد حساب دولار ≠ 0 ← `party_has_balance` بالتلميح نفسه نمط `parties_check`.
+6. `parties_usd_archive` (قبل تحديث `archived_at` من فارغ، تحت قفل الجهة): رصيد حساب دولار ≠ 0 ← `party_has_balance` بالتلميح نفسه نمط `parties_check`؛
+   و«باقٍ» حيّ بلا سعر ← `party_has_pending` («للجهة «…» سطرٌ باقٍ بلا سعر في «القسم» يوم …، فلا تُؤرشف حتى يُسعَّر أو يُلغى من ورقة حسابها.»؛
+   المراجعة الثانية 2026-12-09 DB-R2). والكتّاب الذين يرفضون المؤرشفة (`open_account` والسطر والنقل والرصيد السابق بالدولار) يقفلون الجهة **قبل**
+   قراءتها (DB-W1)، فأرشفةٌ متزامنة تُرى أو تنتظر.
 
 ### ج. تغييرات على دوالّ قائمة
 
@@ -149,6 +152,8 @@ public.flock_day_eggs_out  -- عمود جديد
 - `private.delete_hall_blocks` و`public.delete_hall` (آخرهما 0039؛ مراجعة الدمج 2026-12-09): منعٌ `egg_sales` بعد بيع الطيور (سطور البيع
   الحيّة على الوجبة بأسماء جهاتها وأقسامها وأيّامها، أوّل ثلاثة ثمّ «وغيرها (عدد السطور …)»)، فتقوله المعاينة قبل الضغط ويرميه الكاتب
   `hall_has_egg_sales` بجملتها؛ والمحفّز (ب ٤) يبقى لأيّ طريق آخر. وثابت حادي عشر `void_flock_egg_sale`. لا شيء غيره.
+- `public.delete_flock` (آخره 0042؛ المراجعة الثانية 2026-12-09 DB-W4): بعد «رصيد البيض السابق» يسمّي «بيع بيض في «الحسابات»» حين للوجبة صفّ
+  في `account_line_halls` (حيّاً أو ملغى)، لا جملة المفتاح الأجنبيّ العامّة. لا شيء غيره.
 - `doc_counters_kind_check`: يزيد `'UR'` (سند قبض دولار) و`'UP'` (سند صرف دولار) بنمط 0029 (إسقاط حين لا يحويها ثمّ إضافة القائمة كلّها). `OF` قائم.
 
 ### د. الكتّاب (كلّها `security definer`، `set search_path = public, pg_temp`، `ref_claim`/`ref_store` بمرجع الجهاز، `lock_timeout 5s`)
@@ -185,17 +190,20 @@ public.flock_day_eggs_out  -- عمود جديد
    - التاريخ `private.check_post_date(p_on_date, division)` (المستقبل وأقدم من 7 أيام والفترة المقفلة) — للباقي أيضاً.
    - القيد: الدينار «لنا» `invoice` (+) و«له» بلا مخزن `bill` (−)، `doc_kind 'account_line'`، `doc_id` = السطر، بلا رقم؛ والدولار `fx_entries`
      `kind 'line'` بالإشارة نفسها وبـ`rate`.
-   - إعادة بالمرجع: الجواب نفسه؛ ومعرّف سطر مستعمل بمرجع آخر `id_reused`.
+   - إعادة بالمرجع: الجواب نفسه ما لم يُلغَ السطر، وبعد إلغائه `id_conflict` («سُجّل هذا السطر من قبل ثمّ أُلغي. سجّل سطراً جديداً إن لزم.»؛
+     وكذلك التسعير والنقل والقبض والصرف والرصيد السابق بالدولار بجملها، المراجعة الثانية DB-W2)؛ ومعرّف سطر مستعمل بمرجع آخر `id_reused`،
+     ولو معاً (الثاني ينتظر الفهرس ثمّ `id_reused` بجملته، DB-W5).
    - الجواب: `{"status":"saved","line": <صفّ الورقة لهذا السطر كما في account_sheet>, "balance": "<رصيد الحساب الآن>", "currency": "IQD"|"USD"}`.
 3. `public.price_account_line(p_client_ref uuid, p_line uuid, p_expected_version int, p_price numeric, p_rate numeric) returns jsonb` — سطر باقٍ حيّ
-   (`not_pending`، `line_void`) بنسخته (`line_changed`)؛ المبلغ كما في الكتابة؛ **تاريخ القيد** = يوم السطر إن قبله `private.check_doc_date`
-   (لا أقدم من 7 أيام ولا مقفل)، وإلّا اليوم (`priced_on`)؛ ثمّ `check_post_date(priced_on)`. القاعات لا تتغيّر (البيض خرج يوم السطر).
+   (`not_pending`، `line_void`) بنسخته (`line_changed`)؛ المبلغ كما في الكتابة؛ **تاريخ القيد** = `private.account_price_on(يوم السطر)`: يومه
+   إن قبله `check_post_date` (لا أقدم من 7 أيام ولا مقفل)، وإلّا اليوم (`priced_on`)؛ ثمّ `check_post_date(priced_on)`. والقارئ يعطي المرآة نفسها
+   `price_on` لكلّ «باقٍ» حيّ (UIF-5). القاعات لا تتغيّر (البيض خرج يوم السطر).
    الجواب كجواب الكتابة.
 4. `public.void_account_line(p_client_ref uuid, p_line uuid, p_reason text) returns jsonb` — `require('void')`، السبب (`check_reason`)،
    `check_void_date()`؛ سطر حيّ (`already_void`). سطر بقاعات: كلّ وجبة غير مغلقة (`flock_closed`: «… أعِد فتح الوجبة أوّلاً.») وغير ملغاة، ويوم
    السطر غير مقفل (`period_locked`). يعكس: الدينار بلا مخزن `void_entry`؛ المخزن `void_receipt` (بعلم `poultry.account_void`، ومرجع مشتقّ)
    ويعكس قيد الاستلام نفسه؛ الدولار قيد عكسي في `fx_entries` بتاريخ اليوم بنوع أصله ومبلغه المعاكس؛ ثمّ يُنقص التسويق (`eggs` و`account_eggs`،
-   النسخة + 1). السطر `void` بالسبب. الجواب `{"status":"void","line":…,"balance":…}`.
+   النسخة + 1)، والخانة التي لا يبقى فيها شيء `eggs` فارغ لا صفر (DB-W4). السطر `void` بالسبب. الجواب `{"status":"void","line":…,"balance":…}`.
 5. `public.record_account_transfer(p_client_ref uuid, p_id uuid, p_from_party uuid, p_from_section text, p_to_party uuid, p_to_section text,
    p_amount numeric, p_on_date date, p_note text) returns jsonb` — `require('party.offset')`؛ الحسابان مختلفان (`same_account`) وبالعملة نفسها
    (`currency_mismatch`؛ غير المسجَّل دينار)؛ المبلغ > 0؛ التاريخ لدفتري الطرفين؛ الرقم `next_doc_no('OF', p_on_date)`. الدينار قيدا `offset`
@@ -283,7 +291,7 @@ public.flock_day_eggs_out  -- عمود جديد
 ### ز. التراجع `rollback_0044.sql`
 
 يرفض بصوت إن وُجد أيّ سطر أو نقل أو قيد دولار أو صندوق دولار أو حساب USD أو `account_eggs > 0`؛ وإلّا يرجّع `post_receipt_core` (0017) و`verify_stock`
-(0029) و`delete_hall_blocks` و`delete_hall` (0039) وقيد العدّاد (0029) حرفاً، ويُسقط المحفّزات والدوالّ والجداول الجديدة وعمود `account_eggs`.
+(0029) و`delete_hall_blocks` و`delete_hall` (0039) و`delete_flock` (0042) وقيد العدّاد (0029) حرفاً، ويُسقط المحفّزات والدوالّ والجداول الجديدة وعمود `account_eggs`.
 
 ## الشاشات (حزمة `AccountsRoutes` خارج التثبيت المسبق؛ لا شيء جديد في حزمة محفوظة)
 

@@ -1,5 +1,5 @@
 -- rollback_0044 — تراجع «أقسام الحسابات كورقة المالك» (0044_account_sections؛ مشغّل التراجع بالحزمة FOUNDATION ٨٢٠، ٨٧٦): يرجّع private.post_receipt_core
---   كما في 0017 وpublic.verify_stock كما في 0029 وprivate.delete_hall_blocks وpublic.delete_hall كما في 0039 حرفاً بحرف (md5 نفسه بالكتالوج)، وقيد doc_counters_kind_check كما في 0029 (بلا UR وUP)؛ ويُسقط المحفّزات
+--   كما في 0017 وpublic.verify_stock كما في 0029 وprivate.delete_hall_blocks وpublic.delete_hall كما في 0039 وpublic.delete_flock كما في 0042 حرفاً بحرف (md5 نفسه بالكتالوج)، وقيد doc_counters_kind_check كما في 0029 (بلا UR وUP)؛ ويُسقط المحفّزات
 --   الخمسة على الموجود (party_entries_account وflock_day_eggs_out_accounts وflocks_void_egg_sales وreceipts_account_void وparties_usd_archive)، ثمّ
 --   الكتّاب التسعة والقرّاء الخمسة وverify_account_sections ومساعداتها (ومنها ما يأخذ صفّ جدول جديد، فقبل الجداول)، ثمّ الجداول السبعة (بسياساتها
 --   ومحفّزاتها وفهارسها) من الفرع إلى الأصل، ثمّ عمود flock_day_eggs_out.account_eggs بقيده.
@@ -1001,6 +1001,115 @@ begin
   update public.halls y set archived_at = now(), version = y.version + 1 where y.org_id = v_org and y.id = h.id;
   return private.ref_store(v_fn, p_client_ref, jsonb_build_object('hall_id', h.id, 'name', h.name, 'deleted', true, 'already', false,
     'flock_id', f.id, 'voided_issues', v_voided, 'back', v_back));
+end
+$$;
+
+-- public.delete_flock كما في 0042_eggs_register.sql.
+create or replace function public.delete_flock(p_flock uuid, p_expected_version int, p_client_ref uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_fn constant text := 'delete_flock';
+  v_cached jsonb;
+  v_org uuid := public.auth_org();
+  v_lock date;
+  f public.flocks;
+  v_hall text;
+  v_has text[] := '{}';
+  v_result jsonb;
+begin
+  v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('flock', p_flock, 'version', p_expected_version));
+  if v_cached is not null then
+    return v_cached;
+  end if;
+  perform private.require('flock.manage');
+  set local lock_timeout = '5s';
+  perform private.period_guard();
+  select * into f from public.flocks x where x.org_id = v_org and x.id = p_flock for update;
+  if f.id is null then
+    return private.ref_store(v_fn, p_client_ref, jsonb_build_object('flock_id', p_flock, 'deleted', false));
+  end if;
+  if not public.in_scope_site(f.site_id) then
+    raise exception 'out_of_scope' using hint = 'قاعة هذا الفوج خارج نطاقك. اطلب من مالك المنشأة إضافة حقلها إلى نطاقك.';
+  end if;
+  select h.name into v_hall from public.halls h where h.org_id = f.org_id and h.id = f.hall_id;
+  if f.status = 'void' then
+    raise exception 'flock_void' using hint = 'حُذفت قاعة هذا الفوج، فلا يُعرض ولا يُسجَّل له شيء.';
+  end if;
+  if f.status = 'closed' then
+    raise exception 'flock_closed' using hint = format('فوج «%s» مغلق، فلا يُحذف.', v_hall);
+  end if;
+  if p_expected_version is null or f.version <> p_expected_version then
+    raise exception 'stale_flock' using hint = format('تغيّر فوج «%s» من جهاز آخر بعد فتح الشاشة. حدّث الشاشة ثمّ احذفه.', v_hall);
+  end if;
+  select l.locked_through into v_lock from public.period_locks l where l.org_id = f.org_id;
+  if v_lock is not null and f.placed_on <= v_lock then
+    raise exception 'period_locked' using hint = format('الحسابات مقفلة حتى %s، وتسكين الفوج %s داخلها، فلا يُحذف.', to_char(v_lock, 'DD/MM/YYYY'), to_char(f.placed_on, 'DD/MM/YYYY'));
+  end if;
+  if exists (select 1 from public.flock_daily x where x.org_id = f.org_id and x.flock_id = f.id)
+      or exists (select 1 from public.flock_visits x where x.org_id = f.org_id and x.flock_id = f.id and x.voided_at is null)
+      or exists (select 1 from public.flock_day_rejects x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'جولات يومية'::text;
+  end if;
+  if exists (select 1 from public.flock_weights x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'أوزان'::text;
+  end if;
+  -- 0035: الغاز المسجَّل (بعدد) باسمه؛ والصفّ الممسوح (عدد فارغ بنسخة) لا يمنع الحذف.
+  if exists (select 1 from public.flock_day_gas x where x.org_id = f.org_id and x.flock_id = f.id and x.cylinders is not null) then
+    v_has := v_has || 'الغاز'::text;
+  end if;
+  -- 0037: والكاز المسجَّل (بلترات) باسمه بعد الغاز؛ والصفّ الممسوح (لترات فارغة بنسخة) لا يمنع الحذف.
+  if exists (select 1 from public.flock_day_kerosene x where x.org_id = f.org_id and x.flock_id = f.id and x.liters is not null) then
+    v_has := v_has || 'الكاز'::text;
+  end if;
+  -- 0042: والتسويق المسجَّل (ببيض) باسمه بعد الكاز، والصفّ الممسوح لا يمنع الحذف؛ ورصيد البيض السابق المكتوب (والممسوح يذهب مع الوجبة).
+  if exists (select 1 from public.flock_day_eggs_out x where x.org_id = f.org_id and x.flock_id = f.id and x.eggs is not null) then
+    v_has := v_has || 'التسويق'::text;
+  end if;
+  if f.eggs_opening is not null then
+    v_has := v_has || 'رصيد البيض السابق'::text;
+  end if;
+  if exists (select 1 from public.flock_issues x where x.org_id = f.org_id and x.flock_id = f.id)
+      or exists (select 1 from public.flock_costs x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'صرف من المخزن'::text;
+  end if;
+  if exists (select 1 from public.flock_logs x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'أدوية'::text;
+  end if;
+  if exists (select 1 from public.flock_vaccinations x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'تأشيرات لقاح'::text;
+  end if;
+  -- 0029: تذاكر الوزن (ولو ملغاة: وقفاتها تشير إلى الفوج) والبيع وفرق العدّ والإغلاق السابق بأسمائها، لا بجملة المفتاح الأجنبيّ العامّة.
+  if exists (select 1 from public.weigh_ticket_stops x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'تذاكر وزن'::text;
+  end if;
+  if exists (select 1 from public.flock_counts x where x.org_id = f.org_id and x.flock_id = f.id and x.kind = 'sold') then
+    v_has := v_has || 'بيع'::text;
+  end if;
+  if exists (select 1 from public.flock_counts x where x.org_id = f.org_id and x.flock_id = f.id and x.kind = 'count_adjust') then
+    v_has := v_has || 'فرق عدّ'::text;
+  end if;
+  if exists (select 1 from public.flock_closes x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'إغلاق سابق'::text;
+  end if;
+  if cardinality(v_has) > 0 then
+    raise exception 'flock_has_records' using hint = format('لفوج «%s» سجلّ (%s)، فلا يُحذف. إن كان التاريخ أو العدد غلطاً فاضغط «عدّل الفوج» وصحّحه.',
+      v_hall, array_to_string(v_has, '، '));
+  end if;
+  -- 0032: الزيارات الملغاة وحدها لا تمنع الحذف (الحيّة تمنعه أعلاه مع صفّ يومها)، فتُحذف مع الفوج، وسجلّ التدقيق يحفظها.
+  delete from public.flock_visits x where x.org_id = f.org_id and x.flock_id = f.id and x.voided_at is not null;
+  -- 0035: وصفوف الغاز الممسوحة كذلك (لا كتابة بعدها: الوجبة نفسها تُحذف، فلا ABA).
+  delete from public.flock_day_gas x where x.org_id = f.org_id and x.flock_id = f.id and x.cylinders is null;
+  -- 0037: وصفوف الكاز الممسوحة كذلك.
+  delete from public.flock_day_kerosene x where x.org_id = f.org_id and x.flock_id = f.id and x.liters is null;
+  -- 0042: وصفوف التسويق الممسوحة كذلك.
+  delete from public.flock_day_eggs_out x where x.org_id = f.org_id and x.flock_id = f.id and x.eggs is null;
+  begin
+    delete from public.flocks x where x.org_id = f.org_id and x.id = f.id;
+  exception when foreign_key_violation then
+    raise exception 'flock_has_records' using hint = format('لفوج «%s» سجلّ مرتبط به، فلا يُحذف. إن كان التاريخ أو العدد غلطاً فاضغط «عدّل الفوج» وصحّحه.', v_hall);
+  end;
+  v_result := jsonb_build_object('flock_id', f.id, 'deleted', true);
+  return private.ref_store(v_fn, p_client_ref, v_result);
 end
 $$;
 

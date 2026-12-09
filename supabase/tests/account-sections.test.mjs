@@ -25,8 +25,8 @@ const phone2 = (n) => `96477044441${String(n).padStart(2, '0')}`;
 const SECTION_KEYS = ['accounts', 'archived', 'book_id', 'book_name', 'code', 'currencies', 'in_scope', 'pending', 'totals'];
 const ROW_KEYS = ['balance', 'converted', 'credit', 'debit', 'detail', 'doc_id', 'doc_kind', 'doc_no', 'entry_id', 'key', 'kind', 'line', 'n', 'on_date',
   'pending', 'rate', 'reason', 'reversed', 'reverses', 'source', 'status', 'transfer', 'voucher'];
-const LINE_KEYS = ['amount', 'can_price', 'can_void', 'converted', 'direction', 'halls', 'id', 'item', 'note', 'on_date', 'price', 'price_unit', 'priced_on',
-  'qty', 'qty_unit', 'rate', 'receipt', 'store', 'version', 'void_block'];
+const LINE_KEYS = ['amount', 'can_price', 'can_void', 'converted', 'direction', 'halls', 'id', 'item', 'note', 'on_date', 'price', 'price_on', 'price_unit',
+  'priced_on', 'qty', 'qty_unit', 'rate', 'receipt', 'store', 'version', 'void_block'];
 
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v ?? null);
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] ?? null]));
@@ -68,7 +68,7 @@ function sheetProblems(UI, s) {
     if (l.store !== (l.receipt !== null)) out.push(`${at}: «يدخل المخزن» ${l.store} والاستلام ${l.receipt?.id ?? null}`);
     if (l.receipt && l.receipt.stockValue !== null && l.price !== null && l.qty !== null && l.qtyUnit !== null) {
       const unit = UI.stockUnitPrice(l.price, l.qtyUnit, s.currency, l.rate);
-      const value = unit.ok ? UI.roundHalfAway(UI.roundHalfAway(UI.stockQty(l.qty, l.qtyUnit) * unit.fils, 1000n), 100n) * 100n : null;
+      const value = unit.ok ? UI.stockValue(l.qty, l.qtyUnit, unit.fils) : null;
       if (value !== l.receipt.stockValue) out.push(`${at}: قيمة المخزن ${l.receipt.stockValue} ≠ سعر الوحدة × الكمية ${value}`);
     }
     if (r.source === 'entry' && l.amount !== null && signed(r) !== BigInt(r.status === 'reversal' ? -l.direction : l.direction) * l.amount) {
@@ -583,6 +583,34 @@ async function scenario(t, db) {
       'الأدوية: استلام الدولار بلا قيد مورّد بالدينار');
     const price = (await db.admin('select trim_scale(unit_price)::text as v from public.purchase_prices where line_id = $1', [store.receiptLine])).rows[0]?.v;
     t.eq(price, '16375', 'الأدوية: سعر الوحدة على الاستلام بالدينار');
+    // كلفة المخزن بالدولار بتقريب واحد (UI-P: مرآة الشاشة stockValue = record_purchase): 2.125 لتراً × 0.1455 دولار بسعر 1,305 = 189.88 دينار
+    // للتر، والكلفة 2.125 × 189.88 = 403.495 ← 403 دينار؛ والتقريبان (إلى الفلس ثمّ الدينار) يعطيان 404. والكمية الصحيحة لا تفرّق بين الطريقين،
+    // فالعيّنة بمادّة سائلة داخل معاملة ترجع (أموكسي بالقطعة يرفض 2.125).
+    const parity = await mutant(db, U.owner, [], async ({ oq, attempt }) => {
+      const got = await attempt(U.owner, async (q) => {
+        const syrup = (await q("insert into public.items (name, kind, base_unit) values ('شراب فيتامين', 'medicine', 'L') returning id")).rows[0].id;
+        const a = { ...usdBase, direction: -1, store: true, qty: 2.125, unit: 'base', price: 0.1455, rate: 1305, item: syrup, receipt: uid(), receiptLine: uid() };
+        const v = (await q(SQL.line, lineArgs(a))).rows[0].v;
+        const raw = (await q(SQL.sheet, [P.medUsd, 'medicine', null])).rows[0].v;
+        return { v, raw, receipt: a.receipt, receiptLine: a.receiptLine };
+      });
+      if (!got.ok) return got;
+      const lot = (await oq("select trim_scale(value_in)::text as value from public.stock_lots where source_kind = 'receipt' and source_id = $1", [got.value.receipt])).rows;
+      const unitPrice = (await oq('select trim_scale(unit_price)::text as v from public.purchase_prices where line_id = $1', [got.value.receiptLine])).rows[0]?.v;
+      const bad = (await oq('select check_name, violations::int as v from public.verify_account_sections() where violations > 0')).rows;
+      return { ...got, lot, unitPrice, bad };
+    });
+    const pv = parity.value?.v;
+    t.same([parity.ok, pv?.line?.credit, pv?.line?.converted, pv?.line?.line?.receipt?.stock_value, parity.unitPrice, parity.lot, parity.bad],
+      [true, '0.31', '-405', '403', '189.88', [{ value: '403' }], []],
+      'الأدوية بالدولار: 2.125 لتراً × 0.1455 بسعر 1,305 تدخل المخزن بـ403 دينار (189.88 للتر، تقريب واحد) و«له» 0.31 دولار (= 405 دينار)');
+    const paritySheet = parity.ok ? UI.parseAccountSheet(parity.value.raw) : null;
+    const parityRow = paritySheet?.rows.find((r) => r.line?.receipt?.id === parity.value.receipt) ?? null;
+    const unitFils = UI.stockUnitPrice(1455n, 'base', 'USD', 130500n);
+    t.same([unitFils.ok && unitFils.fils, parityRow?.line?.receipt?.stockValue, UI.stockValue(2125n, 'base', 18988n),
+      UI.roundHalfAway(UI.roundHalfAway(UI.stockQty(2125n, 'base') * 18988n, 1000n), 100n) * 100n, paritySheet ? sheetProblems(UI, paritySheet) : null],
+      [18988n, 40300n, 40300n, 40400n, []],
+      'الأدوية بالدولار: مرآة الشاشة stockValue = قيمة الخادم 403 دينار فلساً بفلس، والتقريبان كانا يقولان 404');
     // IQD «يدخل المخزن» للأدوية.
     const iqdStore = await line({ party: P.medIqd, section: 'medicine', direction: -1, on: day(-1), store: true, qty: 4, unit: 'base', price: 2500, item: I.amoxi, receipt: uid(), receiptLine: uid() });
     t.same([iqdStore.line?.credit, iqdStore.line?.kind, iqdStore.balance], ['10000', 'purchase', '90000'], 'الأدوية: 4 قطع × 2,500 تدخل المخزن بقيد purchase');
@@ -668,7 +696,7 @@ async function scenario(t, db) {
     t.eq((await run(SQL.opening, [uid(), FX.opening2, P.usdHatch, 'hatching_eggs', 900, day(-30)])).balance, '1402.00', 'الدولار: رصيد سابق جديد بعد إلغاء الأوّل');
     // المحفّزات: لا قيد دينار على حساب دولار، ولا قيد دولار على حساب دينار.
     same(await run('select public.record_party_payment($1, $2, $3, 1000, $4, $5, $6) as v', [uid(), P.usdHatch, BK.hatching_eggs, box, day(-1), uid()]),
-      { code: 'account_in_usd', hint: 'حساب «شركة التفقيس» في «دفتر بيض التفقيس» بالدولار، فلا يُكتب عليه قيد بالدينار. سجّله في حسابه من «الحسابات».' },
+      { code: 'account_in_usd', hint: 'حساب «شركة التفقيس» في «دفتر بيض التفقيس» بالدولار، فلا يُكتب عليه قيد بالدينار: القبض والصرف له من ورقته في «الحسابات»، وشراءٌ بالدولار دخل المخزن يُصحَّح بإلغاء سطره ثمّ كتابته من جديد.' },
       'المحفّز: قبض بالدينار على حساب دولار account_in_usd');
     t.eq((await run('select public.record_opening_balance($1, $2, $3, 1000, $4, $5) as v', [uid(), P.medUsd, BK.medicine, day(-20), uid()])).code, 'account_in_usd',
       'المحفّز: رصيد سابق بالدينار على حساب دولار account_in_usd');
@@ -780,7 +808,7 @@ async function scenario(t, db) {
     // الدولار بلا مخزن وبالباقي.
     const usdLine = await run(SQL.voidLine, [uid(), L.h2, 'خطأ في العدد']);
     t.same([usdLine.line?.status, usdLine.balance], ['void', '1312.00'], 'الإلغاء: سطر الدولار بقيد عكسي');
-    same(await eggsOut(F.f2, day(-1)), { eggs: 0, account_eggs: 0, version: 2 }, 'الإلغاء: تسويق «قاعة 2» يعود صفراً (الصفّ يبقى)');
+    same(await eggsOut(F.f2, day(-1)), { eggs: null, account_eggs: 0, version: 2 }, 'الإلغاء: تسويق «قاعة 2» يفرغ (الصفّ يبقى بنسخته، والصفر سجلّ يمنع تعديل التسكين: DB-W4)');
     const pend = await run(SQL.voidLine, [uid(), L.f2, 'لم يُبع']);
     t.same([pend.line?.source, pend.line?.status, pend.line?.line?.can_price], ['line', 'void', false], 'الإلغاء: الباقي بلا قيد يُلغى وصفّه ملغى');
     await zeros('بعد الإلغاء');
@@ -871,9 +899,9 @@ async function scenario(t, db) {
     };
     same(archived, { open: 'party_archived', line: 'party_archived', opening: 'party_archived', transfer: 'party_archived', pay: 'ok' },
       'الأرشفة: المؤرشفة لا يُفتح لها حساب ولا سطر ولا رصيد سابق ولا نقل، والقبض والدفع كالدينار');
-    // «باقٍ» لجهةٍ أُرشفت بعده لا يُسعَّر بالدينار ولا بالدولار (داخل معاملة ترجع: «الباقي» بلا قيد فلا يمنع أرشفة جهةٍ بلا رصيد؛ وقيد الدولار
-    // لا يمرّ بـwrite_entry التي ترفض دين المؤرشفة، فالرفض في التسعير نفسه).
-    const pendingArchived = await mutant(db, U.owner, [], async ({ attempt }) => {
+    // جهةٌ لها «باقٍ» حيّ لا تُؤرشف (المراجعة الثانية DB-R2: party_has_pending)؛ ولو أُرشفت بطريق يتجاوز المحفّز (معطَّلاً داخل معاملة ترجع)
+    // فـ«الباقي» لا يُسعَّر بالدينار ولا بالدولار: الرفض في التسعير نفسه (قيد الدولار لا يمرّ بـwrite_entry التي ترفض دين المؤرشفة).
+    const pendingArchived = await mutant(db, U.owner, [], async ({ oq, attempt }) => {
       const step = (sql, params) => attempt(U.owner, async (q) => (await q(sql, params)).rows[0]?.v ?? null);
       const who = await step("insert into public.parties (name, is_customer, is_supplier) values ('جهة الباقي المؤرشفة', true, true) returning id as v", []);
       const ids = { iqd: uid(), usd: uid() };
@@ -882,11 +910,14 @@ async function scenario(t, db) {
         await step(SQL.line, lineArgs({ id: ids.iqd, party: who.value, section: 'chicks', unit: 'chick', on: TODAY, qty: 10 })),
         await step(SQL.line, lineArgs({ id: ids.usd, party: who.value, section: 'hatching_eggs', unit: 'egg', on: TODAY, qty: 10, halls: [{ flock: F.f2, eggs: 10 }], currency: 'USD' })),
       ].map((r) => (r.ok ? r.value?.status : r.code));
+      const refused = await step('update public.parties set archived_at = now() where id = $1 returning id as v', [who.value]);
+      await oq('alter table public.parties disable trigger parties_usd_archive');
       const gone = await step('update public.parties set archived_at = now() where id = $1 returning id as v', [who.value]);
       const priced = [await step(SQL.price, [uid(), ids.iqd, 1, 500, null]), await step(SQL.price, [uid(), ids.usd, 1, 0.1, null])].map((r) => (r.ok ? 'ok' : r.code));
-      return [opened.ok, made, gone.ok, priced];
+      return [opened.ok, made, refused.ok ? 'ok' : refused.code, gone.ok, priced];
     });
-    t.same(pendingArchived, [true, ['saved', 'saved'], true, ['party_archived', 'party_archived']], 'الأرشفة: «باقٍ» لجهة أُرشفت بعده لا يُسعَّر بالدينار ولا بالدولار party_archived');
+    t.same(pendingArchived, [true, ['saved', 'saved'], 'party_has_pending', true, ['party_archived', 'party_archived']],
+      'الأرشفة: جهة لها «باقٍ» لا تُؤرشف party_has_pending، و«باقٍ» لجهة مؤرشفة لا يُسعَّر بالدينار ولا بالدولار party_archived');
     await zeros('بعد الحواجز');
   });
 

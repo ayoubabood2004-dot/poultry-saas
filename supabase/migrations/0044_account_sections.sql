@@ -22,14 +22,17 @@
 --     account_sections وsection_accounts وaccount_sheet وaccount_form_options وfx_box_statement؛ والثابت verify_account_sections (أحد عشر فحصاً، مفتاح الخادم).
 --   • في الموجود (العقد «ج»): post_receipt_core (آخره 0017) لا يكتب قيد المورّد بالدينار لاستلام سطرٍ بالدولار (علم poultry.fx_receipt)، وverify_stock
 --     (آخره 0029) يستثنيه من «قيد purchase واحد للصافي الموجب»، وعدّاد المستندات يزيد UR وUP، وdelete_hall_blocks وdelete_hall (آخرهما 0039) يقولان
---     بيع البيض قبل حذف القاعة (egg_sales ثمّ hall_has_egg_sales). لا شيء غيرها.
+--     بيع البيض قبل حذف القاعة (egg_sales ثمّ hall_has_egg_sales)، وdelete_flock (آخره 0042) يسمّي «بيع بيض في «الحسابات»» ولو أُلغي السطر (المراجعة
+--     الثانية 2026-12-09، DB-W4: صفّ القاعة يبقى مع السطر الملغى فكان يُرمى المفتاح الأجنبيّ بجملته العامّة). لا شيء غيرها.
 -- قرارات بلا سؤال (داخل الخطوط الحمر والعقد):
 --   • الأرقام: الدينار نصّ صحيح والدولار نصّ بمرتبتين كما في العقد، والسعر وسعر الصرف والكيلو نصوص بلا أصفار زائدة (trim_scale)، والبيض والأفراخ
 --     والأكياس أعداد. وqty_unit يطابق القسم حرفاً (qty_unit_invalid)، وprice_unit يكتبه الخادم.
 --   • الحساب غير المسجَّل يُسجَّل ديناراً مع أوّل سطر فيه ولو «باقياً» بلا قيد، فلا يُفتح بعده بالدولار. وp_direction الفارغ أو غير ±1 direction_required.
 --   • الجهة المؤرشفة لا يُفتح لها حساب ولا يُكتب لها سطر ولا رصيد سابق ولا نقل ولا يُسعَّر لها «باقٍ» (party_archived)، والقبض والدفع بالدولار يُقبلان كما
 --     يُقبلان بالدينار (party_for_post لا يرفضها). وأرشفة جهة لها رصيد بالدولار party_has_balance كما سمّاه العقد (parties_check يسمّي رصيد الدينار
---     archived_in_use).
+--     archived_in_use)، ولها «باقٍ» حيّ party_has_pending بقسمه ويومه (DB-R2: كان يبقى «باقٍ» لا يُسعَّر على جهة مؤرشفة، وcan_price يقول نعم).
+--     والأرشفة يُرى أثرها تحت قفل الجهة: الكتّاب الخمسة (open_account والسطر والنقل والرصيد السابق بالدولار) يقفلونها **قبل** قراءتها (DB-W1:
+--     القراءة قبل انتظار القفل كانت تكتب على جهة أُرشفت أثناءه)، والتسعير يقرأ الأرشفة بعد القفل.
 --   • «يدخل المخزن»: المخزن المكتوب يجب أن يكون في نطاق القارئ ويستلم نوع المادّة ودفتره دفتر القسم (store_other_section)، وبلا مخزن يُختار المخزن
 --     الوحيد في وحدة القسم الذي يستلم النوع (no_receiving_store حين لا مخزن، وstore_required حين أكثر من واحد)؛ ومادّة تتابع الانتهاء لا تُشترى من
 --     السطر (store_expiry_tracked: لا خانة انتهاء فيه)؛ ومعرّفا الاستلام وسطره مستعملان id_reused؛ وسعر الكيس الذي لا يُقسم على 50 بمرتبتين
@@ -37,19 +40,25 @@
 --     السطر (store_total_mismatch) فلا يختلف الحساب عن المخزن بفلس. والسطر بلا مخزن يتجاهل p_warehouse ومعرّفَي الاستلام.
 --   • «باقٍ» بالدولار يحفظ سعر الصرف المكتوب معه، والتسعير يكتب فوقه p_rate. والتسعير والسطر بالدولار وكلّ قيد جديد يختم الوحدة (mark_division_posted)
 --     كالدينار، والدينار يُوزَّع (allocate_entry).
---   • إلغاء سطر البيض يُنقص التسويق (eggs وaccount_eggs) بقدره ولا يمسحه؛ وvoid_block في القارئ لسطر بقاعات (وجبة مغلقة أو يوم مقفل) ولليوم المقفل،
+--   • إلغاء سطر البيض يُنقص التسويق (eggs وaccount_eggs) بقدره، والخانة التي لا يبقى فيها شيء تُفرغ (eggs فارغ لا صفر: الصفر سجلّ يمنع تعديل
+--     التسكين وحذف الوجبة، DB-W4)، والتسويق اليدويّ معه يبقى؛ وvoid_block في القارئ لسطر بقاعات (وجبة مغلقة أو يوم مقفل) ولليوم المقفل،
 --     وcan_void لا يتنبّأ برفض void_receipt لسطر المخزن (دفعة صُرف منها أو مرتجع): يقوله الخادم بتلميحه.
 --   • العكسيّ بالدولار ينسخ نوع أصله وسعر صرفه ورقمه ومستنده (والثابت يفحص تساوي سعر الصرف)؛ وvoid_fx_entry للقبض والدفع والرصيد السابق وحدها،
 --     وجوابه يزيد مفتاح reversal (القيد العكسيّ) على ما في العقد، وجواب القبض والدفع entry.amount بإشارته كما في الورقة.
---   • جواب الكتابة: line = صفّ الورقة للقيد إن سُعِّر السطر، ولسطر «باقٍ» صفّه، وللملغى صفّ أصله بحالته void؛ والإعادة بالمرجع بعد إلغاء السطر ترجع
---     الجواب المحفوظ نفسه (saved) كما يقضي ref_claim. وجواب النقل يزيد note وstatus.
+--   • جواب الكتابة: line = صفّ الورقة للقيد إن سُعِّر السطر، ولسطر «باقٍ» صفّه، وللملغى صفّ أصله بحالته void. والإعادة بالمرجع ترجع الجواب المحفوظ
+--     نفسه ما لم يُلغَ ما كتبته (السطر أو تسعيره أو النقل أو القبض أو الصرف أو الرصيد السابق)، وبعد إلغائه id_conflict بجملة تسمّي الإلغاء (المراجعة
+--     الثانية DB-W2، كـrecord_purchase في 0020 وrecord_sale_v2 في 0033: «سُجّل» لشيء أُلغي يجعل الشاشة تقول ما لم يبقَ). ومعرّفٌ يستعمله مرجعان
+--     معاً: الثاني ينتظر ثمّ id_reused بجملته لا جملة المفتاح الأساسيّ (DB-W5). وجواب النقل يزيد note وstatus.
+--   • price_on في سطر «باقٍ» حيّ: اليوم الذي سيُكتب به قيده إن سُعِّر الآن (private.account_price_on، مرآة التسعير)، وsection_accounts.today يوم الخادم
+--     (UIF-5: الشاشة كانت تخمّنهما من ساعة الجهاز).
 --   • القرّاء لا تعرض حساب النظام «زبون نقديّ» (كسجلّ العملاء 0042)، والقسم خارج نطاق القارئ أرقامه أصفار (in_scope = false)؛ وlines في
 --     section_accounts عدد صفوف الورقة، وlast_on آخر تاريخ قيد أو سطر؛ وconverted وunrated بلا القيد المُلغى وعكسه؛ وaccount_form_options.section
 --     رمز القسم؛ وfx_box_statement بلا صندوق box = null بأصفار. وp_halls بقيمة JSON null كأنّه بلا قاعات.
 --   • p_currency في السطر والنقل عملة الحساب التي رأتها الشاشة، شرطٌ تحت قفل الجهة (currency_required وcurrency_changed): حسابٌ غير مسجَّل فُتح
 --     بالدولار من جهاز آخر لا يجعل مبلغاً كُتب بالدينار دولاراً (مراجعة الدمج).
 --   • فحوص التاريخ في النقل لكلّ وحدة مرّة بترتيب المعرّف؛ ولا سياسة جديدة على audit_log (الصفوف الجديدة تُقرأ من سجلّ التدقيق بسياسته القائمة).
--- تراجع: rollback_0044.sql — يرجّع post_receipt_core كما في 0017 وverify_stock كما في 0029 وdelete_hall_blocks وdelete_hall كما في 0039 حرفاً، وقيد
+-- تراجع: rollback_0044.sql — يرجّع post_receipt_core كما في 0017 وverify_stock كما في 0029 وdelete_hall_blocks وdelete_hall كما في 0039 وdelete_flock
+--   كما في 0042 حرفاً، وقيد
 --   العدّاد كما في 0029؛ ويُسقط المحفّزات الخمسة على
 --   الموجود والدوالّ والجداول الجديدة وعمود account_eggs. **طريق رفض** بأربعة فروع: سطر حسابات (حيّ أو ملغى أو «باقٍ»،
 --   ومعه account_eggs > 0)، أو نقل بين حسابين، أو حساب بالدولار (ومعه قيوده وصندوقه وعدّاد UR/UP)، أو حساب دينار فتحه open_account بلا قيد؛ كلّ فرع
@@ -547,7 +556,7 @@ begin
   if v_currency = 'USD' then
     select p.name into v_party from public.parties p where p.org_id = new.org_id and p.id = new.party_id;
     select b.name into v_book from public.ledger_books b where b.org_id = new.org_id and b.id = new.book_id;
-    raise exception 'account_in_usd' using hint = format('حساب «%s» في «%s» بالدولار، فلا يُكتب عليه قيد بالدينار. سجّله في حسابه من «الحسابات».', v_party, v_book);
+    raise exception 'account_in_usd' using hint = format('حساب «%s» في «%s» بالدولار، فلا يُكتب عليه قيد بالدينار: القبض والصرف له من ورقته في «الحسابات»، وشراءٌ بالدولار دخل المخزن يُصحَّح بإلغاء سطره ثمّ كتابته من جديد.', v_party, v_book);
   end if;
   return new;
 end
@@ -675,11 +684,14 @@ begin
 end
 $$;
 
--- ٦) لا تُؤرشف جهة لها رصيد دولار (نمط parties_check، بعده: هو يأخذ قفل الجهة).
+-- ٦) لا تُؤرشف جهة لها رصيد دولار (نمط parties_check، بعده: هو يأخذ قفل الجهة)، ولا جهة لها «باقٍ» حيّ بلا سعر (DB-R2: لا يُسعَّر على جهة
+--    مؤرشفة، فكان يبقى معلّقاً)؛ والفحصان تحت قفل الجهة نفسه الذي يأخذه كلّ كاتب سطر قبل قراءتها.
 create or replace function private.parties_usd_archive() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_book text;
+  v_label text;
+  v_on date;
 begin
   set local lock_timeout = '5s';
   perform pg_advisory_xact_lock(hashtextextended('party:' || new.id::text, 0));
@@ -690,6 +702,14 @@ begin
   order by b.name collate "C" limit 1;
   if v_book is not null then
     raise exception 'party_has_balance' using hint = format('للجهة «%s» رصيد بالدولار في «%s»، فلا تُؤرشف حتى تُسوّى أرصدتها في كل الدفاتر.', new.name, v_book);
+  end if;
+  select d.label, l.on_date into v_label, v_on
+  from public.account_lines l join private.account_section_defs() d on d.code = l.section
+  where l.org_id = new.org_id and l.party_id = new.id and l.status = 'live' and l.amount is null
+  order by l.on_date, d.ord, l.id limit 1;
+  if v_on is not null then
+    raise exception 'party_has_pending' using hint = format('للجهة «%s» سطرٌ باقٍ بلا سعر في «%s» يوم %s، فلا تُؤرشف حتى يُسعَّر أو يُلغى من ورقة حسابها.',
+      new.name, v_label, to_char(v_on, 'DD/MM/YYYY'));
   end if;
   return new;
 end
@@ -1703,9 +1723,134 @@ language sql stable security definer set search_path = public, pg_temp as $$
 $$;
 
 
+-- ٤) delete_flock: جسم 0042 حرفاً، والزيادة الوحيدة «بيع بيض في «الحسابات»» بعد رصيد البيض السابق: وجبة باع من بيضها سطرٌ (حيّ أو ملغى)
+--    لا تُحذف، وكانت ترمي المفتاح الأجنبيّ بجملته العامّة بعد أن صار إلغاء السطر يفرغ الخانة (المراجعة الثانية DB-W4). وتعديل التسكين
+--    (edit_flock) يعدّ التسويق المسجَّل وحده، فيمرّ بعد إلغاء البيع.
+create or replace function public.delete_flock(p_flock uuid, p_expected_version int, p_client_ref uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_fn constant text := 'delete_flock';
+  v_cached jsonb;
+  v_org uuid := public.auth_org();
+  v_lock date;
+  f public.flocks;
+  v_hall text;
+  v_has text[] := '{}';
+  v_result jsonb;
+begin
+  v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('flock', p_flock, 'version', p_expected_version));
+  if v_cached is not null then
+    return v_cached;
+  end if;
+  perform private.require('flock.manage');
+  set local lock_timeout = '5s';
+  perform private.period_guard();
+  select * into f from public.flocks x where x.org_id = v_org and x.id = p_flock for update;
+  if f.id is null then
+    return private.ref_store(v_fn, p_client_ref, jsonb_build_object('flock_id', p_flock, 'deleted', false));
+  end if;
+  if not public.in_scope_site(f.site_id) then
+    raise exception 'out_of_scope' using hint = 'قاعة هذا الفوج خارج نطاقك. اطلب من مالك المنشأة إضافة حقلها إلى نطاقك.';
+  end if;
+  select h.name into v_hall from public.halls h where h.org_id = f.org_id and h.id = f.hall_id;
+  if f.status = 'void' then
+    raise exception 'flock_void' using hint = 'حُذفت قاعة هذا الفوج، فلا يُعرض ولا يُسجَّل له شيء.';
+  end if;
+  if f.status = 'closed' then
+    raise exception 'flock_closed' using hint = format('فوج «%s» مغلق، فلا يُحذف.', v_hall);
+  end if;
+  if p_expected_version is null or f.version <> p_expected_version then
+    raise exception 'stale_flock' using hint = format('تغيّر فوج «%s» من جهاز آخر بعد فتح الشاشة. حدّث الشاشة ثمّ احذفه.', v_hall);
+  end if;
+  select l.locked_through into v_lock from public.period_locks l where l.org_id = f.org_id;
+  if v_lock is not null and f.placed_on <= v_lock then
+    raise exception 'period_locked' using hint = format('الحسابات مقفلة حتى %s، وتسكين الفوج %s داخلها، فلا يُحذف.', to_char(v_lock, 'DD/MM/YYYY'), to_char(f.placed_on, 'DD/MM/YYYY'));
+  end if;
+  if exists (select 1 from public.flock_daily x where x.org_id = f.org_id and x.flock_id = f.id)
+      or exists (select 1 from public.flock_visits x where x.org_id = f.org_id and x.flock_id = f.id and x.voided_at is null)
+      or exists (select 1 from public.flock_day_rejects x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'جولات يومية'::text;
+  end if;
+  if exists (select 1 from public.flock_weights x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'أوزان'::text;
+  end if;
+  -- 0035: الغاز المسجَّل (بعدد) باسمه؛ والصفّ الممسوح (عدد فارغ بنسخة) لا يمنع الحذف.
+  if exists (select 1 from public.flock_day_gas x where x.org_id = f.org_id and x.flock_id = f.id and x.cylinders is not null) then
+    v_has := v_has || 'الغاز'::text;
+  end if;
+  -- 0037: والكاز المسجَّل (بلترات) باسمه بعد الغاز؛ والصفّ الممسوح (لترات فارغة بنسخة) لا يمنع الحذف.
+  if exists (select 1 from public.flock_day_kerosene x where x.org_id = f.org_id and x.flock_id = f.id and x.liters is not null) then
+    v_has := v_has || 'الكاز'::text;
+  end if;
+  -- 0042: والتسويق المسجَّل (ببيض) باسمه بعد الكاز، والصفّ الممسوح لا يمنع الحذف؛ ورصيد البيض السابق المكتوب (والممسوح يذهب مع الوجبة).
+  if exists (select 1 from public.flock_day_eggs_out x where x.org_id = f.org_id and x.flock_id = f.id and x.eggs is not null) then
+    v_has := v_has || 'التسويق'::text;
+  end if;
+  if f.eggs_opening is not null then
+    v_has := v_has || 'رصيد البيض السابق'::text;
+  end if;
+  -- 0044: وبيع بيضها في «الحسابات» (ولو أُلغي السطر: صفّ القاعة يبقى معه والسطور لا تُحذف) باسمه، لا بجملة المفتاح الأجنبيّ العامّة (DB-W4).
+  if exists (select 1 from public.account_line_halls x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'بيع بيض في «الحسابات»'::text;
+  end if;
+  if exists (select 1 from public.flock_issues x where x.org_id = f.org_id and x.flock_id = f.id)
+      or exists (select 1 from public.flock_costs x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'صرف من المخزن'::text;
+  end if;
+  if exists (select 1 from public.flock_logs x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'أدوية'::text;
+  end if;
+  if exists (select 1 from public.flock_vaccinations x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'تأشيرات لقاح'::text;
+  end if;
+  -- 0029: تذاكر الوزن (ولو ملغاة: وقفاتها تشير إلى الفوج) والبيع وفرق العدّ والإغلاق السابق بأسمائها، لا بجملة المفتاح الأجنبيّ العامّة.
+  if exists (select 1 from public.weigh_ticket_stops x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'تذاكر وزن'::text;
+  end if;
+  if exists (select 1 from public.flock_counts x where x.org_id = f.org_id and x.flock_id = f.id and x.kind = 'sold') then
+    v_has := v_has || 'بيع'::text;
+  end if;
+  if exists (select 1 from public.flock_counts x where x.org_id = f.org_id and x.flock_id = f.id and x.kind = 'count_adjust') then
+    v_has := v_has || 'فرق عدّ'::text;
+  end if;
+  if exists (select 1 from public.flock_closes x where x.org_id = f.org_id and x.flock_id = f.id) then
+    v_has := v_has || 'إغلاق سابق'::text;
+  end if;
+  if cardinality(v_has) > 0 then
+    raise exception 'flock_has_records' using hint = format('لفوج «%s» سجلّ (%s)، فلا يُحذف. إن كان التاريخ أو العدد غلطاً فاضغط «عدّل الفوج» وصحّحه.',
+      v_hall, array_to_string(v_has, '، '));
+  end if;
+  -- 0032: الزيارات الملغاة وحدها لا تمنع الحذف (الحيّة تمنعه أعلاه مع صفّ يومها)، فتُحذف مع الفوج، وسجلّ التدقيق يحفظها.
+  delete from public.flock_visits x where x.org_id = f.org_id and x.flock_id = f.id and x.voided_at is not null;
+  -- 0035: وصفوف الغاز الممسوحة كذلك (لا كتابة بعدها: الوجبة نفسها تُحذف، فلا ABA).
+  delete from public.flock_day_gas x where x.org_id = f.org_id and x.flock_id = f.id and x.cylinders is null;
+  -- 0037: وصفوف الكاز الممسوحة كذلك.
+  delete from public.flock_day_kerosene x where x.org_id = f.org_id and x.flock_id = f.id and x.liters is null;
+  -- 0042: وصفوف التسويق الممسوحة كذلك.
+  delete from public.flock_day_eggs_out x where x.org_id = f.org_id and x.flock_id = f.id and x.eggs is null;
+  begin
+    delete from public.flocks x where x.org_id = f.org_id and x.id = f.id;
+  exception when foreign_key_violation then
+    raise exception 'flock_has_records' using hint = format('لفوج «%s» سجلّ مرتبط به، فلا يُحذف. إن كان التاريخ أو العدد غلطاً فاضغط «عدّل الفوج» وصحّحه.', v_hall);
+  end;
+  v_result := jsonb_build_object('flock_id', f.id, 'deleted', true);
+  return private.ref_store(v_fn, p_client_ref, v_result);
+end
+$$;
+
 -- ─── هـ. صفوف الورقة ─────────────────────────────────────────────────────────────────────────────────────────────
+-- يوم قيد «باقٍ» يُسعَّر الآن: يومه إن قبله check_post_date (لا أقدم من 7 أيام ولا بعد اليوم ولا في فترة مقفلة) وإلّا اليوم. مرآة واحدة
+-- للكاتب (price_account_line) والقارئ (price_on في account_line_json)، فلا تخمّنه الشاشة من ساعة الجهاز (المراجعة الثانية UIF-5).
+create or replace function private.account_price_on(p_on date) returns date
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when p_on >= public.app_today() - 7 and p_on <= public.app_today()
+      and not exists (select 1 from public.period_locks k where k.org_id = public.auth_org() and p_on <= k.locked_through)
+    then p_on else public.app_today() end
+$$;
+
 -- تفصيل السطر كما تعرضه الورقة: العدد والسعر والمبلغ وسعر الصرف وما يساويه بالدينار، والمادّة، والاستلام وقيمته بالدينار، والقاعات وبيض كلّ
--- واحدة، و«يُلغى/يُسعَّر» بفحوص الكاتبين نفسها وبترتيبها (void_block: اليوم مقفل، ثمّ وجبة مغلقة، ثمّ يوم سطر القاعات مقفل).
+-- واحدة، و«يُلغى/يُسعَّر» بفحوص الكاتبين نفسها وبترتيبها (void_block: اليوم مقفل، ثمّ وجبة مغلقة، ثمّ يوم سطر القاعات مقفل)، وprice_on يوم
+-- قيد «الباقي» الحيّ إن سُعِّر الآن، وcan_price لا يقول نعم لجهة مؤرشفة (التسعير يرفضها، DB-R2).
 create or replace function private.account_line_json(l public.account_lines) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   with lk as (
@@ -1742,7 +1887,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
       where r.org_id = l.org_id and r.id = l.receipt_id),
     'halls', h.halls, 'note', l.note, 'on_date', l.on_date, 'priced_on', l.priced_on, 'version', l.version,
     'can_void', l.status = 'live' and public.can('void') and b.v is null,
-    'can_price', l.status = 'live' and l.amount is null and public.can('sale.record'),
+    'can_price', l.status = 'live' and l.amount is null and public.can('sale.record')
+      and not exists (select 1 from public.parties p where p.org_id = l.org_id and p.id = l.party_id and p.archived_at is not null),
+    'price_on', case when l.status = 'live' and l.amount is null then private.account_price_on(l.on_date) end,
     'void_block', b.v)
   from hl h cross join blk b
 $$;
@@ -1952,6 +2099,8 @@ begin
   end if;
   b := private.section_book(p_section);
   perform private.book_for_post(b.id);
+  -- قفل الجهة قبل قراءتها (DB-W1): أرشفةٌ تنتظر هذا القفل أو ينتظرها، فما يُقرأ بعده حاليّ.
+  perform private.lock_parties(array[p_party]);
   p := private.party_for_post(p_party);
   if p.archived_at is not null then
     raise exception 'party_archived' using hint = format('الجهة «%s» مؤرشفة، فلا يُفتح لها حساب. أعِدها من الأرشيف أوّلاً.', p.name);
@@ -1961,7 +2110,6 @@ begin
     raise exception 'currency_not_allowed' using hint = case when cardinality(v_cur) = 1 then format('حسابات «%s» بالدينار وحده.', v_label)
       else format('اختر عملة الحساب في «%s»: الدينار أو الدولار.', v_label) end;
   end if;
-  perform private.lock_parties(array[p.id]);
   insert into public.party_accounts (org_id, party_id, book_id, currency) values (b.org_id, p.id, b.id, p_currency)
   on conflict (org_id, party_id, book_id) do nothing;
   v_status := case when found then 'opened' else 'exists' end;
@@ -2008,6 +2156,7 @@ declare
   v_hall text;
   v_el jsonb;
   v_rows jsonb;
+  v_conflict text;
   n int;
   b public.ledger_books;
   p public.parties;
@@ -2023,6 +2172,10 @@ begin
     'on', p_on_date, 'qty', p_qty, 'qty_unit', p_qty_unit, 'price', p_price, 'amount', p_amount, 'rate', p_rate, 'item', p_item, 'store', p_store,
     'warehouse', p_warehouse, 'halls', p_halls, 'note', p_note, 'receipt', p_receipt_id, 'receipt_line', p_receipt_line_id, 'currency', p_currency));
   if v_cached is not null then
+    -- ما أُلغي بعد أوّل جواب لا يُقال «سُجّل» (DB-W2، درس 2026-11-15).
+    if exists (select 1 from public.account_lines x where x.org_id = public.auth_org() and x.id = p_id and x.status = 'void') then
+      raise exception 'id_conflict' using hint = 'سُجّل هذا السطر من قبل ثمّ أُلغي. سجّل سطراً جديداً إن لزم.';
+    end if;
     return v_cached;
   end if;
   v_org := public.auth_org();
@@ -2035,6 +2188,8 @@ begin
   b := private.section_book(p_section);
   perform private.book_for_post(b.id);
   select d.label into v_label from private.account_section_defs() d where d.code = p_section;
+  -- قفل الجهة قبل قراءتها (DB-W1).
+  perform private.lock_parties(array[p_party]);
   p := private.party_for_post(p_party);
   if p.archived_at is not null then
     raise exception 'party_archived' using hint = format('الجهة «%s» مؤرشفة، فلا يُسجَّل لها سطر جديد. أعِدها من الأرشيف أوّلاً.', p.name);
@@ -2049,8 +2204,7 @@ begin
     raise exception 'note_too_long' using hint = 'الملاحظة 500 حرف على الأكثر.';
   end if;
 
-  -- الجهة أوّلاً، ثمّ عملة الحساب تحت قفلها: الحساب غير المسجَّل يُسجَّل ديناراً مع أوّل سطر (ولو باقياً بلا قيد).
-  perform private.lock_parties(array[p.id]);
+  -- عملة الحساب تحت قفل الجهة (أُخذ أعلاه): الحساب غير المسجَّل يُسجَّل ديناراً مع أوّل سطر (ولو باقياً بلا قيد).
   insert into public.party_accounts (org_id, party_id, book_id, currency) values (v_org, p.id, b.id, 'IQD')
   on conflict (org_id, party_id, book_id) do nothing;
   v_currency := private.account_currency(p.id, b.id);
@@ -2308,11 +2462,20 @@ begin
     perform private.mark_division_posted(b.division_id);
   end if;
 
-  insert into public.account_lines (id, org_id, party_id, book_id, section, currency, direction, qty, qty_unit, price, price_unit, amount, rate, item_id,
-    store, receipt_id, receipt_line_id, warehouse_id, stock_unit_price, on_date, note, entry_id, priced_on)
-  values (p_id, v_org, p.id, b.id, p_section, v_currency, p_direction, case when v_unit is not null then p_qty end, v_unit, p_price, v_price_unit,
-    v_amount, p_rate, i.id, v_store, case when v_store then p_receipt_id end, case when v_store then p_receipt_line_id end,
-    case when v_store then w.id end, v_stock_price, p_on_date, v_note, v_entry, case when v_amount is not null then p_on_date end);
+  -- المعرّف نفسه بمرجعين معاً: الثاني ينتظر الفهرس ثمّ id_reused بجملته (DB-W5)، لا جملة المفتاح الأساسيّ.
+  begin
+    insert into public.account_lines (id, org_id, party_id, book_id, section, currency, direction, qty, qty_unit, price, price_unit, amount, rate, item_id,
+      store, receipt_id, receipt_line_id, warehouse_id, stock_unit_price, on_date, note, entry_id, priced_on)
+    values (p_id, v_org, p.id, b.id, p_section, v_currency, p_direction, case when v_unit is not null then p_qty end, v_unit, p_price, v_price_unit,
+      v_amount, p_rate, i.id, v_store, case when v_store then p_receipt_id end, case when v_store then p_receipt_line_id end,
+      case when v_store then w.id end, v_stock_price, p_on_date, v_note, v_entry, case when v_amount is not null then p_on_date end);
+  exception when unique_violation then
+    get stacked diagnostics v_conflict = constraint_name;
+    if v_conflict = 'account_lines_pkey' then
+      raise exception 'id_reused' using hint = 'معرّف هذا السطر مستعمل لسطر آخر. حدّث الشاشة وأعد السطر من جديد.';
+    end if;
+    raise;
+  end;
 
   -- القاعات: صفّ لكلّ وجبة، وتسويق يومها يزيد (eggs وaccount_eggs) والنسخة + 1، أو يُنشأ.
   for n in 1 .. cardinality(v_ids) loop
@@ -2334,15 +2497,14 @@ begin
 end
 $$;
 
--- ٣) تسعير «الباقي»: المبلغ كما في الكتابة، وتاريخ القيد يوم السطر إن قبله check_doc_date (لا أقدم من 7 أيام ولا مقفل) وإلّا اليوم؛ والقاعات كما هي.
+-- ٣) تسعير «الباقي»: المبلغ كما في الكتابة، وتاريخ القيد private.account_price_on (يوم السطر إن قبله check_post_date: لا أقدم من 7 أيام ولا مقفل،
+--    وإلّا اليوم)؛ والقاعات كما هي.
 create or replace function public.price_account_line(p_client_ref uuid, p_line uuid, p_expected_version int, p_price numeric, p_rate numeric) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_fn constant text := 'price_account_line';
   v_cached jsonb;
   v_org uuid;
-  v_today date := public.app_today();
-  v_lock date;
   v_on date;
   v_amount numeric;
   v_entry uuid;
@@ -2356,6 +2518,9 @@ begin
   perform private.require('sale.record');
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('line', p_line, 'version', p_expected_version, 'price', p_price, 'rate', p_rate));
   if v_cached is not null then
+    if exists (select 1 from public.account_lines x where x.org_id = public.auth_org() and x.id = p_line and x.status = 'void') then
+      raise exception 'id_conflict' using hint = 'سُعّر هذا السطر من قبل ثمّ أُلغي. حدّث الورقة لترى ما سُجّل.';
+    end if;
     return v_cached;
   end if;
   v_org := public.auth_org();
@@ -2365,8 +2530,8 @@ begin
   end if;
   b := private.book_for_post(l.book_id);
   perform private.lock_parties(array[l.party_id]);
-  select k.locked_through into v_lock from public.period_locks k where k.org_id = v_org;
-  v_on := case when l.on_date >= v_today - 7 and l.on_date <= v_today and (v_lock is null or l.on_date > v_lock) then l.on_date else v_today end;
+  -- يوم القيد من مرآة واحدة يقرؤها القارئ (price_on) فتقول الشاشة اليوم قبل الضغط (UIF-5).
+  v_on := private.account_price_on(l.on_date);
   perform private.check_post_date(v_on, b.division_id);
   select * into l from public.account_lines x where x.org_id = v_org and x.id = p_line for update;
   if l.status = 'void' then
@@ -2493,8 +2658,9 @@ begin
     values (o.org_id, o.party_id, o.book_id, o.kind, -o.amount, o.rate, o.doc_kind, o.doc_id, o.doc_no, public.app_today(), o.id, v_reason);
   end if;
 
-  update public.flock_day_eggs_out k set eggs = k.eggs - x.eggs, account_eggs = k.account_eggs - x.eggs, version = k.version + 1,
-    updated_at = now(), updated_by = auth.uid()
+  -- الخانة التي لا يبقى فيها شيء تُفرغ (DB-W4): صفرٌ يُعدّ سجلّاً يمنع تعديل التسكين وحذف الوجبة، والتسويق اليدويّ معه يبقى.
+  update public.flock_day_eggs_out k set eggs = case when k.eggs - x.eggs = 0 and k.account_eggs - x.eggs = 0 then null else k.eggs - x.eggs end,
+    account_eggs = k.account_eggs - x.eggs, version = k.version + 1, updated_at = now(), updated_by = auth.uid()
   from public.account_line_halls x
   where x.org_id = v_org and x.line_id = l.id and k.org_id = x.org_id and k.flock_id = x.flock_id and k.on_date = x.on_date;
   update public.account_lines x set status = 'void', void_reason = v_reason, voided_at = now(), voided_by = auth.uid(), version = x.version + 1
@@ -2523,6 +2689,7 @@ declare
   v_div uuid;
   v_from uuid;
   v_to uuid;
+  v_conflict text;
   fb public.ledger_books;
   tb public.ledger_books;
   fp public.parties;
@@ -2535,6 +2702,9 @@ begin
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('id', p_id, 'from_party', p_from_party, 'from_section', p_from_section,
     'to_party', p_to_party, 'to_section', p_to_section, 'amount', p_amount, 'on', p_on_date, 'note', p_note, 'currency', p_currency));
   if v_cached is not null then
+    if exists (select 1 from public.account_transfers x where x.org_id = public.auth_org() and x.id = p_id and x.status = 'void') then
+      raise exception 'id_conflict' using hint = 'سُجّل هذا النقل من قبل ثمّ أُلغي. سجّل نقلاً جديداً إن لزم.';
+    end if;
     return v_cached;
   end if;
   v_org := public.auth_org();
@@ -2548,6 +2718,8 @@ begin
   perform private.book_for_post(fb.id);
   tb := private.section_book(p_to_section);
   perform private.book_for_post(tb.id);
+  -- الجهتان مقفولتان قبل قراءتهما (DB-W1)، بترتيب المعرّف داخل lock_parties.
+  perform private.lock_parties(array[p_from_party, p_to_party]);
   fp := private.party_for_post(p_from_party);
   tp := private.party_for_post(p_to_party);
   if fp.archived_at is not null or tp.archived_at is not null then
@@ -2560,7 +2732,6 @@ begin
   if length(v_note) > 500 then
     raise exception 'note_too_long' using hint = 'الملاحظة 500 حرف على الأكثر.';
   end if;
-  perform private.lock_parties(array[fp.id, tp.id]);
   v_fc := coalesce(private.account_currency(fp.id, fb.id), 'IQD');
   v_tc := coalesce(private.account_currency(tp.id, tb.id), 'IQD');
   if v_fc <> v_tc then
@@ -2594,10 +2765,18 @@ begin
   end if;
   perform private.mark_division_posted(fb.division_id);
   perform private.mark_division_posted(tb.division_id);
-  insert into public.account_transfers (id, org_id, currency, amount, on_date, doc_no, from_party_id, from_book_id, to_party_id, to_book_id,
-    from_entry_id, to_entry_id, note)
-  values (p_id, v_org, v_fc, v_amount, p_on_date, v_no, fp.id, fb.id, tp.id, tb.id, v_from, v_to, v_note)
-  returning * into t;
+  begin
+    insert into public.account_transfers (id, org_id, currency, amount, on_date, doc_no, from_party_id, from_book_id, to_party_id, to_book_id,
+      from_entry_id, to_entry_id, note)
+    values (p_id, v_org, v_fc, v_amount, p_on_date, v_no, fp.id, fb.id, tp.id, tb.id, v_from, v_to, v_note)
+    returning * into t;
+  exception when unique_violation then
+    get stacked diagnostics v_conflict = constraint_name;
+    if v_conflict = 'account_transfers_pkey' then
+      raise exception 'id_reused' using hint = 'معرّف هذا النقل مستعمل لنقل آخر. حدّث الشاشة وأعد النقل من جديد.';
+    end if;
+    raise;
+  end;
   return private.ref_store(v_fn, p_client_ref, jsonb_build_object('status', 'saved', 'transfer', private.account_transfer_json(t)));
 end
 $$;
@@ -2662,6 +2841,7 @@ declare
   v_org uuid;
   v_amount numeric;
   v_no text;
+  v_conflict text;
   b public.ledger_books;
   p public.parties;
   x public.fx_boxes;
@@ -2672,6 +2852,12 @@ begin
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('id', p_id, 'party', p_party, 'section', p_section, 'direction', p_direction,
     'amount', p_amount, 'on', p_on_date, 'rate', p_rate));
   if v_cached is not null then
+    if exists (select 1 from public.fx_entries o join public.fx_entries r on r.org_id = o.org_id and r.party_id = o.party_id and r.book_id = o.book_id
+        and r.reverses_entry_id = o.id
+      where o.org_id = public.auth_org() and o.id = p_id) then
+      raise exception 'id_conflict' using hint = case when p_direction = -1 then 'سُجّل هذا القبض من قبل ثمّ أُلغي. سجّل قبضاً جديداً إن لزم.'
+        else 'سُجّل هذا الصرف من قبل ثمّ أُلغي. سجّل صرفاً جديداً إن لزم.' end;
+    end if;
     return v_cached;
   end if;
   v_org := public.auth_org();
@@ -2699,9 +2885,17 @@ begin
   x := private.fx_box();
   select * into x from public.fx_boxes z where z.org_id = v_org and z.id = x.id for update;
   v_no := private.next_doc_no(case when p_direction = -1 then 'UR' else 'UP' end, p_on_date);
-  insert into public.fx_entries (id, org_id, party_id, book_id, kind, amount, rate, doc_no, on_date)
-  values (p_id, v_org, p.id, b.id, case when p_direction = -1 then 'payment' else 'payout' end, p_direction * v_amount, p_rate, v_no, p_on_date)
-  returning * into e;
+  begin
+    insert into public.fx_entries (id, org_id, party_id, book_id, kind, amount, rate, doc_no, on_date)
+    values (p_id, v_org, p.id, b.id, case when p_direction = -1 then 'payment' else 'payout' end, p_direction * v_amount, p_rate, v_no, p_on_date)
+    returning * into e;
+  exception when unique_violation then
+    get stacked diagnostics v_conflict = constraint_name;
+    if v_conflict = 'fx_entries_pkey' then
+      raise exception 'id_reused' using hint = 'معرّف هذه العملية مستعمل لعملية أخرى. حدّث الشاشة وأعد العملية من جديد.';
+    end if;
+    raise;
+  end;
   insert into public.fx_box_moves (org_id, box_id, amount, kind, fx_entry_id, on_date)
   values (v_org, x.id, -p_direction * v_amount, case when p_direction = -1 then 'party_payment' else 'party_payout' end, e.id, p_on_date);
   perform private.mark_division_posted(b.division_id);
@@ -2718,6 +2912,7 @@ declare
   v_fn constant text := 'record_fx_opening';
   v_cached jsonb;
   v_org uuid;
+  v_conflict text;
   b public.ledger_books;
   p public.parties;
   e public.fx_entries;
@@ -2727,6 +2922,11 @@ begin
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('id', p_id, 'party', p_party, 'section', p_section, 'amount', p_amount,
     'on', p_on_date));
   if v_cached is not null then
+    if exists (select 1 from public.fx_entries o join public.fx_entries r on r.org_id = o.org_id and r.party_id = o.party_id and r.book_id = o.book_id
+        and r.reverses_entry_id = o.id
+      where o.org_id = public.auth_org() and o.id = p_id) then
+      raise exception 'id_conflict' using hint = 'سُجّل هذا الرصيد السابق من قبل ثمّ أُلغي. سجّل الصحيح من «رصيد سابق» إن لزم.';
+    end if;
     return v_cached;
   end if;
   v_org := public.auth_org();
@@ -2738,6 +2938,8 @@ begin
   end if;
   b := private.section_book(p_section);
   perform private.book_for_post(b.id);
+  -- قفل الجهة قبل قراءتها (DB-W1).
+  perform private.lock_parties(array[p_party]);
   p := private.party_for_post(p_party);
   if p.archived_at is not null then
     raise exception 'party_archived' using hint = format('الجهة «%s» مؤرشفة، فلا يُسجَّل عليها دين جديد. أعِدها من الأرشيف أوّلاً.', p.name);
@@ -2754,7 +2956,6 @@ begin
   if abs(p_amount) > 100000000 then
     raise exception 'amount_over' using hint = 'المبلغ أكبر من الحدّ (100,000,000 دولار). راجع الرقم.';
   end if;
-  perform private.lock_parties(array[p.id]);
   if coalesce(private.account_currency(p.id, b.id), 'IQD') <> 'USD' then
     raise exception 'account_not_usd' using hint = format('حساب «%s» في «%s» بالدينار؛ الرصيد السابق بالدينار من «رصيد سابق» في حسابه.', p.name, b.name);
   end if;
@@ -2769,9 +2970,17 @@ begin
   ) then
     raise exception 'opening_exists' using hint = format('للجهة رصيد سابق فعّال بالدولار في «%s». ألغِه أوّلاً إن كان خاطئاً، ثم سجّل الصحيح.', b.name);
   end if;
-  insert into public.fx_entries (id, org_id, party_id, book_id, kind, amount, on_date)
-  values (p_id, v_org, p.id, b.id, 'opening', p_amount, p_on_date)
-  returning * into e;
+  begin
+    insert into public.fx_entries (id, org_id, party_id, book_id, kind, amount, on_date)
+    values (p_id, v_org, p.id, b.id, 'opening', p_amount, p_on_date)
+    returning * into e;
+  exception when unique_violation then
+    get stacked diagnostics v_conflict = constraint_name;
+    if v_conflict = 'fx_entries_pkey' then
+      raise exception 'id_reused' using hint = 'معرّف هذه العملية مستعمل لعملية أخرى. حدّث الشاشة وأعد العملية من جديد.';
+    end if;
+    raise;
+  end;
   perform private.mark_division_posted(b.division_id);
   return private.ref_store(v_fn, p_client_ref, jsonb_build_object('status', 'saved', 'entry', private.fx_entry_json(e),
     'balance', private.acct_money(private.account_balance(p.id, b.id, 'USD'), 'USD')));
@@ -2902,6 +3111,8 @@ begin
   )
   select jsonb_build_object(
     'section', private.section_summary(p_section),
+    -- يوم الخادم: تاريخ «رصيد سابق» الافتراضيّ في الشاشة منه لا من ساعة الجهاز (UIF-5).
+    'today', v_today,
     'accounts', coalesce((select jsonb_agg(jsonb_build_object('party_id', r.party_id, 'name', r.name, 'phone', r.phone, 'archived', r.archived_at is not null,
         'currency', r.currency, 'balance', private.acct_money(r.balance, r.currency), 'last_on', r.last_on, 'lines', r.lines::int,
         'pending', r.pending::int, 'converted', case when r.currency = 'USD' then r.converted::text end,
@@ -3153,7 +3364,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     join public.account_lines l on l.org_id = x.org_id and l.id = x.line_id
     left join public.flocks f on f.org_id = x.org_id and f.id = x.flock_id
     where f.id is null or f.kind <> 'layer' or f.hall_id <> x.hall_id or f.site_id <> x.site_id or f.division_id <> x.division_id
-      or x.on_date <> l.on_date or f.placed_on is null or x.on_date < f.placed_on
+      or x.on_date <> l.on_date or f.placed_on is null or (l.status = 'live' and x.on_date < f.placed_on)
   )
   union all
   -- ٥) تسويق «الحسابات» لكلّ (وجبة، يوم) = مجموع قاعات السطور الحيّة ذلك اليوم.
