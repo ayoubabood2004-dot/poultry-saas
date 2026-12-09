@@ -64,6 +64,8 @@ export const FLOCK_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   flock_day_eggs_out_on_date_check: () => t('constraint.flock_day_eggs_out_on_date_check', 'يوم التسويق من التقويم.'),
   flocks_eggs_opening_check: () => t('constraint.flocks_eggs_opening_check', 'رصيد البيض السابق عدد صحيح من صفر إلى 10,000,000، أو فارغ.'),
   flocks_eggs_opening_version_check: () => t('constraint.flocks_eggs_opening_version_check', 'نسخة رصيد البيض السابق يكتبها الخادم.'),
+  // 0044: بيض سطور الحسابات من التسويق (يكتبه record_account_line وإلغاؤه وحدهما).
+  flock_day_eggs_out_account_eggs_check: () => t('constraint.flock_day_eggs_out_account_eggs_check', 'بيض سطور الحسابات من تسويق اليوم لا يكون سالباً، ولا يزيد على تسويق اليوم.'),
 };
 
 registerConstraintHints(FLOCK_CONSTRAINT_HINTS);
