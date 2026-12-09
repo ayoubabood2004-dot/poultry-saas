@@ -48,7 +48,7 @@ export default function FxBoxPage() {
   const header = (
     <>
       <BackLink to="/accounts" label={t('acs.back.hub', 'رجوع إلى الحسابات')} />
-      <PageHeader title={data ? data.box.name : t('acs.fx.box', 'صندوق الدولار')} subtitle={t('acs.fx.box.subtitle', 'قبض الحسابات بالدولار وصرفها، بالدولار وحده.')} />
+      <PageHeader title={data?.box ? data.box.name : t('acs.fx.box', 'صندوق الدولار')} subtitle={t('acs.fx.box.subtitle', 'قبض الحسابات بالدولار وصرفها، بالدولار وحده.')} />
     </>
   );
   if (statement.error instanceof NotConnectedError) {
@@ -62,6 +62,17 @@ export default function FxBoxPage() {
       </div>
     );
   }
+  if (data && data.box === null) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Notice tone="info" title={t('acs.fx.none.title', 'لا صندوق دولار في هذه المنشأة بعد')}>
+          {t('acs.fx.none.detail', 'يُنشأ «صندوق الدولار» مع أوّل قبض أو دفع بالدولار من ورقة حساب بالدولار.')}
+        </Notice>
+      </div>
+    );
+  }
+  const box = data?.box ?? null;
   return (
     <div className="flex flex-col gap-4" data-print-area>
       {header}
@@ -70,13 +81,13 @@ export default function FxBoxPage() {
         <SectionsMissing />
       ) : statement.error ? (
         <LoadFailed what={t('acs.fx.box', 'صندوق الدولار')} error={statement.error} onRetry={statement.retry} />
-      ) : !data ? (
+      ) : !data || !box ? (
         <Loading />
       ) : (
         <>
           {data.closing < 0n ? <Notice tone="warning" title={t('cash.negative.title.now', 'رصيد الصندوق سالب')} /> : null}
           <LedgerTable
-            caption={t('acs.fx.statement', 'كشف «{name}» بالدولار', { name: data.box.name })}
+            caption={t('acs.fx.statement', 'كشف «{name}» بالدولار', { name: box.name })}
             entries={fxEntries(data, `${location.pathname}${location.search}`)}
             opening={data.opening}
             decimals={2}

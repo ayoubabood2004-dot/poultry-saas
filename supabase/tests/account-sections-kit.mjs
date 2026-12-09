@@ -1,6 +1,54 @@
 // عدّة فحوص «أقسام الحسابات» (0044): نداءات الكتّاب والقرّاء الأربعة عشر وتواقيعها، ووسائط record_account_line من كائن، وثوابت
-// verify_account_sections صفراً، والثوابت الأخرى التي تبقى صفراً بعد كلّ سيناريو. يستعملها account-sections.test وaccount-sections-race.test.
+// verify_account_sections صفراً، والثوابت الأخرى التي تبقى صفراً بعد كلّ سيناريو، ومحلّلات الشاشات الحقيقية. يستعملها account-sections.test
+// وaccount-sections-race.test.
+import { build } from 'esbuild';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { uid } from './ledger-kit.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+let parsers = null;
+/**
+ * محلّلات الشاشات لأجوبة 0044 (درس 2026-11-02): المصدر نفسه محزوماً بـesbuild لا نسخة منه، والجلسة والإشعار بديلان لا يُستعملان (كما في
+ * money.test): قرّاء الأقسام والحسابات والورقة والنافذة وكشف صندوق الدولار ومعاينة حذف القاعة، وجواب الكتّاب، ومرايا الحساب التي تعرضها
+ * النافذة قبل الخادم (lineAmount) أو تقارنها الفحوص بأرقامه.
+ */
+export function screenParsers() {
+  const STUBS = {
+    session: 'export const useSession = () => ({ status: "loading" }); export const sessionStore = { get: () => ({ status: "loading" }) };',
+    Toast: 'export const toast = () => {}; export function Toaster() { return null; }',
+  };
+  parsers ??= build({
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    logLevel: 'silent',
+    jsx: 'automatic',
+    define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"', 'process.env.NODE_ENV': '"production"' },
+    stdin: {
+      contents: [
+        "export { parseSectionsOverview, parseSectionAccounts, parseAccountSheet, parseFormOptions, parseFxStatement, parseWritten, WRITERS } from './src/lib/repo/register.ts';",
+        "export { lineAmount, divisorOf, convertedFils, runningBalances, stockUnitPrice, stockQty } from './src/domain/accountLines.ts';",
+        "export { roundHalfAway } from './src/domain/money.ts';",
+        "export { parseDeleteHallPreview } from './src/lib/repo/hallDelete.ts';",
+      ].join('\n'),
+      resolveDir: ROOT,
+      loader: 'tsx',
+    },
+    plugins: [
+      {
+        name: 'account-sections-stubs',
+        setup(b) {
+          b.onResolve({ filter: /\/lib\/session$|\/Toast$/ }, (args) => ({ path: args.path.split('/').at(-1), namespace: 'account-sections-stub' }));
+          b.onLoad({ filter: /.*/, namespace: 'account-sections-stub' }, (args) => ({ contents: STUBS[args.path], resolveDir: ROOT, loader: 'js' }));
+        },
+      },
+    ],
+  }).then((result) => import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`));
+  return parsers;
+}
 
 export const TODAY = '2026-12-08';
 

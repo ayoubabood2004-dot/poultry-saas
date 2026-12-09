@@ -587,7 +587,8 @@ export interface FxMove {
   reverses: string | null;
 }
 export interface FxStatement {
-  box: { id: string; name: string };
+  /** null: لا صندوق دولار في المنشأة بعد (يُنشأ مع أوّل قبض أو دفع بالدولار)، والكشف حينها أصفار بلا حركات. */
+  box: { id: string; name: string } | null;
   from: Day;
   to: Day;
   opening: bigint;
@@ -597,8 +598,10 @@ export interface FxStatement {
 
 export function parseFxStatement(value: unknown): FxStatement {
   const json = object(value, 'fx_box_statement');
+  const box = json.box === null || json.box === undefined ? null : named(json.box, 'box');
+  if (box === null && (list(json.rows, 'rows').length || minor(json, 'opening') !== 0n || minor(json, 'closing') !== 0n)) fail('box');
   return {
-    box: named(json.box, 'box'),
+    box,
     from: day(json, 'from'),
     to: day(json, 'to'),
     opening: minor(json, 'opening'),

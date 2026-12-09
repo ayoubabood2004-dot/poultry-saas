@@ -11,7 +11,7 @@
 // و«حقل اللحم» بقاعة لحم؛ والموادّ: حنطة وذرة (أوّلية)، ومخلوط (علف)، ونخالة مؤرشفة، وزيت باللتر، وكاز (وقود)، وأموكسي (دواء بالقطعة)، ولقاح
 // يتابع الانتهاء؛ والجهات بأسماء الورقة. وعيّنات القاعدة الحقيقية للشاشات: ACCOUNT_SECTIONS_SAMPLES_OUT=<مسار ملفّ> يكتبها فيه.
 import { writeFileSync } from 'node:fs';
-import { OTHER_VERIFIES, SIG, SQL, TODAY, VERIFY_ZERO, lineArgs } from './account-sections-kit.mjs';
+import { OTHER_VERIFIES, SIG, SQL, TODAY, VERIFY_ZERO, lineArgs, screenParsers } from './account-sections-kit.mjs';
 import { call, makeOrg, uid } from './ledger-kit.mjs';
 import { mutant } from './purchase-kit.mjs';
 
@@ -32,6 +32,69 @@ const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'obj
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] ?? null]));
 const keys = (o) => Object.keys(o ?? {}).sort();
 const fils = (text) => (text === null || text === undefined ? null : Math.round(Number(text) * 100));
+/** ما ترجعه محلّلات الشاشات (bigint) نصّاً للمقارنة: 12n ← «12n». */
+const plain = (v) => JSON.stringify(sorted(JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x)))));
+const sum = (values) => values.reduce((a, x) => a + x, 0n);
+
+/**
+ * الورقة كما تقرأها الشاشة (parseAccountSheet) مقابل نفسها: الرصيد الجاري لكلّ صفّ بمرآة الشاشة (runningBalances)، وكلّ صفّ متّسق (رقمه، والباقي
+ * بلا مبلغ، والملغى وعكسه، و«بالدينار» = convertedFils)، ومبلغ كلّ سطر = lineAmount التي تعرضها النافذة قبل الإرسال، وقيمة المخزن = سعر الوحدة
+ * (stockUnitPrice) × الكمية، وقيد السطر = اتّجاهه × مبلغه؛ والخلاصة (لورقة من البداية) مرآةٌ من الصفوف نفسها حتى يوم الخادم: «لنا» و«له» بلا
+ * الملغى وعكسه معاً، والرصيد مجموع القيود كلّها، والباقي وكمياته، وللدولار «بالدينار» وما لا سعر له، والرصيد السابق الحيّ.
+ */
+function sheetProblems(UI, s) {
+  const out = [];
+  const signed = (r) => (r.debit ?? 0n) - (r.credit ?? 0n);
+  const running = UI.runningBalances(s.broughtForward ?? 0n, s.rows);
+  const reversedIds = new Set(s.rows.filter((r) => r.reverses !== null).map((r) => r.reverses));
+  s.rows.forEach((r, i) => {
+    const at = `الصفّ ${i + 1} (${r.key})`;
+    if (r.n !== i + 1) out.push(`${at}: رقمه ${r.n}`);
+    if (r.balance !== running[i]) out.push(`${at}: الرصيد ${r.balance} ≠ المرآة ${running[i]}`);
+    if (r.pending !== (r.source === 'line')) out.push(`${at}: الباقي ${r.pending} ومصدره ${r.source}`);
+    if (r.source === 'line' && (r.debit !== null || r.credit !== null || r.entryId !== null || r.line === null)) out.push(`${at}: صفّ الباقي بمبلغ أو قيد أو بلا سطر`);
+    if (r.source === 'entry' && (r.debit === null) === (r.credit === null)) out.push(`${at}: القيد بلا «لنا» ولا «له» أو بهما معاً`);
+    if (r.source === 'entry' && r.status !== (r.reverses !== null ? 'reversal' : reversedIds.has(r.entryId) ? 'void' : 'live')) out.push(`${at}: الحال ${r.status}`);
+    if (r.source === 'entry' && r.reversed !== (r.status === 'void')) out.push(`${at}: reversed ${r.reversed} والحال ${r.status}`);
+    if (r.rate !== null ? r.converted !== UI.convertedFils(signed(r), r.rate) : r.converted !== null) out.push(`${at}: «بالدينار» ${r.converted} وسعر الصرف ${r.rate}`);
+    if (r.rate !== null && s.currency !== 'USD') out.push(`${at}: سعر صرف على حساب دينار`);
+    const l = r.line;
+    if (!l) return;
+    if (l.qty !== null && l.price !== null && l.amount !== UI.lineAmount(l.qty, l.price, UI.divisorOf(s.section.code), s.currency)) {
+      out.push(`${at}: مبلغ السطر ${l.amount} ≠ lineAmount ${UI.lineAmount(l.qty, l.price, UI.divisorOf(s.section.code), s.currency)}`);
+    }
+    if (l.rate !== null && l.amount !== null ? l.converted !== UI.convertedFils(l.amount, l.rate) : l.converted !== null) out.push(`${at}: «بالدينار» للسطر ${l.converted}`);
+    if (l.halls.length && l.qty !== sum(l.halls.map((h) => BigInt(h.eggs) * 1000n))) out.push(`${at}: مجموع بيض القاعات ≠ العدد ${l.qty}`);
+    if (l.store !== (l.receipt !== null)) out.push(`${at}: «يدخل المخزن» ${l.store} والاستلام ${l.receipt?.id ?? null}`);
+    if (l.receipt && l.receipt.stockValue !== null && l.price !== null && l.qty !== null && l.qtyUnit !== null) {
+      const unit = UI.stockUnitPrice(l.price, l.qtyUnit, s.currency, l.rate);
+      const value = unit.ok ? UI.roundHalfAway(UI.roundHalfAway(UI.stockQty(l.qty, l.qtyUnit) * unit.fils, 1000n), 100n) * 100n : null;
+      if (value !== l.receipt.stockValue) out.push(`${at}: قيمة المخزن ${l.receipt.stockValue} ≠ سعر الوحدة × الكمية ${value}`);
+    }
+    if (r.source === 'entry' && l.amount !== null && signed(r) !== BigInt(r.status === 'reversal' ? -l.direction : l.direction) * l.amount) {
+      out.push(`${at}: القيد ${signed(r)} ≠ اتّجاه السطر × مبلغه ${l.direction} × ${l.amount}`);
+    }
+  });
+  if (s.from !== null) return out;
+  const ent = s.rows.filter((r) => r.source === 'entry' && r.onDate <= s.today);
+  const groups = new Map();
+  for (const r of ent) groups.set(r.reverses ?? r.entryId, (groups.get(r.reverses ?? r.entryId) ?? 0) + 1);
+  const live = ent.filter((r) => groups.get(r.reverses ?? r.entryId) === 1);
+  const pend = s.rows.filter((r) => r.source === 'line' && r.status === 'live');
+  const qtyOf = (unit) => sum(pend.filter((r) => r.line.qtyUnit === unit).map((r) => r.line.qty ?? 0n));
+  const mirror = {
+    debit: sum(live.map((r) => r.debit ?? 0n)),
+    credit: sum(live.map((r) => r.credit ?? 0n)),
+    balance: sum(ent.map(signed)),
+    pending: pend.length,
+    pendingQty: { egg: Number(qtyOf('egg') / 1000n), chick: Number(qtyOf('chick') / 1000n), kg: qtyOf('kg'), bag: Number(qtyOf('bag') / 1000n) },
+    converted: s.currency === 'USD' ? sum(live.filter((r) => r.rate !== null).map((r) => r.converted)) : null,
+    unrated: s.currency === 'USD' ? live.filter((r) => r.rate === null).length : 0,
+    openingExists: live.some((r) => r.kind === 'opening' && r.reverses === null),
+  };
+  if (plain(mirror) !== plain(s.summary)) out.push(`الخلاصة ${plain(s.summary)} ≠ مرآة الصفوف ${plain(mirror)}`);
+  return out;
+}
 
 export default async function (t, db) {
   await db.setToday(TODAY, () => scenario(t, db));
@@ -60,6 +123,12 @@ async function scenario(t, db) {
     ],
   });
   const { users: U, books: BK, divisions: D, org } = G;
+  // محلّلات الشاشات الحقيقية (درس 2026-11-02): كلّ جواب ناجح من الكتّاب يمرّ بـparseWritten، ورصيده = رصيد الورقة كما تقرؤها الشاشة بعده مباشرةً
+  // (والورقة بمرآتها sheetProblems، وصفّ الجواب = صفّ الورقة بمفتاحه)؛ والقرّاء كلّها في القسم «screens» آخر السيناريو.
+  const UI = await screenParsers();
+  const BOOK_SECTION = { [BK.chicks]: 'chicks', [BK.hatching_eggs]: 'hatching_eggs', [BK.layer]: 'table_eggs', [BK.feed_mill]: 'feed', [BK.medicine]: 'medicine' };
+  const writeProblems = [];
+  const written = new Map();
   const guest = id(9);
   await db.admin('insert into auth.users (id, phone, phone_confirmed_at) values ($1, $2, now())', [guest, phone(9)]);
   const G2 = await makeOrg(db, { name: 'منشأة أخرى للأقسام', id: id2, phone: phone2, roles: [['owner', 'owner']] });
@@ -70,19 +139,52 @@ async function scenario(t, db) {
   };
   const code = (result) => (result.ok ? 'ok' : result.code);
   const at = (n, fn) => db.setToday(day(n), fn);
-  // الكتّاب بمستخدم (المالك افتراضياً): الجواب أو { code, hint }.
+  const read = async (sql, params, user = U.owner) => {
+    const result = await call(db, user, sql, params, { commit: false });
+    return result.ok ? result.value : { code: result.code, hint: result.hint };
+  };
+  // الحساب الذي كتبه الكاتب: من وسائطه، أو من سطره أو قيده الدولاريّ.
+  const accountOf = async (fn, params) => {
+    if (fn === 'record_account_line' || fn === 'record_fx_payment' || fn === 'record_fx_opening') return { party: params[2], section: params[3] };
+    const table = fn === 'void_fx_entry' ? 'fx_entries' : 'account_lines';
+    const row = (await db.admin(`select party_id, book_id from public.${table} where id = $1`, [params[1]])).rows[0];
+    return { party: row.party_id, section: BOOK_SECTION[row.book_id] };
+  };
+  const afterWrite = async (sql, params, value, user) => {
+    const fn = /public\.(\w+)\(/u.exec(sql)?.[1];
+    if (!UI.WRITERS.includes(fn)) return;
+    try {
+      const got = UI.parseWritten(fn, value);
+      written.set(fn, (written.get(fn) ?? 0) + 1);
+      // الكتّاب الستّة على حساب واحد يقولون رصيده بعدهم (الفتح والنقل وإلغاؤه بلا رصيد: حسابان أو لا قيد).
+      const balanced = !['open_account', 'record_account_transfer', 'void_account_transfer'].includes(fn);
+      if ((got.balance !== null) !== balanced) writeProblems.push(`${fn}: الرصيد في الجواب كما قرأته الشاشة ${got.balance}`);
+      if (got.balance === null) return;
+      const account = await accountOf(fn, params);
+      const raw = await read(SQL.sheet, [account.party, account.section, null], user);
+      const s = UI.parseAccountSheet(raw);
+      const label = `${fn} (${account.section})`;
+      if (s.summary.balance !== got.balance) writeProblems.push(`${label}: رصيد الجواب ${got.balance} ≠ رصيد الورقة ${s.summary.balance}`);
+      for (const p of sheetProblems(UI, s)) writeProblems.push(`${label}: ${p}`);
+      if (value.line) {
+        const row = raw.rows.find((r) => r.key === value.line.key);
+        if (!row || JSON.stringify(sorted(row)) !== JSON.stringify(sorted(value.line))) writeProblems.push(`${label}: صفّ الجواب ${value.line.key} ≠ صفّ الورقة`);
+      }
+    } catch (error) {
+      writeProblems.push(`${fn}: رمى ${error.name} ${error.message}`);
+    }
+  };
+  // الكتّاب بمستخدم (المالك افتراضياً): الجواب أو { code, hint }؛ والناجح يمرّ بمحلّل الشاشة ويُقارن بالورقة (afterWrite).
   const run = async (sql, params, user = U.owner) => {
     const result = await call(db, user, sql, params);
+    if (result.ok) await afterWrite(sql, params, result.value, user);
     return result.ok ? result.value : { code: result.code, hint: result.hint };
   };
   const must = async (sql, params, user = U.owner) => {
     const result = await call(db, user, sql, params);
     if (!result.ok) throw new Error(`${sql.slice(0, 60)}: ${result.code} ${result.hint}`);
+    await afterWrite(sql, params, result.value, user);
     return result.value;
-  };
-  const read = async (sql, params, user = U.owner) => {
-    const result = await call(db, user, sql, params, { commit: false });
-    return result.ok ? result.value : { code: result.code, hint: result.hint };
   };
   const line = (a, user = U.owner) => run(SQL.line, lineArgs(a), user);
   const sheet = (party, sectionCode, from = null, user = U.owner) => read(SQL.sheet, [party, sectionCode, from], user);
@@ -147,6 +249,7 @@ async function scenario(t, db) {
     const ref = uid();
     const opened = await run(SQL.open, [ref, P.usdHatch, 'hatching_eggs', 'USD']);
     same(opened, { status: 'opened', account: { party_id: P.usdHatch, book_id: BK.hatching_eggs, section: 'hatching_eggs', currency: 'USD' } }, 'open_account: حساب دولار في بيض التفقيس');
+    samples.open_account = opened;
     same(await run(SQL.open, [ref, P.usdHatch, 'hatching_eggs', 'USD']), opened, 'open_account: الإعادة بالمرجع نفسه = الجواب نفسه');
     t.eq(code(await call(db, U.owner, SQL.open, [ref, P.usdHatch, 'medicine', 'USD'])), 'ref_reused', 'open_account: المرجع نفسه بوسائط أخرى ref_reused');
     same(await run(SQL.open, [uid(), P.usdHatch, 'hatching_eggs', 'USD'], U.accountant), { ...opened, status: 'exists' }, 'open_account: مرّة ثانية بالعملة نفسها «exists» (والمحاسب كالمالك)');
@@ -232,6 +335,7 @@ async function scenario(t, db) {
       pending.line?.line?.amount, pending.line?.line?.can_price, pending.line?.line?.priced_on, pending.line?.status],
       ['saved', '750016', 'line', 'line', true, null, null, '750016', null, null, true, null, 'live'], 'الأفراخ: الباقي 500 فرخ بلا سعر ولا قيد (والمشاهد كالمالك)');
     t.eq((await db.admin('select count(*)::int as n from public.party_entries where doc_id = $1', [L.c2])).rows[0].n, 0, 'الأفراخ: الباقي بلا قيد');
+    samples.record_line_pending = pending;
   });
 
   await section('price_account_line', async () => {
@@ -247,6 +351,7 @@ async function scenario(t, db) {
     const priced = await run(SQL.price, [ref, L.c2, 1, 800, null]);
     t.same([priced.status, priced.balance, priced.line?.debit, priced.line?.kind, priced.line?.on_date, priced.line?.line?.priced_on, priced.line?.line?.version, priced.line?.line?.amount, priced.line?.line?.can_price],
       ['saved', '1150016', '400000', 'invoice', day(-2), day(-2), 2, '400000', false], 'التسعير: 500 × 800 = 400,000 بقيد بيوم السطر، والنسخة 2');
+    samples.price_line = priced;
     same(await run(SQL.price, [ref, L.c2, 1, 800, null]), priced, 'التسعير: الإعادة بالمرجع = الجواب نفسه');
     t.eq(code(await call(db, U.owner, SQL.price, [ref, L.c2, 1, 900, null])), 'ref_reused', 'التسعير: المرجع بوسائط أخرى ref_reused');
     t.eq((await run(SQL.price, [uid(), L.c2, 2, 800, null])).code, 'not_pending', 'التسعير: مرّة ثانية not_pending');
@@ -408,6 +513,7 @@ async function scenario(t, db) {
       stored.line?.line?.receipt?.stock_value, stored.line?.line?.receipt?.status, stored.balance],
       ['saved', '1000000', 'purchase', 'receipt', base.receipt, true, 'مخزن المواد الأوّلية', '1000000', 'posted', '-1450000'],
       'العلف: 2,000 كغم × 500 يدخل المخزن: قيد purchase من الاستلام بقيمة 1,000,000');
+    samples.record_line_store = stored;
     same(await line({ ...base, id: L.s1, ref }), stored, 'العلف: الإعادة بالمرجع = الجواب نفسه (لا استلام ثانٍ)');
     t.eq((await line({ ...base, ref: uid() })).code, 'id_reused', 'العلف: معرّف الاستلام نفسه بسطر آخر id_reused');
     const lot = (await db.admin("select trim_scale(qty_in)::text as qty, trim_scale(value_in)::text as value from public.stock_lots where source_kind = 'receipt' and source_id = $1", [base.receipt])).rows;
@@ -521,6 +627,7 @@ async function scenario(t, db) {
     const oref = uid();
     const opened = await run(SQL.opening, [oref, FX.opening, P.usdHatch, 'hatching_eggs', 1000, day(-30)]);
     t.same([opened.status, opened.entry?.kind, opened.entry?.amount, opened.entry?.doc_no, opened.balance], ['saved', 'opening', '1000.00', null, '1502.00'], 'الدولار: رصيد سابق 1,000 قبل شهر');
+    samples.fx_opening = opened;
     same(await run(SQL.opening, [oref, FX.opening, P.usdHatch, 'hatching_eggs', 1000, day(-30)]), opened, 'الدولار: إعادة الرصيد السابق بالمرجع = الجواب نفسه');
     t.eq((await run(SQL.opening, [oref, FX.opening, P.usdHatch, 'hatching_eggs', 1001, day(-30)])).code, 'ref_reused', 'الدولار: مرجع الرصيد السابق بوسائط أخرى ref_reused');
     const openRejects = {
@@ -542,6 +649,7 @@ async function scenario(t, db) {
     const voided = await run(SQL.voidFx, [vref, tmp, 'قبض مكرّر']);
     t.same([voided.status, voided.entry?.id, voided.reversal?.amount, voided.reversal?.doc_no, voided.box?.balance, voided.balance], ['void', tmp, '30.00', 'UR-2026-0002', '100.00', '1502.00'],
       'الدولار: إلغاء قبض 30 بعكسه برقمه، والصندوق يعود 100.00');
+    samples.void_fx = voided;
     same(await run(SQL.voidFx, [vref, tmp, 'قبض مكرّر']), voided, 'الدولار: الإعادة بالمرجع = الجواب نفسه');
     t.eq((await run(SQL.voidFx, [vref, tmp, 'سبب آخر'])).code, 'ref_reused', 'الدولار: مرجع الإلغاء بوسائط أخرى ref_reused');
     const voidRejects = {
@@ -628,6 +736,7 @@ async function scenario(t, db) {
     const vref = uid();
     const voided = await run(SQL.voidTransfer, [vref, self.transfer?.id, 'نقل خاطئ']);
     t.same([voided.status, voided.transfer?.status], ['void', 'void'], 'النقل: يُلغى بقيدين عكسيّين');
+    samples.void_transfer = voided;
     same(await run(SQL.voidTransfer, [vref, self.transfer?.id, 'نقل خاطئ']), voided, 'النقل: الإعادة بالمرجع = الجواب نفسه');
     t.eq((await run(SQL.voidTransfer, [vref, self.transfer?.id, 'سبب آخر'])).code, 'ref_reused', 'النقل: مرجع الإلغاء بوسائط أخرى ref_reused');
     t.eq((await run(SQL.voidTransfer, [uid(), self.transfer?.id, 'نقل خاطئ'])).code, 'already_void', 'النقل: مرّة ثانية already_void');
@@ -650,6 +759,7 @@ async function scenario(t, db) {
     t.same([voided.status, voided.line?.status, voided.line?.reversed, voided.line?.line?.can_void, voided.balance], ['void', 'void', true, false, '820000'],
       'الإلغاء: سطر المائدة يُلغى بعكس قيده، والرصيد يعود');
     same(await eggsOut(F.f3, day(-1)), { eggs: t3Before.eggs - 1440, account_eggs: 0, version: t3Before.version + 1 }, 'الإلغاء: تسويق «قاعة 3» ينقص 1,440 ويبقى اليدويّ 600');
+    samples.void_line = voided;
     same(await run(SQL.voidLine, [vref, L.t3, 'بيع مكرّر']), voided, 'الإلغاء: الإعادة بالمرجع = الجواب نفسه، والتسويق لا ينقص مرّتين');
     t.eq((await run(SQL.voidLine, [vref, L.t3, 'سبب آخر'])).code, 'ref_reused', 'الإلغاء: المرجع بوسائط أخرى ref_reused');
     same(await eggsOut(F.f3, day(-1)), { eggs: 600, account_eggs: 0, version: t3Before.version + 1 }, 'الإلغاء: التسويق بعد الإعادة كما هو');
@@ -726,6 +836,8 @@ async function scenario(t, db) {
     const eggBlock = `بيع بيض من هذه القاعة في «الحسابات»: «تاجر البيض» في «بيض المائدة» بتاريخ ${dmy(day(-2))}؛ ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة.`;
     const preview = await read('select public.delete_hall_preview($1) as v', [H.h2]);
     same(preview.blocks, [{ code: 'egg_sales', text: eggBlock }], 'حذف القاعة: المعاينة تسمّي سطر بيع البيض الحيّ (egg_sales) فلا يُعرض زرّ الحذف');
+    samples.delete_hall_preview_egg_sales = { hall_id: H.h2, preview };
+    same(JSON.parse(plain(UI.parseDeleteHallPreview(preview, H.h2).blocks)), [{ code: 'egg_sales', text: eggBlock }], 'حذف القاعة: محلّل الشاشة يقرأ المنع egg_sales بجملته');
     const del = await run('select public.delete_hall($1, $2, $3, $4) as v', [H.h2, preview.hall?.version, preview.plan, uid()]);
     same(del, { code: 'hall_has_egg_sales', hint: eggBlock }, 'حذف القاعة: الكاتب يرفض بجملة المعاينة hall_has_egg_sales');
     const trigger = await mutant(db, U.owner, [], async ({ attempt }) => attempt(U.owner, async (q) =>
@@ -876,6 +988,121 @@ async function scenario(t, db) {
     t.same((await read(SQL.box, [TODAY, TODAY])).opening, '200.00', 'fx_box_statement: الرصيد قبل المدّة');
     t.same([(await read(SQL.box, [null, TODAY])).code, (await read(SQL.box, [TODAY, day(-1)])).code], ['period_required', 'period_invalid'], 'fx_box_statement: المدّة مطلوبة وصحيحة');
     same(await read(SQL.box, [day(-1), TODAY], G2.users.owner), { box: null, from: day(-1), to: TODAY, opening: '0.00', rows: [], closing: '0.00' }, 'fx_box_statement: منشأة بلا صندوق دولار');
+  });
+
+  // ── الشاشات: كلّ قارئ بمحلّلها الحقيقي، وأرقامه مقابل القرّاء الأخرى ─────────────────────────────────────────────────
+  // الأقسام والحسابات (كلّ قسم، ثمّ كلّ حساب فيه) والورقة (من البداية ومن يوم وسطها) ونافذة «سطر جديد» وكشف صندوق الدولار (بصندوق وبلاه): الصفّ في
+  // قائمة القسم = خلاصة ورقته، وبطاقة القسم = مجاميع حساباته، وحركة الصندوق = صفّ القبض أو الدفع في ورقة جهته، ونهاية الكشف = رصيد الصندوق في
+  // الأقسام؛ وبوّابة تغطية: كلّ حال تعرضها الورقة جاءت من القاعدة الحقيقية مرّةً على الأقلّ.
+  await section('screens', async () => {
+    t.same(writeProblems, [], 'الكتّاب: كلّ جواب ناجح يقرؤه محلّل الشاشة، ورصيده = رصيد الورقة بعده، والورقة بمرآتها، وصفّ الجواب = صفّ الورقة');
+    t.same([...UI.WRITERS].filter((fn) => fn !== 'record_opening_balance' && !written.has(fn)), [], 'الكتّاب: التسعة كلّها مرّت بمحلّل الشاشة');
+    // باقيان حيّان يبقيان في الورقة (الحال المظلّلة وكمياتها في الخلاصة): «لنا» بالكيلو في العلف، وبيض تفقيس بالدولار بسعر صرفه من «قاعة 3».
+    await must(SQL.line, lineArgs({ party: P.feedSup, section: 'feed', direction: 1, on: TODAY, qty: 250.25, unit: 'kg', item: I.corn }));
+    await must(SQL.line, lineArgs({ party: P.usdHatch, section: 'hatching_eggs', on: TODAY, qty: 360, unit: 'egg', rate: 1300, halls: [{ flock: F.f3, eggs: 360 }], currency: 'USD' }));
+    t.same(writeProblems, [], 'الكتّاب: الباقيان الحيّان كذلك');
+    const problems = [];
+    const seen = new Set();
+    const usdRows = new Map();
+    const overview = UI.parseSectionsOverview(await read(SQL.sections, []));
+    samples.sheets = {};
+    samples.section_accounts_all = {};
+    samples.account_form_options_all = {};
+    const totalsOf = (accounts) => ({ owedToUs: sum(accounts.map((a) => (a.balance > 0n ? a.balance : 0n))), owedByUs: sum(accounts.map((a) => (a.balance < 0n ? -a.balance : 0n))),
+      balance: sum(accounts.map((a) => a.balance)) });
+    for (const card of overview.sections) {
+      const rawList = await read(SQL.accounts, [card.code, null]);
+      samples.section_accounts_all[card.code] = rawList;
+      const list = UI.parseSectionAccounts(rawList);
+      if (plain(list.section) !== plain(card)) problems.push(`${card.code}: بطاقة القسم في section_accounts ≠ account_sections`);
+      const expected = { IQD: totalsOf(list.accounts.filter((a) => a.currency === 'IQD')),
+        USD: list.accounts.some((a) => a.currency === 'USD') ? totalsOf(list.accounts.filter((a) => a.currency === 'USD')) : null };
+      if (plain(list.totals) !== plain(expected) || plain(card.totals) !== plain(expected)) problems.push(`${card.code}: المجاميع ≠ مجموع أرصدة الحسابات`);
+      if (card.accounts !== list.accounts.length) problems.push(`${card.code}: عدد الحسابات ${card.accounts} ≠ ${list.accounts.length}`);
+      if (card.pending !== list.accounts.reduce((a, x) => a + x.pending, 0)) problems.push(`${card.code}: الباقي في البطاقة ≠ مجموع باقي الحسابات`);
+      for (const account of list.accounts) {
+        const at = `${card.code}/${account.name}`;
+        const raw = await read(SQL.sheet, [account.partyId, card.code, null]);
+        samples.sheets[`${card.code}:${account.name}`] = raw;
+        const s = UI.parseAccountSheet(raw);
+        for (const p of sheetProblems(UI, s)) problems.push(`${at}: ${p}`);
+        const lastOn = s.rows.reduce((m, r) => (m === null || r.onDate > m ? r.onDate : m), null);
+        const fromSheet = { name: s.party.name, phone: s.party.phone, archived: s.party.archived, currency: s.currency, balance: s.summary.balance, lastOn, lines: s.rows.length,
+          pending: s.summary.pending, converted: s.currency === 'USD' ? s.summary.converted : null, unrated: s.summary.unrated };
+        if (plain(pick(account, Object.keys(fromSheet))) !== plain(fromSheet)) problems.push(`${at}: صفّ القائمة ${plain(account)} ≠ ورقته ${plain(fromSheet)}`);
+        if (s.section.code !== card.code || s.section.bookId !== card.bookId || !s.registered) problems.push(`${at}: الورقة بقسم ${s.section.code} أو غير مسجَّلة`);
+        for (const r of s.rows) {
+          const l = r.line;
+          const tags = [r.source === 'line' && `pending_${r.status}`, r.source === 'entry' && `entry_${r.status}`, r.transfer && `transfer_${r.transfer.side}`, r.voucher?.box && `voucher_${s.currency}`,
+            r.kind === 'opening' && `opening_${s.currency}`, r.onDate > s.today && 'future', l?.store && `store_${l.qtyUnit}`, l?.halls.length && `halls_${card.code}`,
+            s.currency === 'USD' && r.source === 'entry' && (r.rate === null ? 'usd_unrated' : 'usd_rated'), l && l.qty === null && 'amount_only', l?.direction === -1 && `bill_${s.currency}`,
+            s.party.archived && 'archived_party', l?.pricedOn && l.pricedOn !== l.onDate && 'priced_late'];
+          for (const tag of tags) if (tag) seen.add(tag);
+          if (r.source === 'entry' && s.currency === 'USD') usdRows.set(r.entryId, { s, r });
+        }
+        if (s.rows.length > 1) {
+          const mid = s.rows[Math.floor(s.rows.length / 2)].onDate;
+          const f = UI.parseAccountSheet(await read(SQL.sheet, [account.partyId, card.code, mid]));
+          const tail = s.rows.filter((r) => r.onDate >= mid);
+          const before = s.rows.filter((r) => r.onDate < mid);
+          for (const p of sheetProblems(UI, f)) problems.push(`${at} من ${mid}: ${p}`);
+          if (f.from !== mid || plain(f.summary) !== plain(s.summary)) problems.push(`${at} من ${mid}: اليوم أو الخلاصة غير ورقة البداية`);
+          if (f.broughtForward !== (before.length ? before.at(-1).balance : 0n)) problems.push(`${at} من ${mid}: المرحَّل ${f.broughtForward} ≠ رصيد آخر صفّ قبله`);
+          if (plain(f.rows.map((r) => [r.key, r.balance])) !== plain(tail.map((r) => [r.key, r.balance]))) problems.push(`${at} من ${mid}: الصفوف وأرصدتها غير ذيل ورقة البداية`);
+          seen.add('from');
+        }
+      }
+      const rawForm = await read(SQL.form, [card.code, null]);
+      samples.account_form_options_all[card.code] = rawForm;
+      const form = UI.parseFormOptions(rawForm);
+      if (form.section !== card.code || form.on !== overview.today || plain(form.currencies) !== plain(card.currencies) || plain(form.fxBox) !== plain(overview.fxBox)) {
+        problems.push(`${card.code}: نافذة «سطر جديد» بقسم أو يوم أو عملات أو صندوق غير الأقسام`);
+      }
+      if (form.hallsRequired !== form.flocks.length > 0) problems.push(`${card.code}: «القاعات مطلوبة» ${form.hallsRequired} وعدد الوجبات ${form.flocks.length}`);
+    }
+    // كشف صندوق الدولار: الرصيد الجاري، والنهاية = رصيد الصندوق في الأقسام، وكلّ حركة = صفّ القيد في ورقة جهته بسنده وصندوقه (القبض «له» يُدخل الصندوق).
+    const st = UI.parseFxStatement(await read(SQL.box, [day(-30), TODAY]));
+    let balance = st.opening;
+    for (const m of st.rows) {
+      balance += m.amount;
+      if (m.balance !== balance) problems.push(`الصندوق ${m.entry.docNo}: الرصيد ${m.balance} ≠ ${balance}`);
+      const hit = usdRows.get(m.entry.id);
+      const signed = hit ? (hit.r.debit ?? 0n) - (hit.r.credit ?? 0n) : null;
+      if (!hit || signed !== -m.amount || hit.r.voucher?.box?.id !== st.box.id || hit.r.docNo !== m.entry.docNo || hit.s.party.id !== m.entry.partyId || hit.s.section.code !== m.entry.section) {
+        problems.push(`الصندوق ${m.entry.docNo}: الحركة ${m.amount} لا تطابق صفّها في ورقة «${m.entry.partyName}»`);
+      }
+      seen.add(`box_${m.kind}`);
+    }
+    if (st.closing !== balance || st.closing !== overview.fxBox?.balance) problems.push(`الصندوق: النهاية ${st.closing} والجاري ${balance} ورصيد الأقسام ${overview.fxBox?.balance}`);
+    const vouchers = [...usdRows.values()].filter(({ r }) => r.voucher?.box);
+    if (vouchers.length !== st.rows.length) problems.push(`الصندوق: ${st.rows.length} حركة و${vouchers.length} صفّاً بسند في أوراق الدولار`);
+    // الكشف من يوم في الوسط: الرصيد قبل المدّة = جاري آخر حركة قبله (لا صفر)، والحركات بأرصدتها = ذيل الكشف كلّه، والنهاية نفسها.
+    const cut = st.rows.find((m) => m.onDate > st.rows[0].onDate)?.onDate ?? null;
+    if (cut === null) problems.push('الصندوق: كلّ الحركات في يوم واحد، فالكشف من يوم في الوسط لا يُفحص');
+    else {
+      const fromCut = UI.parseFxStatement(await read(SQL.box, [cut, TODAY]));
+      const before = st.rows.filter((m) => m.onDate < cut);
+      const tail = st.rows.filter((m) => m.onDate >= cut);
+      if (fromCut.opening !== before.at(-1).balance || fromCut.opening === 0n) problems.push(`الصندوق من ${cut}: الرصيد قبل المدّة ${fromCut.opening} ≠ ${before.at(-1).balance}`);
+      if (plain(fromCut.rows.map((m) => [m.moveId, m.balance])) !== plain(tail.map((m) => [m.moveId, m.balance]))) problems.push(`الصندوق من ${cut}: الحركات وأرصدتها غير ذيل الكشف كلّه`);
+      if (fromCut.closing !== st.closing) problems.push(`الصندوق من ${cut}: النهاية ${fromCut.closing} ≠ ${st.closing}`);
+      samples.fx_box_statement_from = await read(SQL.box, [cut, TODAY]);
+      seen.add('box_from');
+    }
+    // منشأة بلا صندوق دولار: الكشف يُقرأ بلا صندوق (الصفحة تقول ذلك ولا «تعذّر»).
+    const none = await read(SQL.box, [day(-1), TODAY], G2.users.owner);
+    samples.fx_box_statement_none = none;
+    try {
+      const parsed = UI.parseFxStatement(none);
+      if (parsed.box !== null || parsed.rows.length || parsed.opening !== 0n || parsed.closing !== 0n) problems.push(`بلا صندوق: ${plain(parsed)}`);
+    } catch (error) {
+      problems.push(`بلا صندوق: المحلّل رمى ${error.name} ${error.message}`);
+    }
+    t.same(problems, [], 'الشاشات: كلّ قارئ بمحلّل الشاشة، والقائمة = الأوراق، والبطاقات = الحسابات، والصندوق = الأوراق، ومن يوم = ذيل البداية');
+    const REQUIRED = ['pending_live', 'pending_void', 'entry_live', 'entry_void', 'entry_reversal', 'transfer_from', 'transfer_to', 'voucher_USD', 'opening_USD', 'future',
+      'store_kg', 'store_bag', 'store_base', 'halls_table_eggs', 'halls_hatching_eggs', 'usd_rated', 'usd_unrated', 'amount_only', 'bill_IQD', 'bill_USD', 'archived_party',
+      'priced_late', 'from', 'box_party_payment', 'box_party_payout', 'box_from'];
+    t.same(REQUIRED.filter((tag) => !seen.has(tag)), [], `الشاشات: بوّابة التغطية (${seen.size} حالاً من القاعدة الحقيقية)`);
   });
 
   // ── الثوابت: صفر، وطفرة لكلّ فحص ─────────────────────────────────────────────────────────────────────────────────

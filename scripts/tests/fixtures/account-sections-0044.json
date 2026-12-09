@@ -1,0 +1,4879 @@
+{
+  "open_account": {
+    "status": "opened",
+    "account": {
+      "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+      "section": "hatching_eggs",
+      "currency": "USD",
+      "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+    }
+  },
+  "record_line": {
+    "line": {
+      "n": 1,
+      "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+      "kind": "invoice",
+      "line": {
+        "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+        "qty": 1000,
+        "item": null,
+        "note": "دفعة أولى",
+        "rate": null,
+        "halls": [],
+        "price": "750",
+        "store": false,
+        "amount": "750000",
+        "on_date": "2026-12-05",
+        "receipt": null,
+        "version": 1,
+        "can_void": true,
+        "qty_unit": "chick",
+        "can_price": false,
+        "converted": null,
+        "direction": 1,
+        "priced_on": "2026-12-05",
+        "price_unit": "chick",
+        "void_block": null
+      },
+      "rate": null,
+      "debit": "750000",
+      "credit": null,
+      "detail": null,
+      "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+      "doc_no": null,
+      "reason": null,
+      "source": "entry",
+      "status": "live",
+      "balance": "750000",
+      "on_date": "2026-12-05",
+      "pending": false,
+      "voucher": null,
+      "doc_kind": "account_line",
+      "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+      "reversed": false,
+      "reverses": null,
+      "transfer": null,
+      "converted": null
+    },
+    "status": "saved",
+    "balance": "750000",
+    "currency": "IQD"
+  },
+  "record_line_pending": {
+    "line": {
+      "n": 4,
+      "key": "l:9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+      "kind": "line",
+      "line": {
+        "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "qty": 500,
+        "item": null,
+        "note": null,
+        "rate": null,
+        "halls": [],
+        "price": null,
+        "store": false,
+        "amount": null,
+        "on_date": "2026-12-06",
+        "receipt": null,
+        "version": 1,
+        "can_void": true,
+        "qty_unit": "chick",
+        "can_price": true,
+        "converted": null,
+        "direction": 1,
+        "priced_on": null,
+        "price_unit": "chick",
+        "void_block": null
+      },
+      "rate": null,
+      "debit": null,
+      "credit": null,
+      "detail": null,
+      "doc_id": null,
+      "doc_no": null,
+      "reason": null,
+      "source": "line",
+      "status": "live",
+      "balance": "750016",
+      "on_date": "2026-12-06",
+      "pending": true,
+      "voucher": null,
+      "doc_kind": null,
+      "entry_id": null,
+      "reversed": false,
+      "reverses": null,
+      "transfer": null,
+      "converted": null
+    },
+    "status": "saved",
+    "balance": "750016",
+    "currency": "IQD"
+  },
+  "price_line": {
+    "line": {
+      "n": 4,
+      "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+      "kind": "invoice",
+      "line": {
+        "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "qty": 500,
+        "item": null,
+        "note": null,
+        "rate": null,
+        "halls": [],
+        "price": "800",
+        "store": false,
+        "amount": "400000",
+        "on_date": "2026-12-06",
+        "receipt": null,
+        "version": 2,
+        "can_void": true,
+        "qty_unit": "chick",
+        "can_price": false,
+        "converted": null,
+        "direction": 1,
+        "priced_on": "2026-12-06",
+        "price_unit": "chick",
+        "void_block": null
+      },
+      "rate": null,
+      "debit": "400000",
+      "credit": null,
+      "detail": null,
+      "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+      "doc_no": null,
+      "reason": null,
+      "source": "entry",
+      "status": "live",
+      "balance": "1150016",
+      "on_date": "2026-12-06",
+      "pending": false,
+      "voucher": null,
+      "doc_kind": "account_line",
+      "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+      "reversed": false,
+      "reverses": null,
+      "transfer": null,
+      "converted": null
+    },
+    "status": "saved",
+    "balance": "1150016",
+    "currency": "IQD"
+  },
+  "record_line_usd": {
+    "line": {
+      "n": 2,
+      "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+      "kind": "line",
+      "line": {
+        "id": "08ee813c-edce-4968-9480-73ad12d006da",
+        "qty": 3600,
+        "item": null,
+        "note": null,
+        "rate": "1310",
+        "halls": [
+          {
+            "eggs": 3600,
+            "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+            "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+            "hall_name": "قاعة 1"
+          }
+        ],
+        "price": "0.12",
+        "store": false,
+        "amount": "432.00",
+        "on_date": "2026-12-06",
+        "receipt": null,
+        "version": 1,
+        "can_void": true,
+        "qty_unit": "egg",
+        "can_price": false,
+        "converted": "565920",
+        "direction": 1,
+        "priced_on": "2026-12-06",
+        "price_unit": "egg",
+        "void_block": null
+      },
+      "rate": "1310",
+      "debit": "432.00",
+      "credit": null,
+      "detail": null,
+      "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+      "doc_no": null,
+      "reason": null,
+      "source": "entry",
+      "status": "live",
+      "balance": "612.00",
+      "on_date": "2026-12-06",
+      "pending": false,
+      "voucher": null,
+      "doc_kind": "account_line",
+      "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+      "reversed": false,
+      "reverses": null,
+      "transfer": null,
+      "converted": "565920"
+    },
+    "status": "saved",
+    "balance": "612.00",
+    "currency": "USD"
+  },
+  "record_line_store": {
+    "line": {
+      "n": 2,
+      "key": "e:e5a8b637-0901-4e70-a536-4da7a48933c4",
+      "kind": "purchase",
+      "line": {
+        "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+        "qty": "2000",
+        "item": {
+          "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+          "name": "حنطة",
+          "base_unit": "kg"
+        },
+        "note": null,
+        "rate": null,
+        "halls": [],
+        "price": "500",
+        "store": true,
+        "amount": "1000000",
+        "on_date": "2026-12-05",
+        "receipt": {
+          "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "doc_no": "PU-2026-0001",
+          "status": "posted",
+          "stock_value": "1000000",
+          "warehouse_name": "مخزن المواد الأوّلية"
+        },
+        "version": 1,
+        "can_void": true,
+        "qty_unit": "kg",
+        "can_price": false,
+        "converted": null,
+        "direction": -1,
+        "priced_on": "2026-12-05",
+        "price_unit": "kg",
+        "void_block": null
+      },
+      "rate": null,
+      "debit": null,
+      "credit": "1000000",
+      "detail": {
+        "net": "1000000",
+        "type": "purchase",
+        "lines": [
+          {
+            "qty": "2000",
+            "amount": "1000000",
+            "item_id": "010920db-cd9e-43f8-846f-9a835422e06b",
+            "line_no": 1,
+            "item_name": "حنطة",
+            "unit_label": "kg",
+            "unit_price": "500.00"
+          }
+        ],
+        "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+        "doc_no": "PU-2026-0001",
+        "status": "posted",
+        "account": null,
+        "charges": [],
+        "discount": "0",
+        "paid_now": "0",
+        "warehouse": {
+          "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+          "name": "مخزن المواد الأوّلية"
+        },
+        "lines_total": "1000000",
+        "received_on": "2026-12-05"
+      },
+      "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+      "doc_no": "PU-2026-0001",
+      "reason": null,
+      "source": "entry",
+      "status": "live",
+      "balance": "-1450000",
+      "on_date": "2026-12-05",
+      "pending": false,
+      "voucher": null,
+      "doc_kind": "receipt",
+      "entry_id": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+      "reversed": false,
+      "reverses": null,
+      "transfer": null,
+      "converted": null
+    },
+    "status": "saved",
+    "balance": "-1450000",
+    "currency": "IQD"
+  },
+  "fx_payment": {
+    "box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار",
+      "balance": "200.00"
+    },
+    "entry": {
+      "id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+      "kind": "payment",
+      "rate": "1310",
+      "amount": "-200.00",
+      "doc_no": "UR-2026-0001",
+      "on_date": "2026-12-07"
+    },
+    "status": "saved",
+    "balance": "502.00"
+  },
+  "fx_opening": {
+    "entry": {
+      "id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+      "kind": "opening",
+      "rate": null,
+      "amount": "1000.00",
+      "doc_no": null,
+      "on_date": "2026-11-08"
+    },
+    "status": "saved",
+    "balance": "1502.00"
+  },
+  "void_fx": {
+    "box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار",
+      "balance": "100.00"
+    },
+    "entry": {
+      "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+      "kind": "payment",
+      "rate": null,
+      "amount": "-30.00",
+      "doc_no": "UR-2026-0002",
+      "on_date": "2026-12-08"
+    },
+    "status": "void",
+    "balance": "1502.00",
+    "reversal": {
+      "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+      "kind": "payment",
+      "rate": null,
+      "amount": "30.00",
+      "doc_no": "UR-2026-0002",
+      "on_date": "2026-12-08"
+    }
+  },
+  "transfer": {
+    "status": "saved",
+    "transfer": {
+      "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+      "to": {
+        "name": "تاجر البيض",
+        "section": "table_eggs",
+        "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+      },
+      "from": {
+        "name": "أحمد الفرّاخ",
+        "section": "chicks",
+        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+      },
+      "note": "تسوية بين الحسابين",
+      "amount": "100000",
+      "doc_no": "OF-2026-0001",
+      "status": "live",
+      "on_date": "2026-12-07",
+      "currency": "IQD"
+    }
+  },
+  "void_transfer": {
+    "status": "void",
+    "transfer": {
+      "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+      "to": {
+        "name": "أحمد الفرّاخ",
+        "section": "table_eggs",
+        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+      },
+      "from": {
+        "name": "أحمد الفرّاخ",
+        "section": "chicks",
+        "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+      },
+      "note": null,
+      "amount": "5000",
+      "doc_no": "OF-2026-0003",
+      "status": "void",
+      "on_date": "2026-12-08",
+      "currency": "IQD"
+    }
+  },
+  "void_line": {
+    "line": {
+      "n": 2,
+      "key": "e:9d7cd600-25cb-4702-be87-3b0424e130dd",
+      "kind": "invoice",
+      "line": {
+        "id": "a7989856-49d2-4640-9025-c20d73948434",
+        "qty": 1440,
+        "item": null,
+        "note": null,
+        "rate": null,
+        "halls": [
+          {
+            "eggs": 1440,
+            "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+            "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+            "hall_name": "قاعة 3"
+          }
+        ],
+        "price": "36000",
+        "store": false,
+        "amount": "144000",
+        "on_date": "2026-12-07",
+        "receipt": null,
+        "version": 2,
+        "can_void": false,
+        "qty_unit": "egg",
+        "can_price": false,
+        "converted": null,
+        "direction": 1,
+        "priced_on": "2026-12-07",
+        "price_unit": "carton",
+        "void_block": null
+      },
+      "rate": null,
+      "debit": "144000",
+      "credit": null,
+      "detail": null,
+      "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+      "doc_no": null,
+      "reason": null,
+      "source": "entry",
+      "status": "void",
+      "balance": "864000",
+      "on_date": "2026-12-07",
+      "pending": false,
+      "voucher": null,
+      "doc_kind": "account_line",
+      "entry_id": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+      "reversed": true,
+      "reverses": null,
+      "transfer": null,
+      "converted": null
+    },
+    "status": "void",
+    "balance": "820000"
+  },
+  "delete_hall_preview_egg_sales": {
+    "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+    "preview": {
+      "hall": {
+        "id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+        "name": "قاعة 2",
+        "site": "حقل البيض",
+        "site_id": "dcff904d-7d01-4f97-a828-c2a9aba6d293",
+        "version": 1
+      },
+      "plan": "2c870653f1edc37432b550995748a137",
+      "ended": 0,
+      "flock": {
+        "id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+        "back": [],
+        "days": 0,
+        "logs": 0,
+        "issues": 0,
+        "status": "active",
+        "visits": 0,
+        "version": 1,
+        "weights": 0,
+        "gas_days": 0,
+        "placed_on": "2026-12-03",
+        "placed_count": 800,
+        "vaccinations": 0
+      },
+      "blocks": [
+        {
+          "code": "egg_sales",
+          "text": "بيع بيض من هذه القاعة في «الحسابات»: «تاجر البيض» في «بيض المائدة» بتاريخ 06/12/2026؛ ألغِ السطر من حسابه أوّلاً ثمّ احذف القاعة."
+        }
+      ]
+    }
+  },
+  "account_sections": {
+    "today": "2026-12-08",
+    "fx_box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار",
+      "balance": "100.00"
+    },
+    "sections": [
+      {
+        "code": "chicks",
+        "totals": {
+          "IQD": {
+            "balance": "1050016",
+            "owed_by_us": "0",
+            "owed_to_us": "1050016"
+          },
+          "USD": null
+        },
+        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "pending": 0,
+        "accounts": 1,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر الأفراخ",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      {
+        "code": "hatching_eggs",
+        "totals": {
+          "IQD": {
+            "balance": "90000",
+            "owed_by_us": "0",
+            "owed_to_us": "90000"
+          },
+          "USD": {
+            "balance": "1312.00",
+            "owed_by_us": "0.00",
+            "owed_to_us": "1312.00"
+          }
+        },
+        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "pending": 0,
+        "accounts": 2,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر بيض التفقيس",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      {
+        "code": "table_eggs",
+        "totals": {
+          "IQD": {
+            "balance": "820000",
+            "owed_by_us": "0",
+            "owed_to_us": "820000"
+          },
+          "USD": null
+        },
+        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "pending": 0,
+        "accounts": 2,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر حقول البيض",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      {
+        "code": "feed",
+        "totals": {
+          "IQD": {
+            "balance": "-1450000",
+            "owed_by_us": "1450000",
+            "owed_to_us": "0"
+          },
+          "USD": null
+        },
+        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "pending": 0,
+        "accounts": 1,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر معمل العلف",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      {
+        "code": "medicine",
+        "totals": {
+          "IQD": {
+            "balance": "90000",
+            "owed_by_us": "0",
+            "owed_to_us": "90000"
+          },
+          "USD": {
+            "balance": "-150.50",
+            "owed_by_us": "150.50",
+            "owed_to_us": "0.00"
+          }
+        },
+        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "pending": 0,
+        "accounts": 3,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر مخزن الأدوية",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      }
+    ]
+  },
+  "section_accounts": {
+    "totals": {
+      "IQD": {
+        "balance": "90000",
+        "owed_by_us": "0",
+        "owed_to_us": "90000"
+      },
+      "USD": {
+        "balance": "-150.50",
+        "owed_by_us": "150.50",
+        "owed_to_us": "0.00"
+      }
+    },
+    "section": {
+      "code": "medicine",
+      "totals": {
+        "IQD": {
+          "balance": "90000",
+          "owed_by_us": "0",
+          "owed_to_us": "90000"
+        },
+        "USD": {
+          "balance": "-150.50",
+          "owed_by_us": "150.50",
+          "owed_to_us": "0.00"
+        }
+      },
+      "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+      "pending": 0,
+      "accounts": 3,
+      "archived": false,
+      "in_scope": true,
+      "book_name": "دفتر مخزن الأدوية",
+      "currencies": [
+        "IQD",
+        "USD"
+      ]
+    },
+    "accounts": [
+      {
+        "name": "جهة للأرشفة",
+        "lines": 2,
+        "phone": null,
+        "balance": "0.00",
+        "last_on": "2026-12-08",
+        "pending": 0,
+        "unrated": 2,
+        "archived": true,
+        "currency": "USD",
+        "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+        "converted": "0"
+      },
+      {
+        "name": "شركة الأدوية",
+        "lines": 6,
+        "phone": null,
+        "balance": "-150.50",
+        "last_on": "2026-12-08",
+        "pending": 0,
+        "unrated": 1,
+        "archived": false,
+        "currency": "USD",
+        "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+        "converted": "-326903"
+      },
+      {
+        "name": "صيدلية النور",
+        "lines": 3,
+        "phone": null,
+        "balance": "90000",
+        "last_on": "2026-12-07",
+        "pending": 0,
+        "unrated": 0,
+        "archived": false,
+        "currency": "IQD",
+        "party_id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+        "converted": null
+      }
+    ]
+  },
+  "account_sheet_chicks": {
+    "from": null,
+    "rows": [
+      {
+        "n": 1,
+        "key": "e:73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+        "kind": "invoice",
+        "line": {
+          "id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+          "qty": 10,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "1.5",
+          "store": false,
+          "amount": "15",
+          "on_date": "2026-12-01",
+          "receipt": null,
+          "version": 1,
+          "can_void": true,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-01",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "15",
+        "credit": null,
+        "detail": null,
+        "doc_id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "15",
+        "on_date": "2026-12-01",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 2,
+        "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+        "kind": "invoice",
+        "line": {
+          "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+          "qty": 1000,
+          "item": null,
+          "note": "دفعة أولى",
+          "rate": null,
+          "halls": [],
+          "price": "750",
+          "store": false,
+          "amount": "750000",
+          "on_date": "2026-12-05",
+          "receipt": null,
+          "version": 1,
+          "can_void": true,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-05",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "750000",
+        "credit": null,
+        "detail": null,
+        "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "750015",
+        "on_date": "2026-12-05",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 3,
+        "key": "e:d412098e-5516-4b25-b51d-7916db6d15a6",
+        "kind": "invoice",
+        "line": {
+          "id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+          "qty": 1,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "0.5",
+          "store": false,
+          "amount": "1",
+          "on_date": "2026-12-05",
+          "receipt": null,
+          "version": 1,
+          "can_void": true,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-05",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "1",
+        "credit": null,
+        "detail": null,
+        "doc_id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "750016",
+        "on_date": "2026-12-05",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "d412098e-5516-4b25-b51d-7916db6d15a6",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 4,
+        "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+        "kind": "invoice",
+        "line": {
+          "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+          "qty": 500,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "800",
+          "store": false,
+          "amount": "400000",
+          "on_date": "2026-12-06",
+          "receipt": null,
+          "version": 2,
+          "can_void": true,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-06",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "400000",
+        "credit": null,
+        "detail": null,
+        "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "1150016",
+        "on_date": "2026-12-06",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 5,
+        "key": "l:7166ea65-81b4-4f22-a4c7-f398b746d28c",
+        "kind": "line",
+        "line": {
+          "id": "7166ea65-81b4-4f22-a4c7-f398b746d28c",
+          "qty": 50,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": null,
+          "store": false,
+          "amount": null,
+          "on_date": "2026-12-07",
+          "receipt": null,
+          "version": 2,
+          "can_void": false,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": null,
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": null,
+        "credit": null,
+        "detail": null,
+        "doc_id": null,
+        "doc_no": null,
+        "reason": "لم يُبع",
+        "source": "line",
+        "status": "void",
+        "balance": "1150016",
+        "on_date": "2026-12-07",
+        "pending": true,
+        "voucher": null,
+        "doc_kind": null,
+        "entry_id": null,
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 6,
+        "key": "e:247c308a-38a9-4fea-89d1-1e4a9b552b93",
+        "kind": "offset",
+        "line": null,
+        "rate": null,
+        "debit": null,
+        "credit": "100000",
+        "detail": null,
+        "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+        "doc_no": "OF-2026-0001",
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "1050016",
+        "on_date": "2026-12-07",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_transfer",
+        "entry_id": "247c308a-38a9-4fea-89d1-1e4a9b552b93",
+        "reversed": false,
+        "reverses": null,
+        "transfer": {
+          "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "note": "تسوية بين الحسابين",
+          "side": "from",
+          "other": {
+            "name": "تاجر البيض",
+            "section": "table_eggs",
+            "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+          },
+          "doc_no": "OF-2026-0001",
+          "status": "live"
+        },
+        "converted": null
+      },
+      {
+        "n": 7,
+        "key": "e:35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "kind": "offset",
+        "line": null,
+        "rate": null,
+        "debit": null,
+        "credit": "5000",
+        "detail": null,
+        "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+        "doc_no": "OF-2026-0003",
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "1045016",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_transfer",
+        "entry_id": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "reversed": true,
+        "reverses": null,
+        "transfer": {
+          "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "note": null,
+          "side": "from",
+          "other": {
+            "name": "أحمد الفرّاخ",
+            "section": "table_eggs",
+            "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+          },
+          "doc_no": "OF-2026-0003",
+          "status": "void"
+        },
+        "converted": null
+      },
+      {
+        "n": 8,
+        "key": "e:7a9f5619-d631-4398-9944-77ed30305f8d",
+        "kind": "offset",
+        "line": null,
+        "rate": null,
+        "debit": "5000",
+        "credit": null,
+        "detail": null,
+        "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+        "doc_no": "OF-2026-0003",
+        "reason": "نقل خاطئ",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "1050016",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_transfer",
+        "entry_id": "7a9f5619-d631-4398-9944-77ed30305f8d",
+        "reversed": false,
+        "reverses": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+        "transfer": {
+          "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "note": null,
+          "side": "from",
+          "other": {
+            "name": "أحمد الفرّاخ",
+            "section": "table_eggs",
+            "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+          },
+          "doc_no": "OF-2026-0003",
+          "status": "void"
+        },
+        "converted": null
+      },
+      {
+        "n": 9,
+        "key": "e:a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "kind": "invoice",
+        "line": {
+          "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "qty": 100,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "700",
+          "store": false,
+          "amount": "70000",
+          "on_date": "2026-12-02",
+          "receipt": null,
+          "version": 3,
+          "can_void": false,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-11",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "70000",
+        "credit": null,
+        "detail": null,
+        "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "1120016",
+        "on_date": "2026-12-11",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "reversed": true,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 10,
+        "key": "e:5f5b6592-8c5a-495c-937c-781d7e76b26a",
+        "kind": "invoice",
+        "line": {
+          "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "qty": 100,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "700",
+          "store": false,
+          "amount": "70000",
+          "on_date": "2026-12-02",
+          "receipt": null,
+          "version": 3,
+          "can_void": false,
+          "qty_unit": "chick",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-11",
+          "price_unit": "chick",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": null,
+        "credit": "70000",
+        "detail": null,
+        "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+        "doc_no": null,
+        "reason": "سعر خاطئ",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "1050016",
+        "on_date": "2026-12-11",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "5f5b6592-8c5a-495c-937c-781d7e76b26a",
+        "reversed": false,
+        "reverses": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+        "transfer": null,
+        "converted": null
+      }
+    ],
+    "party": {
+      "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+      "name": "أحمد الفرّاخ",
+      "phone": "07701112233",
+      "archived": false
+    },
+    "today": "2026-12-08",
+    "section": {
+      "code": "chicks",
+      "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+      "book_name": "دفتر الأفراخ",
+      "currencies": [
+        "IQD"
+      ]
+    },
+    "summary": {
+      "debit": "1150016",
+      "credit": "100000",
+      "balance": "1050016",
+      "pending": 0,
+      "unrated": 0,
+      "converted": null,
+      "pending_qty": {
+        "kg": "0",
+        "bag": 0,
+        "egg": 0,
+        "chick": 0
+      },
+      "opening_exists": false
+    },
+    "currency": "IQD",
+    "registered": true,
+    "brought_forward": null
+  },
+  "account_sheet_usd": {
+    "from": null,
+    "rows": [
+      {
+        "n": 1,
+        "key": "e:d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "kind": "opening",
+        "line": null,
+        "rate": null,
+        "debit": "1000.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": null,
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "1000.00",
+        "on_date": "2026-11-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": null,
+        "entry_id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "reversed": true,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 2,
+        "key": "e:6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+        "kind": "opening",
+        "line": null,
+        "rate": null,
+        "debit": "900.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": null,
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "1900.00",
+        "on_date": "2026-11-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": null,
+        "entry_id": "6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 3,
+        "key": "e:a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+        "kind": "line",
+        "line": {
+          "id": "cf144378-659d-484c-a155-28346d234bc3",
+          "qty": 1800,
+          "item": null,
+          "note": null,
+          "rate": null,
+          "halls": [],
+          "price": "0.1",
+          "store": false,
+          "amount": "180.00",
+          "on_date": "2026-12-02",
+          "receipt": null,
+          "version": 1,
+          "can_void": true,
+          "qty_unit": "egg",
+          "can_price": false,
+          "converted": null,
+          "direction": 1,
+          "priced_on": "2026-12-02",
+          "price_unit": "egg",
+          "void_block": null
+        },
+        "rate": null,
+        "debit": "180.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": "cf144378-659d-484c-a155-28346d234bc3",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "2080.00",
+        "on_date": "2026-12-02",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 4,
+        "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+        "kind": "line",
+        "line": {
+          "id": "08ee813c-edce-4968-9480-73ad12d006da",
+          "qty": 3600,
+          "item": null,
+          "note": null,
+          "rate": "1310",
+          "halls": [
+            {
+              "eggs": 3600,
+              "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+              "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+              "hall_name": "قاعة 1"
+            }
+          ],
+          "price": "0.12",
+          "store": false,
+          "amount": "432.00",
+          "on_date": "2026-12-06",
+          "receipt": null,
+          "version": 1,
+          "can_void": true,
+          "qty_unit": "egg",
+          "can_price": false,
+          "converted": "565920",
+          "direction": 1,
+          "priced_on": "2026-12-06",
+          "price_unit": "egg",
+          "void_block": null
+        },
+        "rate": "1310",
+        "debit": "432.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "2512.00",
+        "on_date": "2026-12-06",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": "565920"
+      },
+      {
+        "n": 5,
+        "key": "e:8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "kind": "line",
+        "line": {
+          "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "qty": 720,
+          "item": null,
+          "note": null,
+          "rate": "1300",
+          "halls": [
+            {
+              "eggs": 720,
+              "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+              "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+              "hall_name": "قاعة 2"
+            }
+          ],
+          "price": "0.125",
+          "store": false,
+          "amount": "90.00",
+          "on_date": "2026-12-07",
+          "receipt": null,
+          "version": 3,
+          "can_void": false,
+          "qty_unit": "egg",
+          "can_price": false,
+          "converted": "117000",
+          "direction": 1,
+          "priced_on": "2026-12-07",
+          "price_unit": "egg",
+          "void_block": null
+        },
+        "rate": "1300",
+        "debit": "90.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+        "doc_no": null,
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "2602.00",
+        "on_date": "2026-12-07",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "reversed": true,
+        "reverses": null,
+        "transfer": null,
+        "converted": "117000"
+      },
+      {
+        "n": 6,
+        "key": "e:6e5a46e4-be1d-475c-a6b2-5139ad021029",
+        "kind": "payment",
+        "line": null,
+        "rate": "1310",
+        "debit": null,
+        "credit": "200.00",
+        "detail": null,
+        "doc_id": null,
+        "doc_no": "UR-2026-0001",
+        "reason": null,
+        "source": "entry",
+        "status": "live",
+        "balance": "2402.00",
+        "on_date": "2026-12-07",
+        "pending": false,
+        "voucher": {
+          "box": {
+            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "name": "صندوق الدولار"
+          },
+          "doc_no": "UR-2026-0001",
+          "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029"
+        },
+        "doc_kind": null,
+        "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+        "reversed": false,
+        "reverses": null,
+        "transfer": null,
+        "converted": "-262000"
+      },
+      {
+        "n": 7,
+        "key": "e:8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "kind": "payment",
+        "line": null,
+        "rate": null,
+        "debit": null,
+        "credit": "30.00",
+        "detail": null,
+        "doc_id": null,
+        "doc_no": "UR-2026-0002",
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "2372.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": {
+          "box": {
+            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "name": "صندوق الدولار"
+          },
+          "doc_no": "UR-2026-0002",
+          "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e"
+        },
+        "doc_kind": null,
+        "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "reversed": true,
+        "reverses": null,
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 8,
+        "key": "e:3eaf6797-360e-4407-b3b2-662b97083e34",
+        "kind": "payment",
+        "line": null,
+        "rate": null,
+        "debit": "30.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": null,
+        "doc_no": "UR-2026-0002",
+        "reason": "قبض مكرّر",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "2402.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": {
+          "box": {
+            "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+            "name": "صندوق الدولار"
+          },
+          "doc_no": "UR-2026-0002",
+          "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34"
+        },
+        "doc_kind": null,
+        "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+        "reversed": false,
+        "reverses": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 9,
+        "key": "e:785dea8b-5808-4bec-a837-11316f046a90",
+        "kind": "opening",
+        "line": null,
+        "rate": null,
+        "debit": null,
+        "credit": "1000.00",
+        "detail": null,
+        "doc_id": null,
+        "doc_no": null,
+        "reason": "رصيد خاطئ",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "1402.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": null,
+        "entry_id": "785dea8b-5808-4bec-a837-11316f046a90",
+        "reversed": false,
+        "reverses": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+        "transfer": null,
+        "converted": null
+      },
+      {
+        "n": 10,
+        "key": "e:57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "kind": "offset",
+        "line": null,
+        "rate": null,
+        "debit": null,
+        "credit": "50.00",
+        "detail": null,
+        "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+        "doc_no": "OF-2026-0002",
+        "reason": null,
+        "source": "entry",
+        "status": "void",
+        "balance": "1352.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_transfer",
+        "entry_id": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "reversed": true,
+        "reverses": null,
+        "transfer": {
+          "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "note": null,
+          "side": "from",
+          "other": {
+            "name": "شركة الأدوية",
+            "section": "medicine",
+            "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+          },
+          "doc_no": "OF-2026-0002",
+          "status": "void"
+        },
+        "converted": null
+      },
+      {
+        "n": 11,
+        "key": "e:4660a241-7223-48a2-b40c-ab69cd81c4c4",
+        "kind": "offset",
+        "line": null,
+        "rate": null,
+        "debit": "50.00",
+        "credit": null,
+        "detail": null,
+        "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+        "doc_no": "OF-2026-0002",
+        "reason": "نقل خاطئ",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "1402.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_transfer",
+        "entry_id": "4660a241-7223-48a2-b40c-ab69cd81c4c4",
+        "reversed": false,
+        "reverses": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+        "transfer": {
+          "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "note": null,
+          "side": "from",
+          "other": {
+            "name": "شركة الأدوية",
+            "section": "medicine",
+            "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+          },
+          "doc_no": "OF-2026-0002",
+          "status": "void"
+        },
+        "converted": null
+      },
+      {
+        "n": 12,
+        "key": "e:34d7e81f-e7d6-4701-993d-d20383434c91",
+        "kind": "line",
+        "line": {
+          "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "qty": 720,
+          "item": null,
+          "note": null,
+          "rate": "1300",
+          "halls": [
+            {
+              "eggs": 720,
+              "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+              "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+              "hall_name": "قاعة 2"
+            }
+          ],
+          "price": "0.125",
+          "store": false,
+          "amount": "90.00",
+          "on_date": "2026-12-07",
+          "receipt": null,
+          "version": 3,
+          "can_void": false,
+          "qty_unit": "egg",
+          "can_price": false,
+          "converted": "117000",
+          "direction": 1,
+          "priced_on": "2026-12-07",
+          "price_unit": "egg",
+          "void_block": null
+        },
+        "rate": "1300",
+        "debit": null,
+        "credit": "90.00",
+        "detail": null,
+        "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+        "doc_no": null,
+        "reason": "خطأ في العدد",
+        "source": "entry",
+        "status": "reversal",
+        "balance": "1312.00",
+        "on_date": "2026-12-08",
+        "pending": false,
+        "voucher": null,
+        "doc_kind": "account_line",
+        "entry_id": "34d7e81f-e7d6-4701-993d-d20383434c91",
+        "reversed": false,
+        "reverses": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+        "transfer": null,
+        "converted": "-117000"
+      }
+    ],
+    "party": {
+      "id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+      "name": "شركة التفقيس",
+      "phone": "07802223344",
+      "archived": false
+    },
+    "today": "2026-12-08",
+    "section": {
+      "code": "hatching_eggs",
+      "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+      "book_name": "دفتر بيض التفقيس",
+      "currencies": [
+        "IQD",
+        "USD"
+      ]
+    },
+    "summary": {
+      "debit": "1512.00",
+      "credit": "200.00",
+      "balance": "1312.00",
+      "pending": 0,
+      "unrated": 2,
+      "converted": "303920",
+      "pending_qty": {
+        "kg": "0",
+        "bag": 0,
+        "egg": 0,
+        "chick": 0
+      },
+      "opening_exists": true
+    },
+    "currency": "USD",
+    "registered": true,
+    "brought_forward": null
+  },
+  "account_form_options": {
+    "on": "2026-12-08",
+    "items": [],
+    "flocks": [
+      {
+        "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+        "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+        "hall_name": "قاعة 1",
+        "placed_on": "2026-12-03",
+        "site_name": "حقل البيض",
+        "eggs_balance": -7300
+      },
+      {
+        "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+        "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+        "hall_name": "قاعة 2",
+        "placed_on": "2026-12-03",
+        "site_name": "حقل البيض",
+        "eggs_balance": -3600
+      },
+      {
+        "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+        "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+        "hall_name": "قاعة 3",
+        "placed_on": "2026-12-03",
+        "site_name": "حقل البيض",
+        "eggs_balance": -650
+      }
+    ],
+    "fx_box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار",
+      "balance": "100.00"
+    },
+    "section": "table_eggs",
+    "currencies": [
+      "IQD"
+    ],
+    "warehouses": [],
+    "halls_required": true
+  },
+  "fx_box_statement": {
+    "to": "2026-12-08",
+    "box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار"
+    },
+    "from": "2026-11-08",
+    "rows": [
+      {
+        "seq": 1,
+        "kind": "party_payment",
+        "entry": {
+          "id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "kind": "payment",
+          "doc_no": "UR-2026-0001",
+          "section": "hatching_eggs",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_name": "شركة التفقيس"
+        },
+        "amount": "200.00",
+        "balance": "200.00",
+        "move_id": "72518198-a79b-4ab0-be4d-cf71441a43cd",
+        "on_date": "2026-12-07",
+        "reverses": null
+      },
+      {
+        "seq": 2,
+        "kind": "party_payout",
+        "entry": {
+          "id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "kind": "payout",
+          "doc_no": "UP-2026-0001",
+          "section": "medicine",
+          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "party_name": "شركة الأدوية"
+        },
+        "amount": "-100.00",
+        "balance": "100.00",
+        "move_id": "abac93eb-9cbd-44bf-be18-f54d53f8b049",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 3,
+        "kind": "party_payment",
+        "entry": {
+          "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "kind": "payment",
+          "doc_no": "UR-2026-0002",
+          "section": "hatching_eggs",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_name": "شركة التفقيس"
+        },
+        "amount": "30.00",
+        "balance": "130.00",
+        "move_id": "4a99f16e-230d-40cb-9c45-c652bb2c2586",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 4,
+        "kind": "party_payment",
+        "entry": {
+          "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "kind": "payment",
+          "doc_no": "UR-2026-0002",
+          "section": "hatching_eggs",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_name": "شركة التفقيس"
+        },
+        "amount": "-30.00",
+        "balance": "100.00",
+        "move_id": "7ee6e4f2-068e-4465-ab2b-53c40a0a278c",
+        "on_date": "2026-12-08",
+        "reverses": "4a99f16e-230d-40cb-9c45-c652bb2c2586"
+      },
+      {
+        "seq": 5,
+        "kind": "party_payment",
+        "entry": {
+          "id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "kind": "payment",
+          "doc_no": "UR-2026-0003",
+          "section": "medicine",
+          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_name": "جهة للأرشفة"
+        },
+        "amount": "40.00",
+        "balance": "140.00",
+        "move_id": "56b2bb91-79ff-42ed-a52a-00ef1512d507",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 6,
+        "kind": "party_payout",
+        "entry": {
+          "id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "kind": "payout",
+          "doc_no": "UP-2026-0002",
+          "section": "medicine",
+          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_name": "جهة للأرشفة"
+        },
+        "amount": "-40.00",
+        "balance": "100.00",
+        "move_id": "c465e115-59c9-40e8-886a-a32df4ad1d64",
+        "on_date": "2026-12-08",
+        "reverses": null
+      }
+    ],
+    "closing": "100.00",
+    "opening": "0.00"
+  },
+  "sheets": {
+    "chicks:أحمد الفرّاخ": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+          "kind": "invoice",
+          "line": {
+            "id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+            "qty": 10,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "1.5",
+            "store": false,
+            "amount": "15",
+            "on_date": "2026-12-01",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-01",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "15",
+          "credit": null,
+          "detail": null,
+          "doc_id": "97334be3-6a58-4b5c-b8fd-cc942f2b56cc",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "15",
+          "on_date": "2026-12-01",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "73f2a0c4-c54c-4fd1-97d6-f568a0f9405a",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+          "kind": "invoice",
+          "line": {
+            "id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+            "qty": 1000,
+            "item": null,
+            "note": "دفعة أولى",
+            "rate": null,
+            "halls": [],
+            "price": "750",
+            "store": false,
+            "amount": "750000",
+            "on_date": "2026-12-05",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-05",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "750000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "ef3dd188-3e85-4a5d-a717-eae36be8df9f",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "750015",
+          "on_date": "2026-12-05",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "bdd6cd1e-e98f-4fb3-9378-a5dc881ec5d5",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 3,
+          "key": "e:d412098e-5516-4b25-b51d-7916db6d15a6",
+          "kind": "invoice",
+          "line": {
+            "id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+            "qty": 1,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "0.5",
+            "store": false,
+            "amount": "1",
+            "on_date": "2026-12-05",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-05",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "1",
+          "credit": null,
+          "detail": null,
+          "doc_id": "e0fb7cb6-abe3-4fe5-a7ad-33394bf0dbb2",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "750016",
+          "on_date": "2026-12-05",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "d412098e-5516-4b25-b51d-7916db6d15a6",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 4,
+          "key": "e:5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+          "kind": "invoice",
+          "line": {
+            "id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+            "qty": 500,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "800",
+            "store": false,
+            "amount": "400000",
+            "on_date": "2026-12-06",
+            "receipt": null,
+            "version": 2,
+            "can_void": true,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-06",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "400000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "9efaa5ed-558e-4ffc-b6c0-61e3a9d7baa1",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "1150016",
+          "on_date": "2026-12-06",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "5c2f49b5-286b-4cd3-8283-99785efdd5bb",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 5,
+          "key": "l:7166ea65-81b4-4f22-a4c7-f398b746d28c",
+          "kind": "line",
+          "line": {
+            "id": "7166ea65-81b4-4f22-a4c7-f398b746d28c",
+            "qty": 50,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": null,
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": null,
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": "لم يُبع",
+          "source": "line",
+          "status": "void",
+          "balance": "1150016",
+          "on_date": "2026-12-07",
+          "pending": true,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": null,
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 6,
+          "key": "e:247c308a-38a9-4fea-89d1-1e4a9b552b93",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "100000",
+          "detail": null,
+          "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "doc_no": "OF-2026-0001",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "1050016",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "247c308a-38a9-4fea-89d1-1e4a9b552b93",
+          "reversed": false,
+          "reverses": null,
+          "transfer": {
+            "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+            "note": "تسوية بين الحسابين",
+            "side": "from",
+            "other": {
+              "name": "تاجر البيض",
+              "section": "table_eggs",
+              "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce"
+            },
+            "doc_no": "OF-2026-0001",
+            "status": "live"
+          },
+          "converted": null
+        },
+        {
+          "n": 7,
+          "key": "e:35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "5000",
+          "detail": null,
+          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_no": "OF-2026-0003",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "1045016",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "reversed": true,
+          "reverses": null,
+          "transfer": {
+            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "note": null,
+            "side": "from",
+            "other": {
+              "name": "أحمد الفرّاخ",
+              "section": "table_eggs",
+              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            },
+            "doc_no": "OF-2026-0003",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 8,
+          "key": "e:7a9f5619-d631-4398-9944-77ed30305f8d",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": "5000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_no": "OF-2026-0003",
+          "reason": "نقل خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "1050016",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "7a9f5619-d631-4398-9944-77ed30305f8d",
+          "reversed": false,
+          "reverses": "35d75939-4d82-4f5c-b340-673b9a06fd7c",
+          "transfer": {
+            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "note": null,
+            "side": "from",
+            "other": {
+              "name": "أحمد الفرّاخ",
+              "section": "table_eggs",
+              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            },
+            "doc_no": "OF-2026-0003",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 9,
+          "key": "e:a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "kind": "invoice",
+          "line": {
+            "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+            "qty": 100,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "700",
+            "store": false,
+            "amount": "70000",
+            "on_date": "2026-12-02",
+            "receipt": null,
+            "version": 3,
+            "can_void": false,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-11",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "70000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "1120016",
+          "on_date": "2026-12-11",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 10,
+          "key": "e:5f5b6592-8c5a-495c-937c-781d7e76b26a",
+          "kind": "invoice",
+          "line": {
+            "id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+            "qty": 100,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "700",
+            "store": false,
+            "amount": "70000",
+            "on_date": "2026-12-02",
+            "receipt": null,
+            "version": 3,
+            "can_void": false,
+            "qty_unit": "chick",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-11",
+            "price_unit": "chick",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "70000",
+          "detail": null,
+          "doc_id": "d810aa8a-a510-40d8-9391-1feebfb8fc37",
+          "doc_no": null,
+          "reason": "سعر خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "1050016",
+          "on_date": "2026-12-11",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "5f5b6592-8c5a-495c-937c-781d7e76b26a",
+          "reversed": false,
+          "reverses": "a7b1ee1d-037e-4c5a-ae85-58dc143847be",
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+        "name": "أحمد الفرّاخ",
+        "phone": "07701112233",
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "chicks",
+        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "book_name": "دفتر الأفراخ",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "summary": {
+        "debit": "1150016",
+        "credit": "100000",
+        "balance": "1050016",
+        "pending": 0,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "hatching_eggs:زبون التفقيس": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:e89c83a5-3ff4-4cc0-9128-8bdf8f594e6c",
+          "kind": "invoice",
+          "line": {
+            "id": "654a8daa-08bd-4a0a-b4f2-129478e4352d",
+            "qty": 360,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "250",
+            "store": false,
+            "amount": "90000",
+            "on_date": "2026-12-02",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-02",
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "90000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "654a8daa-08bd-4a0a-b4f2-129478e4352d",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "90000",
+          "on_date": "2026-12-02",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "e89c83a5-3ff4-4cc0-9128-8bdf8f594e6c",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "a7b9c418-d27a-4d12-a336-8fd88edef9cf",
+        "name": "زبون التفقيس",
+        "phone": null,
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "hatching_eggs",
+        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_name": "دفتر بيض التفقيس",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "summary": {
+        "debit": "90000",
+        "credit": "0",
+        "balance": "90000",
+        "pending": 0,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "hatching_eggs:شركة التفقيس": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "kind": "opening",
+          "line": null,
+          "rate": null,
+          "debit": "1000.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "1000.00",
+          "on_date": "2026-11-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+          "kind": "opening",
+          "line": null,
+          "rate": null,
+          "debit": "900.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "1900.00",
+          "on_date": "2026-11-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": "6a5c411e-3ea1-4641-920c-ec8e95e29fa7",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 3,
+          "key": "e:a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+          "kind": "line",
+          "line": {
+            "id": "cf144378-659d-484c-a155-28346d234bc3",
+            "qty": 1800,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "0.1",
+            "store": false,
+            "amount": "180.00",
+            "on_date": "2026-12-02",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-02",
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "180.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "cf144378-659d-484c-a155-28346d234bc3",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "2080.00",
+          "on_date": "2026-12-02",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "a97fb8e1-2a4d-4b31-a5dd-2cdc64bb6e14",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 4,
+          "key": "e:38ad39ea-f0bc-448c-9875-c142ba130b09",
+          "kind": "line",
+          "line": {
+            "id": "08ee813c-edce-4968-9480-73ad12d006da",
+            "qty": 3600,
+            "item": null,
+            "note": null,
+            "rate": "1310",
+            "halls": [
+              {
+                "eggs": 3600,
+                "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+                "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+                "hall_name": "قاعة 1"
+              }
+            ],
+            "price": "0.12",
+            "store": false,
+            "amount": "432.00",
+            "on_date": "2026-12-06",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": "565920",
+            "direction": 1,
+            "priced_on": "2026-12-06",
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": "1310",
+          "debit": "432.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "08ee813c-edce-4968-9480-73ad12d006da",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "2512.00",
+          "on_date": "2026-12-06",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "38ad39ea-f0bc-448c-9875-c142ba130b09",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": "565920"
+        },
+        {
+          "n": 5,
+          "key": "e:8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "kind": "line",
+          "line": {
+            "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+            "qty": 720,
+            "item": null,
+            "note": null,
+            "rate": "1300",
+            "halls": [
+              {
+                "eggs": 720,
+                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_name": "قاعة 2"
+              }
+            ],
+            "price": "0.125",
+            "store": false,
+            "amount": "90.00",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 3,
+            "can_void": false,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": "117000",
+            "direction": 1,
+            "priced_on": "2026-12-07",
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": "1300",
+          "debit": "90.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "2602.00",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": "117000"
+        },
+        {
+          "n": 6,
+          "key": "e:6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "kind": "payment",
+          "line": null,
+          "rate": "1310",
+          "debit": null,
+          "credit": "200.00",
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UR-2026-0001",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "2402.00",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UR-2026-0001",
+            "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029"
+          },
+          "doc_kind": null,
+          "entry_id": "6e5a46e4-be1d-475c-a6b2-5139ad021029",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": "-262000"
+        },
+        {
+          "n": 7,
+          "key": "e:8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "kind": "payment",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "30.00",
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UR-2026-0002",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "2372.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UR-2026-0002",
+            "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e"
+          },
+          "doc_kind": null,
+          "entry_id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 8,
+          "key": "e:3eaf6797-360e-4407-b3b2-662b97083e34",
+          "kind": "payment",
+          "line": null,
+          "rate": null,
+          "debit": "30.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UR-2026-0002",
+          "reason": "قبض مكرّر",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "2402.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UR-2026-0002",
+            "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34"
+          },
+          "doc_kind": null,
+          "entry_id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "reversed": false,
+          "reverses": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 9,
+          "key": "e:785dea8b-5808-4bec-a837-11316f046a90",
+          "kind": "opening",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "1000.00",
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": "رصيد خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "1402.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": "785dea8b-5808-4bec-a837-11316f046a90",
+          "reversed": false,
+          "reverses": "d0d539d9-9fa4-4ff5-af52-5e75f8ebbf01",
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 10,
+          "key": "e:57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "50.00",
+          "detail": null,
+          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_no": "OF-2026-0002",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "1352.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "reversed": true,
+          "reverses": null,
+          "transfer": {
+            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "note": null,
+            "side": "from",
+            "other": {
+              "name": "شركة الأدوية",
+              "section": "medicine",
+              "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+            },
+            "doc_no": "OF-2026-0002",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 11,
+          "key": "e:4660a241-7223-48a2-b40c-ab69cd81c4c4",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": "50.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_no": "OF-2026-0002",
+          "reason": "نقل خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "1402.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "4660a241-7223-48a2-b40c-ab69cd81c4c4",
+          "reversed": false,
+          "reverses": "57ef5f87-f814-4d45-b88d-17dc727aad52",
+          "transfer": {
+            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "note": null,
+            "side": "from",
+            "other": {
+              "name": "شركة الأدوية",
+              "section": "medicine",
+              "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f"
+            },
+            "doc_no": "OF-2026-0002",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 12,
+          "key": "e:34d7e81f-e7d6-4701-993d-d20383434c91",
+          "kind": "line",
+          "line": {
+            "id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+            "qty": 720,
+            "item": null,
+            "note": null,
+            "rate": "1300",
+            "halls": [
+              {
+                "eggs": 720,
+                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_name": "قاعة 2"
+              }
+            ],
+            "price": "0.125",
+            "store": false,
+            "amount": "90.00",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 3,
+            "can_void": false,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": "117000",
+            "direction": 1,
+            "priced_on": "2026-12-07",
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": "1300",
+          "debit": null,
+          "credit": "90.00",
+          "detail": null,
+          "doc_id": "140455bc-d6b0-4ce5-b74c-3041ce6ad425",
+          "doc_no": null,
+          "reason": "خطأ في العدد",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "1312.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "34d7e81f-e7d6-4701-993d-d20383434c91",
+          "reversed": false,
+          "reverses": "8c32da60-b77c-4d75-a2d3-113f2e7e3983",
+          "transfer": null,
+          "converted": "-117000"
+        },
+        {
+          "n": 13,
+          "key": "l:62d142aa-9034-4184-a5c6-3d77ffff4ce6",
+          "kind": "line",
+          "line": {
+            "id": "62d142aa-9034-4184-a5c6-3d77ffff4ce6",
+            "qty": 360,
+            "item": null,
+            "note": null,
+            "rate": "1300",
+            "halls": [
+              {
+                "eggs": 360,
+                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_name": "قاعة 3"
+              }
+            ],
+            "price": null,
+            "store": false,
+            "amount": null,
+            "on_date": "2026-12-08",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "egg",
+            "can_price": true,
+            "converted": null,
+            "direction": 1,
+            "priced_on": null,
+            "price_unit": "egg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": null,
+          "source": "line",
+          "status": "live",
+          "balance": "1312.00",
+          "on_date": "2026-12-08",
+          "pending": true,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": null,
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+        "name": "شركة التفقيس",
+        "phone": "07802223344",
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "hatching_eggs",
+        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "book_name": "دفتر بيض التفقيس",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "summary": {
+        "debit": "1512.00",
+        "credit": "200.00",
+        "balance": "1312.00",
+        "pending": 1,
+        "unrated": 2,
+        "converted": "303920",
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 360,
+          "chick": 0
+        },
+        "opening_exists": true
+      },
+      "currency": "USD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "table_eggs:أحمد الفرّاخ": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": "5000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_no": "OF-2026-0003",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "5000",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "reversed": true,
+          "reverses": null,
+          "transfer": {
+            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "note": null,
+            "side": "to",
+            "other": {
+              "name": "أحمد الفرّاخ",
+              "section": "chicks",
+              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            },
+            "doc_no": "OF-2026-0003",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:cd4e061f-ce82-4deb-b049-cd7e0dcba5d0",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "5000",
+          "detail": null,
+          "doc_id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+          "doc_no": "OF-2026-0003",
+          "reason": "نقل خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "0",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "cd4e061f-ce82-4deb-b049-cd7e0dcba5d0",
+          "reversed": false,
+          "reverses": "d99f1772-96a6-401c-965b-c5a2f93a37f5",
+          "transfer": {
+            "id": "e19d95af-e087-4c2e-b88a-fd20f19697f4",
+            "note": null,
+            "side": "to",
+            "other": {
+              "name": "أحمد الفرّاخ",
+              "section": "chicks",
+              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            },
+            "doc_no": "OF-2026-0003",
+            "status": "void"
+          },
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+        "name": "أحمد الفرّاخ",
+        "phone": "07701112233",
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "table_eggs",
+        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_name": "دفتر حقول البيض",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "summary": {
+        "debit": "0",
+        "credit": "0",
+        "balance": "0",
+        "pending": 0,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "table_eggs:تاجر البيض": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:3c63556c-05bb-4ce4-9cc9-d88d818b8adb",
+          "kind": "invoice",
+          "line": {
+            "id": "0ae55f6d-52b2-4b8a-9536-5fb7de8332af",
+            "qty": 7200,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [
+              {
+                "eggs": 3600,
+                "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+                "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+                "hall_name": "قاعة 1"
+              },
+              {
+                "eggs": 3600,
+                "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+                "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+                "hall_name": "قاعة 2"
+              }
+            ],
+            "price": "36000",
+            "store": false,
+            "amount": "720000",
+            "on_date": "2026-12-06",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-06",
+            "price_unit": "carton",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "720000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "0ae55f6d-52b2-4b8a-9536-5fb7de8332af",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "720000",
+          "on_date": "2026-12-06",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "3c63556c-05bb-4ce4-9cc9-d88d818b8adb",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "kind": "invoice",
+          "line": {
+            "id": "a7989856-49d2-4640-9025-c20d73948434",
+            "qty": 1440,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [
+              {
+                "eggs": 1440,
+                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_name": "قاعة 3"
+              }
+            ],
+            "price": "36000",
+            "store": false,
+            "amount": "144000",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-07",
+            "price_unit": "carton",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "144000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "864000",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 3,
+          "key": "e:743a3594-c5bc-46af-be5a-9aef14df5cde",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": "100000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+          "doc_no": "OF-2026-0001",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "964000",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "743a3594-c5bc-46af-be5a-9aef14df5cde",
+          "reversed": false,
+          "reverses": null,
+          "transfer": {
+            "id": "c95f3221-88f2-4da8-9699-fcc92b86cb3b",
+            "note": "تسوية بين الحسابين",
+            "side": "to",
+            "other": {
+              "name": "أحمد الفرّاخ",
+              "section": "chicks",
+              "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5"
+            },
+            "doc_no": "OF-2026-0001",
+            "status": "live"
+          },
+          "converted": null
+        },
+        {
+          "n": 4,
+          "key": "e:394386a2-f6db-4b5d-aa5e-72792a75d2d0",
+          "kind": "invoice",
+          "line": {
+            "id": "a7989856-49d2-4640-9025-c20d73948434",
+            "qty": 1440,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [
+              {
+                "eggs": 1440,
+                "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+                "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+                "hall_name": "قاعة 3"
+              }
+            ],
+            "price": "36000",
+            "store": false,
+            "amount": "144000",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "egg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-07",
+            "price_unit": "carton",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "144000",
+          "detail": null,
+          "doc_id": "a7989856-49d2-4640-9025-c20d73948434",
+          "doc_no": null,
+          "reason": "بيع مكرّر",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "820000",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "394386a2-f6db-4b5d-aa5e-72792a75d2d0",
+          "reversed": false,
+          "reverses": "9d7cd600-25cb-4702-be87-3b0424e130dd",
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "12889507-2db2-4d9f-b1fc-c93c92d667ce",
+        "name": "تاجر البيض",
+        "phone": null,
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "table_eggs",
+        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "book_name": "دفتر حقول البيض",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "summary": {
+        "debit": "820000",
+        "credit": "0",
+        "balance": "820000",
+        "pending": 0,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "feed:مورّد الحنطة": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:10c1a97f-56d6-4193-b6da-fd90bbe4e9e9",
+          "kind": "bill",
+          "line": {
+            "id": "cde8a271-696e-4fc2-96fc-2ea944d66c42",
+            "qty": "1000",
+            "item": {
+              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "name": "حنطة",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "450",
+            "store": false,
+            "amount": "450000",
+            "on_date": "2026-12-04",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "kg",
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-04",
+            "price_unit": "kg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "450000",
+          "detail": null,
+          "doc_id": "cde8a271-696e-4fc2-96fc-2ea944d66c42",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "-450000",
+          "on_date": "2026-12-04",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "10c1a97f-56d6-4193-b6da-fd90bbe4e9e9",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "kind": "purchase",
+          "line": {
+            "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+            "qty": "2000",
+            "item": {
+              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "name": "حنطة",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "500",
+            "store": true,
+            "amount": "1000000",
+            "on_date": "2026-12-05",
+            "receipt": {
+              "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+              "doc_no": "PU-2026-0001",
+              "status": "void",
+              "stock_value": "1000000",
+              "warehouse_name": "مخزن المواد الأوّلية"
+            },
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "kg",
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-05",
+            "price_unit": "kg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "1000000",
+          "detail": {
+            "net": "1000000",
+            "type": "purchase",
+            "lines": [
+              {
+                "qty": "2000",
+                "amount": "1000000",
+                "item_id": "010920db-cd9e-43f8-846f-9a835422e06b",
+                "line_no": 1,
+                "item_name": "حنطة",
+                "unit_label": "kg",
+                "unit_price": "500.00"
+              }
+            ],
+            "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+            "doc_no": "PU-2026-0001",
+            "status": "void",
+            "account": null,
+            "charges": [],
+            "discount": "0",
+            "paid_now": "0",
+            "warehouse": {
+              "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+              "name": "مخزن المواد الأوّلية"
+            },
+            "lines_total": "1000000",
+            "received_on": "2026-12-05"
+          },
+          "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "doc_no": "PU-2026-0001",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "-1450000",
+          "on_date": "2026-12-05",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "receipt",
+          "entry_id": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 3,
+          "key": "e:3307f04b-ac53-4f2f-81f4-0b94c886fb71",
+          "kind": "purchase",
+          "line": {
+            "id": "34640ab0-265f-4243-ad39-9562fb788c02",
+            "qty": 40,
+            "item": {
+              "id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+              "name": "مخلوط",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "25000",
+            "store": true,
+            "amount": "1000000",
+            "on_date": "2026-12-06",
+            "receipt": {
+              "id": "6834df20-90f1-498a-8863-cbeca9502d90",
+              "doc_no": "PU-2026-0002",
+              "status": "posted",
+              "stock_value": "1000000",
+              "warehouse_name": "رصيد العلف"
+            },
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "bag",
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-06",
+            "price_unit": "bag",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "1000000",
+          "detail": {
+            "net": "1000000",
+            "type": "purchase",
+            "lines": [
+              {
+                "qty": "2000",
+                "amount": "1000000",
+                "item_id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+                "line_no": 1,
+                "item_name": "مخلوط",
+                "unit_label": "kg",
+                "unit_price": "500.00"
+              }
+            ],
+            "doc_id": "6834df20-90f1-498a-8863-cbeca9502d90",
+            "doc_no": "PU-2026-0002",
+            "status": "posted",
+            "account": null,
+            "charges": [],
+            "discount": "0",
+            "paid_now": "0",
+            "warehouse": {
+              "id": "b5734b49-be9b-4f56-bdb0-60dc0abb81fe",
+              "name": "رصيد العلف"
+            },
+            "lines_total": "1000000",
+            "received_on": "2026-12-06"
+          },
+          "doc_id": "6834df20-90f1-498a-8863-cbeca9502d90",
+          "doc_no": "PU-2026-0002",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "-2450000",
+          "on_date": "2026-12-06",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "receipt",
+          "entry_id": "3307f04b-ac53-4f2f-81f4-0b94c886fb71",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 4,
+          "key": "l:4f79834c-72a7-4161-a3fa-f5fcf6e8d5cb",
+          "kind": "line",
+          "line": {
+            "id": "4f79834c-72a7-4161-a3fa-f5fcf6e8d5cb",
+            "qty": "100.5",
+            "item": {
+              "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+              "name": "ذرة",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": null,
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "kg",
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": null,
+            "price_unit": "kg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": "لم يُبع",
+          "source": "line",
+          "status": "void",
+          "balance": "-2450000",
+          "on_date": "2026-12-07",
+          "pending": true,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": null,
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 5,
+          "key": "e:72ff5638-e649-4981-b331-83c4d77aa287",
+          "kind": "purchase",
+          "line": {
+            "id": "fac6a4f8-7861-4b39-8340-363a662255b7",
+            "qty": "2000",
+            "item": {
+              "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+              "name": "حنطة",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "500",
+            "store": true,
+            "amount": "1000000",
+            "on_date": "2026-12-05",
+            "receipt": {
+              "id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+              "doc_no": "PU-2026-0001",
+              "status": "void",
+              "stock_value": "1000000",
+              "warehouse_name": "مخزن المواد الأوّلية"
+            },
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "kg",
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-05",
+            "price_unit": "kg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "1000000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "e66779de-d6f2-4d2a-8b54-28b4974c9075",
+          "doc_no": "PU-2026-0001",
+          "reason": "شحنة مرفوضة",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "-1450000",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "receipt",
+          "entry_id": "72ff5638-e649-4981-b331-83c4d77aa287",
+          "reversed": false,
+          "reverses": "e5a8b637-0901-4e70-a536-4da7a48933c4",
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 6,
+          "key": "l:8548e1b8-8925-467f-9ecd-a013ceee65c2",
+          "kind": "line",
+          "line": {
+            "id": "8548e1b8-8925-467f-9ecd-a013ceee65c2",
+            "qty": "250.25",
+            "item": {
+              "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+              "name": "ذرة",
+              "base_unit": "kg"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": null,
+            "on_date": "2026-12-08",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "kg",
+            "can_price": true,
+            "converted": null,
+            "direction": 1,
+            "priced_on": null,
+            "price_unit": "kg",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": null,
+          "reason": null,
+          "source": "line",
+          "status": "live",
+          "balance": "-1450000",
+          "on_date": "2026-12-08",
+          "pending": true,
+          "voucher": null,
+          "doc_kind": null,
+          "entry_id": null,
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "0d66e171-7eca-4b7d-a75e-8ee640a82923",
+        "name": "مورّد الحنطة",
+        "phone": null,
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "feed",
+        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "book_name": "دفتر معمل العلف",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "summary": {
+        "debit": "0",
+        "credit": "1450000",
+        "balance": "-1450000",
+        "pending": 1,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "250.25",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "medicine:جهة للأرشفة": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:92001784-c773-4695-8d0b-aaacb89837f5",
+          "kind": "payment",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "40.00",
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UR-2026-0003",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "-40.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UR-2026-0003",
+            "entry_id": "92001784-c773-4695-8d0b-aaacb89837f5"
+          },
+          "doc_kind": null,
+          "entry_id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:c563e0f2-5872-4d37-85ba-df79030d3684",
+          "kind": "payout",
+          "line": null,
+          "rate": null,
+          "debit": "40.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UP-2026-0002",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "0.00",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UP-2026-0002",
+            "entry_id": "c563e0f2-5872-4d37-85ba-df79030d3684"
+          },
+          "doc_kind": null,
+          "entry_id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+        "name": "جهة للأرشفة",
+        "phone": null,
+        "archived": true
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "medicine",
+        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_name": "دفتر مخزن الأدوية",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "summary": {
+        "debit": "40.00",
+        "credit": "40.00",
+        "balance": "0.00",
+        "pending": 0,
+        "unrated": 2,
+        "converted": "0",
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "USD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "medicine:شركة الأدوية": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:359131e4-2155-4357-ba34-5520cb3be68a",
+          "kind": "line",
+          "line": {
+            "id": "a2f7fbf5-76f9-4462-9864-a7ac60e5faf9",
+            "qty": null,
+            "item": null,
+            "note": null,
+            "rate": "1305",
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": "250.50",
+            "on_date": "2026-12-05",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": null,
+            "can_price": false,
+            "converted": "326903",
+            "direction": -1,
+            "priced_on": "2026-12-05",
+            "price_unit": null,
+            "void_block": null
+          },
+          "rate": "1305",
+          "debit": null,
+          "credit": "250.50",
+          "detail": null,
+          "doc_id": "a2f7fbf5-76f9-4462-9864-a7ac60e5faf9",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "-250.50",
+          "on_date": "2026-12-05",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "359131e4-2155-4357-ba34-5520cb3be68a",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": "-326903"
+        },
+        {
+          "n": 2,
+          "key": "e:4556539b-a810-4d03-9abe-4871253856d7",
+          "kind": "line",
+          "line": {
+            "id": "e42b0284-904c-41b3-96ea-81d97d698269",
+            "qty": "10",
+            "item": {
+              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "name": "أموكسي",
+              "base_unit": "pc"
+            },
+            "note": null,
+            "rate": "1310",
+            "halls": [],
+            "price": "12.5",
+            "store": true,
+            "amount": "125.00",
+            "on_date": "2026-12-06",
+            "receipt": {
+              "id": "8322e586-ad19-4fa7-a930-a0b8c11ad009",
+              "doc_no": "PU-2026-0003",
+              "status": "void",
+              "stock_value": "163750",
+              "warehouse_name": "مخزن الأدوية"
+            },
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "base",
+            "can_price": false,
+            "converted": "163750",
+            "direction": -1,
+            "priced_on": "2026-12-06",
+            "price_unit": "base",
+            "void_block": null
+          },
+          "rate": "1310",
+          "debit": null,
+          "credit": "125.00",
+          "detail": null,
+          "doc_id": "e42b0284-904c-41b3-96ea-81d97d698269",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "-375.50",
+          "on_date": "2026-12-06",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "4556539b-a810-4d03-9abe-4871253856d7",
+          "reversed": true,
+          "reverses": null,
+          "transfer": null,
+          "converted": "-163750"
+        },
+        {
+          "n": 3,
+          "key": "e:10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "kind": "payout",
+          "line": null,
+          "rate": null,
+          "debit": "100.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": null,
+          "doc_no": "UP-2026-0001",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "-275.50",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": {
+            "box": {
+              "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+              "name": "صندوق الدولار"
+            },
+            "doc_no": "UP-2026-0001",
+            "entry_id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84"
+          },
+          "doc_kind": null,
+          "entry_id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 4,
+          "key": "e:000c1ae9-7242-47c5-9655-511951f936f6",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": "50.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_no": "OF-2026-0002",
+          "reason": null,
+          "source": "entry",
+          "status": "void",
+          "balance": "-225.50",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "000c1ae9-7242-47c5-9655-511951f936f6",
+          "reversed": true,
+          "reverses": null,
+          "transfer": {
+            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "note": null,
+            "side": "to",
+            "other": {
+              "name": "شركة التفقيس",
+              "section": "hatching_eggs",
+              "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+            },
+            "doc_no": "OF-2026-0002",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 5,
+          "key": "e:cc24cff8-0b76-4548-9f38-d6facb276098",
+          "kind": "offset",
+          "line": null,
+          "rate": null,
+          "debit": null,
+          "credit": "50.00",
+          "detail": null,
+          "doc_id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+          "doc_no": "OF-2026-0002",
+          "reason": "نقل خاطئ",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "-275.50",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_transfer",
+          "entry_id": "cc24cff8-0b76-4548-9f38-d6facb276098",
+          "reversed": false,
+          "reverses": "000c1ae9-7242-47c5-9655-511951f936f6",
+          "transfer": {
+            "id": "6c9f938f-fde8-4f47-9c27-0a5d0ec4ebfc",
+            "note": null,
+            "side": "to",
+            "other": {
+              "name": "شركة التفقيس",
+              "section": "hatching_eggs",
+              "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c"
+            },
+            "doc_no": "OF-2026-0002",
+            "status": "void"
+          },
+          "converted": null
+        },
+        {
+          "n": 6,
+          "key": "e:c9ce4d7b-d755-4dc4-84ab-85b72939dc5f",
+          "kind": "line",
+          "line": {
+            "id": "e42b0284-904c-41b3-96ea-81d97d698269",
+            "qty": "10",
+            "item": {
+              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "name": "أموكسي",
+              "base_unit": "pc"
+            },
+            "note": null,
+            "rate": "1310",
+            "halls": [],
+            "price": "12.5",
+            "store": true,
+            "amount": "125.00",
+            "on_date": "2026-12-06",
+            "receipt": {
+              "id": "8322e586-ad19-4fa7-a930-a0b8c11ad009",
+              "doc_no": "PU-2026-0003",
+              "status": "void",
+              "stock_value": "163750",
+              "warehouse_name": "مخزن الأدوية"
+            },
+            "version": 2,
+            "can_void": false,
+            "qty_unit": "base",
+            "can_price": false,
+            "converted": "163750",
+            "direction": -1,
+            "priced_on": "2026-12-06",
+            "price_unit": "base",
+            "void_block": null
+          },
+          "rate": "1310",
+          "debit": "125.00",
+          "credit": null,
+          "detail": null,
+          "doc_id": "e42b0284-904c-41b3-96ea-81d97d698269",
+          "doc_no": null,
+          "reason": "شحنة مرفوضة",
+          "source": "entry",
+          "status": "reversal",
+          "balance": "-150.50",
+          "on_date": "2026-12-08",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "c9ce4d7b-d755-4dc4-84ab-85b72939dc5f",
+          "reversed": false,
+          "reverses": "4556539b-a810-4d03-9abe-4871253856d7",
+          "transfer": null,
+          "converted": "163750"
+        }
+      ],
+      "party": {
+        "id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+        "name": "شركة الأدوية",
+        "phone": null,
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "medicine",
+        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_name": "دفتر مخزن الأدوية",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "summary": {
+        "debit": "100.00",
+        "credit": "250.50",
+        "balance": "-150.50",
+        "pending": 0,
+        "unrated": 1,
+        "converted": "-326903",
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "USD",
+      "registered": true,
+      "brought_forward": null
+    },
+    "medicine:صيدلية النور": {
+      "from": null,
+      "rows": [
+        {
+          "n": 1,
+          "key": "e:f8ab3f1f-2a83-415b-b5f4-d73e4193e629",
+          "kind": "invoice",
+          "line": {
+            "id": "bd60a5fa-ccba-4d5d-b9e1-9ae89693588f",
+            "qty": null,
+            "item": null,
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": "150000",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": null,
+            "can_price": false,
+            "converted": null,
+            "direction": 1,
+            "priced_on": "2026-12-07",
+            "price_unit": null,
+            "void_block": null
+          },
+          "rate": null,
+          "debit": "150000",
+          "credit": null,
+          "detail": null,
+          "doc_id": "bd60a5fa-ccba-4d5d-b9e1-9ae89693588f",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "150000",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "f8ab3f1f-2a83-415b-b5f4-d73e4193e629",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 2,
+          "key": "e:425bd8f1-850d-43cf-ae84-8b4a9b3ce1f7",
+          "kind": "bill",
+          "line": {
+            "id": "fd1641a4-9b76-452a-9d9d-ce97c1822df0",
+            "qty": null,
+            "item": null,
+            "note": "فاتورة 17",
+            "rate": null,
+            "halls": [],
+            "price": null,
+            "store": false,
+            "amount": "50000",
+            "on_date": "2026-12-07",
+            "receipt": null,
+            "version": 1,
+            "can_void": true,
+            "qty_unit": null,
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-07",
+            "price_unit": null,
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "50000",
+          "detail": null,
+          "doc_id": "fd1641a4-9b76-452a-9d9d-ce97c1822df0",
+          "doc_no": null,
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "100000",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "account_line",
+          "entry_id": "425bd8f1-850d-43cf-ae84-8b4a9b3ce1f7",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        },
+        {
+          "n": 3,
+          "key": "e:1c39125c-549c-4110-ba6d-4dac247ce4a9",
+          "kind": "purchase",
+          "line": {
+            "id": "e28c0808-599a-4f6f-92f9-9a489c3fd146",
+            "qty": "4",
+            "item": {
+              "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+              "name": "أموكسي",
+              "base_unit": "pc"
+            },
+            "note": null,
+            "rate": null,
+            "halls": [],
+            "price": "2500",
+            "store": true,
+            "amount": "10000",
+            "on_date": "2026-12-07",
+            "receipt": {
+              "id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+              "doc_no": "PU-2026-0004",
+              "status": "posted",
+              "stock_value": "10000",
+              "warehouse_name": "مخزن الأدوية"
+            },
+            "version": 1,
+            "can_void": true,
+            "qty_unit": "base",
+            "can_price": false,
+            "converted": null,
+            "direction": -1,
+            "priced_on": "2026-12-07",
+            "price_unit": "base",
+            "void_block": null
+          },
+          "rate": null,
+          "debit": null,
+          "credit": "10000",
+          "detail": {
+            "net": "10000",
+            "type": "purchase",
+            "lines": [
+              {
+                "qty": "4",
+                "amount": "10000",
+                "item_id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+                "line_no": 1,
+                "item_name": "أموكسي",
+                "unit_label": "pc",
+                "unit_price": "2500.00"
+              }
+            ],
+            "doc_id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+            "doc_no": "PU-2026-0004",
+            "status": "posted",
+            "account": null,
+            "charges": [],
+            "discount": "0",
+            "paid_now": "0",
+            "warehouse": {
+              "id": "b24d6160-7313-410b-aa6f-b8a0d74c10c5",
+              "name": "مخزن الأدوية"
+            },
+            "lines_total": "10000",
+            "received_on": "2026-12-07"
+          },
+          "doc_id": "7ca76074-00ad-46d9-9411-74aa66ef3777",
+          "doc_no": "PU-2026-0004",
+          "reason": null,
+          "source": "entry",
+          "status": "live",
+          "balance": "90000",
+          "on_date": "2026-12-07",
+          "pending": false,
+          "voucher": null,
+          "doc_kind": "receipt",
+          "entry_id": "1c39125c-549c-4110-ba6d-4dac247ce4a9",
+          "reversed": false,
+          "reverses": null,
+          "transfer": null,
+          "converted": null
+        }
+      ],
+      "party": {
+        "id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+        "name": "صيدلية النور",
+        "phone": null,
+        "archived": false
+      },
+      "today": "2026-12-08",
+      "section": {
+        "code": "medicine",
+        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "book_name": "دفتر مخزن الأدوية",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "summary": {
+        "debit": "150000",
+        "credit": "60000",
+        "balance": "90000",
+        "pending": 0,
+        "unrated": 0,
+        "converted": null,
+        "pending_qty": {
+          "kg": "0",
+          "bag": 0,
+          "egg": 0,
+          "chick": 0
+        },
+        "opening_exists": false
+      },
+      "currency": "IQD",
+      "registered": true,
+      "brought_forward": null
+    }
+  },
+  "section_accounts_all": {
+    "chicks": {
+      "totals": {
+        "IQD": {
+          "balance": "1050016",
+          "owed_by_us": "0",
+          "owed_to_us": "1050016"
+        },
+        "USD": null
+      },
+      "section": {
+        "code": "chicks",
+        "totals": {
+          "IQD": {
+            "balance": "1050016",
+            "owed_by_us": "0",
+            "owed_to_us": "1050016"
+          },
+          "USD": null
+        },
+        "book_id": "940923a0-3546-4b96-863d-c5cbffb9b1a1",
+        "pending": 0,
+        "accounts": 1,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر الأفراخ",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "accounts": [
+        {
+          "name": "أحمد الفرّاخ",
+          "lines": 10,
+          "phone": "07701112233",
+          "balance": "1050016",
+          "last_on": "2026-12-11",
+          "pending": 0,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+          "converted": null
+        }
+      ]
+    },
+    "hatching_eggs": {
+      "totals": {
+        "IQD": {
+          "balance": "90000",
+          "owed_by_us": "0",
+          "owed_to_us": "90000"
+        },
+        "USD": {
+          "balance": "1312.00",
+          "owed_by_us": "0.00",
+          "owed_to_us": "1312.00"
+        }
+      },
+      "section": {
+        "code": "hatching_eggs",
+        "totals": {
+          "IQD": {
+            "balance": "90000",
+            "owed_by_us": "0",
+            "owed_to_us": "90000"
+          },
+          "USD": {
+            "balance": "1312.00",
+            "owed_by_us": "0.00",
+            "owed_to_us": "1312.00"
+          }
+        },
+        "book_id": "d35a271f-3a21-4262-b81d-f8cc280b898b",
+        "pending": 1,
+        "accounts": 2,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر بيض التفقيس",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "accounts": [
+        {
+          "name": "زبون التفقيس",
+          "lines": 1,
+          "phone": null,
+          "balance": "90000",
+          "last_on": "2026-12-02",
+          "pending": 0,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "a7b9c418-d27a-4d12-a336-8fd88edef9cf",
+          "converted": null
+        },
+        {
+          "name": "شركة التفقيس",
+          "lines": 13,
+          "phone": "07802223344",
+          "balance": "1312.00",
+          "last_on": "2026-12-08",
+          "pending": 1,
+          "unrated": 2,
+          "archived": false,
+          "currency": "USD",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "converted": "303920"
+        }
+      ]
+    },
+    "table_eggs": {
+      "totals": {
+        "IQD": {
+          "balance": "820000",
+          "owed_by_us": "0",
+          "owed_to_us": "820000"
+        },
+        "USD": null
+      },
+      "section": {
+        "code": "table_eggs",
+        "totals": {
+          "IQD": {
+            "balance": "820000",
+            "owed_by_us": "0",
+            "owed_to_us": "820000"
+          },
+          "USD": null
+        },
+        "book_id": "b1b9c303-e362-442e-affa-5fa40bcc3c27",
+        "pending": 0,
+        "accounts": 2,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر حقول البيض",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "accounts": [
+        {
+          "name": "أحمد الفرّاخ",
+          "lines": 2,
+          "phone": "07701112233",
+          "balance": "0",
+          "last_on": "2026-12-08",
+          "pending": 0,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "665c14e3-8641-4f1a-9b01-7c002e3a48b5",
+          "converted": null
+        },
+        {
+          "name": "تاجر البيض",
+          "lines": 4,
+          "phone": null,
+          "balance": "820000",
+          "last_on": "2026-12-08",
+          "pending": 0,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "12889507-2db2-4d9f-b1fc-c93c92d667ce",
+          "converted": null
+        }
+      ]
+    },
+    "feed": {
+      "totals": {
+        "IQD": {
+          "balance": "-1450000",
+          "owed_by_us": "1450000",
+          "owed_to_us": "0"
+        },
+        "USD": null
+      },
+      "section": {
+        "code": "feed",
+        "totals": {
+          "IQD": {
+            "balance": "-1450000",
+            "owed_by_us": "1450000",
+            "owed_to_us": "0"
+          },
+          "USD": null
+        },
+        "book_id": "e211de7d-c0f4-427f-a5e7-867a235fcfaa",
+        "pending": 1,
+        "accounts": 1,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر معمل العلف",
+        "currencies": [
+          "IQD"
+        ]
+      },
+      "accounts": [
+        {
+          "name": "مورّد الحنطة",
+          "lines": 6,
+          "phone": null,
+          "balance": "-1450000",
+          "last_on": "2026-12-08",
+          "pending": 1,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "0d66e171-7eca-4b7d-a75e-8ee640a82923",
+          "converted": null
+        }
+      ]
+    },
+    "medicine": {
+      "totals": {
+        "IQD": {
+          "balance": "90000",
+          "owed_by_us": "0",
+          "owed_to_us": "90000"
+        },
+        "USD": {
+          "balance": "-150.50",
+          "owed_by_us": "150.50",
+          "owed_to_us": "0.00"
+        }
+      },
+      "section": {
+        "code": "medicine",
+        "totals": {
+          "IQD": {
+            "balance": "90000",
+            "owed_by_us": "0",
+            "owed_to_us": "90000"
+          },
+          "USD": {
+            "balance": "-150.50",
+            "owed_by_us": "150.50",
+            "owed_to_us": "0.00"
+          }
+        },
+        "book_id": "22a20bf8-19d4-43d0-a484-01f8399dcf7f",
+        "pending": 0,
+        "accounts": 3,
+        "archived": false,
+        "in_scope": true,
+        "book_name": "دفتر مخزن الأدوية",
+        "currencies": [
+          "IQD",
+          "USD"
+        ]
+      },
+      "accounts": [
+        {
+          "name": "جهة للأرشفة",
+          "lines": 2,
+          "phone": null,
+          "balance": "0.00",
+          "last_on": "2026-12-08",
+          "pending": 0,
+          "unrated": 2,
+          "archived": true,
+          "currency": "USD",
+          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "converted": "0"
+        },
+        {
+          "name": "شركة الأدوية",
+          "lines": 6,
+          "phone": null,
+          "balance": "-150.50",
+          "last_on": "2026-12-08",
+          "pending": 0,
+          "unrated": 1,
+          "archived": false,
+          "currency": "USD",
+          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "converted": "-326903"
+        },
+        {
+          "name": "صيدلية النور",
+          "lines": 3,
+          "phone": null,
+          "balance": "90000",
+          "last_on": "2026-12-07",
+          "pending": 0,
+          "unrated": 0,
+          "archived": false,
+          "currency": "IQD",
+          "party_id": "29c1b2f1-bf58-4cdb-ac4c-db66c4f6cde9",
+          "converted": null
+        }
+      ]
+    }
+  },
+  "account_form_options_all": {
+    "chicks": {
+      "on": "2026-12-08",
+      "items": [],
+      "flocks": [],
+      "fx_box": {
+        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "name": "صندوق الدولار",
+        "balance": "100.00"
+      },
+      "section": "chicks",
+      "currencies": [
+        "IQD"
+      ],
+      "warehouses": [],
+      "halls_required": false
+    },
+    "hatching_eggs": {
+      "on": "2026-12-08",
+      "items": [],
+      "flocks": [
+        {
+          "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+          "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+          "hall_name": "قاعة 1",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -7300
+        },
+        {
+          "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+          "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+          "hall_name": "قاعة 2",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -3600
+        },
+        {
+          "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+          "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+          "hall_name": "قاعة 3",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -1010
+        }
+      ],
+      "fx_box": {
+        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "name": "صندوق الدولار",
+        "balance": "100.00"
+      },
+      "section": "hatching_eggs",
+      "currencies": [
+        "IQD",
+        "USD"
+      ],
+      "warehouses": [],
+      "halls_required": true
+    },
+    "table_eggs": {
+      "on": "2026-12-08",
+      "items": [],
+      "flocks": [
+        {
+          "hall_id": "db85305c-7be5-4c45-a5dd-8b8ae7eb596d",
+          "flock_id": "36d76133-6f41-4678-bf9d-19738adcdd30",
+          "hall_name": "قاعة 1",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -7300
+        },
+        {
+          "hall_id": "17cc3d58-bc10-49c2-aa08-86a0dce9fd4b",
+          "flock_id": "39afa6ab-6fc0-4233-92f0-8990a37b3185",
+          "hall_name": "قاعة 2",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -3600
+        },
+        {
+          "hall_id": "c98d8a17-d54d-478f-9bb3-f963234471cf",
+          "flock_id": "36db2671-dabc-42d4-8c72-10e81a97a778",
+          "hall_name": "قاعة 3",
+          "placed_on": "2026-12-03",
+          "site_name": "حقل البيض",
+          "eggs_balance": -1010
+        }
+      ],
+      "fx_box": {
+        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "name": "صندوق الدولار",
+        "balance": "100.00"
+      },
+      "section": "table_eggs",
+      "currencies": [
+        "IQD"
+      ],
+      "warehouses": [],
+      "halls_required": true
+    },
+    "feed": {
+      "on": "2026-12-08",
+      "items": [
+        {
+          "id": "010920db-cd9e-43f8-846f-9a835422e06b",
+          "kind": "raw",
+          "name": "حنطة",
+          "store_ok": true,
+          "base_unit": "kg"
+        },
+        {
+          "id": "babf5408-3723-4536-8a65-17d4975f98e9",
+          "kind": "raw",
+          "name": "ذرة",
+          "store_ok": true,
+          "base_unit": "kg"
+        },
+        {
+          "id": "95a15b65-26a8-4b8d-81f8-851117d1cfc7",
+          "kind": "raw",
+          "name": "زيت",
+          "store_ok": false,
+          "base_unit": "L"
+        },
+        {
+          "id": "dd02da48-a39a-4616-a1b6-3934c7390f37",
+          "kind": "feed",
+          "name": "مخلوط",
+          "store_ok": true,
+          "base_unit": "kg"
+        }
+      ],
+      "flocks": [],
+      "fx_box": {
+        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "name": "صندوق الدولار",
+        "balance": "100.00"
+      },
+      "section": "feed",
+      "currencies": [
+        "IQD"
+      ],
+      "warehouses": [
+        {
+          "id": "b5734b49-be9b-4f56-bdb0-60dc0abb81fe",
+          "kind": "feed",
+          "name": "رصيد العلف"
+        },
+        {
+          "id": "5800ed8d-8415-4c42-a74f-b54ed4975529",
+          "kind": "raw",
+          "name": "مخزن المواد الأوّلية"
+        }
+      ],
+      "halls_required": false
+    },
+    "medicine": {
+      "on": "2026-12-08",
+      "items": [
+        {
+          "id": "b93ff4cd-2ecc-4cd8-9741-50e69b77ab3a",
+          "kind": "medicine",
+          "name": "أموكسي",
+          "store_ok": true,
+          "base_unit": "pc"
+        },
+        {
+          "id": "549b3ceb-3008-4b74-a788-7f293e85841e",
+          "kind": "vaccine",
+          "name": "لقاح نيوكاسل",
+          "store_ok": false,
+          "base_unit": "pc"
+        }
+      ],
+      "flocks": [],
+      "fx_box": {
+        "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+        "name": "صندوق الدولار",
+        "balance": "100.00"
+      },
+      "section": "medicine",
+      "currencies": [
+        "IQD",
+        "USD"
+      ],
+      "warehouses": [
+        {
+          "id": "b24d6160-7313-410b-aa6f-b8a0d74c10c5",
+          "kind": "medicine",
+          "name": "مخزن الأدوية"
+        }
+      ],
+      "halls_required": false
+    }
+  },
+  "fx_box_statement_from": {
+    "to": "2026-12-08",
+    "box": {
+      "id": "81bffab5-d5ea-4db7-a3f1-bc2c3506e878",
+      "name": "صندوق الدولار"
+    },
+    "from": "2026-12-08",
+    "rows": [
+      {
+        "seq": 2,
+        "kind": "party_payout",
+        "entry": {
+          "id": "10e0f9c6-2fc2-47f7-807c-b16e4ca3ad84",
+          "kind": "payout",
+          "doc_no": "UP-2026-0001",
+          "section": "medicine",
+          "party_id": "401147b5-712c-4a5b-8e99-70e8f0328c8f",
+          "party_name": "شركة الأدوية"
+        },
+        "amount": "-100.00",
+        "balance": "100.00",
+        "move_id": "abac93eb-9cbd-44bf-be18-f54d53f8b049",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 3,
+        "kind": "party_payment",
+        "entry": {
+          "id": "8c06aeb3-72b0-4595-96aa-8844e536f79e",
+          "kind": "payment",
+          "doc_no": "UR-2026-0002",
+          "section": "hatching_eggs",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_name": "شركة التفقيس"
+        },
+        "amount": "30.00",
+        "balance": "130.00",
+        "move_id": "4a99f16e-230d-40cb-9c45-c652bb2c2586",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 4,
+        "kind": "party_payment",
+        "entry": {
+          "id": "3eaf6797-360e-4407-b3b2-662b97083e34",
+          "kind": "payment",
+          "doc_no": "UR-2026-0002",
+          "section": "hatching_eggs",
+          "party_id": "4d0c1100-d096-4cfd-b7f0-de7c925d6a2c",
+          "party_name": "شركة التفقيس"
+        },
+        "amount": "-30.00",
+        "balance": "100.00",
+        "move_id": "7ee6e4f2-068e-4465-ab2b-53c40a0a278c",
+        "on_date": "2026-12-08",
+        "reverses": "4a99f16e-230d-40cb-9c45-c652bb2c2586"
+      },
+      {
+        "seq": 5,
+        "kind": "party_payment",
+        "entry": {
+          "id": "92001784-c773-4695-8d0b-aaacb89837f5",
+          "kind": "payment",
+          "doc_no": "UR-2026-0003",
+          "section": "medicine",
+          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_name": "جهة للأرشفة"
+        },
+        "amount": "40.00",
+        "balance": "140.00",
+        "move_id": "56b2bb91-79ff-42ed-a52a-00ef1512d507",
+        "on_date": "2026-12-08",
+        "reverses": null
+      },
+      {
+        "seq": 6,
+        "kind": "party_payout",
+        "entry": {
+          "id": "c563e0f2-5872-4d37-85ba-df79030d3684",
+          "kind": "payout",
+          "doc_no": "UP-2026-0002",
+          "section": "medicine",
+          "party_id": "2ab36177-9607-4c93-b8b2-894b4a5e64b6",
+          "party_name": "جهة للأرشفة"
+        },
+        "amount": "-40.00",
+        "balance": "100.00",
+        "move_id": "c465e115-59c9-40e8-886a-a32df4ad1d64",
+        "on_date": "2026-12-08",
+        "reverses": null
+      }
+    ],
+    "closing": "100.00",
+    "opening": "200.00"
+  },
+  "fx_box_statement_none": {
+    "to": "2026-12-08",
+    "box": null,
+    "from": "2026-12-07",
+    "rows": [],
+    "closing": "0.00",
+    "opening": "0.00"
+  }
+}

@@ -13,6 +13,7 @@
 // D النوافذ: «سعّر»، و«رصيد سابق» بالدينار والدولار، و«قبض/صرف» بالدولار وبالدينار (نافذة القبض القائمة بدفتر القسم)، و«نقل»؛
 // V «ألغِ» لكلّ نوع صفّ بدالّته ووسائطها؛ X كشف «صندوق الدولار» برصيده الجاري.
 import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as F from './fixtures/account-sections.mjs';
 import { byAction, choose, clone, createEnv, descendants, fire, first, installDom, ROOT, SESSION, settle, tableOf, tablesIn, text, typeIn } from './money-b-dom.mjs';
@@ -1043,6 +1044,121 @@ export default async function (t) {
         'X3 المستند يفتح ورقة الحساب في قسمه برجوع الكشف',
       );
       t.eq(day(statement.rows[0].on_date), '03/12/2026', 'X شرط: التاريخ يوم/شهر/سنة');
+      // X4: منشأة بلا صندوق دولار بعد (جواب القاعدة الحقيقي box: null، والمالك بمنشآت عدّة يبدّل بينها والصفحة مفتوحة): جملة تقول ذلك وكيف يُنشأ،
+      // لا «تعذّر» ولا جدول ولا مدّة.
+      await env.unmount();
+      env.fresh({ session: owner, rpc: { fx_box_statement: (args) => ({ box: null, from: args.p_from, to: args.p_to, opening: '0.00', rows: [], closing: '0.00' }) } });
+      await env.mount('/accounts/fx-box', ROUTES);
+      const none = globalThis.document.body.textContent ?? '';
+      t.same(
+        [none.includes('لا صندوق دولار في هذه المنشأة بعد'), none.includes('يُنشأ «صندوق الدولار» مع أوّل قبض أو دفع بالدولار'), none.includes('تعذّر'), tablesIn(globalThis.document.body).length],
+        [true, true, false, 0],
+        'X4 بلا صندوق دولار: جملة تقول ذلك وكيف يُنشأ، بلا «تعذّر» ولا جدول',
+      );
+      t.eq(all().find((n) => n.localName === 'h1')?.textContent, 'صندوق الدولار', 'X4 العنوان «صندوق الدولار»');
+    });
+
+    // ── R: أجوبة القاعدة الحقيقية مرسومةً (درس 2026-11-02) ─────────────────────────────────────────────────────────────
+    // supabase/tests/account-sections.test يكتبها (ACCOUNT_SECTIONS_SAMPLES_OUT=scripts/tests/fixtures/account-sections-0044.json): الشريط بالأقسام
+    // الخمسة، وكلّ قسم بحساباته، وكلّ ورقة حساب صفّاً بصفّ (المبلغ والرصيد الجاري من الخادم بكلمته، والباقي الحيّ وحده مظلّل) و«الحساب الكلي»،
+    // وكشف الصندوق بصندوق وبلاه؛ بلا «تعذّر» في أيّها. والمنتظر يُحسب هنا من الجواب الخام (units وshown)، لا من دوالّ الشاشة.
+    const REAL = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', 'account-sections-0044.json'), 'utf8'));
+    const CUR = { IQD: 'دينار', USD: 'دولار' };
+    const sideText = (text, currency) => {
+      const value = units(text, 2);
+      return value === 0n ? 'صفر' : `${value > 0n ? 'لنا' : 'له'} ${shown(value, currency)} ${CUR[currency]}`;
+    };
+    const failed = () => text().includes('تعذّر');
+
+    await step('R real strip', async () => {
+      env.fresh({ session: owner, rpc: { account_sections: () => clone(REAL.account_sections) } });
+      await env.mount('/accounts', ROUTES);
+      const cards = byAction('acs-card').slice(0, 5);
+      t.same(
+        [failed(), cards.map((n) => n.getAttribute('data-section'))],
+        [false, SECTIONS],
+        'R1 الشريط من الجواب الحقيقي: الأقسام الخمسة بترتيبها بلا «تعذّر»',
+      );
+      t.same(
+        cards.map((card) => byAction('acs-card-balance', card).map((n) => [n.getAttribute('data-currency'), n.textContent])),
+        REAL.account_sections.sections.map((s) =>
+          ['IQD', 'USD'].filter((c) => s.totals[c] !== null && (c === 'IQD' || s.accounts > 0)).map((c) => [c, `الصافي (${CUR[c]}): ${sideText(s.totals[c].balance, c)}`]),
+        ),
+        'R1 صافي كلّ عملة من الجواب الحقيقي (الدولار منفصلاً حيث فيه حساب دولار)',
+      );
+      t.eq(first('acs-fx-box')?.textContent, `«${REAL.account_sections.fx_box.name}»: ${shown(units(REAL.account_sections.fx_box.balance, 2), 'USD')} دولار`, 'R1 «صندوق الدولار» برصيده الحقيقي');
+    });
+
+    await step('R real sections', async () => {
+      for (const section of SECTIONS) {
+        const answer = REAL.section_accounts_all[section];
+        env.fresh({ session: owner, rpc: { section_accounts: () => clone(answer) }, tables: F.SETUP_TABLES });
+        await env.mount(sectionPath(section), ROUTES);
+        const table = tableOf(tablesIn(globalThis.document.body)[0]);
+        t.same(
+          [failed(), table.body.map((cells, index) => [cells[0].startsWith(answer.accounts[index]?.name) && cells[0].includes('(مؤرشفة)') === answer.accounts[index]?.archived, ...cells.slice(1)])],
+          [false, answer.accounts.map((a) => [true, CUR[a.currency], sideCell(a.balance, a.currency), a.last_on ? day(a.last_on) : '—', a.pending > 0 ? String(a.pending) : ''])],
+          `R2 «${NAMES[section]}» من الجواب الحقيقي: كلّ حساب باسمه (والمؤرشفة بكلمتها) وعملته ورصيده بكلمته وآخر سطر وباقيه`,
+        );
+        await env.unmount();
+      }
+    });
+
+    await step('R real sheets', async () => {
+      const keys = Object.keys(REAL.sheets);
+      t.ok(keys.length >= 8, `R3 أوراق حقيقية: ${keys.length}`);
+      for (const key of keys) {
+        const sheet = REAL.sheets[key];
+        const section = key.split(':')[0];
+        await openSheet(sheet.party.id, section, { account_sheet: () => clone(sheet), account_form_options: (args) => clone(REAL.account_form_options_all[args.p_section]) });
+        const rows = rowsOf();
+        const money = (value) => (value === null ? '' : shown(units(value, 2), sheet.currency));
+        t.same(
+          [failed(), rows.length, first('acs-total-balance')?.textContent],
+          [false, sheet.rows.length, sideText(sheet.summary.balance, sheet.currency)],
+          `R3 ورقة «${key}»: صفّ لكلّ صفّ في الجواب، و«الحساب الكلي» رصيد الخلاصة بكلمته`,
+        );
+        t.same(
+          rows.map((tr) => [0, 1, 2, 3, 5].map((index) => tr.children[index]?.textContent)),
+          sheet.rows.map((row, index) => [String(index + 1), money(row.debit), money(row.credit), sideCell(row.balance, sheet.currency), day(row.on_date)]),
+          `R3 ورقة «${key}»: «لنا» و«له» والرصيد الجاري من الخادم بكلمته والتاريخ لكلّ صفّ`,
+        );
+        t.same(
+          rows.map((tr) => tr.getAttribute('data-tone')),
+          sheet.rows.map((row) => (row.pending && row.status === 'live' ? 'warn' : null)),
+          `R3 ورقة «${key}»: الباقي الحيّ وحده مظلّل`,
+        );
+        await env.unmount();
+      }
+    });
+
+    await step('R real fx box', async () => {
+      const statement = REAL.fx_box_statement;
+      env.fresh({ session: owner, rpc: { fx_box_statement: () => clone(statement) } });
+      await env.mount('/accounts/fx-box', ROUTES);
+      const table = tableOf(tablesIn(globalThis.document.body)[0]);
+      t.same(
+        [failed(), table.body.slice(-statement.rows.length).map((cells) => [cells[1], cells[3], cells[4], cells[5]])],
+        [false, statement.rows.map((row) => [row.entry.doc_no ?? '', units(row.amount, 2) > 0n ? shown(units(row.amount, 2), 'USD') : '', units(row.amount, 2) < 0n ? shown(units(row.amount, 2), 'USD') : '',
+          shown(units(row.balance, 2), 'USD')])],
+        'R4 كشف الصندوق الحقيقي: السند و«داخل» و«خارج» والرصيد الجاري لكلّ حركة',
+      );
+      await env.unmount();
+      // من يوم في الوسط (الجواب الحقيقي برصيد قبل المدّة غير صفر): الجدول يبدأ الجاري منه فيطابق رصيد كلّ حركة من الخادم.
+      const fromCut = REAL.fx_box_statement_from;
+      env.fresh({ session: owner, rpc: { fx_box_statement: () => clone(fromCut) } });
+      await env.mount('/accounts/fx-box', ROUTES);
+      const cut = tableOf(tablesIn(globalThis.document.body)[0]);
+      t.same(
+        [failed(), units(fromCut.opening, 2) !== 0n, cut.body.length > fromCut.rows.length, cut.body.at(-fromCut.rows.length - 1)?.[5],
+          cut.body.slice(-fromCut.rows.length).map((cells) => [cells[1], cells[5]])],
+        [false, true, true, shown(units(fromCut.opening, 2), 'USD'), fromCut.rows.map((row) => [row.entry.doc_no ?? '', shown(units(row.balance, 2), 'USD')])],
+        'R4 كشف الصندوق الحقيقي من يوم في الوسط: الرصيد قبل المدّة، والجاري من الجدول = رصيد الخادم لكلّ حركة',
+      );
+      await env.unmount();
+      env.fresh({ session: owner, rpc: { fx_box_statement: () => clone(REAL.fx_box_statement_none) } });
+      await env.mount('/accounts/fx-box', ROUTES);
+      t.same([failed(), text().includes('لا صندوق دولار في هذه المنشأة بعد'), tablesIn(globalThis.document.body).length], [false, true, 0], 'R4 منشأة بلا صندوق دولار (الجواب الحقيقي): جملتها بلا «تعذّر»');
     });
   } finally {
     restoreDom();
