@@ -577,6 +577,20 @@ export default async function (t, db) {
     }, { commit: true });
   }
 
+  // 0044: «أقسام الحسابات» لجهة «أبو علي» في كلّ منشأة (المالك): سطر «بيض المائدة» من «قاعة البيض» (فبجدولي السطور وقاعاتها صفوف)، ونقل منه
+  // إلى «الأفراخ» للجهة نفسها، وحساب «الأدوية» بالدولار بقبض 100 دولار (فبجداول القيود بالدولار والصندوق وحركاته صفوف للطرفين).
+  for (const [key, owner] of [['a', U.aOwner], ['b', U.bOwner]]) {
+    const { party } = ledgerOf[key];
+    await db.asUser(owner, async (q) => {
+      const layer = await value(q, "select f.id from public.flocks f join public.halls h on h.org_id = f.org_id and h.id = f.hall_id where h.name = 'قاعة البيض' and f.status = 'active'");
+      await q(`select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'table_eggs', 1, public.app_today(), 360, 'egg', 36000, null, null,
+        null, false, null, $2::jsonb, null, null, null)`, [party, JSON.stringify([{ flock: layer, eggs: 360 }])]);
+      await q("select public.record_account_transfer(gen_random_uuid(), gen_random_uuid(), $1, 'table_eggs', $1, 'chicks', 1000, public.app_today(), null)", [party]);
+      await q("select public.open_account(gen_random_uuid(), $1, 'medicine', 'USD')", [party]);
+      await q("select public.record_fx_payment(gen_random_uuid(), gen_random_uuid(), $1, 'medicine', -1, 100, public.app_today(), 1300)", [party]);
+    }, { commit: true });
+  }
+
   // ── العزل بكل جدول مستأجر (القائمة من الكتالوج، فجدول جديد يدخل وحده) ──────────────────────────────────────────
   const tenantTables = (await db.admin(`
     select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -923,6 +937,11 @@ export default async function (t, db) {
     debts_overview: () => ['receivable', null, null, null, 'amount', null, false, null, 50],
     // 0042: سجلّ العملاء بلا بحث من أوّله بصفحة 50.
     parties_register: () => [null, null, 50],
+    // 0044: «بيض المائدة» بجهة كلّ مالك (سطره من «قاعة البيض» ونقله)، وخيارات القسم باليوم الحاليّ، وصندوق الدولار باليوم الحاليّ (بقبضه).
+    section_accounts: () => ['table_eggs', null],
+    account_sheet: (persona) => [own(persona).party, 'table_eggs', null],
+    account_form_options: () => ['table_eggs', coreToday],
+    fx_box_statement: () => [coreToday, coreToday],
     party_statement_v2: (persona) => [own(persona).party, null, '2026-01-01', '2026-12-31'],
     voucher_detail: (persona) => [own(persona).payment],
     transfer_detail: (persona) => [own(persona).transfer],
@@ -1026,6 +1045,12 @@ export default async function (t, db) {
     month_summary: NO_ACCOUNTS,
     // 0042: سجلّ العملاء لأدوار الحسابات كـdebts_overview.
     parties_register: NO_ACCOUNTS,
+    // 0044: قرّاء أقسام الحسابات لأدوار الحسابات (accounts.view ويّا can_see_accounts) كـdebts_overview.
+    account_sections: NO_ACCOUNTS,
+    section_accounts: NO_ACCOUNTS,
+    account_sheet: NO_ACCOUNTS,
+    account_form_options: NO_ACCOUNTS,
+    fx_box_statement: NO_ACCOUNTS,
   };
   const readOnlyFailures = [];
   let rejected = 0;
