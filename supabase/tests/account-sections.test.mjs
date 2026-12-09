@@ -672,7 +672,7 @@ async function scenario(t, db) {
       return [row?.line?.void_block, row?.line?.can_void, voidTry.code];
     });
     t.same(closed, ['flock_closed', false, 'flock_closed'], 'الإغلاق: سطر بقاعة وجبتها مغلقة لا يُلغى، والقارئ يقول void_block');
-    const locked = await mutant(db, U.owner, [], async ({ oq, attempt }) => {
+    const locked = await mutant(db, U.owner, [], async ({ attempt }) => {
       const lock = await attempt(U.owner, async (q) => (await q('select public.set_period_lock($1) as v', [day(-2)])).rows[0].v);
       if (!lock.ok) return ['lock', lock.code];
       const reader = await attempt(U.owner, async (q) => (await q(SQL.sheet, [P.tableEgg, 'table_eggs', null])).rows[0].v);
