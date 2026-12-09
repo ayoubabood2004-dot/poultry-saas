@@ -1142,6 +1142,7 @@ drop function if exists private.account_totals(uuid, text, uuid[]);
 drop function if exists private.section_summary(text);
 drop function if exists private.account_balance(uuid, uuid, text);
 drop function if exists private.account_currency(uuid, uuid);
+drop function if exists private.account_price_on(date);
 drop function if exists private.accounts_reader();
 drop function if exists private.check_rate(numeric);
 drop function if exists private.check_account_amount(numeric, text);
