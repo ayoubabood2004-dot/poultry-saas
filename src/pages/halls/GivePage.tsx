@@ -475,10 +475,10 @@ function GiveForm({ flockId }: { flockId: string }) {
 
   /** اليوم الافتراضيّ بمصدر يوم: ?on بين أقدم يوم يُقبل واليوم، وإلّا اليوم. */
   const defaultOf = (source: IssueOptions): Day => (onParam !== null && /^\d{4}-\d{2}-\d{2}$/u.test(onParam) && onParam >= source.earliestOn && onParam <= source.today ? onParam : source.today);
-  /** يوم الإضافة الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
-  const dayWith = (source: IssueOptions): string => {
+  /** يوم الإضافة الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ؛ وdue: النسخة تنتظر قراءتها، فالصيغة وحدها (copiedForm). */
+  const dayWith = (source: IssueOptions, due: boolean): string => {
     const at = parseDayText(form.day ?? fmtDay(defaultOf(source)));
-    return at === null ? 'bad' : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
+    return at === null ? 'bad' : due ? at : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
   };
   const daySource = copied.pick(options);
   const today = daySource?.today ?? null;
@@ -486,16 +486,19 @@ function GiveForm({ flockId }: { flockId: string }) {
   const defaultDay = daySource ? defaultOf(daySource) : null;
   const dayText = form.day ?? (defaultDay ? fmtDay(defaultDay) : '');
   const day = parseDayText(dayText);
+  // من نسخة الجهاز تنتظر قراءتها: لا حدّ من يومها (اليوم الحقيقيّ المكتوب لا يُرفض قبل أن يُسأل الخادم)، والصيغة وحدها (copiedForm).
   const dayError =
     today === null || earliest === null
       ? null
       : day === null
         ? t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.')
-        : day > today
-          ? t('day.future', 'التاريخ بعد اليوم.')
-          : day < earliest
-            ? t('give.day.old', 'أقدم تاريخ يُقبل {day}.', { day: fmtDay(earliest) })
-            : null;
+        : copied.due
+          ? null
+          : day > today
+            ? t('day.future', 'التاريخ بعد اليوم.')
+            : day < earliest
+              ? t('give.day.old', 'أقدم تاريخ يُقبل {day}.', { day: fmtDay(earliest) })
+              : null;
 
   const plan = planGive(perHall === form.perHall ? form : { ...form, perHall }, targets, itemOf);
   const problems = dayError ? [...plan.problems, dayError] : plan.problems;

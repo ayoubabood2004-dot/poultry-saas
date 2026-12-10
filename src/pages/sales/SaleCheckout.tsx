@@ -9,7 +9,7 @@ import { parseMoneyText } from '../../components/ui/MoneyInput';
 import { Notice } from '../../components/ui/Notice';
 import { Button } from '../../components/ui/Button';
 import { toast } from '../../components/ui/Toast';
-import { localDay, type Day } from '../../domain/dates';
+import { addDays, localDay, type Day } from '../../domain/dates';
 import { MILLI_PER_UNIT, type Fils, type Milli } from '../../domain/money';
 import { normalizeCode, searchable, toWesternDigits } from '../../domain/normalize';
 import { can } from '../../domain/permissions';
@@ -692,7 +692,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     errors.walk_in = t('invoice.walk_in.unpaid_sell', 'الزبون النقديّ يدفع المبلغ كلّه الآن ({total}): اختر «نقداً كلّه»، أو اختر زبوناً باسمه ليبقى الباقي ديناً عليه.', { total: dinars(math.total) });
   }
   if (draft.note.trim().length > NOTE_MAX) errors.note = t('invoice.note.long', 'الملاحظة حتى 500 حرف.');
-  const day = postingDay(draft.day ?? fmtDay(today), today);
+  // من نسخة الجهاز تنتظر قراءتها: لا حدّ من يومها، والصيغة وحدها (copiedForm).
+  const day = postingDay(draft.day ?? fmtDay(today), today, !copied.due);
   if (day.error) errors.day = day.error;
   const lineProblems = parsed.some((row) => Object.keys(row.errors).length > 0);
   const blocked = Object.keys(errors).length > 0 || lineProblems;
@@ -1073,8 +1074,11 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     // وتعذّر القراءة لا يُرسل شيئاً. والضغطة التالية ترسل (copiedForm).
     if (stores.data) {
       const shownStores = stores.data;
-      const soldOnOf = (source: StoresOverview): string => {
-        const at = postingDay(started.day ?? fmtDay(source.today), source.today);
+      // شريحة «أمس» والصفحة من النسخة: معناها أمسُ يوم الخادم لا أمسُ النسخة، فتُقارن بأمس كلّ مصدر؛ وإن اختلفا وقف الحفظ وانتقلت الشريحة إلى أمس الخادم
+      // (كما يتبع «اليوم» يومَ الخادم). وما سواها من الشرائح يومٌ بعينه.
+      const yesterday = started.day !== null && started.day === fmtDay(addDays(shownStores.today, -1));
+      const soldOnOf = (source: StoresOverview, due: boolean): string => {
+        const at = postingDay(yesterday ? fmtDay(addDays(source.today, -1)) : (started.day ?? fmtDay(source.today)), source.today, !due);
         return at.day ?? at.error ?? '';
       };
       const checked = await copied.check(inventory.loadStoresOverview, shownStores, soldOnOf);
@@ -1084,6 +1088,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
         if (checked.note) {
           setBusy(false);
           setStop(checked.note.text);
+          const fresh = checked.fresh;
+          if (yesterday && fresh) setDraft((current) => (current.day === started.day ? { ...current, day: fmtDay(addDays(fresh.today, -1)) } : current));
         }
         return;
       }

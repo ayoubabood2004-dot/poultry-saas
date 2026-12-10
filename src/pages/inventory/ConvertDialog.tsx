@@ -9,13 +9,14 @@ import type { Day } from '../../domain/dates';
 import { MILLI_PER_UNIT, type Milli } from '../../domain/money';
 import { toWesternDigits } from '../../domain/normalize';
 import { parseQty } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { RejectedError } from '../../lib/errors';
 import { fmtDay } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
 import * as inventory from '../../lib/repo/inventory';
 import * as purchases from '../../lib/repo/purchases';
-import type { ConversionInput, FileStore, RecordedConversion } from '../../lib/repo/purchases';
+import type { ConversionInput, FileStore, ItemFile, RecordedConversion } from '../../lib/repo/purchases';
 import { useSession } from '../../lib/session';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { useStore } from '../../lib/store';
@@ -39,7 +40,8 @@ export interface ConvertForm {
   toQty: string;
   /** كُتبت كمية الثانية يدوياً: لا تتبع الأولى بعدها. */
   toTouched: boolean;
-  day: string;
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم (today)، فيتبعه إن قُرئ الملفّ من الخادم قبل الحفظ (copiedForm). */
+  day: string | null;
   fromWarehouseId: string;
   toWarehouseId: string;
 }
@@ -55,9 +57,9 @@ const qtyProblem = (text: string, unit: OpItem['baseUnit']): { qty: Milli | null
 
 /**
  * التحويل من النموذج أو أخطاء حقوله. pickTo: طلب الخادم اختيار مخزن الثانية (store_required)؛ وpickFrom: طلب اختيار مخزن الأولى
- * (from_store_required: صارت في أكثر من مخزن بعد فتح الملفّ).
+ * (from_store_required: صارت في أكثر من مخزن بعد فتح الملفّ)؛ وdue: الملفّ من نسخة الجهاز ينتظر قراءته (copiedForm)، فالتاريخ بصيغته وحدها.
  */
-export function conversionInput(form: ConvertForm, item: OpItem, today: Day, stores: readonly FileStore[], pickTo: boolean, pickFrom = false): { input: ConversionInput | null; errors: Partial<Record<ConvertField, string>> } {
+export function conversionInput(form: ConvertForm, item: OpItem, today: Day, stores: readonly FileStore[], pickTo: boolean, pickFrom = false, due = false): { input: ConversionInput | null; errors: Partial<Record<ConvertField, string>> } {
   const errors: Partial<Record<ConvertField, string>> = {};
   if (!form.target) errors.target = t('convert.target.required', 'اختر المادّة التي تحوّل إليها.');
   const from = qtyProblem(form.fromQty, item.baseUnit);
@@ -69,7 +71,7 @@ export function conversionInput(form: ConvertForm, item: OpItem, today: Day, sto
   const to = form.target ? qtyProblem(form.toQty, form.target.baseUnit) : { qty: null, error: null };
   if (form.target && to.error) errors.toQty = to.error;
   if (pickTo && !form.toWarehouseId) errors.to = t('purchase.store.required', 'اختر المخزن.');
-  const day = postingDay(form.day, today);
+  const day = postingDay(form.day ?? fmtDay(today), today, !due);
   if (day.error) errors.day = day.error;
   if (Object.keys(errors).length || !form.target || from.qty === null || to.qty === null || !day.day) return { input: null, errors };
   return {
@@ -104,7 +106,7 @@ export function storeAsked(error: RejectedError): 'from' | 'to' | null {
 
 export function ConvertDialog({
   item,
-  today,
+  file,
   stores,
   session,
   onPending,
@@ -114,7 +116,8 @@ export function ConvertDialog({
   onSaved,
 }: {
   item: OpItem;
-  today: Day;
+  /** ملفّ المادّة: يوم الخادم (today)، ويُقرأ من الخادم قبل الحفظ إن عُرض من نسخة الجهاز (copiedForm). */
+  file: ItemFile;
   stores: readonly FileStore[];
   /** معرّفات التحويل ونداؤه المعلَّق من الصفحة (يبقيان بعد إغلاق النافذة). */
   session: OpSession<ConversionInput>;
@@ -132,7 +135,10 @@ export function ConvertDialog({
   const ids = session.ids;
   const [fromHint, setFromHint] = useState<string | null>(null);
   const pickFrom = fromHint !== null;
-  const [form, setForm] = useState<ConvertForm>({ target: null, fromQty: '', toQty: '', toTouched: false, day: fmtDay(today), fromWarehouseId: '', toWarehouseId: '' });
+  const [form, setForm] = useState<ConvertForm>({ target: null, fromQty: '', toQty: '', toTouched: false, day: null, fromWarehouseId: '', toWarehouseId: '' });
+  // صفحة من نسخة الجهاز: يوم الملفّ من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<ItemFile>();
+  const today = (copied.pick(file) ?? file).today;
   const [adding, setAdding] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   // store_required لمخزن الثانية: الخادم وجد لها أكثر من مخزن يستلمها، فتظهر المخازن بنطاقك التي تستلم نوعها.
@@ -147,7 +153,7 @@ export function ConvertDialog({
       if (!next.toTouched && next.target && next.target.baseUnit === item.baseUnit && patch.toQty === undefined) next.toQty = next.fromQty;
       return next;
     });
-  const { input, errors } = conversionInput(form, item, today, stores, pickTo, pickFrom);
+  const { input, errors } = conversionInput(form, item, today, stores, pickTo, pickFrom, copied.due);
   const shown = tried ? errors : {};
   const { state, send, pending: lifted } = useSend(
     (sent: ConversionInput) => purchases.recordConversion(ids, sent),
@@ -168,15 +174,24 @@ export function ConvertDialog({
     { pending: session.pending, onPending },
   );
   const pending = state.unknown;
+  /** يوم التحويل الذي سيُرسل بيوم مصدر (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const carried = (source: ItemFile, due: boolean): string => {
+    const next = conversionInput(form, item, source.today, stores, pickTo, pickFrom, due);
+    return next.input?.on ?? next.errors.day ?? '';
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!online || state.busy) return;
+    if (!online || state.busy || copied.checking) return;
     if (pending) {
       void send(pending, '');
       return;
     }
     setTried(true);
-    if (input) void send(input, t('convert.sent', 'المرسَل: {label}، بتاريخ {day}.', { label: convertLabel(input, item, form.target), day: fmtDay(input.on) }));
+    if (!input) return;
+    const sent = input;
+    const summary = t('convert.sent', 'المرسَل: {label}، بتاريخ {day}.', { label: convertLabel(sent, item, form.target), day: fmtDay(sent.on) });
+    // من نسخة الجهاز: الملفّ من الخادم أوّلاً، ولا يُرسل إن تغيّر يوم التحويل (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(() => purchases.loadItemFile(file.item.id), file, carried, () => void send(sent, summary));
   };
   const formId = `${id}-form`;
   const close = pending ? onAbandon : onClose;
@@ -188,13 +203,13 @@ export function ConvertDialog({
       title={t('convert.title', 'حوّل «{name}» إلى مادّة أخرى', { name: item.name })}
       size="wide"
       dirty={(target !== null || form.fromQty.trim() !== '') && !pending}
-      locked={state.busy}
+      locked={state.busy || copied.checking}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={close} disabled={state.busy} data-action="convert-cancel">
+          <Button variant="secondary" onClick={close} disabled={state.busy || copied.checking} data-action="convert-cancel">
             {pending ? t('purchase.close', 'أغلق') : t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={state.busy} disabled={!online} data-action="save-convert">
+          <Button type="submit" form={formId} busy={state.busy || copied.checking} disabled={!online} data-action="save-convert">
             {pending ? t('purchase.retry', 'أعد المحاولة') : convertLabel(input, item, target)}
           </Button>
         </div>
@@ -259,7 +274,7 @@ export function ConvertDialog({
             >
               <input id={`${id}-target-qty`} inputMode="decimal" dir="ltr" autoComplete="off" className="input text-end tabular-nums" value={form.toQty} onChange={(event) => set({ toQty: toWesternDigits(event.target.value), toTouched: true })} data-action="convert-to-qty" />
             </Field>
-            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
+            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day ?? fmtDay(today)} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
             <p className="text-sm text-ink-muted sm:col-span-2" data-action="convert-cost">
               {t('convert.cost', 'بالكلفة نفسها: قيمة ما يدخل من «{target}» تساوي قيمة ما يخرج من «{item}» بالضبط.', { target: target.name, item: item.name })}
             </p>
@@ -278,6 +293,7 @@ export function ConvertDialog({
           </div>
         )}
         {state.failure && !pending ? <FailureNotice failure={state.failure} /> : null}
+        <CopyNoteView note={copied.note} />
       </form>
       {adding !== null ? (
         <SimpleItemDialog

@@ -20,6 +20,7 @@ import { eggParts, eggsOf, MAX_EGGS, signedPart } from '../../domain/eggs';
 import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
 import type { BaseUnit } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
 import { fedStore, nextTick, type FedSave } from '../../lib/farmCopy';
@@ -1347,8 +1348,13 @@ function RejectsBanner({ rejects: shownRejects, canWrite, onChanged }: { rejects
 
 function WeightDialog({ sheet, onClose, onSaved }: { sheet: HallSheet; onClose: () => void; onSaved: () => void }) {
   const id = useId();
-  const today = sheet.today;
-  const [day, setDay] = useState(fmtDay(today));
+  // «اليوم» من الورقة المعروضة؛ وإن عُرضت من نسخة الجهاز (يومها يوم النسخة أو يوم الجهاز، deviceDaySheet) قُرئت من الخادم قبل الحفظ، فالوزن يُكتب في
+  // الخادم مباشرةً لا من الطابور (copiedForm، قرار المالك 2026-12-09)، وحدّ «بعد اليوم» من النسخة لا يُطبَّق حتى تُقرأ.
+  const copied = useCopiedForm<HallSheet>();
+  const source = copied.pick(sheet) ?? sheet;
+  const today = source.today;
+  const [typed, setDay] = useState<string | null>(null);
+  const day = typed ?? fmtDay(today);
   const [samples, setSamples] = useState('');
   const [avg, setAvg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1359,9 +1365,9 @@ function WeightDialog({ sheet, onClose, onSaved }: { sheet: HallSheet; onClose: 
   const dayError =
     onDate === null
       ? t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.')
-      : onDate > today
+      : !copied.due && onDate > today
         ? t('day.future', 'التاريخ بعد اليوم.')
-        : onDate < sheet.flock.placedOn
+        : onDate < source.flock.placedOn
           ? t('flock.weight.before', 'التاريخ قبل تسكين الفوج.')
           : null;
   const sampleCount = /^[0-9]+$/.test(samples.trim()) ? Number(samples.trim()) : null; // number-ok: عدد طيور العيّنة من نصّ أرقام بس
@@ -1371,13 +1377,18 @@ function WeightDialog({ sheet, onClose, onSaved }: { sheet: HallSheet; onClose: 
   const avgError = avg.trim() !== '' && (avgTenths === null || avgTenths < 200n || avgTenths > 200_000n) ? t('flock.weight.avg.bad', 'اكتب معدّل وزن الطير بالغرام من 20 إلى 20,000، بمرتبة عشرية واحدة على الأكثر (1.8 كغم = 1,800 غم).') : null;
   const ready = onDate !== null && !dayError && sampleCount !== null && !sampleError && avgTenths !== null && !avgError;
 
-  const save = async () => {
-    if (!ready || onDate === null || sampleCount === null || avgTenths === null) return;
+  /** يوم الوزن بمصدرٍ (أو خطؤه): ما تقارنه القراءة قبل الحفظ؛ وdue بلا حدّ «بعد اليوم». */
+  const dayWith = (from: HallSheet, due: boolean): string => {
+    const at = parseDayText(typed ?? fmtDay(from.today));
+    return at === null ? 'bad' : !due && at > from.today ? 'future' : at < from.flock.placedOn ? 'before' : at;
+  };
+
+  const send = async (on: Day, count: number, tenths: bigint) => {
     setBusy(true);
     setError(null);
     try {
-      await recordFlockWeight(sheet.flock.id, onDate, sampleCount, decimalText(avgTenths, 1), ref.current);
-      toast({ tone: 'success', title: t('flock.weight.saved', 'حُفظ وزن العيّنة ليوم {day}.', { day: fmtDay(onDate) }) });
+      await recordFlockWeight(sheet.flock.id, on, count, decimalText(tenths, 1), ref.current);
+      toast({ tone: 'success', title: t('flock.weight.saved', 'حُفظ وزن العيّنة ليوم {day}.', { day: fmtDay(on) }) });
       onSaved();
     } catch (failure) {
       setError(failureText(failure));
@@ -1385,15 +1396,20 @@ function WeightDialog({ sheet, onClose, onSaved }: { sheet: HallSheet; onClose: 
     }
   };
 
+  const save = () => {
+    if (!ready || busy || copied.checking || onDate === null || sampleCount === null || avgTenths === null) return;
+    copied.gate(() => loadHallSheet(sheet.flock.id), sheet, dayWith, () => void send(onDate, sampleCount, avgTenths));
+  };
+
   return (
     <Dialog
       open
       onClose={onClose}
-      locked={busy}
-      dirty={samples !== '' || avg !== '' || day !== fmtDay(today)}
+      locked={busy || copied.checking}
+      dirty={samples !== '' || avg !== '' || (typed !== null && typed !== fmtDay(today))}
       title={t('hall.weight.title', 'وزن عيّنة {hall}', { hall: hallLabel(sheet.flock.hallName) })}
       footer={
-        <Button type="submit" form={`${id}-form`} onClick={() => void save()} busy={busy} disabled={!ready} data-action="weight-save">
+        <Button type="submit" form={`${id}-form`} onClick={save} busy={busy || copied.checking} disabled={!ready} data-action="weight-save">
           {t('flock.weight.save', 'احفظ الوزن')}
         </Button>
       }
@@ -1409,6 +1425,7 @@ function WeightDialog({ sheet, onClose, onSaved }: { sheet: HallSheet; onClose: 
           <input id={`${id}-avg`} className="input tabular-nums" dir="ltr" inputMode="decimal" autoComplete="off" value={avg} onChange={(event) => setAvg(event.target.value)} />
         </Field>
         {error ? <Notice tone="danger" title={error} /> : null}
+        <CopyNoteView note={copied.note} />
       </form>
     </Dialog>
   );

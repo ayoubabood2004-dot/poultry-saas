@@ -270,22 +270,25 @@ function CloseView({ flockId }: { flockId: string }) {
 
   const { flock, sales, feed } = form;
   const here = `/halls/close/${flockId}?${new URLSearchParams({ back }).toString()}`;
-  /** يوم الإغلاق الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
-  const dayWith = (source: CloseForm): string => {
+  /** يوم الإغلاق الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ؛ وdue: النسخة تنتظر قراءتها، فالصيغة وحدها (copiedForm). */
+  const dayWith = (source: CloseForm, due: boolean): string => {
     const at = parseDayText(dayText ?? fmtDay(source.defaultOn));
-    return at === null ? 'bad' : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
+    return at === null ? 'bad' : due ? at : at > source.today ? 'future' : at < source.earliestOn ? 'old' : at;
   };
   const days = copied.pick(form) ?? form;
   const text = dayText ?? fmtDay(days.defaultOn);
   const day = parseDayText(text);
+  // من نسخة الجهاز تنتظر قراءتها: لا حدّ من يومها، والصيغة وحدها (copiedForm).
   const dayError =
     day === null
       ? t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.')
-      : day > days.today
-        ? t('day.future', 'التاريخ بعد اليوم.')
-        : day < days.earliestOn
-          ? t('halls.close.day_old', 'أقدم يوم يُقبل للإغلاق {day} (آخر ما سُجّل على الفوج، وحدّ الأيّام السبعة).', { day: fmtDay(days.earliestOn) })
-          : null;
+      : copied.due
+        ? null
+        : day > days.today
+          ? t('day.future', 'التاريخ بعد اليوم.')
+          : day < days.earliestOn
+            ? t('halls.close.day_old', 'أقدم يوم يُقبل للإغلاق {day} (آخر ما سُجّل على الفوج، وحدّ الأيّام السبعة).', { day: fmtDay(days.earliestOn) })
+            : null;
   const needReason = flock.live > 0;
   const reasonError = needReason && reason.trim() === '' ? t('halls.close.reason_need', 'اكتب سبب «فرق العدّ».') : reason.trim().length > 500 ? t('halls.close.reason_long', 'السبب حتى 500 حرف.') : null;
   const noteError = note.trim().length > 500 ? t('halls.close.note_long', 'الملاحظة حتى 500 حرف.') : null;

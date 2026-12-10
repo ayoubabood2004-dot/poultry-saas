@@ -86,10 +86,13 @@ export function paymentOf(form: Pick<PurchaseForm, 'price' | 'payment'>): Paymen
   return form.price.trim() === '' ? 'credit' : form.payment;
 }
 
-/** الشراء من النموذج (بلا المخزن)، أو أخطاء حقوله بأسمائها. today يوم الخادم (قاعدة التاريخ: اليوم أو قبله لحدّ 7 أيام). */
-export function purchaseInput(form: PurchaseForm, file: Pick<ItemFile, 'item' | 'today'>, box: string): { input: Omit<PurchaseInput, 'warehouseId'> | null; errors: Partial<Record<PurchaseField, string>> } {
+/**
+ * الشراء من النموذج (بلا المخزن)، أو أخطاء حقوله بأسمائها. today يوم الخادم (قاعدة التاريخ: اليوم أو قبله لحدّ 7 أيام)؛ وdue: الملفّ من نسخة الجهاز
+ * ينتظر قراءته (copiedForm)، فالتاريخ بصيغته وحدها.
+ */
+export function purchaseInput(form: PurchaseForm, file: Pick<ItemFile, 'item' | 'today'>, box: string, due = false): { input: Omit<PurchaseInput, 'warehouseId'> | null; errors: Partial<Record<PurchaseField, string>> } {
   const errors: Partial<Record<PurchaseField, string>> = {};
-  const day = postingDay(form.day ?? fmtDay(file.today), file.today);
+  const day = postingDay(form.day ?? fmtDay(file.today), file.today, !due);
   if (day.error) errors.day = day.error;
   if (!form.party) errors.party = t('purchase.party.required', 'اختر المورّد، أو أضفه باسمه.');
   const unit = file.item.baseUnit;
@@ -222,7 +225,7 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
   const box = effectiveBox(form, boxes);
   const set = (patch: Partial<PurchaseForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const { input, errors } = purchaseInput(form, { item: file.item, today }, box);
+  const { input, errors } = purchaseInput(form, { item: file.item, today }, box, copied.due);
   const shown = tried ? errors : {};
   const qty = form.qty.trim() ? parseQty(form.qty) : null;
   const price = form.price.trim() ? parseMoneyText(form.price, false) : null;
@@ -250,8 +253,8 @@ export function PurchaseDialog({ file, onClose, onAbandon, onSaved }: { file: It
   };
 
   /** التاريخ ووقت الفقس اللذان سيُرسلان بيوم مصدر (أو خطؤهما): ما تقارنه القراءة قبل الحفظ. */
-  const carried = (source: ItemFile): string => {
-    const next = purchaseInput(form, { item: file.item, today: source.today }, box);
+  const carried = (source: ItemFile, due: boolean): string => {
+    const next = purchaseInput(form, { item: file.item, today: source.today }, box, due);
     return `${next.input?.receivedOn ?? next.errors.day ?? ''}|${next.input?.bornAt ?? next.errors.born ?? ''}`;
   };
 

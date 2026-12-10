@@ -784,7 +784,13 @@ export default function ProducePage() {
   const today = copied.pick(form)?.today ?? null;
   const shownDay = dayText ?? (today ? fmtDay(today) : '');
   const day = parseDayText(shownDay);
-  const dayProblem = day === null ? t('mill.weigh.day_bad', 'اكتب يوم الإنتاج يوم/شهر/سنة، مثل 04/11/2026.') : today !== null && day > today ? t('mill.produce.day_future', 'يوم الإنتاج بعد اليوم ({today}).', { today: fmtDay(today) }) : null;
+  // من نسخة الجهاز تنتظر قراءتها: لا حدّ من يومها (اليوم الحقيقيّ المكتوب لا يُرفض قبل أن يُسأل الخادم)، والصيغة وحدها (copiedForm).
+  const dayProblem =
+    day === null
+      ? t('mill.weigh.day_bad', 'اكتب يوم الإنتاج يوم/شهر/سنة، مثل 04/11/2026.')
+      : !copied.due && today !== null && day > today
+        ? t('mill.produce.day_future', 'يوم الإنتاج بعد اليوم ({today}).', { today: fmtDay(today) })
+        : null;
   const outputKg = weighed ? positive(weightText) : null;
   const weightProblem = weighed && outputKg === null ? (weightText.trim() === '' ? t('mill.produce.weight_missing', 'اكتب وزن الناتج، أو أغلق «وزنت الناتج؟».') : t('mill.weigh.bad', 'اكتب وزناً أكبر من صفر.')) : null;
   const shrink = outputKg !== null && massKnown ? mass - outputKg : null;
@@ -1103,10 +1109,10 @@ export default function ProducePage() {
     }
   };
 
-  /** يوم الإنتاج الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
-  const producedOnWith = (source: ProduceForm): string => {
+  /** يوم الإنتاج الذي سيُرسل بمصدر يوم (أو خطؤه): ما تقارنه القراءة قبل الحفظ؛ وdue: النسخة تنتظر قراءتها، فالصيغة وحدها (copiedForm). */
+  const producedOnWith = (source: ProduceForm, due: boolean): string => {
     const at = parseDayText(dayText ?? fmtDay(source.today));
-    return at === null ? 'bad' : at > source.today ? 'future' : at;
+    return at === null ? 'bad' : !due && at > source.today ? 'future' : at;
   };
 
   const go = (draft: boolean) => {

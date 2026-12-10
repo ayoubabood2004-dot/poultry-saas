@@ -7,10 +7,14 @@ import { Field } from './Field';
 // حقل اليوم (يوم/شهر/سنة) وتاريخ الترحيل (القرار 9) لكل شاشة مستند: كان بـpages/accounts/shared، فشاشات المخزون تحمّل حزمة
 // الحسابات المشتركة كلّها (accounts-office) لحقل تاريخ. الحزمة المشتركة بين المسارين تبقى باسم accounts-office (vite.config.ts).
 
-/** تاريخ الترحيل: اليوم أو قبله لحد 7 أيام (القرار 9). يرجّع اليوم أو رسالة الخطأ. */
-export function postingDay(text: string, today: Day = localDay()): { day: Day | null; error: string | null } {
+/**
+ * تاريخ الترحيل: اليوم أو قبله لحد 7 أيام (القرار 9). يرجّع اليوم أو رسالة الخطأ. وbounded = false الصيغة وحدها: نموذجٌ من نسخة الجهاز ينتظر
+ * قراءة يومه من الخادم (copiedForm) لا يُحكم بيوم النسخة، والحدّان بعد القراءة.
+ */
+export function postingDay(text: string, today: Day = localDay(), bounded = true): { day: Day | null; error: string | null } {
   const day = parseDayText(text);
   if (!day) return { day: null, error: t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.') };
+  if (!bounded) return { day, error: null };
   if (day > today) return { day: null, error: t('day.future', 'التاريخ بعد اليوم.') };
   if (day < addDays(today, -7)) return { day: null, error: t('day.too_old', 'لا يُقبل تاريخ أقدم من 7 أيام؛ أقدم تاريخ {day}.', { day: fmtDay(addDays(today, -7)) }) };
   return { day, error: null };
