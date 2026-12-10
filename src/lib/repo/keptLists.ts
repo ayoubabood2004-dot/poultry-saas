@@ -3,6 +3,9 @@
 
 /** القرّاء التي تُنسخ على الجهاز: الصفحة تُفتح بلا نت بآخر ما قُرئ. والنماذج منها: تُفتح بلا نت، والإرسال يرفضه الجهاز كما اليوم. */
 export const KEPT_READERS: readonly string[] = [
+  'account_form_options',
+  'account_sections',
+  'account_sheet',
   'bird_sale_detail',
   'bird_sale_form',
   'day_balance_sections',
@@ -15,6 +18,7 @@ export const KEPT_READERS: readonly string[] = [
   'flock_issue_options',
   'flock_month',
   'flock_sales',
+  'fx_box_statement',
   'hall_sheet',
   'halls_day',
   'halls_history',
@@ -48,6 +52,7 @@ export const KEPT_READERS: readonly string[] = [
   'sale_detail',
   'sales_overview',
   'sales_report',
+  'section_accounts',
   'site_hall_order',
   'stock_on_hand',
   'stock_value_totals',
