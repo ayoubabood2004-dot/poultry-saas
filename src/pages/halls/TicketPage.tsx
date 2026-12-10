@@ -25,6 +25,7 @@ import { useDirtyForm } from '../../lib/pwa/dirty';
 import { finishWeighTicket, loadTicketOptions, loadWeighTicket, saveWeighTicket, voidWeighTicket, type OptionsHall, type TicketDraft, type TicketOptions, type WeighTicket } from '../../lib/repo/weighTickets';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
+import { freshly } from '../../lib/keptOwner';
 import { failureText, surelyUnsaved } from './GivePage';
 import { BackLink, printAs } from './parts';
 import { birdsText, invoiceLateText, invoicePath, invoiceWhyText, kgDecimals, newTicketPath, salePath, statusLabel, ticketBack, ticketBackLabel, ticketName, TicketPaper, ticketPath } from './ticketParts';
@@ -425,7 +426,7 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
    */
   const serverDay = async (): Promise<Day | null> => {
     try {
-      const fresh = await loadTicketOptions(siteId);
+      const fresh = await freshly(() => loadTicketOptions(siteId));
       if (fresh.kind === 'site') {
         setDayOptions(fresh);
         return fresh.today;
@@ -442,7 +443,7 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
    */
   const showServer = async (): Promise<boolean> => {
     try {
-      const server = await loadWeighTicket(ticketId);
+      const server = await freshly(() => loadWeighTicket(ticketId));
       if (server.status === 'draft') return false;
       if (scope && initial === null) keep(newKey(scope, siteId), null);
       onFinished(server);
@@ -479,7 +480,7 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
         setStale(result.server);
         return;
       }
-      const ticket = result.ticket ?? (await loadWeighTicket(ticketId));
+      const ticket = result.ticket ?? (await freshly(() => loadWeighTicket(ticketId)));
       setBase(ticket);
       setSavedForm(next);
       setStale(null);
@@ -578,7 +579,7 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
         if (problem instanceof RejectedError && (problem.code === 'stale_ticket' || problem.code === 'ticket_not_draft')) {
           // تغيّرت منذ فتحتها (أو أُكملت أو أُلغيت من جهاز آخر): تُقرأ، وتُعرض النسختان إن كان فيها ما لم يُحفظ، أو حالتها.
           try {
-            const server = await loadWeighTicket(ticketId);
+            const server = await freshly(() => loadWeighTicket(ticketId));
             if (server.status !== 'draft') onFinished(server);
             else setStale(server);
           } catch {

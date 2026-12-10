@@ -14,11 +14,11 @@ import { readEggs, type EggsTextError } from '../../domain/eggs';
 import { readGasAdd, readVisit, type FlockKind, type GasAddError } from '../../domain/flocks';
 import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError, RejectedError } from '../../lib/errors';
-import { fedStore, nextTick, patchKept, withSaved } from '../../lib/farmCopy';
+import { fedStore, patchKept, rememberFed, withSaved } from '../../lib/farmCopy';
 import { countForm, fmtDay, fmtInt, fmtMilli } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
-import { openOutbox, removeReview, saveRounds, type EnqueueInput, type OutboxOp, type ReviewEntry, type SendResult, type Stamp } from '../../lib/outbox';
+import { openOutbox, removeReview, saveRounds, type EnqueueInput, type FeedOp, type OutboxOp, type ReviewEntry, type SendResult, type Stamp } from '../../lib/outbox';
 import { useDirtyForm } from '../../lib/pwa/dirty';
 import { parseOverview, type FlockSummary, type FlocksOverview } from '../../lib/repo/flocks';
 import type { FeedSent } from '../../lib/repo/hallSheet';
@@ -51,7 +51,8 @@ import { farmPath, farmTitle, hallLabel, hallPath, roundLazies, useOverview, use
 // جنب في الشاشة العريضة (ثلاثة أعمدة من 1024) وبعضها تحت بعض في الهاتف، بأصناف موجودة (لا صنف Tailwind جديد: CSS الإقلاع بسقفه):
 // - الهلاكات مرّة في اليوم: قبل تسجيلها خانة، وبعده («سُجّلت هلاكات اليوم» من الخادم، أو عملية على هذا الجهاز لم تُرفع) صندوق مضلَّل مقفول برقمها وطريق
 //   التصحيح (صفحة القاعة ← ✎ تعديل)؛ تُحفظ بالطابور (set_flock_dead) ولا تُضاف إلى ما سُجّل أبداً.
-// - العلف: بطاقات أعلاف «رصيد العلف» بـ«عندك» وإرسال فوريّ لليوم (RoundFeed، يحتاج اتصالاً)، وفوقها «أُرسل اليوم».
+// - العلف: بطاقات أعلاف «رصيد العلف» بـ«عندك» وإرسال فوريّ لليوم (RoundFeed)، وفوقها «أُرسل اليوم»؛ وبلا اتصال يُحفظ على الجهاز (المرحلة ٣ «ع») ويُعرض
+//   «على الجهاز» حتى يُصرف من «رصيد العلف» بتاريخ وصوله، وما لم يكفه الرصيد وقتها يُردّ إلى رفّ المراجعة بسببه ولا يُعاد وحده.
 // - الغاز (اختياريّ): «قناني أُرسلت الآن» تُضاف إلى مجموع اليوم (add_flock_gas، بالطابور بلا نت)، وتحتها مجموع اليوم.
 // - وللبيّاض البيض (عقد 0042، رسالة المالك 2026-12-05): «الإنتاج» كارتوناً وطبقة يُضاف زيارةً (save_flock_visit بالبيض وحده، eggs_total بالبيض)، و«المكسور»
 //   بيضاً معه؛ و«التسويق» يُعرض ولا يُكتب (عقد 0044: يُكتب من «الحسابات» ببيع البيض من قاعاته)؛ وتحت كلّ خانة «اليوم حتى الآن» بالكارتون والطبقة، والرصيد الآن.
@@ -261,9 +262,39 @@ function dayDeaths(server: unknown): number | null {
   return typeof dead === 'number' || typeof culled === 'number' ? n(dead) + n(culled) : null;
 }
 
+/** علفٌ حُفظ على الجهاز بكميته بوحدة أساسه (المرحلة ٣ «ع»): «100 كغم»، أو «—» لنصّ لا يُقرأ. */
+const feedOpAmount = (op: FeedOp): string => {
+  const parsed = parseDecimal(op.payload.qty, 3);
+  return parsed ? feedAmount(toScale(parsed, 3), op.payload.baseUnit) : '—';
+};
+
+/**
+ * سبب ردّ علفٍ حُفظ على الجهاز ثمّ وصل (المرحلة ٣ «ع»، كلمة المالك 2026-12-08): لم يُصرف منه شيء، بجملة لكلّ سبب يعرفه المالك؛ وnull لغيرها (جملة الخادم).
+ */
+function feedReason(code: string, item: string): string | null {
+  switch (code) {
+    case 'insufficient_stock':
+      return t('round.review.feed_short', 'لم يكفِ رصيد العلف وقت الوصول: لم يُصرف شيء.');
+    case 'no_feed_store':
+      return t('round.review.feed_no_store', 'لم يكن في منشأتك مخزن علف («رصيد العلف») وقت الوصول: لم يُصرف شيء.');
+    case 'not_feed':
+      return t('round.review.feed_not_feed', '«{item}» لم يعد علفاً وقت الوصول: لم يُصرف شيء.', { item });
+    case 'item_archived':
+      return t('round.review.feed_archived', '«{item}» كان محذوفاً من القوائم وقت الوصول: لم يُصرف شيء.', { item });
+    case 'flock_void':
+    case 'flock_closed':
+    case 'period_locked':
+    case 'out_of_scope':
+      return t('round.review.feed_park', 'لم يُصرف شيء: {why}.', { why: parkText(code) });
+    default:
+      return null;
+  }
+}
+
 /**
  * رفّ المراجعة: ما لم يقبله الخادم كما هو، ومنه المركون بسببه (0035: كان يُحذف من الجهاز بصمت)، بالنسختين جنب بعض؛ ولا يُحذف إلا بـ«احذفه» بتأكيد
- * يسمّي ما يضيع. ولكلّ صفّ الخانة وقيمتاها: الهلاكات (0036) ما كتبته وما سُجّل، والغاز المضاف ما أضفته.
+ * يسمّي ما يضيع. ولكلّ صفّ الخانة وقيمتاها: الهلاكات (0036) ما كتبته وما سُجّل، والغاز المضاف ما أضفته؛ والعلف المردود (المرحلة ٣ «ع») مادّته وكميته ويومه
+ * وسببه بجملة، بلا جدول (لا محفوظ في الخادم يقابله)، و«احذف من الرفّ».
  */
 function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: readonly ReviewEntry[]; names: ReadonlyMap<string, string>; halls: ReadonlyMap<string, string>; kind: FlockKind; onRemove: (entry: ReviewEntry) => Promise<void> }) {
   const [removing, setRemoving] = useState<{ entry: ReviewEntry; busy: boolean } | null>(null);
@@ -312,6 +343,7 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
         // الزيارة (0032) «زيارتك والمحفوظة» بخاناتها كلّها (المحتوى كامل)، ومجموع اليوم القديم بخاناته المكتوبة وحدها، وهلاكات اليوم (0036) الهلاكات وحدها
         // (المسجّلة: النافق والمستبعد القديم معاً)، والغاز المضاف خانته وحدها.
         const visit = op.fn === 'save_flock_visit' ? op.payload : null;
+        const feedOp = op.fn === 'send_flock_feed' ? op : null;
         const payload = op.payload as Readonly<Partial<Record<ShelfField, unknown>>>;
         // هلاكات اليوم لقاعة مقسومة (0038، مراجعة 2026-11-27): صفّ لكلّ قسم بقيمتيه، فيُرى الفرق ولو تساوى المجموع ([3،2] و[2،3]).
         const myParts = op.fn === 'set_flock_dead' && op.payload.parts ? op.payload.parts : null;
@@ -365,9 +397,14 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
                       ? t('round.review.eggs_out_added', 'تسويق أُضيف')
                       : op.fn === 'set_flock_eggs_opening'
                         ? t('round.review.eggs_opening_set', 'رصيد البيض السابق')
-                        : null;
-        const reason =
-          entry.reason === 'stale_day'
+                        : feedOp
+                          ? t('round.review.feed', 'علف: {amount} من «{item}»', { amount: feedOpAmount(feedOp), item: feedOp.payload.itemName })
+                          : null;
+        // العلف المردود بجملته، وجملة الخادم تحتها (الكمية التي طُلبت وما كان في المخزن).
+        const feedWhy = feedOp ? feedReason(entry.reason, feedOp.payload.itemName) : null;
+        const reason = feedOp
+          ? feedWhy ?? describeError(new RejectedError(entry.reason, entry.hint)).detail
+          : entry.reason === 'stale_day'
             ? t('round.review.stale', 'حُفظ هذا اليوم من جهاز آخر قبل أن تصل جولتك، فلم تُكتب فوقه.')
             : entry.reason === 'stale_gas'
               ? t('round.review.stale_gas', 'تغيّر غاز هذا اليوم من جهاز آخر قبل أن يصل تعديلك، فلم يُكتب فوقه.')
@@ -393,28 +430,37 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
               {what ? ` — ${what}` : null}
             </p>
             {/* الرفض بلا تلميح (رمز خادم مثل PGRST202) بجملة فصيحة، مو الرمز وحده. */}
-            <p className="text-sm">{reason}</p>
+            <p className="text-sm" data-action={feedOp ? 'review-feed-reason' : undefined}>
+              {reason}
+            </p>
+            {feedWhy && entry.hint ? (
+              <p className="text-sm text-ink-muted" data-action="review-feed-hint">
+                {entry.hint}
+              </p>
+            ) : null}
             {/* الهلاكات المسجّلة مقفولة في الجولة: تصحيحها من صفحة القاعة بالقلم (مراجعة 0036 R9). */}
             {entry.reason === 'dead_recorded' && halls.has(op.flockId) ? <DeadFix to={hallPath(kind, halls.get(op.flockId) ?? '')} action="review-dead-fix" /> : null}
             {/* غاز الورقة وكازها (0035 و0037) وتسويقها ورصيدها السابق (0042) لا خانة لها في الجولة: تصحيحها من صفحة القاعة (مراجعة 2026-11-27). */}
             {(op.fn === 'set_flock_gas' || op.fn === 'set_flock_kerosene' || op.fn === 'set_flock_eggs_out' || op.fn === 'set_flock_eggs_opening') && halls.has(op.flockId) ? (
               <DeadFix to={hallPath(kind, halls.get(op.flockId) ?? '')} action="review-sheet-fix" />
             ) : null}
-            <DataTable
-              exportable={false}
-              caption={visit ? t('round.review.visit_table', 'زيارتك والمحفوظة') : t('round.review.table', 'جولتك والمحفوظ في الخادم')}
-              columns={[
-                { key: 'field', header: t('round.review.field', 'الخانة'), cell: (field) => (op.fn === 'set_flock_dead' && partOf(field.key) === null ? t('round.dead.title', 'الهلاكات') : field.label) },
-                { key: 'mine', header: visit ? t('round.review.visit_mine', 'زيارتك') : t('round.review.mine', 'جولتك'), kind: 'number', cell: (field) => shelfCell(field.key, mineOf(field.key), field.amount) },
-                { key: 'server', header: visit ? t('round.review.visit_server', 'المحفوظة') : t('round.review.server', 'المحفوظ في الخادم'), kind: 'number', cell: (field) => shelfCell(field.key, serverOf(field.key), field.amount) },
-              ]}
-              rows={rows}
-              rowKey={(field) => field.key}
-              empty={t('round.review.empty', 'بلا خانات.')}
-            />
+            {feedOp ? null : (
+              <DataTable
+                exportable={false}
+                caption={visit ? t('round.review.visit_table', 'زيارتك والمحفوظة') : t('round.review.table', 'جولتك والمحفوظ في الخادم')}
+                columns={[
+                  { key: 'field', header: t('round.review.field', 'الخانة'), cell: (field) => (op.fn === 'set_flock_dead' && partOf(field.key) === null ? t('round.dead.title', 'الهلاكات') : field.label) },
+                  { key: 'mine', header: visit ? t('round.review.visit_mine', 'زيارتك') : t('round.review.mine', 'جولتك'), kind: 'number', cell: (field) => shelfCell(field.key, mineOf(field.key), field.amount) },
+                  { key: 'server', header: visit ? t('round.review.visit_server', 'المحفوظة') : t('round.review.server', 'المحفوظ في الخادم'), kind: 'number', cell: (field) => shelfCell(field.key, serverOf(field.key), field.amount) },
+                ]}
+                rows={rows}
+                rowKey={(field) => field.key}
+                empty={t('round.review.empty', 'بلا خانات.')}
+              />
+            )}
             <div>
               <Button variant="ghost" onClick={() => setRemoving({ entry, busy: false })} data-action="review-remove">
-                {t('round.review.remove', 'احذفه')}
+                {feedOp ? t('round.review.feed_remove', 'احذف من الرفّ') : t('round.review.remove', 'احذفه')}
               </Button>
             </div>
           </div>
@@ -423,12 +469,28 @@ function ReviewShelf({ entries, names, halls, kind, onRemove }: { entries: reado
       {removing ? (
         <ConfirmDialog
           open
-          title={t('round.review.remove_title', 'احذف هذا من هذا الجهاز؟')}
-          consequence={t('round.review.remove_body', 'يُحذف ما كُتب في «{hall}» ليوم {day} من هذا الجهاز ولا يُرسل؛ وما في الخادم لا يتغيّر.', {
-            hall: names.get(removing.entry.op.flockId) ?? t('round.review.flock', 'فوج'),
-            day: fmtDay(removing.entry.op.day),
-          })}
-          confirmLabel={t('round.review.remove_go', 'احذفه من الجهاز')}
+          title={
+            removing.entry.op.fn === 'send_flock_feed'
+              ? t('round.review.feed_remove_title', 'احذف علف «{item}» من الرفّ؟', { item: removing.entry.op.payload.itemName })
+              : t('round.review.remove_title', 'احذف هذا من هذا الجهاز؟')
+          }
+          consequence={
+            removing.entry.op.fn === 'send_flock_feed' ? (
+              <span data-action="review-feed-remove-text">
+                {t('round.review.feed_remove_body', 'يُحذف من هذا الجهاز ما كُتب: {amount} من «{item}» ليوم {day}، ولا يُرسل ولا يُصرف؛ وما في الخادم لا يتغيّر.', {
+                  amount: feedOpAmount(removing.entry.op),
+                  item: removing.entry.op.payload.itemName,
+                  day: fmtDay(removing.entry.op.day),
+                })}
+              </span>
+            ) : (
+              t('round.review.remove_body', 'يُحذف ما كُتب في «{hall}» ليوم {day} من هذا الجهاز ولا يُرسل؛ وما في الخادم لا يتغيّر.', {
+                hall: names.get(removing.entry.op.flockId) ?? t('round.review.flock', 'فوج'),
+                day: fmtDay(removing.entry.op.day),
+              })
+            )
+          }
+          confirmLabel={removing.entry.op.fn === 'send_flock_feed' ? t('round.review.feed_remove_go', 'احذفه من الرفّ') : t('round.review.remove_go', 'احذفه من الجهاز')}
           busy={removing.busy}
           action="review-remove-go"
           onConfirm={() => void remove()}
@@ -483,6 +545,10 @@ interface CardProps {
   stamp: Stamp | null;
   feedItems: FlocksOverview['feedItems'];
   onFeedSent: (sent: FeedSent) => void;
+  /** علف هذا الجهاز ولم يُصرف لكلّ القاعات (المرحلة ٣ «ع»): سطور هذه القاعة «على الجهاز»، و«عندك» ناقصاً منه. */
+  device: readonly FeedOp[];
+  /** حُفظ علف على الجهاز أو حُذف منه: الطابور يُقرأ من جديد. */
+  onQueued: () => void;
   /** بطاقات العلف و«أرسل» من حزمة القاعات (استيراد واحد للجولة كلّها). */
   Feed: ComponentType<RoundFeedProps>;
   /** مرجع كلّ خانة للتنقّل بـEnter. */
@@ -490,7 +556,7 @@ interface CardProps {
   onEnter: (field: EntryField) => void;
 }
 
-function RoundCard({ row, kind, today, entry, onChange, error, status, online, stamp, feedItems, onFeedSent, Feed, register, onEnter }: CardProps) {
+function RoundCard({ row, kind, today, entry, onChange, error, status, online, stamp, feedItems, onFeedSent, device, onQueued, Feed, register, onEnter }: CardProps) {
   const id = useId();
   const label = hallLabel(row.hallName);
   const { total, gas } = row;
@@ -719,7 +785,7 @@ function RoundCard({ row, kind, today, entry, onChange, error, status, online, s
           ) : null}
           {entry ? (
             <Suspense fallback={null}>
-              <Feed flockId={row.flock.id} hall={label} items={feedItems} lastItemId={row.flock.lastFeedItemId} today={today} online={online} stamp={stamp} onSent={onFeedSent} />
+              <Feed flockId={row.flock.id} hall={label} items={feedItems} lastItemId={row.flock.lastFeedItemId} today={today} online={online} stamp={stamp} device={device} onSent={onFeedSent} onQueued={onQueued} />
             </Suspense>
           ) : null}
         </section>
@@ -825,7 +891,7 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
   /** جواب إرسال علف حُفظ: يُعرض فوق القراءة وفي نسخة الجهاز حتى تصل قراءة بعده، والجولة تُقرأ من جديد. */
   const feedSent = (flockId: string) => (sent: FeedSent) => {
     if (stamp) {
-      fedStore.set((list) => [...list, { ...sent.issue, key, flockId, day: sent.day.on, dayKg: sent.day.feedKg, mark: nextTick() }]);
+      rememberFed(sent, key, flockId);
       void patchKept(stamp).catch(() => {
         /* swallow-ok: نسخة الجهاز للفتح بلا نت؛ القراءة التالية تكتبها من الخادم */
       });
@@ -834,6 +900,10 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
   };
   const mine = queue.pending.length;
   const reloadQueue = queue.reload;
+  // علف هذا الجهاز ولم يُصرف (المرحلة ٣ «ع»)، بلا ما صُرف منه في هذه الجلسة (fedStore بمعرّف الصرف): بين جواب الرفع وقراءة الطابور بعده لا يُعدّ مرّتين
+  // («عندك» من القراءة ناقصاً ما صُرف، وناقصاً ما على الجهاز).
+  const fedIds = new Set(fed.map((save) => save.id));
+  const deviceFeed = queue.pending.filter((op): op is FeedOp => op.fn === 'send_flock_feed' && !fedIds.has(op.payload.issueId));
   const entryOf = (row: RoundRow) => entries[row.flock.id] ?? EMPTY_ENTRY;
   const ready = rows.filter((row) => sendable(row, entryOf(row), kind));
   // كل كتابة لم تُحفظ تعلّم النافذة «وسخة»: التحديث والتعافي ما يعيدان تحميلها، وإغلاق التبويب يسأل أوّلاً.
@@ -843,12 +913,13 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
   const userId = stamp?.userId ?? null;
   const orgId = stamp?.orgId ?? null;
   const displayName = stamp?.displayName ?? '';
+  // والطابور يُقرأ بعده ولو لم يصل جواب (المرحلة ٣ «ع»): علفٌ خرج ولم يُعرف مصيره يُعرض «خرج إلى الخادم» بلا «احذف من الجهاز» (رفعٌ بلا نتيجة لا يُنشر).
   useEffect(() => {
     if (!online || !userId || !orgId || mine === 0) return;
-    uploadRounds({ userId, orgId, displayName }, loadTransport).catch(() => {
+    uploadRounds({ userId, orgId, displayName }, loadTransport).then(reloadQueue, () => {
       /* swallow-ok: الرفع التلقائي فشل (شبكة أو IndexedDB)؛ العمليات باقية بالجهاز وترتفع بالمحاولة الجاية أو بزرّ «أرسل الآن» */
     });
-  }, [online, userId, orgId, displayName, mine]);
+  }, [online, userId, orgId, displayName, mine, reloadQueue]);
 
   /** Enter: الخانة نفسها في القاعة التالية التي فيها هذه الخانة (القاعة التي سُجّلت هلاكاتها بلا خانة هلاكات). */
   const moveNext = (field: EntryField, flockId: string) => {
@@ -1005,7 +1076,7 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
           {t('round.read_only.detail', 'لا يعدّل حسابك أرقام الجولة الآن؛ حدّث الصفحة إن كان هذا غير متوقّع.')}
         </Notice>
       ) : null}
-      {canSave && !online ? <Notice tone="warning" title={t('round.offline.once', 'بلا اتصال: الهلاكات والغاز والبيض تُحفظ على هذا الجهاز وتُرسل حين يعود الاتصال، والعلف ينتظر الاتصال.')} /> : null}
+      {canSave && !online ? <Notice tone="warning" title={t('round.offline.queue', 'بلا اتصال: الهلاكات والغاز والبيض والعلف تُحفظ على هذا الجهاز وتُرسل حين يعود الاتصال.')} /> : null}
       {mine > 0 ? (
         <Notice
           tone="info"
@@ -1066,6 +1137,8 @@ export default function RoundPage({ kind }: { kind: FlockKind }) {
           stamp={canSave ? stamp : null}
           feedItems={overview?.feedItems ?? []}
           onFeedSent={feedSent(row.flock.id)}
+          device={deviceFeed}
+          onQueued={reloadQueue}
           Feed={halls.Feed}
           register={register(row.flock.id)}
           onEnter={(field) => moveNext(field, row.flock.id)}

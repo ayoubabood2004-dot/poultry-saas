@@ -99,7 +99,7 @@ function OpeningEditor({ docId }: { docId: string }) {
   const copier = useCopyDraft('opening', docId);
   const load = useCallback(() => inventory.loadStockDoc('opening', docId), [docId]);
   const [tick, setTick] = useState(0);
-  const doc = useLoad(load, `${docId}#${tick}`);
+  const doc = useLoad(load, `${docId}#${tick}`, tick > 0);
   const setup = useLoad(inventory.loadOrgSetup);
   const [preview, setPreview] = useState<OpeningPreview | null>(null);
   const [approved, setApproved] = useState(new Set<string>());

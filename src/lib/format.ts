@@ -1,8 +1,8 @@
-import type { Day } from '../domain/dates';
+import { localDay, type Day } from '../domain/dates';
 import { FILS_PER_DINAR, MILLI_PER_UNIT, roundHalfAway, UNIT_COST_SCALE, type Fils, type Milli, type UnitCost } from '../domain/money';
 import { splitPacks, type BaseUnit } from '../domain/units';
 import { t } from './i18n';
-import { group, groupSigned } from './numerals';
+import { fmtInt, group, groupSigned } from './numerals';
 
 // المنسّقات الوحيدة للأرقام: أرقام غربية وفواصل en-US مثل doctorVet، بلا فاصلة عائمة.
 // قانون المالك (2026-10-24): الفواصل دائماً، وnumbers-guard يرفض رقماً بالواجهة ما مرّ من هنا.
@@ -22,6 +22,13 @@ export function fmtDay(day: Day): string {
   if (!match) throw new RangeError('fmtDay_bad_day');
   const [, year, month, date] = match;
   return `${date}/${month}/${year}`;
+}
+
+/** لحظة بيوم الجهاز وساعته («08/12/2026 الساعة 14:05»): «الساعة» بين الرقمين، فلا ينقلب ترتيبهما في سطر عربيّ. */
+export function fmtMoment(at: number | Date): string {
+  const moment = new Date(at);
+  const pad = (n: number): string => `${n < 10 ? '0' : ''}${fmtInt(n)}`;
+  return t('format.moment', '{day} الساعة {time}', { day: fmtDay(localDay(moment)), time: `${pad(moment.getHours())}:${pad(moment.getMinutes())}` });
 }
 
 /**

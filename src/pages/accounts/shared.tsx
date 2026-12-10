@@ -10,12 +10,13 @@ import { MoneyInput, parseMoneyText } from '../../components/ui/MoneyInput';
 import { Notice } from '../../components/ui/Notice';
 import { SideToggle, type Side } from '../../components/ui/SideToggle';
 import { toast } from '../../components/ui/Toast';
-import { localDay, type Day } from '../../domain/dates';
+import { addDays, localDay, type Day } from '../../domain/dates';
 import type { DivisionKind } from '../../domain/divisions';
 import type { Fils } from '../../domain/money';
 import { parseDayText } from '../../lib/dayText';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError, ZeroRowsError } from '../../lib/errors';
 import { ownEnter } from '../../lib/formKeys';
+import { holdRun } from '../../lib/keptOwner';
 import { fmtDay, fmtInt, fmtMoney } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import * as cash from '../../lib/repo/cash';
@@ -142,6 +143,32 @@ export { DayField, postingDay } from '../../components/ui/DayField';
 /** المدّة الافتراضية للكشف (E26): السنة الجارية لحد اليوم. */
 export function defaultPeriod(today: Day = localDay()): { from: Day; to: Day } {
   return { from: `${today.slice(0, 4)}-01-01`, to: today };
+}
+
+/** مدّةٌ تُطلب: آخرها null حتى يوم الخادم (العرض الافتراضيّ، untilToday). */
+export interface AskedPeriod {
+  from: Day;
+  to: Day | null;
+}
+
+/** أوّل السنة التي قبل سنة from (from أوّل سنة)، وأوّل الشهر الذي قبل شهره (from أوّل شهر). */
+export const yearBefore = (from: Day): Day => `${addDays(from, -1).slice(0, 4)}-01-01`;
+export const monthBefore = (from: Day): Day => `${addDays(from, -1).slice(0, 7)}-01`;
+
+/**
+ * العرض الافتراضيّ «من أوّل السنة أو الشهر حتى اليوم» (مراجعة «ن» N6): حتى يوم الخادم (to = null، كـhalls_day(null) في درس 2026-11-13) فمفتاح نسخته
+ * واحدٌ كلّ يوم، والصفحة تُفتح بلا نت صباح الغد من نسخة الأمس، والمدّة المعروضة من الجواب (يوم نسخته) لا من ساعة الجهاز. وأوّلها من ساعة الجهاز، فحين
+ * يرفضها الخادم لأنّها تبدأ بعد يومه (period_required: ساعة الجهاز سبقته إلى سنة أو شهر جديد)، أو لا نسخة لها بلا نت (أوّل صباح سنة أو شهر)، تُقرأ
+ * المدّة التي قبلها (before): يوم الخادم ما زال فيها، أو نسختها آخر ما قُرئ. والثانية في محاولة useLoad نفسها (holdRun) فنسختها تسقط كنسخ الصفحة.
+ * ويبقى: انقطاعٌ والجهاز متّصل (الخادم لا يجيب) صباحَ أوّل سنة أو شهر يقول «تعذّر التحميل» ولا يقرأ التي قبلها (محاولةٌ ثانية على الشبكة نفسها تؤخّر
+ * كلّ فشل).
+ */
+export function untilToday<T>(from: Day, before: Day, read: (from: Day) => Promise<T>): Promise<T> {
+  const again = holdRun();
+  return read(from).catch((error: unknown) => {
+    if ((error instanceof NetworkError && error.message === 'no_copy') || (error instanceof RejectedError && error.code === 'period_required')) return again(() => read(before));
+    throw error;
+  });
 }
 
 /** مدّة الكشف: من وإلى، وتنطبق بزرّ (الكتابة ما تطلب الخادم بكل حرف). */

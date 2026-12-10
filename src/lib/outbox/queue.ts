@@ -8,6 +8,7 @@ import {
   type FlockEggsOpeningPayload,
   type FlockEggsOutAddPayload,
   type FlockEggsOutPayload,
+  type FlockFeedPayload,
   type FlockGasAddPayload,
   type FlockGasPayload,
   type FlockKerosenePayload,
@@ -46,9 +47,12 @@ import {
 //   نوعها ومنتظرة؛ وإلّا عملية بعدها تُرسل بترتيب كتابتها (كان الدمج بأحدث عملية من نوعها يتخطّى إضافةً بعدها فيُرسل قبلها، والمسح يحذف تصحيحاً قبلها). والإضافة
 //   ترفع نسخة تصحيحٍ رآها وحده (seen: كانت في القيمة المعروضة حين كُتب) ولم يُكتب صفّها بينهما (sawAdd)؛ والمجهولة النتيجة لا تُعرض، فتصحيحٌ لم يرها يُردّ
 //   stale إلى الرفّ ولا يمحوها بصمت، وكذلك ما كتبه جهاز آخر قبل الإضافة.
+// - العلف (المرحلة ٣ «ع»، جواب المالك 2026-12-08: «يُكتب ويُصرف لاحقاً»): send_flock_feed مستندٌ بمعرّفاته من الجهاز، ومرجعه معرّف العملية (client_ref الطلب
+//   نفسه، فطلبٌ لم يخرج يُحفظ بمرجعه ولا يتغيّر). لا يندمج أبداً ولا يقطع دمجاً ولا يرفع نسخة: الصرف لا يمسّ صفّ اليوم؛ والإعادة بالمرجع والمعرّف لا تصرف
+//   مرّتين. ويُحذف من الجهاز بيد صاحبه ما دام لم يخرج (removePending)، وبعده إلغاؤه بالخادم.
 
 const DB_NAME = 'poultry-outbox';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 const OPS = 'ops';
 const REVIEW = 'review';
 const OPS_BY_OWNER = 'by_owner_created';
@@ -98,6 +102,10 @@ export function upgradeOutbox(db: IDBDatabase, oldVersion: number) {
     // 0042 (البيض): لا مخزن ولا فهرس جديد. الرفع يفصل نافذة الحزمة القديمة: كانت ترسل set_flock_eggs_out وadd_flock_eggs_out وset_flock_eggs_opening
     // بـsave_flock_day بلا خانات (فتُعدّ «حُفظت» ويضيع التسويق والرصيد السابق)، وتدمجها في مجموع اليوم.
   }
+  if (oldVersion < 7) {
+    // المرحلة ٣ «ع» (العلف بلا نت): لا مخزن ولا فهرس جديد. الرفع يفصل نافذة الحزمة القديمة: كانت ترسل send_flock_feed بـsave_flock_day بلا خانات (فتُعدّ
+    // «حُفظت» ويضيع العلف ولا يُصرف)، وتعدّها مجموع يوم في الدمج والنسخ.
+  }
 }
 
 export function openOutbox(name: string = DB_NAME): Promise<IDBDatabase> {
@@ -128,8 +136,25 @@ const ONE: Partial<Record<OutboxOp['fn'], readonly [field: string, max: number, 
 };
 /** قيمة خانة العملية الواحدة في حمولة فُحصت (عدد أو null). */
 const amountOf = (payload: unknown, field: string): number | null => (payload as Readonly<Record<string, number | null>>)[field] ?? null;
-/** عملية تعدّ «مجموع اليوم» في الدمج والنسخة: مجموع اليوم والزيارة وهلاكات اليوم (لا عمليات الخانة الواحدة ONE: صفوفها ونسخها غير صفّ اليوم). */
-const dayLike = (op: OutboxOp): boolean => !ONE[op.fn];
+/**
+ * عملية تعدّ «مجموع اليوم» في الدمج والنسخة: مجموع اليوم والزيارة وهلاكات اليوم (لا عمليات الخانة الواحدة ONE: صفوفها ونسخها غير صفّ اليوم، ولا العلف: صرفه
+ * لا يمسّ صفّ اليوم، فلا يقطع دمج مجموع اليوم).
+ */
+const dayLike = (op: OutboxOp): boolean => !ONE[op.fn] && op.fn !== 'send_flock_feed';
+/** معرّفات الصرف من الجهاز (crypto.randomUUID) كما يأخذها الخادم uuid؛ واليوم نصّ التقويم؛ والكمية بثلاث مراتب بالضبط (decimalText) وأكبر من صفر. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/u;
+const FEED_QTY = /^[0-9]+\.[0-9]{3}$/u;
+const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
+/** طلب علف يدخل الطابور (المرحلة ٣ «ع»): معرّفاته ومرجعه، ويومه يوم العملية، وكميته، واسم مادّته ووحدتها، وبلا نسخة. */
+function feedValid(input: Extract<EnqueueInput, { fn: 'send_flock_feed' }>): boolean {
+  const p: Partial<Record<keyof FlockFeedPayload, unknown>> = input.payload ?? {};
+  return (
+    text(input.clientRef) && UUID.test(input.clientRef) && text(p.issueId) && UUID.test(p.issueId) && text(p.lineId) && UUID.test(p.lineId) && text(p.itemId) && text(input.flockId) &&
+    text(p.qty) && FEED_QTY.test(p.qty) && /[1-9]/u.test(p.qty) && text(p.forDay) && DAY_TEXT.test(p.forDay) && p.forDay === input.day && text(p.itemName) &&
+    (p.baseUnit === 'kg' || p.baseUnit === 'L' || p.baseUnit === 'pc') && input.baseVersion === null
+  );
+}
 /** هلاكات الأقسام (0038): من قسمين إلى أربعة، كلّ قسم عدد صحيح بحدود الخادم، ومجموعها الهلاكات المكتوبة معها. */
 const partsOf = (parts: unknown, dead: unknown): boolean =>
   Array.isArray(parts) && parts.length >= 2 && parts.length <= 4 && parts.every((part) => whole(part, 0, MAX_BIRDS)) && typeof dead === 'number' && parts.reduce((sum: number, part: number) => sum + part, 0) === dead;
@@ -178,7 +203,9 @@ export type EnqueueInput =
   /** 0042: بيض سُوّق الآن يُضاف إلى تسويق اليوم، بلا نسخة. */
   | { fn: 'add_flock_eggs_out'; flockId: string; day: string; payload: FlockEggsOutAddPayload; baseVersion: null }
   /** 0042: رصيد البيض السابق بنسخته على الوجبة (0 = لم يُكتب)؛ واليوم يوم التسكين. */
-  | { fn: 'set_flock_eggs_opening'; flockId: string; day: string; payload: FlockEggsOpeningPayload; baseVersion: number | null };
+  | { fn: 'set_flock_eggs_opening'; flockId: string; day: string; payload: FlockEggsOpeningPayload; baseVersion: number | null }
+  /** المرحلة ٣ «ع»: علف بمعرّفاته، ومرجعه clientRef (معرّف العملية)، ويومه يوم الورقة؛ بلا نسخة ولا دمج. */
+  | { fn: 'send_flock_feed'; flockId: string; day: string; payload: FlockFeedPayload; baseVersion: null; clientRef: string };
 
 /** معرّف الزيارة لعملية زيارة، وإلا null. */
 export const visitIdOf = (op: OutboxOp): string | null => (op.fn === 'save_flock_visit' ? op.payload.visitId : null);
@@ -217,6 +244,7 @@ export async function enqueueAll(db: IDBDatabase, stamp: Stamp, inputs: readonly
     // 0038: هلاكات الأقسام صالحة ومجموعها الهلاكات، ولا تُكتب بلاها في مجموع اليوم.
     if (input.fn === 'set_flock_dead' && input.payload.parts !== undefined && !partsOf(input.payload.parts, input.payload.dead)) throw new OutboxError('not_queueable');
     if (input.fn === 'save_flock_day' && input.payload?.dead_parts !== undefined && input.payload.dead_parts !== null && !partsOf(input.payload.dead_parts, input.payload.dead)) throw new OutboxError('not_queueable');
+    if (input.fn === 'send_flock_feed' && !feedValid(input)) throw new OutboxError('not_queueable');
   }
   if (!stamp.userId || !stamp.orgId) throw new OutboxError('no_identity');
   return transact(db, OPS, 'readwrite', async (tx) => {
@@ -233,7 +261,14 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
   const existing = await sameKey(store, key);
   let baseVersion = input.baseVersion;
   const one = ONE[input.fn];
-  if (input.fn === 'set_flock_dead') {
+  if (input.fn === 'send_flock_feed') {
+    // العلف لا يندمج أبداً: عملية بمرجعه. وحفظ الطلب نفسه ثانيةً (المرجع نفسه) يرجّع عمليته كما هي، لا عملية ثانية ولا فشلاً.
+    const same = (await requestResult(store.get(input.clientRef) as IDBRequest<OutboxOp | undefined>)) ?? null;
+    if (same) {
+      if (same.fn !== 'send_flock_feed' || same.userId !== stamp.userId || same.orgId !== stamp.orgId) throw new OutboxError('not_queueable');
+      return same;
+    }
+  } else if (input.fn === 'set_flock_dead') {
     // أحدث عملية هلاكات لليوم وحدها، وبس إذا بعدها منتظرة: القيمة الأحدث تحلّ محلّ القديمة (لم تُرسل، فلا شيء يُضاف).
     const open = newestOf(existing.filter((op) => op.fn === 'set_flock_dead'));
     if (open?.fn === 'set_flock_dead' && open.state === 'pending') {
@@ -295,7 +330,7 @@ async function write(store: IDBObjectStore, stamp: Stamp, input: EnqueueInput, n
   // ترتيب صارم لنفس المفتاح حتى لو انحفظت عمليتان بنفس الملّي ثانية.
   const createdAt = existing.reduce((latest, op) => Math.max(latest, op.createdAt + 1), now);
   const op = {
-    id: crypto.randomUUID(),
+    id: input.fn === 'send_flock_feed' ? input.clientRef : crypto.randomUUID(),
     fn: input.fn,
     ...key,
     displayName: stamp.displayName,
@@ -428,6 +463,9 @@ function versionFor(op: OutboxOp, saved: Extract<SendResult, { kind: 'saved' }>,
       // الزيارة تغيّر صفّ اليوم أيضاً: نسخته بعدها (من جوابها) لعمليات مجموع اليوم بعدها، وإلا رُدّت stale_day وهي كُتبت على ما يراه صاحبها (مراجعة
       // 0035: زيارة ثمّ هلاكات اليوم من الورقة قبل الرفع).
       return next.fn === 'save_flock_day' ? visitDayVersion(saved.day) : null;
+    case 'send_flock_feed':
+      // الصرف لا يمسّ صفّاً بنسخة: لا نسخة لما بعده.
+      return null;
   }
 }
 
@@ -601,6 +639,21 @@ export async function summarize(db: IDBDatabase, stamp: Stamp): Promise<QueueSum
 export function pendingOps(db: IDBDatabase, stamp: Stamp): Promise<OutboxOp[]> {
   const range = IDBKeyRange.bound([stamp.userId, stamp.orgId, -Infinity], [stamp.userId, stamp.orgId, Infinity]);
   return transact(db, OPS, 'readonly', (tx) => requestResult(tx.objectStore(OPS).index(OPS_BY_OWNER).getAll(range) as IDBRequest<OutboxOp[]>));
+}
+
+/**
+ * «احذف من الجهاز» لعلف لم يخرج من الجهاز (المرحلة ٣ «ع»): عملية علف لصاحبها ومنتظرة (pending: لم تُرسل قطّ) تُحذف وترجع true. وما في الطريق أو مجهول
+ * النتيجة أو ينتظر الدخول (ربّما وصل الخادم) لا يُمسّ ويرجع false: إلغاؤه بالخادم بعد وصوله. بمعاملة على مخزن العمليات، فرافعٌ في نافذة أخرى يمسكها قبلها
+ * أو لا يجدها بعدها.
+ */
+export function removePending(db: IDBDatabase, stamp: Stamp, id: string): Promise<boolean> {
+  return transact(db, OPS, 'readwrite', async (tx) => {
+    const store = tx.objectStore(OPS);
+    const op = (await requestResult(store.get(id) as IDBRequest<OutboxOp | undefined>)) ?? null;
+    if (!op || op.fn !== 'send_flock_feed' || op.state !== 'pending' || op.userId !== stamp.userId || op.orgId !== stamp.orgId) return false;
+    await requestResult(store.delete(id));
+    return true;
+  });
 }
 
 /** «احذفه» من رفّ المراجعة بيد صاحبه وحده (صفّ مستخدمه ومنشأته): الحذف الوحيد للرفّ. */

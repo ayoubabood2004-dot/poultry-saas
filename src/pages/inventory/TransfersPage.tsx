@@ -33,6 +33,7 @@ import { baseUnitLabel } from '../../lib/storeLabels';
 import { useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
+import { freshly } from '../../lib/keptOwner';
 import { notAdmittedHere, canCopyDraft, codeUnitLabel, CopiedNotice, CopyDraftAction, copyNext, docStatusLabel, DraftDayField, ItemPicker, loadItemUnits, PageFooter, qtyColumns, rememberItems, runWithRef, seenOwner, unitOptions, scopedStores, StoreSelect, storesOf, useCopyDraft, useDocPages, useDraftIds, VoidDocDialog, type StoreRef, type VoidChoice } from './stock-shared';
 
 // التحويل والصادر الداخلي (الخطّة WP4، FOUNDATION ٥٥٤، القاعدة 15، Q4): الأمين ينشئ المسوّدة من مخزن بنطاقه لأي مخزن فعّال يقبل
@@ -201,7 +202,7 @@ function TransferEditor({ docId }: { docId: string }) {
   const copier = useCopyDraft('transfer', docId);
   const load = useCallback(() => inventory.loadStockDoc('transfer', docId), [docId]);
   const [tick, setTick] = useState(0);
-  const doc = useLoad(load, `${docId}#${tick}`);
+  const doc = useLoad(load, `${docId}#${tick}`, tick > 0);
   const setup = useLoad(inventory.loadOrgSetup);
   const [preview, setPreview] = useState<TransferPreview | null>(null);
   const [approved, setApproved] = useState(new Set<string>());
@@ -632,8 +633,11 @@ function shelfQtyText(line: Pick<ShelfLine, 'qtyInUnit' | 'unitLabel' | 'baseUni
   return line.itemUnitId || line.unitCode ? fmtCounted(qty, line.unitLabel) : fmtQty(qty, line.baseUnit).main;
 }
 
-/** اعتماديات الرفع الحقيقية (الرفّ ونموذج التحويل الجديد): المنشأة من my_workspace، والكتابة المباشرة بمعرّفات الجهاز. */
-function shelfDeps(): ShelfDeps {
+/**
+ * اعتماديات الرفع الحقيقية (الرفّ ونموذج التحويل الجديد): المنشأة من my_workspace، والكتابة المباشرة بمعرّفات الجهاز. مصدَّرة لفحص «ما وصل» من الخادم
+ * وحده (kept-screens.test، المرحلة ٣ «ن»).
+ */
+export function shelfDeps(): ShelfDeps {
   return {
     confirm: async () => {
       const confirmed = await workspaceRepo.loadMyWorkspace();
@@ -646,7 +650,7 @@ function shelfDeps(): ShelfDeps {
     newId: () => crypto.randomUUID(),
     // أيّ فشل بالقراءة (شبكة، أو ZeroRowsError لأن النطاق يخفي رأساً موجوداً) يرمي ويوقف الرفع بلا ما يتنقل شي: «ما أعرف شنو
     // وصل» مو «ماكو شي وصل» (وإلا سطر وصل يترحّل مرّتين).
-    linesOn: async (docId) => new Set((await inventory.loadStockDoc('transfer', docId)).transferLines.map((line) => line.id)),
+    linesOn: async (docId) => new Set((await freshly(() => inventory.loadStockDoc('transfer', docId))).transferLines.map((line) => line.id)),
     deriveId,
   };
 }

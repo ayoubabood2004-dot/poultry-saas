@@ -279,7 +279,7 @@ export function ItemLedger({ file }: { file: ItemFile }) {
   if (seen.file !== file) setSeen({ file, generation: seen.generation + 1 });
   const view = `${itemId}:${warehouseId ?? ''}:${month ?? ''}:${voided ? 1 : 0}`;
   const load = useCallback(() => (warehouseId === null ? Promise.resolve(null) : loadItemLedger(itemId, warehouseId, month, voided)), [itemId, warehouseId, month, voided]);
-  const state = useLoad(load, `${view}:${seen.generation}`);
+  const state = useLoad(load, `${view}:${seen.generation}`, seen.generation > 0);
   // ما في الشاشة يبقى مرسوماً أثناء القراءة من جديد للعرض نفسه؛ وعرض آخر (شهر أو مخزن) يبدأ من «جارٍ الفتح…».
   const [shown, setShown] = useState<{ view: string; ledger: Ledger } | null>(null);
   if (state.data && (shown === null || shown.view !== view || shown.ledger !== state.data)) setShown({ view, ledger: state.data });

@@ -972,8 +972,10 @@ export default async function (t) {
     await step('H1 السجلّ', async () => {
       const { rpcLog } = recipeSetup();
       await mount('/mill/recipe/r-1');
-      const today = m.localDay();
-      t.same(named(rpcLog, 'recipe_history')[0], { p_recipe: 'r-1', p_from: m.addDays(today, -89), p_to: today }, 'H1 المدّة الافتراضية آخر 90 يوماً');
+      // «ن» N6: نافذة «آخر 90 يوماً» من يوم الخادم الذي تقرؤه الصفحة أصلاً (`items_overview.today`)، لا من ساعة الجهاز:
+      // مفتاح نسخة السجلّ لا يتغيّر بتغيّر يوم الجهاز، فتُعرض النسخة بلا نت في اليوم التالي.
+      const today = '2026-11-10';
+      t.same(named(rpcLog, 'recipe_history')[0], { p_recipe: 'r-1', p_from: m.addDays(today, -89), p_to: today }, 'H1 المدّة الافتراضية آخر 90 يوماً حتى يوم الخادم');
       t.eq(textOf('history-period'), `من ${fmtDayText(m.addDays(today, -89))} إلى ${fmtDayText(today)}`, 'H1 والمدّة مكتوبة');
       // مدّة صريحة تحيط بأحداث العيّنة: النسخ تُعرض بمدّتها (مراجعة شاشات 0025 #10)، فلا يتبع الفحص يوم تشغيله.
       type(byAction('history-from')[0], '01/10/2026');
@@ -1016,7 +1018,8 @@ export default async function (t) {
     await step('H2 المدّة', async () => {
       const { rpcLog } = recipeSetup();
       await mount('/mill/recipe/r-1');
-      const today = m.localDay();
+      // «ن» N6: آخر المدّة الافتراضيّ يوم الخادم (`items_overview.today`)، فالحدود تُقاس منه.
+      const today = '2026-11-10';
       type(byAction('history-from')[0], fmtDayText(m.addDays(today, -366)));
       await settle();
       t.same([textOf('history-period-problem'), named(rpcLog, 'recipe_history').length], ['المدّة أطول من سنة (366 يوماً): اختر مدّة أقصر.', 1], 'H2 أطول من 366 يوماً: يُقال ولا يُطلب');

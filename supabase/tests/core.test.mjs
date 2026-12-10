@@ -946,6 +946,8 @@ export default async function (t, db) {
     voucher_detail: (persona) => [own(persona).payment],
     transfer_detail: (persona) => [own(persona).transfer],
     month_summary: () => ['2026-01-01'],
+    // 0043: عدّ التقرير المكتوب بسنة (أطول مدّة يقبلها)، فشراء كلّ منشأة ومعملها يدخلان جسمه كلّه.
+    story_counts: () => ['2026-01-01', '2026-12-31'],
   };
   // 0034 («الكلّ مثل المالك»): عامل القاعة (بنطاق اللحم) يقرأ كلّ شيء كالمالك، فالرفض الباقي لمن بلا منشأة وحده.
   const NO_ACCOUNTS = { [U.aSpare]: 'forbidden' };
@@ -1051,6 +1053,8 @@ export default async function (t, db) {
     account_sheet: NO_ACCOUNTS,
     account_form_options: NO_ACCOUNTS,
     fx_box_statement: NO_ACCOUNTS,
+    // 0043: عدّ التقرير المكتوب لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.
+    story_counts: { [U.aSpare]: 'forbidden' },
   };
   const readOnlyFailures = [];
   let rejected = 0;

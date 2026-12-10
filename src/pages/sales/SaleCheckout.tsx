@@ -21,6 +21,7 @@ import { fmtDay, fmtInt, fmtMilli } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
 import { useDirtyForm } from '../../lib/pwa/dirty';
+import { freshly } from '../../lib/keptOwner';
 import * as inventory from '../../lib/repo/inventory';
 import type { StoreCard, StoresOverview } from '../../lib/repo/inventory';
 import * as purchasing from '../../lib/repo/purchasing';
@@ -869,7 +870,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   /** بعد رفض «المرجع أو المعرّف مستعمل»: الفاتورة بمعرّفها محفوظة؟ (doc_not_found وحده يقول لا؛ وغيره لا نعرف.) */
   const findSaved = async (saleId: string): Promise<{ kind: 'saved'; posted: boolean } | { kind: 'absent' } | { kind: 'unknown'; problem: unknown }> => {
     try {
-      const invoice = await loadSaleInvoice(saleId);
+      const invoice = await freshly(() => loadSaleInvoice(saleId));
       return { kind: 'saved', posted: invoice.status !== 'void' };
     } catch (problem) {
       return problem instanceof RejectedError && problem.code === 'doc_not_found' ? { kind: 'absent' } : { kind: 'unknown', problem };
@@ -1067,7 +1068,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     setFailure(null);
     let fresh: SaleCatalog;
     try {
-      fresh = await loadSaleCatalog(warehouseId);
+      fresh = await freshly(() => loadSaleCatalog(warehouseId));
     } catch (problem) {
       if (!live.current) return;
       setBusy(false);

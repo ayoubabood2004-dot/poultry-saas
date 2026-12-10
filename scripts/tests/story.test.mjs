@@ -6,11 +6,17 @@
 //   اليوم وسطر الشهر (الجولات والمنتظرة مجموع الأيّام، والأفواج أكبرها)، والعلف والبيض «لم يُسجَّل»، والأوراق (هلاكات كلّ قاعة والقاعة بفوجين سطر واحد،
 //   والغاز والكاز والتسويق المسجَّل وحده، والرصيد آخر المدّة)، وترتيب القاعات كجدول الحقل، والمخزن بحالة الخادم، وأكثر الموادّ بيعاً، وحركة الصناديق
 //   بلا التحويل والبداية، والصناديق المؤرشفة بصفر؛ ثمّ الجمل من الطرفين معاً.
-// X أجوبة القاعدة الحقيقية (fixtures/story-0042.json، يكتبها supabase/tests/story.test) تُعاد في load.ts نفسه ثمّ المحلّلات والمختار والبنّاء: الجمل
+// X أجوبة القاعدة الحقيقية (fixtures/story-0043.json، يكتبها supabase/tests/story.test) تُعاد في load.ts نفسه ثمّ المحلّلات والمختار والبنّاء: الجمل
 //   التي تثبتها القاعدة، والمدّة ويوم الخادم والعنوان، والنداءات بمعاملاتها بالضبط.
 // L load.ts على تلك الأجوبة مبدَّلةً: المستقبل بلا قراءة، و«اليوم» يُرسَل null، ويوم الخادم من أيّ قارئ في الجولة الأولى، وكلّ قراءة تعذّرت وحدها جملتُها
 //   والباقي كما هو، والتعذّر كلّه يُرمى (والترتيب وحده لا يكفي)، والأوراق (قائمة مقصوصة أو ورقة أو بلا دورات) وأربعاً أربعاً، ودورة قبل المدّة.
-// M طفرات في الملفّات الثلاثة (esbuild يحزمهما بنصّ مبدَّل يوجد مرّة واحدة بالضبط): كلّ طفرة يمسكها هذا الفحص نفسه.
+// M طفرات في الملفّات الثلاثة ومحلّلَي الرصيد اليوميّ وعدد التقرير (esbuild يحزمها بنصّ مبدَّل يوجد مرّة واحدة بالضبط): كلّ طفرة يمسكها هذا الفحص
+//   نفسه.
+// 0043 (B3 وB7 وB8 وB9 وF8–F11 وL13–L15): النافدة ما دخلت (entered)، والشراء عدداً يوماً وشهراً من story_counts (بسعر وبلا سعر، وما أُكمل سعره من قبل
+//   بفرقه لمن يراه) ومبلغه في الشهر من خلاصته، و«لم يُنتج المعمل» لمن له معمل، والتحويل بين الصناديق بمبالغه وما بعد حدّ القراءة عدداً ومجموعاً، وأكثرها
+//   بالكمية بين موادّ الوحدة الواحدة، والغاز والكاز المسجَّلان صفراً «صفراً».
+// وخادمٌ قبل 0043 (B7b وF6 وF7b وL16 وP0): story_counts غائبة (PGRST202 أو 42883 بالمصنّف الحقيقيّ) فالمخزن يقول ما كان يقوله قبلها من خلاصة الشهر
+//   (46bf9ad) لا «تعذّرت»، وكلّ علّة غيرها «تعذّرت»؛ والجزء من المرّات «واحدة» و«اثنتان» كلمةً.
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,7 +25,7 @@ import { createHarness } from './harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const fixture = (name) => JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', name), 'utf8'));
-const REAL = path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0042.json');
+const REAL = path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0043.json');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
@@ -51,11 +57,14 @@ const stubs = {
   },
 };
 
-/** الملفّات الثلاثة كما هي، أو بطفرة: نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً ويفشل الفحص). */
+/**
+ * الملفّات الثلاثة ومحلّلا الرصيد اليوميّ وعدد التقرير (0043) كما هي، أو بطفرة: نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً
+ * ويفشل الفحص). والاسم وحده يميّز الملفّ، فلا يتكرّر اسمٌ بين الخمسة.
+ */
 const mutantPlugin = (mutant) => ({
   name: 'mutant',
   setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/](domain[\\/]story|pages[\\/]reports[\\/]story[\\/](facts|load))\.ts$/ }, (args) => {
+    b.onLoad({ filter: /[\\/]src[\\/](domain[\\/]story|pages[\\/]reports[\\/]story[\\/](facts|load)|lib[\\/]repo[\\/](dayBalance|storyCounts))\.ts$/ }, (args) => {
       const source = readFileSync(args.path, 'utf8');
       if (path.basename(args.path) !== mutant.file) return { contents: source, loader: 'ts' };
       const parts = source.split(mutant.from);
@@ -72,6 +81,9 @@ async function load(contents, plugins) {
     write: false,
     format: 'esm',
     platform: 'node',
+    // نسخة ESM من الحزم (lucide-react وsupabase) لا CJS: تُهزّ أشجارها فتصغر الحزمة من 2.7 م.ب إلى 1.4 ويُستورد كلٌّ من 217 طفرة في ثلث الزمن، والشفرة
+    // المفحوصة كما هي (CI: lint-build تجاوز 15 دقيقة على 13a60c1).
+    mainFields: ['module', 'main'],
     target: 'node20',
     jsx: 'automatic',
     logLevel: 'silent',
@@ -89,11 +101,32 @@ const logic = (mutant = null) =>
       "export { storyFacts, placeOrder, TOP_ITEMS } from './src/pages/reports/story/facts.ts';",
       "export { loadStory, coversPeriod } from './src/pages/reports/story/load.ts';",
       "export { eggsPhrase } from './src/pages/farm/eggsText.tsx';",
+      // ما يرميه core (المصنّف) كما يرميه، للنداءات المعادة (L16)؛ والملفّ نفسه الذي يستورده بديل core فالصنف واحد.
+      "export { NetworkError, RejectedError } from './src/lib/errors.ts';",
     ].join('\n'),
     mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
   );
 
-const parsers = () =>
+/** المصنّف الحقيقيّ (core.ts بلا بديل) مع storyCountsMissing: الدالّة الغائبة كما يرجعها PostgREST فعلاً (كفحص register-receipt P5). */
+async function classifierBundle() {
+  const result = await build({
+    stdin: { contents: "export { classifyPostgrest } from './src/lib/repo/core.ts'; export { storyCountsMissing } from './src/lib/repo/storyCounts.ts';", resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    logLevel: 'silent',
+    define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"' },
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+/** محلّلا الرصيد اليوميّ وعدد التقرير: يحزمهما المختار (load.ts) والمحلّلات معاً، فطفرتهما في الحزمتين. */
+const PARSER_FILES = ['dayBalance.ts', 'storyCounts.ts'];
+
+/** المحلّلات الحقيقية، أو بطفرة في أحد PARSER_FILES. */
+const parsers = (mutant = null) =>
   load(
     [
       "export { parseHallsHistory, parseFlockCycles } from './src/lib/repo/hallReports.ts';",
@@ -105,8 +138,9 @@ const parsers = () =>
       "export { parseAccountsSummary } from './src/lib/repo/parties.ts';",
       "export { parseSalesOverview, parseSalesReport } from './src/lib/repo/purchases.ts';",
       "export { parseBirdSalesSection } from './src/lib/repo/birdSales.ts';",
+      "export { parseStoryCounts } from './src/lib/repo/storyCounts.ts';",
     ].join('\n'),
-    [stubs],
+    mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
   );
 
 // ─── B: حقائق مكتوبة هنا ──────────────────────────────────────────────────────────────────────────────────────────
@@ -140,7 +174,10 @@ const kind = (over = {}) => ({
 });
 const layer = (over = {}) => kind({ kind: 'layer', ...over });
 const NO_SALES = { items: { count: 0, voided: 0, money: { revenue: 0n, cash: 0n, credit: 0n, open: 0n } }, birds: { count: 0, voided: 0, birds: 0, netKg: 0n, money: { revenue: 0n, paidNow: 0n, credit: 0n } } };
-const NO_MONTH = read({ purchases: { count: 0, total: 0n, cash: 0n, credit: 0n }, production: null, feedIssues: null });
+const NO_MONTH = read({ purchases: { total: 0n, cash: 0n, credit: 0n }, feedIssues: null });
+/** story_counts بلا شراء ولا معمل (0043). */
+const NO_COUNTS = { purchases: { count: 0, priced: 0, unpriced: 0, later: { count: 0, diff: 0n } }, mill: null };
+const NO_TRANSFERS = { lines: [], rest: null };
 const facts = (over = {}) => ({
   mode: 'day',
   from: TODAY,
@@ -148,15 +185,21 @@ const facts = (over = {}) => ({
   today: TODAY,
   monthLabel: 'كانون الأول 2026',
   halls: read({ any: true, kinds: [kind()], places: [] }),
-  store: { stock: read({ out: [], low: [] }), month: null },
+  store: { stock: read({ out: [], low: [] }), counts: read(NO_COUNTS), month: null },
   sales: read(NO_SALES),
   top: read([]),
-  money: { flow: read({ inflow: 0n, outflow: 0n, excluded: false }), boxes: read({ total: 0n, boxes: [] }), owed: read({ receivable: 0n, payable: 0n }) },
+  topQty: read([]),
+  money: {
+    flow: read({ inflow: 0n, outflow: 0n, excluded: false }),
+    transfers: read(NO_TRANSFERS),
+    boxes: read({ total: 0n, boxes: [] }),
+    owed: read({ receivable: 0n, payable: 0n }),
+  },
   ...over,
 });
 /** الشهر الجاري (حتى يوم الخادم)، والشهر الماضي كلّه، واليوم الماضي. */
-const THIS_MONTH = { mode: 'month', from: '2026-12-01', to: TODAY, store: { stock: read({ out: [], low: [] }), month: NO_MONTH } };
-const PAST_MONTH = { mode: 'month', from: '2026-11-01', to: '2026-11-30', monthLabel: 'تشرين الثاني 2026', store: { stock: read({ out: [], low: [] }), month: NO_MONTH } };
+const THIS_MONTH = { mode: 'month', from: '2026-12-01', to: TODAY, store: { stock: read({ out: [], low: [] }), counts: read(NO_COUNTS), month: NO_MONTH } };
+const PAST_MONTH = { mode: 'month', from: '2026-11-01', to: '2026-11-30', monthLabel: 'تشرين الثاني 2026', store: { stock: read({ out: [], low: [] }), counts: read(NO_COUNTS), month: NO_MONTH } };
 const PAST_DAY = { from: '2026-12-05', to: '2026-12-05' };
 const kinds = (...list) => ({ halls: read({ any: true, kinds: list, places: [] }) });
 const A = (hall, value, site = 'حقل ألف') => ({ hall, site, value });
@@ -175,7 +218,7 @@ function builderSuite(m, t) {
       'ما جرى يوم 07/12/2026',
       [
         ['broiler', 'قاعات اللحم', ['في القاعات الآن 1,000 طير في قاعة واحدة.', 'ولم يهلك أيّ طير في الجولات المسجّلة.', 'ولم يُرسَل إلى القاعات علف.']],
-        ['store', 'المخزن', ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن الآن مادّة نافدة أو قليلة.']],
+        ['store', 'المخزن', ['لم تُسجَّل مشتريات في هذا اليوم.', 'ولم تكن الآن مادّة نافدة أو قليلة.']],
         ['sales', 'المبيعات', ['لم تُسجَّل مبيعات في هذا اليوم.']],
         ['money', 'المال', ['لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم.', 'ولا صناديق مسجّلة.', 'ولم يكن لنا دين عند أحد ولا علينا لأحد الآن.']],
       ],
@@ -299,7 +342,8 @@ function builderSuite(m, t) {
     'B2 جولات الشهر الناقصة: المعدود فاعلُ «بقيت» مرفوعاً والمنتظرة مجرورة بصفتها، وضمير المثنّى «هما» (لا «لم تُسجَّل جولة واحدة»: تُقرأ «ولا جولة»)',
   );
 
-  // B3 العلف والوقود: «لم يُرسَل» بلا سطر، والراجع أكثر بالكلمات، وبلا وزن وحده، والغاز والكاز المسجّلان فوق الصفر وحدهما.
+  // B3 العلف والوقود: «لم يُرسَل» بلا سطر، والراجع أكثر بالكلمات، وبلا وزن وحده، والغاز والكاز بما سُجّل منهما، والمسجَّل صفراً في كلّ أيّامه «صفراً»
+  // (0043: يومٌ كُتب فيه صفر غيرُ يومٍ لم يُكتب فيه شيء)، وغير المسجَّل لا يُذكر.
   const rest = (over) => sec(facts(kinds(kind(over))), 'broiler').slice(2);
   t.same(
     [
@@ -329,9 +373,23 @@ function builderSuite(m, t) {
       rest({ sheets: sh({ gas: 12, kerosene: 2 }) }),
       rest({ sheets: sh({ gas: null, kerosene: 25 }) }),
       rest({ sheets: sh({ gas: 3, kerosene: 0 }) }),
+      rest({ sheets: sh({ gas: 0, kerosene: 0 }) }),
+      rest({ sheets: sh({ gas: null, kerosene: 0 }) }),
+      rest({ sheets: sh({ gas: 0, kerosene: 7 }) }),
+      rest({ sheets: sh({ gas: null, kerosene: null }) }),
     ].map((sentences) => sentences.slice(1)),
-    [[], ['وسُجّل من الغاز قنينة واحدة.'], ['وسُجّل من الغاز 12 قنينة ومن الكاز لتران.'], ['وسُجّل من الكاز 25 لتراً.'], ['وسُجّل من الغاز 3 قناني.']],
-    'B3 الغاز والكاز: الصفر المسجَّل وغير المسجَّل لا يُذكران',
+    [
+      ['وسُجّل الغاز صفراً.'],
+      ['وسُجّل من الغاز قنينة واحدة.'],
+      ['وسُجّل من الغاز 12 قنينة ومن الكاز لتران.'],
+      ['وسُجّل من الكاز 25 لتراً.'],
+      ['وسُجّل من الغاز 3 قناني والكاز صفراً.'],
+      ['وسُجّل الغاز والكاز صفراً.'],
+      ['وسُجّل الكاز صفراً.'],
+      ['وسُجّل الغاز صفراً ومن الكاز 7 لترات.'],
+      [],
+    ],
+    'B3 الغاز والكاز (0043): المسجَّل صفراً «صفراً» وحده ومع الآخر وكلاهما، والمسجَّل بعدده، وغير المسجَّل لا يُذكر',
   );
 
   // B4 الأحداث: التسكين والبيع وفرق العدّ والإغلاق واللقاح والوزن، يوماً وشهراً.
@@ -432,17 +490,125 @@ function builderSuite(m, t) {
     'B6 القاعات: تعذّرت جملة، وبلا فوج قطّ بلا قسم، وبلا طيور في المدّة جملة، واللاحم ثمّ البيّاض ثمّ المخزن والمبيعات والمال',
   );
 
-  // B7 المخزن: اليوم بلا قارئ مشتريات، والشهر بمشترياته وإنتاجه وصرفه، والرصيد آخر المدّة بزمنه، وستّ موادّ بأسمائها ثمّ بعددها.
-  const store = (month, extra = {}) => sec(facts({ ...THIS_MONTH, store: { stock: read({ out: [], low: [] }), month }, ...extra }), 'store');
-  const purchases = (count, total, cash, credit, production = null, feedIssues = null) => read({ purchases: { count, total, cash, credit }, production, feedIssues });
+  // B7 المخزن (0043): الشراء عدداً يوماً وشهراً من story_counts (بسعر وبلا سعر، وما أُكمل سعره من قبل بفرقه لمن يراه، ولا يُعدّ شراءً)، ومبلغه في الشهر
+  // من خلاصته، و«لم يُنتج المعمل» لمن له معمل، والصرف، وكلّ قراءة تعذّرت وحدها؛ والرصيد آخر المدّة بزمنه، وستّ موادّ بأسمائها ثمّ بعددها.
+  const counts = (count, priced, later = [0, 0n], mill = null) => read({ purchases: { count, priced, unpriced: count - priced, later: { count: later[0], diff: later[1] } }, mill });
+  const store = (c, month = null, extra = {}) => sec(facts({ ...extra, store: { stock: read({ out: [], low: [] }), counts: c, month } }), 'store').slice(0, -1);
   t.same(
     [
-      store(purchases(0, 0n, 0n, 0n)),
-      store(purchases(1, 15000000n, 15000000n, 0n, { batches: 0, outputKg: 0n }, 0)),
-      store(purchases(2, 15000000n, 0n, 15000000n, { batches: 1, outputKg: 1000000n }, 1)),
-      store(purchases(12, 125000050n, 25000000n, 100000050n, { batches: 2, outputKg: 10000000n }, 3)),
-      store(purchases(103, 100n, 100n, 0n, { batches: 5, outputKg: 750000n }, 11)),
-      store(FAIL),
+      store(counts(0, 0)),
+      store(counts(0, 0), NO_MONTH, THIS_MONTH),
+      store(counts(1, 1)),
+      store(counts(2, 2)),
+      store(counts(5, 5)),
+      store(counts(1, 0)),
+      store(counts(2, 0)),
+      store(counts(11, 0)),
+      store(counts(2, 1)),
+      store(counts(5, 3)),
+      store(counts(3, 1)),
+      store(counts(3, 2)),
+      store(counts(4, 2)),
+      store(counts(100, 98)),
+    ],
+    [
+      ['لم تُسجَّل مشتريات في هذا اليوم.'],
+      ['لم تُسجَّل مشتريات في هذا الشهر.'],
+      ['اشترينا مرّة واحدة بسعر مكتوب.'],
+      ['اشترينا مرّتين بسعر مكتوب.'],
+      ['اشترينا 5 مرّات بسعر مكتوب.'],
+      ['اشترينا مرّة واحدة بلا سعر مكتوب.'],
+      ['اشترينا مرّتين بلا سعر مكتوب.'],
+      ['اشترينا 11 مرّة بلا سعر مكتوب.'],
+      ['اشترينا مرّتين، إحداهما بسعر والأخرى بلا سعر مكتوب.'],
+      ['اشترينا 5 مرّات، 3 منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 3 مرّات، واحدة منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 3 مرّات، اثنتان منها بسعر وواحدة بلا سعر مكتوب.'],
+      ['اشترينا 4 مرّات، اثنتان منها بسعر واثنتان بلا سعر مكتوب.'],
+      ['اشترينا 100 مرّة، 98 منها بسعر واثنتان بلا سعر مكتوب.'],
+    ],
+    'B7 الشراء عدداً (عقد 0043): لا شيء يوماً وشهراً، وبسعر كلّه، وبلا سعر كلّه، والقسمان (مرّتان «إحداهما والأخرى»، ومثال العقد «3 منها بسعر»، والواحدة والاثنتان كلمةً: «2 منها» ليس فصيحاً)، وصيغ المرّات 1 و2 و5 و11 و100',
+  );
+  t.same(
+    [
+      store(counts(0, 0, [1, 4000000n])),
+      store(counts(0, 0, [2, -150050n])),
+      store(counts(1, 1, [3, null])),
+      store(counts(1, 1, [11, 0n])),
+      store(counts(0, 0, [100, 100n])),
+    ],
+    [
+      ['لم تُسجَّل مشتريات في هذا اليوم.', 'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 40,000 دينار.'],
+      ['لم تُسجَّل مشتريات في هذا اليوم.', 'وأُكمل أو صُحّح سعر شراءين من قبل بنقص 1,500.50 دينار.'],
+      ['اشترينا مرّة واحدة بسعر مكتوب.', 'وأُكمل أو صُحّح سعر 3 شراءات من قبل.'],
+      ['اشترينا مرّة واحدة بسعر مكتوب.', 'وأُكمل أو صُحّح سعر 11 شراءً من قبل.'],
+      ['لم تُسجَّل مشتريات في هذا اليوم.', 'وأُكمل أو صُحّح سعر 100 شراء من قبل بزيادة 1 دينار.'],
+    ],
+    'B7 «من قبل»: إكمال سعر شراءٍ أقدم أو تصحيحه لا يُعدّ شراءً، بزيادته أو نقصه (بلا إشارة)، وبلا مبلغ لمن لا يرى الكلفة (القناع) أو بفرقٍ صفر، وصيغ الشراء 1 و2 و3 و11 و100',
+  );
+  const month = (total, cash, credit, feedIssues = null) => read({ purchases: { total, cash, credit }, feedIssues });
+  const made = (batches, outputKg) => ({ batches, outputKg });
+  t.same(
+    [
+      store(counts(1, 1), month(15000000n, 15000000n, 0n, 0), THIS_MONTH),
+      store(counts(2, 2), month(15000000n, 0n, 15000000n, 1), THIS_MONTH),
+      store(counts(12, 10, [1, 5000000n]), month(125000050n, 25000000n, 100000050n, 3), THIS_MONTH),
+      store(counts(2, 0), month(0n, 0n, 0n), THIS_MONTH),
+      store(counts(2, 2), month(0n, 50000n, -50000n), THIS_MONTH),
+      store(counts(2, 2, [0, 0n], made(2, 10000000n)), month(15000000n, 0n, 15000000n, 1), PAST_MONTH),
+      store(counts(1, 1), FAIL, THIS_MONTH),
+      store(FAIL, month(15000000n, 15000000n, 0n, 11), THIS_MONTH),
+    ],
+    [
+      ['اشترينا مرّة واحدة بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، دُفع كلّه نقداً.'],
+      ['اشترينا مرّتين بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، كلّه بالدين.', 'وسُجّلت عملية صرف واحدة من المخزن إلى القاعات.'],
+      [
+        'اشترينا 12 مرّة، 10 منها بسعر واثنتان بلا سعر مكتوب.',
+        'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 50,000 دينار.',
+        'ومبلغ المشتريات في حسابات هذا الشهر 1,250,000.50 دينار: 250,000 دينار نقداً و1,000,000.50 دينار بالدين.',
+        'وسُجّلت 3 عمليات صرف من المخزن إلى القاعات.',
+      ],
+      ['اشترينا مرّتين بلا سعر مكتوب.'],
+      ['اشترينا مرّتين بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 0 دينار: 500 دينار نقداً وسالب 500 دينار بالدين.'],
+      ['اشترينا مرّتين بسعر مكتوب.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، كلّه بالدين.', 'وأنتج المعمل 10.000 طن في وجبتين.', 'وسُجّلت عملية صرف واحدة من المخزن إلى القاعات.'],
+      ['اشترينا مرّة واحدة بسعر مكتوب.', 'وتعذّرت قراءة مبلغ المشتريات والصرف إلى القاعات في هذا الشهر.'],
+      ['تعذّرت قراءة المشتريات وإنتاج المعمل.', 'ومبلغ المشتريات في حسابات هذا الشهر 150,000 دينار، دُفع كلّه نقداً.', 'وسُجّلت 11 عمليةَ صرف من المخزن إلى القاعات.'],
+    ],
+    'B7 مبلغ الشهر من خلاصته بعد عدده: نقداً (وصرفٌ صفر لا جملة له)، وبالدين، والقسمان (بالفلس)، وبلا مبلغ (الشراء بلا سعر) لا جملة، ومبلغٌ صفر بنقدٍ ودينٍ سالب بقسميه، والترتيب (العدد ثمّ «من قبل» ثمّ المبلغ ثمّ المعمل ثمّ الصرف)، وكلّ قراءة تعذّرت وحدها',
+  );
+  t.same(
+    [
+      store(counts(0, 0, [0, 0n], made(0, 0n))),
+      store(counts(0, 0, [0, 0n], made(0, 0n)), NO_MONTH, THIS_MONTH),
+      store(counts(0, 0, [0, 0n], made(1, 1000000n))),
+      store(counts(0, 0, [0, 0n], made(2, 10000000n)), NO_MONTH, THIS_MONTH),
+      store(counts(0, 0, [0, 0n], made(5, 750000n)), NO_MONTH, PAST_MONTH),
+      store(counts(0, 0, [0, 0n], null), NO_MONTH, PAST_MONTH),
+    ],
+    [
+      ['لم تُسجَّل مشتريات في هذا اليوم.', 'ولم يُنتج المعمل في هذا اليوم.'],
+      ['لم تُسجَّل مشتريات في هذا الشهر.', 'ولم يُنتج المعمل في هذا الشهر.'],
+      ['لم تُسجَّل مشتريات في هذا اليوم.', 'وأنتج المعمل 1.000 طن في وجبة واحدة.'],
+      ['لم تُسجَّل مشتريات في هذا الشهر.', 'وأنتج المعمل 10.000 طن في وجبتين.'],
+      ['لم تُسجَّل مشتريات في هذا الشهر.', 'وأنتج المعمل 750 كغم في 5 وجبات.'],
+      ['لم تُسجَّل مشتريات في هذا الشهر.'],
+    ],
+    'B7 المعمل يوماً وشهراً (عقد 0043): بلا إنتاج «لم يُنتج» لمن له معمل، والإنتاج بوزنه ووجباته، وبلا معمل لا جملة',
+  );
+  // B7b خادمٌ قبل 0043 (counts = null: story_counts غير موجودة عليه): المخزن يقول ما كان يقوله قبلها (46bf9ad، جملها نفسها) من خلاصة الشهر، لا «تعذّرت»؛
+  // اليوم بلا قارئ مشتريات، والشهر بمشترياته عدداً ومبلغاً وإنتاجه وصرفه، والخلاصة تعذّرت.
+  const before = (month, extra = THIS_MONTH) => sec(facts({ ...extra, store: { stock: read({ out: [], low: [] }), counts: null, month } }), 'store');
+  const summary = (count, total, cash, credit, production = null, feedIssues = null) => read({ purchases: { count, total, cash, credit }, production, feedIssues });
+  t.same(
+    [
+      before(summary(0, 0n, 0n, 0n)),
+      before(summary(1, 15000000n, 15000000n, 0n, { batches: 0, outputKg: 0n }, 0)),
+      before(summary(2, 15000000n, 0n, 15000000n, { batches: 1, outputKg: 1000000n }, 1)),
+      before(summary(12, 125000050n, 25000000n, 100000050n, { batches: 2, outputKg: 10000000n }, 3)),
+      before(summary(103, 100n, 100n, 0n, { batches: 5, outputKg: 750000n }, 11)),
+      before(FAIL),
+      before(null, {}),
+      before(null, PAST_DAY),
     ],
     [
       ['لم تُسجَّل مشتريات في هذا الشهر.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
@@ -456,15 +622,17 @@ function builderSuite(m, t) {
       ],
       ['سُجّلت 103 عمليات شراء بمبلغ 1 دينار، دُفع كلّه نقداً.', 'وأنتج المعمل 750 كغم في 5 وجبات.', 'وسُجّلت 11 عمليةَ صرف من المخزن إلى القاعات.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
       ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'ولم تكن اليوم مادّة نافدة أو قليلة.'],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن الآن مادّة نافدة أو قليلة.'],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'ولم تكن في آخر اليوم مادّة نافدة أو قليلة.'],
     ],
-    'B7 مشتريات الشهر وإنتاجه وصرفه: بلا شيء، ونقداً، وبالدين، والقسمان (بالفلس)، والمئات، والقراءة تعذّرت؛ وبلا دفعة إنتاج ولا صرف لا جملة لهما',
+    'B7b خادمٌ قبل 0043: جمل ما قبلها (بلا شيء، ونقداً، وبالدين، والقسمان بالفلس، والمئات، والخلاصة تعذّرت؛ وبلا دفعة إنتاج ولا صرف لا جملة لهما؛ واليوم جملته)',
   );
   t.same(
-    [store(purchases(1, 0n, 0n, 0n))[0], store(purchases(2, 0n, 0n, 0n))[0], store(purchases(2, 0n, 50000n, -50000n))[0]],
+    [before(summary(1, 0n, 0n, 0n))[0], before(summary(2, 0n, 0n, 0n))[0], before(summary(2, 0n, 50000n, -50000n))[0]],
     ['سُجّلت عملية شراء واحدة بلا سعر مكتوب.', 'سُجّلت عمليتا شراء بلا سعر مكتوب.', 'سُجّلت عمليتا شراء بمبلغ 0 دينار: 500 دينار نقداً وسالب 500 دينار بالدين.'],
-    'B7 الشراء بلا سعر (0020: بالدين ومبلغه صفر) «بلا سعر مكتوب» لا «دُفع كلّه نقداً» (مراجعة ق)، ومبلغٌ صفر بنقدٍ ودينٍ سالب بقسميه',
+    'B7b خادمٌ قبل 0043: الشراء بلا سعر (بالدين ومبلغه صفر) «بلا سعر مكتوب»، ومبلغٌ صفر بنقدٍ ودينٍ سالب بقسميه، كما كان',
   );
-  const stock = (value, extra = {}) => sec(facts({ ...extra, store: { stock: value, month: extra.store?.month ?? null } }), 'store').slice(1);
+  const stock = (value, extra = {}) => sec(facts({ ...extra, store: { stock: value, counts: read(NO_COUNTS), month: extra.store?.month ?? null } }), 'store').slice(1);
   const kgLine = (name, qty) => ({ name, qty, unit: 'kg' });
   const outs = (n) => Array.from({ length: n }, (_, i) => kgLine(`م${i + 1}`, 0n));
   t.same(
@@ -539,6 +707,30 @@ function builderSuite(m, t) {
     ['وأكثر ما بيع: علف بادئ (1.0755 طن، 751,014 دينار)، كاز (35 لتراً)، ولقاح (12,000 دينار).', 'وأكثر ما بيع: شيء.', 'وتعذّرت قراءة أكثر الموادّ بيعاً.', ['لم تُسجَّل مبيعات في هذا اليوم.']],
     'B8 أكثر ما بيع بكمّيّته ومبلغه أو بأحدهما، وتعذّره جملة حين بيع شيء وحده',
   );
+  const corn = { label: 'ذرة', qty: 300000n, unit: 'kg', revenue: 30000000n };
+  const bran = { label: 'نخالة', qty: 1200000n, unit: 'kg', revenue: 8000000n };
+  const kerosene = { label: 'كاز', qty: 35000n, unit: 'L', revenue: 10000n };
+  const oil = { label: 'زيت', qty: 120000n, unit: 'L', revenue: 5000n };
+  const bareSales = read({ items: items(2, null), birds: null });
+  t.same(
+    [
+      sales(bareSales, read([corn, bran]), { topQty: read([bran, corn]) }).slice(-2),
+      sales(bareSales, read([corn, bran]), { topQty: read([]) }).slice(-1),
+      sales(bareSales, read([corn, bran]), { topQty: FAIL }).slice(-1),
+      sales(bareSales, read([kerosene, oil]), { topQty: read([oil, kerosene]) }).slice(-1),
+      sales(bareSales, read([corn]), { topQty: read([{ label: 'بلا وحدة', qty: null, unit: null, revenue: null }, corn]) }).slice(-1),
+      sales(bareSales, FAIL, { topQty: FAIL }).slice(-1),
+    ],
+    [
+      ['وأكثر ما بيع: ذرة (300 كغم، 300,000 دينار) ونخالة (1.200 طن، 80,000 دينار).', 'وبالكمية: نخالة (1.200 طن) وذرة (300 كغم).'],
+      ['وأكثر ما بيع: ذرة (300 كغم، 300,000 دينار) ونخالة (1.200 طن، 80,000 دينار).'],
+      ['وأكثر ما بيع: ذرة (300 كغم، 300,000 دينار) ونخالة (1.200 طن، 80,000 دينار).'],
+      ['وبالكمية: زيت (120 لتراً) وكاز (35 لتراً).'],
+      ['وبالكمية: بلا وحدة وذرة (300 كغم).'],
+      ['وتعذّرت قراءة أكثر الموادّ بيعاً.'],
+    ],
+    'B8 أكثرها بالكمية (عقد 0043): جملة ثانية بكمية كلّ مادّة بوحدة أساسها حين خالف ترتيبُها ترتيبَ المبلغ، ولا جملة حين طابقه (فارغة) أو تعذّر، ولا جملة كمية بلا جملة المبلغ',
+  );
   const split = { revenue: 1121454600n, paidNow: 500000000n, credit: 621454600n };
   t.same(
     [
@@ -560,7 +752,14 @@ function builderSuite(m, t) {
   t.same([sales(FAIL), sales(read({ items: items(0, null), birds: null }), read([]), PAST_MONTH)], [['تعذّرت قراءة المبيعات.'], ['لم تُسجَّل مبيعات في هذا الشهر.']], 'B8 المبيعات تعذّرت، والشهر بلا مبيعات');
 
   // B9 المال: حركة الصناديق، والأرصدة بزمنها (والسالب بالكلمات والفلس)، ولنا وعلينا.
-  const money = (over, extra = {}) => sec(facts({ ...extra, money: { flow: read({ inflow: 0n, outflow: 0n, excluded: false }), boxes: read({ total: 0n, boxes: [] }), owed: read({ receivable: 0n, payable: 0n }), ...over } }), 'money');
+  const money = (over, extra = {}) =>
+    sec(
+      facts({
+        ...extra,
+        money: { flow: read({ inflow: 0n, outflow: 0n, excluded: false }), transfers: read(NO_TRANSFERS), boxes: read({ total: 0n, boxes: [] }), owed: read({ receivable: 0n, payable: 0n }), ...over },
+      }),
+      'money',
+    );
   t.same(
     [
       money({ flow: read({ inflow: 27000000n, outflow: 0n }) })[0],
@@ -614,13 +813,46 @@ function builderSuite(m, t) {
     'B9 لنا وعلينا بزمن آخر المدّة',
   );
 
+  // B9 التحويل بين الصناديق (عقد 0043): من الصندوق إلى الصندوق بمبلغه (الاسم بين علامتين)، والملغى وإلغاؤه، وما بعد حدّ القراءة عدداً بصيغه ومجموعاً،
+  // وتعذّره جملةٌ بعد حركةٍ قُرئت وحدها، وبلا تحويل لا جملة.
+  const moved = (from, to, amount, over = {}) => ({ from, to, amount, voided: false, reversal: false, ...over });
+  const transfers = (lines, rest = null) => ({ flow: read({ inflow: 0n, outflow: 0n, excluded: true }), transfers: read({ lines, rest }) });
+  const one = [moved('أ', 'ب', 100n)];
+  t.same(
+    [
+      money(transfers([moved('الصندوق', 'المصرف', 50000000n)])).slice(0, 2),
+      money(transfers([moved('الصندوق', 'المصرف', 50000000n), moved('المصرف', 'صندوق 2', 1000050n)]))[1],
+      money(transfers([moved('الصندوق', 'المصرف', 5000000n, { voided: true }), moved('المصرف', 'الصندوق', 5000000n, { reversal: true }), moved('أ', 'ب', 100n)]))[1],
+      ...[1, 2, 3, 11, 100].map((count) => money(transfers(one, { count, total: 20000n }))[1]),
+      money({ transfers: FAIL })[1],
+      money({ flow: FAIL, transfers: FAIL }).slice(0, 2),
+      money({}, THIS_MONTH).length,
+    ],
+    [
+      ['لم يدخل الصناديق مال ولم يخرج منها في هذا اليوم، عدا التحويل بينها وأرصدة البداية.', 'وحُوِّل من «الصندوق» إلى «المصرف» 500,000 دينار.'],
+      'وحُوِّل من «الصندوق» إلى «المصرف» 500,000 دينار ومن «المصرف» إلى «صندوق 2» 10,000.50 دينار.',
+      'وحُوِّل من «الصندوق» إلى «المصرف» 50,000 دينار (أُلغي لاحقاً)، من «المصرف» إلى «الصندوق» 50,000 دينار (إلغاء تحويل)، ومن «أ» إلى «ب» 1 دينار.',
+      'وحُوِّل من «أ» إلى «ب» 1 دينار وتحويل آخر بمبلغ 200 دينار.',
+      'وحُوِّل من «أ» إلى «ب» 1 دينار وتحويلان آخران بمجموع 200 دينار.',
+      'وحُوِّل من «أ» إلى «ب» 1 دينار و3 تحويلات أخرى بمجموع 200 دينار.',
+      'وحُوِّل من «أ» إلى «ب» 1 دينار و11 تحويلاً آخر بمجموع 200 دينار.',
+      'وحُوِّل من «أ» إلى «ب» 1 دينار و100 تحويل آخر بمجموع 200 دينار.',
+      'وتعذّرت قراءة التحويل بين الصناديق.',
+      ['تعذّرت قراءة حركة الصناديق.', 'ولا صناديق مسجّلة.'],
+      3,
+    ],
+    'B9 التحويل: صندوقان بمبلغهما، وتحويلان، والملغى «أُلغي لاحقاً» وإلغاؤه «إلغاء تحويل»، وما بعد الحدّ 1 و2 و3 و11 و100، وتعذّره بعد حركةٍ قُرئت، وبعد حركةٍ تعذّرت لا يُكرَّر، وبلا تحويل لا جملة',
+  );
+
   // B10 كلّ قراءة تعذّرت: لا رقم ولا صفر في أيّ قسم.
-  const failed = story(facts({ ...THIS_MONTH, halls: FAIL, store: { stock: FAIL, month: FAIL }, sales: FAIL, top: FAIL, money: { flow: FAIL, boxes: FAIL, owed: FAIL } }));
+  const failed = story(
+    facts({ ...THIS_MONTH, halls: FAIL, store: { stock: FAIL, counts: FAIL, month: FAIL }, sales: FAIL, top: FAIL, topQty: FAIL, money: { flow: FAIL, transfers: FAIL, boxes: FAIL, owed: FAIL } }),
+  );
   t.same(
     failed.sections.map((s) => [s.key, s.sentences]),
     [
       ['halls', ['تعذّرت قراءة القاعات، فلا يُذكر هنا ما جرى فيها.']],
-      ['store', ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'وتعذّرت قراءة رصيد المخزن.']],
+      ['store', ['تعذّرت قراءة المشتريات وإنتاج المعمل.', 'وتعذّرت قراءة مبلغ المشتريات والصرف إلى القاعات في هذا الشهر.', 'وتعذّرت قراءة رصيد المخزن.']],
       ['sales', ['تعذّرت قراءة المبيعات.']],
       ['money', ['تعذّرت قراءة حركة الصناديق.', 'وتعذّرت قراءة أرصدة الصناديق.', 'وتعذّرت قراءة الديون.']],
     ],
@@ -864,6 +1096,54 @@ const CASH = {
 const OWED = { to: NOW, divisions: [], project: { receivable: '739860', payable: '150000', parties_nonzero: 2, parties_all: 5 }, book_totals: [], books: { visible: 7, total: 7 } };
 const reportRow = (label, revenue, qty = '1.000', unit = 'kg') => ({ key: `k-${label}`, qty, count: 1, label, base_unit: unit, ...(revenue === null ? {} : { money: { revenue } }) });
 const reportRaw = (rows) => ({ to: NOW, from: nov(1), rows, birds: { rows: [], totals: { birds: 0, count: 0, money: { revenue: '0' }, net_kg: '0' } }, group: 'item', today: NOW, totals: { count: rows.length } });
+/** story_counts لتشرين الثاني حتى يوم الخادم (0043): ثلاثة شراءات (اثنان بسعر)، وإكمال سعر شراءٍ أقدم بفرقه، ووجبتا إنتاج. */
+const countsRaw = (over = {}) => ({
+  from: nov(1),
+  to: NOW,
+  purchases: { count: 3, priced: 2, unpriced: 1, later: { count: 1, diff: '400000' } },
+  mill: { exists: true, batches: 2, output_kg: '2000.000' },
+  ...over,
+});
+/** وجهٌ من حركات التحويل (money_moves بصنف التحويل) بشكل الخادم: الخارج والداخل، والصندوق الآخر اسماً كما يرسله. */
+const leg = (n, account, counter, inflow, outflow, over = {}) => ({
+  seq: String(n),
+  kind: 'transfer',
+  note: null,
+  class: 'transfer',
+  doc_id: `t-${Math.ceil(n / 2)}`,
+  doc_no: null,
+  inflow,
+  balance: null,
+  move_id: `m-${n}`,
+  on_date: nov(15),
+  outflow,
+  voucher: 'transfer',
+  category: null,
+  doc_kind: 'cash_transfer',
+  entry_id: null,
+  party_id: null,
+  reversed: false,
+  reverses: null,
+  account_id: `acc-${account}`,
+  party_name: null,
+  voucher_id: `t-${Math.ceil(n / 2)}`,
+  account_name: account,
+  counter_account: counter,
+  ...over,
+});
+const transfersRaw = (rows, totals) => ({ from: nov(1), to: NOW, account: null, running: false, opening: null, totals, closing: null, days: [], rows, next: null });
+/** تحويلان يوم 15 (الثاني أُلغي يوم 16 فله وجها إلغاء) في صفحة واحدة. */
+const TRANSFERS = transfersRaw(
+  [
+    leg(1, 'الصندوق', 'المصرف', '0', '200000'),
+    leg(2, 'المصرف', 'الصندوق', '200000', '0'),
+    leg(3, 'الصندوق', 'المصرف', '0', '50000', { reversed: true }),
+    leg(4, 'المصرف', 'الصندوق', '50000', '0', { reversed: true }),
+    leg(5, 'المصرف', 'الصندوق', '0', '50000', { reverses: 'm-4', on_date: nov(16) }),
+    leg(6, 'الصندوق', 'المصرف', '50000', '0', { reverses: 'm-3', on_date: nov(16) }),
+  ],
+  { inflow: '300000', outflow: '300000', count: 6 },
+);
 
 function mapperSuite(m, p, t) {
   const STORE = fixture('store-colors-0040.json');
@@ -880,16 +1160,18 @@ function mapperSuite(m, p, t) {
     history: read(p.parseHallsHistory(historyRaw())),
     sheets: read(SHEETS),
     stock: read(p.parseDayBalanceSections(clone(STORE.day_balance_sections))),
+    counts: read(p.parseStoryCounts(countsRaw())),
     month: read(p.parseMonthSummary(monthRaw())),
     sales: read(salesOf(clone(SALES.sales_overview.owner))),
     top: read(p.parseSalesReport(clone(SALES.sales_report.owner_item))),
     flow: read({ all: totals(movesRaw('620000', '550000', 9)), transfer: totals(movesRaw('200000', '200000', 2)), opening: totals(movesRaw('150000', '0', 1)) }),
+    transfers: read(p.parseMoneyMoves(clone(TRANSFERS))),
     boxes: read(p.parseCashBalances(clone(CASH))),
     owed: read(p.parseAccountsSummary(clone(OWED))),
     order: read(p.parseOverview(clone(ORDER))),
     ...over,
   });
-  const day = (on, over = {}) => answers({ mode: 'day', from: on, to: on, month: null, ...over });
+  const day = (on, over = {}) => answers({ mode: 'day', from: on, to: on, month: null, counts: read(p.parseStoryCounts(countsRaw({ from: on, to: on }))), ...over });
   const kindsOf = (f) => (f.halls.ok ? f.halls.value.kinds : null);
   const place = (rows) => rows.map((row) => `${row.hall}|${row.value}`);
 
@@ -998,8 +1280,12 @@ function mapperSuite(m, p, t) {
   );
   t.same(
     [all.store.month.value, m.storyFacts(answers({ month: read(p.parseMonthSummary(monthRaw({ production: null, feed_issue: null }))) })).store.month.value, m.storyFacts(day(nov(10))).store.month],
-    [{ purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: { batches: 2, outputKg: 2000000n }, feedIssues: 4 }, { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: null, feedIssues: null }, null],
-    'F6 مشتريات الشهر وإنتاجه وصرفه من خلاصة الشهر (وبلا معمل ولا صرف null)، ولا شيء منها في اليوم',
+    [
+      { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: { batches: 2, outputKg: 2000000n }, feedIssues: 4 },
+      { purchases: { count: 3, total: 45000000n, cash: 15000000n, credit: 30000000n }, production: null, feedIssues: null },
+      null,
+    ],
+    'F6 مبلغ مشتريات الشهر وصرفه من خلاصة الشهر (وبلا صرف ولا دفعة null)، وعددها وإنتاجه منها لخادمٍ قبل 0043 وحده (بعدها من story_counts)، ولا شيء منها في اليوم',
   );
   t.same(
     [all.sales.value, m.storyFacts(answers({ sales: read(salesOf(clone(BIRDS.sales_overview))) })).sales.value.birds],
@@ -1040,9 +1326,147 @@ function mapperSuite(m, p, t) {
     'F6 «عدا التحويل وأرصدة البداية» حين كان في المدّة شيء منهما وحده: لا شيء، وتحويل، ورصيد بداية داخل، ورصيد بداية خارج',
   );
   t.same(
-    [m.storyFacts(answers({ flow: FAIL })).money.flow, m.storyFacts(answers({ stock: FAIL, sales: FAIL, top: FAIL, boxes: FAIL, owed: FAIL, month: FAIL })).store],
-    [FAIL, { stock: FAIL, month: FAIL }],
+    [m.storyFacts(answers({ flow: FAIL })).money.flow, m.storyFacts(answers({ stock: FAIL, counts: FAIL, sales: FAIL, top: FAIL, boxes: FAIL, owed: FAIL, month: FAIL })).store],
+    [FAIL, { stock: FAIL, counts: FAIL, month: FAIL }],
     'F6 كلّ قراءة تعذّرت تبقى «تعذّرت»',
+  );
+
+  // F8 النافدة ما دخلت (0043، entered): الصفّ بلا entered (خادم قبل 0043) داخلٌ كما كان، وما لم يدخل (false) لا يُذكر نافداً ولو رصيده صفر، والقليلة كما
+  // هي؛ وnull أو غير المنطقيّ خطأ شكل (الرصيد تعذّر، لا نافدةٌ بلا دليل).
+  const withEntered = (names, value) => {
+    const raw = clone(STORE.day_balance_sections);
+    for (const section of raw.sections) for (const row of section.rows) if (names.includes(row.name)) row.entered = value;
+    return raw;
+  };
+  const stockOf = (raw) => m.storyFacts(answers({ stock: read(p.parseDayBalanceSections(raw)) })).store.stock.value;
+  const OUTS = ['برمكس انتاجي', 'ملح', 'علف بادئ'];
+  t.same(
+    [
+      stockOf(clone(STORE.day_balance_sections)).out.map((r) => r.name),
+      stockOf(withEntered(['ملح'], false)).out.map((r) => r.name),
+      stockOf(withEntered(OUTS, true)).out.map((r) => r.name),
+      stockOf(withEntered(OUTS, false)).out.map((r) => r.name),
+      stockOf(withEntered(['ذرة', ...OUTS], false)).low.map((r) => r.name),
+    ],
+    [OUTS, ['برمكس انتاجي', 'علف بادئ'], OUTS, [], ['ذرة']],
+    'F8 النافدة: بلا entered كما كان، والملح لم يدخل فخارجها، وكلّها داخلة، وكلّها لم تدخل، والقليلة لا تُصفّى بـentered',
+  );
+  const shapeOf = (fn) => {
+    try {
+      fn();
+      return 'ok';
+    } catch (error) {
+      return error.message;
+    }
+  };
+  t.same(
+    [null, 'yes', 1, true].map((value) => shapeOf(() => p.parseDayBalanceSections(withEntered(['ملح'], value)))),
+    ['row_shape:entered', 'row_shape:entered', 'row_shape:entered', 'ok'],
+    'F8 entered: null والنصّ والرقم خطأ شكل، والمنطقيّ يُقرأ',
+  );
+
+  // F9 عدد الشراء والإنتاج (story_counts، 0043): جواب المدّة نفسها وحده (جوابٌ لمدّة أخرى تعذّر)، والمعمل null بلا معمل، والفرق المقنَّع null، والمحلّل
+  // صارم.
+  const countsOf = (raw) => m.storyFacts(answers({ counts: read(p.parseStoryCounts(raw)) })).store.counts;
+  const COUNTED = { count: 3, priced: 2, unpriced: 1, later: { count: 1, diff: 40000000n } };
+  t.same(
+    [
+      countsOf(countsRaw()),
+      countsOf(countsRaw({ mill: { exists: false, batches: null, output_kg: null } })),
+      countsOf(countsRaw({ purchases: { count: 0, priced: 0, unpriced: 0, later: { count: 2, diff: null } }, mill: { exists: true, batches: 0, output_kg: '0' } })),
+      countsOf(countsRaw({ from: oct(1) })),
+      countsOf(countsRaw({ to: nov(16) })),
+      m.storyFacts(answers({ counts: FAIL })).store.counts,
+      m.storyFacts(day(nov(10))).store.counts,
+    ],
+    [
+      read({ purchases: COUNTED, mill: { batches: 2, outputKg: 2000000n } }),
+      read({ purchases: COUNTED, mill: null }),
+      read({ purchases: { count: 0, priced: 0, unpriced: 0, later: { count: 2, diff: null } }, mill: { batches: 0, outputKg: 0n } }),
+      FAIL,
+      FAIL,
+      FAIL,
+      read({ purchases: COUNTED, mill: { batches: 2, outputKg: 2000000n } }),
+    ],
+    'F9 story_counts: الشهر، وبلا معمل null، والقناع null والمعمل بلا إنتاج صفر، وجوابٌ يبدأ أو ينتهي بغير المدّة تعذّر، وقراءة تعذّرت، واليوم بجواب يومه',
+  );
+  t.same(
+    [
+      countsRaw(),
+      countsRaw({ purchases: { count: 3, priced: 2, unpriced: 2, later: { count: 0, diff: '0' } } }),
+      countsRaw({ purchases: { count: 3, priced: 2, unpriced: 1, later: { count: 0 } } }),
+      countsRaw({ purchases: { count: 3, priced: 2, unpriced: 1, later: { count: null, diff: '0' } } }),
+      countsRaw({ purchases: { count: -1, priced: 0, unpriced: 0, later: { count: 0, diff: '0' } } }),
+      countsRaw({ mill: { exists: true, batches: null, output_kg: null } }),
+      countsRaw({ mill: { exists: null, batches: 0, output_kg: '0' } }),
+      countsRaw({ from: '2026-11-1' }),
+    ].map((raw) => shapeOf(() => p.parseStoryCounts(raw))),
+    ['ok', 'row_shape:purchases', 'row_shape:diff', 'row_shape:count', 'row_shape:count', 'row_shape:batches', 'row_shape:exists', 'row_shape:from'],
+    'F9 محلّل story_counts صارم: بسعر + بلا سعر = العدد، وdiff حاضر (null للقناع وحده)، والعدد صحيح غير سالب، والمعمل الموجود بلا وجبات خطأ، والتاريخ بشكله',
+  );
+
+  // F10 التحويل بين الصناديق (0043): الوجه الخارج سطره بصندوقيه ومبلغه، والملغى وإلغاؤه بعلامتيهما، وما بعد حدّ القراءة عدداً (نصف الحركات) ومجموعاً (الخارج
+  // ناقص ما قُرئ) من المجاميع، والجواب الذي لا يتّسق قراءةٌ تعذّرت.
+  const transfersOf = (raw) => m.storyFacts(answers({ transfers: read(p.parseMoneyMoves(raw)) })).money.transfers;
+  const moved = (from, to, amount, voided = false, reversal = false) => ({ from, to, amount, voided, reversal });
+  const pair = TRANSFERS.rows.slice(0, 2);
+  t.same(
+    [
+      transfersOf(clone(TRANSFERS)),
+      transfersOf(transfersRaw(pair, { inflow: '1200000', outflow: '1200000', count: 8 })),
+      transfersOf(transfersRaw([], { inflow: '0', outflow: '0', count: 0 })),
+      transfersOf(transfersRaw([leg(1, 'الصندوق', { id: 'acc-x', name: 'المصرف' }, '0', '200000'), leg(2, 'المصرف', 'الصندوق', '200000', '0')], { inflow: '200000', outflow: '200000', count: 2 })),
+      transfersOf(transfersRaw(pair, { inflow: '300000', outflow: '300000', count: 5 })),
+      transfersOf(transfersRaw(TRANSFERS.rows.slice(0, 4), { inflow: '300000', outflow: '300000', count: 2 })),
+      transfersOf(transfersRaw(pair, { inflow: '300000', outflow: '300000', count: 2 })),
+      transfersOf(transfersRaw(pair, { inflow: '200000', outflow: '200000', count: 4 })),
+      transfersOf(transfersRaw([], { inflow: '200000', outflow: '200000', count: 2 })),
+      transfersOf(transfersRaw([{ ...pair[0], counter_account: null }, pair[1]], { inflow: '200000', outflow: '200000', count: 2 })),
+      m.storyFacts(answers({ transfers: FAIL })).money.transfers,
+    ],
+    [
+      read({ lines: [moved('الصندوق', 'المصرف', 20000000n), moved('الصندوق', 'المصرف', 5000000n, true), moved('المصرف', 'الصندوق', 5000000n, false, true)], rest: null }),
+      read({ lines: [moved('الصندوق', 'المصرف', 20000000n)], rest: { count: 3, total: 100000000n } }),
+      read({ lines: [], rest: null }),
+      read({ lines: [moved('الصندوق', 'المصرف', 20000000n)], rest: null }),
+      FAIL,
+      FAIL,
+      FAIL,
+      FAIL,
+      FAIL,
+      FAIL,
+      FAIL,
+    ],
+    'F10 التحويل: الصفحة كلّها، وما بعد الحدّ، ولا تحويل، والصندوق الآخر كائناً؛ ولا يتّسق: حركات بعدد فرديّ، وسطورٌ أكثر من التحويلات، ومبلغٌ بلا باقٍ، وباقٍ بلا مبلغ، وباقٍ بلا سطر مقروء، ووجهٌ خارج بلا صندوق آخر، وقراءة تعذّرت',
+  );
+
+  // F11 أكثرها بالكمية (0043): بين موادّ وحدة أوّلها بالمبلغ وحدها (لا تُقارَن كمية بالكيلو بكمية باللتر، وما بلا كمية خارجها)، والتعادل بترتيب المبلغ،
+  // وفارغة حين طابق ترتيبُها بالكمية ترتيبَها بالمبلغ.
+  const byQty = (rows) => m.storyFacts(answers({ top: read(p.parseSalesReport(reportRaw(rows))) })).topQty.value.map((r) => `${r.label}|${r.qty}|${r.unit}`);
+  t.same(
+    [
+      byQty([reportRow('ذرة', '300000', '300.000'), reportRow('نخالة', '80000', '1200.000')]),
+      byQty([reportRow('ذرة', '300000', '1200.000'), reportRow('نخالة', '80000', '300.000')]),
+      byQty([reportRow('كاز', '500000', '35.000', 'L'), reportRow('ذرة', '300000', '300.000'), reportRow('نخالة', '80000', '1200.000'), reportRow('زيت', '1000', '900.000', 'L')]),
+      byQty([reportRow('أ', '100', '5.000'), reportRow('ب', '90', '5.000'), reportRow('ج', '80', '7.000')]),
+      byQty([reportRow('أ', '400', '1.000'), reportRow('ب', '300', '2.000'), reportRow('ج', '200', '3.000'), reportRow('د', '100', '4.000')]),
+      byQty([reportRow('بلا كمية', '500', null), reportRow('ذرة', '300', '1.000'), reportRow('نخالة', '200', '2.000')]),
+      byQty([reportRow('أ', '400', '9.000'), reportRow('ب', '300', '8.000'), reportRow('ج', '200', '7.000'), reportRow('د', '100', '10.000')]),
+      byQty([]),
+      m.storyFacts(answers({ top: FAIL })).topQty,
+    ],
+    [
+      ['نخالة|1200000|kg', 'ذرة|300000|kg'],
+      [],
+      ['زيت|900000|L', 'كاز|35000|L'],
+      ['ج|7000|kg', 'أ|5000|kg', 'ب|5000|kg'],
+      ['د|4000|kg', 'ج|3000|kg', 'ب|2000|kg'],
+      ['نخالة|2000|kg', 'ذرة|1000|kg'],
+      ['د|10000|kg', 'أ|9000|kg', 'ب|8000|kg'],
+      [],
+      FAIL,
+    ],
+    'F11 بالكمية: خالف المبلغ، وطابقه (فارغة)، والوحدة وحدة أوّلها بالمبلغ (اللتر وحده)، والتعادل بالمبلغ، وأربعٌ أوّلها ثلاث، وبلا كمية خارجها، ورابعةٌ بالمبلغ أولى بالكمية، ولا مبيعات، وتعذّرت',
   );
 
   // F7 الطرفان معاً: الجمل من أجوبة القرّاء.
@@ -1103,7 +1527,9 @@ function mapperSuite(m, p, t) {
       [
         'store',
         [
-          'سُجّلت 3 عمليات شراء بمبلغ 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
+          'اشترينا 3 مرّات، اثنتان منها بسعر وواحدة بلا سعر مكتوب.',
+          'وأُكمل أو صُحّح سعر شراء واحد من قبل بزيادة 400,000 دينار.',
+          'ومبلغ المشتريات في حسابات هذا الشهر 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
           'وأنتج المعمل 2.000 طن في وجبتين.',
           'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
           'والنافدة اليوم (رصيدها صفر أو أقلّ): برمكس انتاجي، ملح، وعلف بادئ.',
@@ -1122,12 +1548,30 @@ function mapperSuite(m, p, t) {
         'money',
         [
           'دخل الصناديق 270,000 دينار وخرج منها 350,000 دينار، عدا التحويل بينها وأرصدة البداية.',
+          'وحُوِّل من «الصندوق» إلى «المصرف» 200,000 دينار، من «الصندوق» إلى «المصرف» 50,000 دينار (أُلغي لاحقاً)، ومن «المصرف» إلى «الصندوق» 50,000 دينار (إلغاء تحويل).',
           'وأرصدة الصناديق اليوم: الصندوق (5,460,000 دينار)، مصرف مؤرشف (سالب 300.50 دينار)، ومحفظة (0 دينار)، ومجموعها 5,459,699.50 دينار.',
           'ولنا عند الناس اليوم 739,860 دينار، وعلينا لهم 150,000 دينار.',
         ],
       ],
     ],
     'F7 المخزن والمبيعات والمال من الأجوبة إلى الجمل',
+  );
+  // F7b خادمٌ قبل 0043 (load.ts يرسل counts = null): المختار يبقيه null، والمخزن من خلاصة الشهر بجمل ما قبلها، واليوم جملته.
+  const beforeStore = (a) => m.buildStory(m.storyFacts(a), m.eggsPhrase).sections.find((s) => s.key === 'store').sentences;
+  t.same(
+    [m.storyFacts(answers({ counts: null })).store.counts, beforeStore(answers({ counts: null })), beforeStore(day(nov(10), { counts: null })).slice(0, 1)],
+    [
+      null,
+      [
+        'سُجّلت 3 عمليات شراء بمبلغ 450,000 دينار: 150,000 دينار نقداً و300,000 دينار بالدين.',
+        'وأنتج المعمل 2.000 طن في وجبتين.',
+        'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
+        'والنافدة اليوم (رصيدها صفر أو أقلّ): برمكس انتاجي، ملح، وعلف بادئ.',
+        'والقليلة (عند حدّ قلّتها أو تحته): ذرة (50 كغم).',
+      ],
+      ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.'],
+    ],
+    'F7b خادمٌ قبل 0043: counts = null يبقى null، والشهر عدده وإنتاجه من خلاصته بجمل ما قبلها، واليوم «تظهر مجموعةً في تقرير الشهر»',
   );
 }
 
@@ -1286,7 +1730,7 @@ async function loadSuite(m, t) {
 
   // L7 كلّ قراءة رقمٍ تعذّرت وبقي ترتيب القاعات والدورات: التقرير تعذّر كلّه (علّة رصيد المخزن)، لا تقريرٌ كلّه «تعذّر».
   {
-    const numbers = ['halls_history', 'day_balance_sections', 'month_summary', 'sales_overview', 'sales_report', 'money_moves', 'report_cash_balances', 'report_accounts_summary'];
+    const numbers = ['halls_history', 'day_balance_sections', 'story_counts', 'month_summary', 'sales_overview', 'sales_report', 'money_moves', 'report_cash_balances', 'report_accounts_summary'];
     const run = await replay(m, MONTH.calls, MONTH.query, failing(...numbers));
     t.eq(run.error?.message ?? 'resolved', 'day_balance_sections', 'L7 لم يُقرأ إلّا الترتيب والدورات (والأوراق): يُرمى');
     const one = await story(MONTH.calls, MONTH.query, failing(...numbers.filter((fn) => fn !== 'report_accounts_summary')), 'L7b');
@@ -1379,20 +1823,132 @@ async function loadSuite(m, t) {
   const monthSales = sectionsOf(MONTH, {}).find(([key]) => key === 'sales')[1];
   const monthMoney = sectionsOf(MONTH, {}).find(([key]) => key === 'money')[1];
   for (const [label, alter, swaps] of [
-    ['month_summary', failing('month_summary'), { store: ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', 'والنافدة اليوم (رصيدها صفر أو أقلّ): ملح.', 'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).'] }],
-    ['day_balance_sections', failing('day_balance_sections'), { store: [...monthStore.slice(0, 2), 'وتعذّرت قراءة رصيد المخزن.'] }],
+    [
+      'month_summary',
+      failing('month_summary'),
+      { store: [monthStore[0], 'وتعذّرت قراءة مبلغ المشتريات والصرف إلى القاعات في هذا الشهر.', ...monthStore.filter((s) => /المعمل|النافدة|القليلة/u.test(s))] },
+    ],
+    ['story_counts', failing('story_counts'), { store: ['تعذّرت قراءة المشتريات وإنتاج المعمل.', ...monthStore.filter((s) => /^ومبلغ|^وسُجّلت|النافدة|القليلة/u.test(s))] }],
+    ['day_balance_sections', failing('day_balance_sections'), { store: [...monthStore.slice(0, -1), 'وتعذّرت قراءة رصيد المخزن.'] }],
     ['sales_overview', failing('sales_overview'), { sales: ['تعذّرت قراءة المبيعات.'] }],
     ['sales_report', failing('sales_report'), { sales: [...monthSales.slice(0, 2), 'وتعذّرت قراءة أكثر الموادّ بيعاً.'] }],
+    // حركة الصناديق من ثلاثة نداءات: تعذّر أحدها يُسقط جملتها، والتحويل جملته من نداء صنفه وحده (0043): يبقى بعد تعذّر الآخرَين، ويغيب بلا جملة تعذّر
+    // حين تعذّر نداؤه (جملة الحركة قالت التعذّر).
     ...[null, 'transfer', 'opening'].map((cls) => [
       `money_moves ${cls}`,
       (fn, args) => (fn === 'money_moves' && args.p_class === cls ? failing(fn)(fn) : undefined),
-      { money: ['تعذّرت قراءة حركة الصناديق.', ...monthMoney.slice(1)] },
+      { money: ['تعذّرت قراءة حركة الصناديق.', ...monthMoney.slice(cls === 'transfer' ? 2 : 1)] },
     ]),
-    ['report_cash_balances', failing('report_cash_balances'), { money: [monthMoney[0], 'وتعذّرت قراءة أرصدة الصناديق.', monthMoney[2]] }],
-    ['report_accounts_summary', failing('report_accounts_summary'), { money: [...monthMoney.slice(0, 2), 'وتعذّرت قراءة الديون.'] }],
+    ['report_cash_balances', failing('report_cash_balances'), { money: [...monthMoney.slice(0, 2), 'وتعذّرت قراءة أرصدة الصناديق.', monthMoney[3]] }],
+    ['report_accounts_summary', failing('report_accounts_summary'), { money: [...monthMoney.slice(0, 3), 'وتعذّرت قراءة الديون.'] }],
   ]) {
     const run = await story(MONTH.calls, MONTH.query, alter, `L10 ${label}`);
     if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, swaps), `L10 ${label} تعذّر وحده`);
+  }
+
+  // L13 عدد الشراء والإنتاج والتحويل (0043): story_counts بالمدّة نفسها، والتحويل بحدّ قراءته، يوماً وشهراً؛ وجملة التحويل من صفوف نداء صنفه.
+  for (const sample of [DAY, MONTH]) {
+    const run = await story(sample.calls, sample.query, undefined, `L13 ${sample.name}`);
+    if (run === null) continue;
+    const { from, to } = run.result.facts;
+    t.same(
+      [run.made.includes(callKey('story_counts', { p_from: from, p_to: to })), run.made.includes(callKey('money_moves', { p_from: from, p_to: to, p_account: null, p_class: 'transfer', p_party: null, p_after: null, p_limit: 20 }))],
+      [true, true],
+      `L13 ${sample.name}: story_counts للمدّة، والتحويل بحدّ 20 وجهاً`,
+    );
+  }
+  {
+    const transfer = MONTH.calls.find((c) => c.fn === 'money_moves' && c.args.p_class === 'transfer').value;
+    const legs = (n) => Array.from({ length: n }, (_, i) => ({ ...transfer.rows[i % 2], move_id: `x-${i}`, outflow: i % 2 === 0 ? '1000' : '0', inflow: i % 2 === 0 ? '0' : '1000' }));
+    const run = await story(MONTH.calls, MONTH.query, (fn, args) => (fn === 'money_moves' && args.p_class === 'transfer' ? { ...transfer, rows: legs(20), totals: { inflow: '12000', outflow: '12000', count: 24 } } : undefined), 'L13b');
+    if (run !== null) {
+      const sentence = said(m, run.result.facts).find(([key]) => key === 'money')[1].find((s) => s.startsWith('وحُوِّل'));
+      t.same(
+        [sentence.split('من «').length - 1, sentence.endsWith('وتحويلان آخران بمجموع 2,000 دينار.')],
+        [10, true],
+        'L13b أكثر من الحدّ: عشرة تحويلات بأسمائها ثمّ «وتحويلان آخران» بمجموعهما من مجاميع القارئ',
+      );
+    }
+  }
+
+  // L14 كلّ قراءة رقمٍ تعذّرت إلّا story_counts: التقرير يقول ما قرأ منها (عدّها قراءةٌ كأخواتها)، لا يُرمى.
+  {
+    const numbers = ['halls_history', 'day_balance_sections', 'month_summary', 'sales_overview', 'sales_report', 'money_moves', 'report_cash_balances', 'report_accounts_summary'];
+    const run = await story(MONTH.calls, MONTH.query, failing(...numbers), 'L14');
+    if (run !== null) t.same(said(m, run.result.facts).find(([key]) => key === 'store')[1][0], monthStore[0], 'L14 عدد الشراء وحده قُرئ: جملته');
+  }
+
+  // L16 خادمٌ قبل 0043 (الشاشة نُشرت والهجرة لم تُطبَّق): story_counts غائبة كما يرميها core (RejectedError برمز PGRST202 من PostgREST أو 42883 من
+  // بوستغريس، P0 بالمصنّف الحقيقيّ)، والرصيد اليوميّ بلا entered. المخزن يقول ما كان يقوله قبلها (46bf9ad على الأجوبة نفسها) من خلاصة الشهر، وبدفعة
+  // إنتاج فيها جملتها، والخلاصة تعذّرت جملتها القديمة؛ والأقسام الأخرى كما هي. وكلّ علّة غير الغياب «تعذّرت» (L10 بخطأ عاديّ، وهنا رفضٌ برمز آخر، وانقطاع
+  // الشبكة، وجوابٌ بلا شكله، وخطأٌ برمز PGRST202 لم يصنّفه core رفضاً).
+  {
+    const OCT = sampleOf({ mode: 'month', anchor: '2026-10-01' });
+    const before = {
+      [DAY.name]: ['مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.', 'والنافدة في آخر اليوم (رصيدها صفر أو أقلّ): ملح.', 'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).'],
+      [MONTH.name]: [
+        'سُجّلت عمليتا شراء بمبلغ 900,000 دينار: 500,000 دينار نقداً و400,000 دينار بالدين.',
+        'وسُجّلت 4 عمليات صرف من المخزن إلى القاعات.',
+        'والنافدة اليوم (رصيدها صفر أو أقلّ): ملح.',
+        'والقليلة (عند حدّ قلّتها أو تحته): ذرة (1.700 طن).',
+      ],
+      [OCT.name]: ['لم تُسجَّل مشتريات في هذا الشهر.', 'والنافدة في آخر الشهر (رصيدها صفر أو أقلّ): ذرة وملح.'],
+    };
+    const oldServer =
+      (code, over = {}) =>
+      (fn, args, recorded) => {
+        if (fn === 'story_counts') throw new m.RejectedError(code, null);
+        if (fn === 'day_balance_sections' && recorded !== undefined) {
+          const value = clone(recorded.value);
+          for (const section of value.sections) for (const row of section.rows) delete row.entered;
+          return value;
+        }
+        if (fn in over) return over[fn](recorded);
+        return undefined;
+      };
+    for (const code of ['PGRST202', '42883']) {
+      for (const sample of [DAY, MONTH, OCT]) {
+        const run = await story(sample.calls, sample.query, oldServer(code), `L16 ${code} ${sample.name}`);
+        if (run !== null) t.same(said(m, run.result.facts), sectionsOf(sample, { store: before[sample.name] }), `L16 ${code} ${sample.name}: المخزن بجمل ما قبل 0043 والباقي كما هو`);
+      }
+    }
+    const produced = (production) => ({
+      month_summary: (recorded) => {
+        const value = clone(recorded.value);
+        value.project.production = production;
+        return value;
+      },
+    });
+    const [bought, ...rest] = before[MONTH.name];
+    for (const [label, over, store] of [
+      ['ودفعة إنتاج', produced({ batches: 1, output_kg: '150.000', cost: '75000' }), [bought, 'وأنتج المعمل 150 كغم في وجبة واحدة.', ...rest]],
+      ['ودفعتا إنتاج', produced({ batches: 2, output_kg: '10000.000', cost: null }), [bought, 'وأنتج المعمل 10.000 طن في وجبتين.', ...rest]],
+      [
+        'والخلاصة تعذّرت',
+        {
+          month_summary: () => {
+            throw new Error('month_summary');
+          },
+        },
+        ['تعذّرت قراءة مشتريات الشهر وإنتاجه.', ...rest.slice(1)],
+      ],
+    ]) {
+      const run = await story(MONTH.calls, MONTH.query, oldServer('PGRST202', over), `L16 ${label}`);
+      if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, { store }), `L16 خادمٌ قبل 0043 ${label}: جمل ما قبلها`);
+    }
+    const failed = ['تعذّرت قراءة المشتريات وإنتاج المعمل.', ...monthStore.filter((s) => /^ومبلغ|^وسُجّلت|النافدة|القليلة/u.test(s))];
+    const throws = (make) => () => {
+      throw make();
+    };
+    for (const [label, answer] of [
+      ['رفضٌ برمز آخر', throws(() => new m.RejectedError('range_too_long', 'المدّة أطول من سنة'))],
+      ['انقطاع الشبكة', throws(() => new m.NetworkError())],
+      ['رمز PGRST202 لم يصنّفه core رفضاً', throws(() => Object.assign(new Error('PGRST202'), { code: 'PGRST202' }))],
+      ['جوابٌ بلا شكله', () => ({})],
+    ]) {
+      const run = await story(MONTH.calls, MONTH.query, (fn) => (fn === 'story_counts' ? answer() : undefined), `L16 ${label}`);
+      if (run !== null) t.same(said(m, run.result.facts), sectionsOf(MONTH, { store: failed }), `L16 ${label}: «تعذّرت» لا جمل ما قبل 0043`);
+    }
   }
 
   // L11 دورةٌ أُغلقت قبل المدّة لا تُطلب ورقتها (ولو طُلبت لتعذّرت: لم تُسجَّل).
@@ -1428,8 +1984,8 @@ const MUTANTS = [
   { id: 'S17', file: 'story.ts', from: 'all: expectedRounds(k.roundsExpected)', to: 'all: rounds(k.roundsExpected)', why: 'المنتظرة مرفوعة بلا صفتها' },
   { id: 'S18', file: 'story.ts', from: 'const weighed = k.feedKg !== null && (k.feedKg !== 0n || k.feedUnweighed === 0);', to: 'const weighed = k.feedKg !== null;', why: 'بلا وزن وحده «0 كغم»' },
   { id: 'S19', file: 'story.ts', from: 'k.feedKg !== null && k.feedKg < 0n) out.push', to: 'k.feedKg !== null && k.feedKg > 0n) out.push', why: 'الراجع أكثر بلا جملته' },
-  { id: 'S20', file: 'story.ts', from: 'sheets.gas !== null && sheets.gas > 0', to: 'sheets.gas !== null', why: 'غاز مسجَّل صفراً يُذكر' },
-  { id: 'S21', file: 'story.ts', from: 'sheets.kerosene !== null && sheets.kerosene > 0', to: 'sheets.kerosene !== null', why: 'كاز مسجَّل صفراً يُذكر' },
+  { id: 'S20', file: 'story.ts', from: "sheets.gas > 0 ? t('story.fuel.gas_part'", to: "sheets.gas >= 0 ? t('story.fuel.gas_part'", why: 'غاز مسجَّل صفراً «0 قنينة»' },
+  { id: 'S21', file: 'story.ts', from: "sheets.kerosene > 0 ? t('story.fuel.kerosene_part'", to: "sheets.kerosene >= 0 ? t('story.fuel.kerosene_part'", why: 'كاز مسجَّل صفراً «0 لتر»' },
   { id: 'S22', file: 'story.ts', from: 'k.eggsBroken !== null && k.eggsBroken > 0', to: 'k.eggsBroken !== null', why: 'المكسور صفراً يُذكر' },
   { id: 'S23', file: 'story.ts', from: 'if (!k.sheets.ok) return out;', to: 'if (!k.sheets.ok) return [...out, t("story.eggs.out.none", "ولم يُسجَّل تسويق.")];', why: 'أوراقٌ تعذّرت «لم يُسجَّل تسويق»' },
   { id: 'S24', file: 'story.ts', from: 'sum + row.value', to: 'sum + Math.abs(row.value)', why: 'مجموع الأرصدة بلا إشارتها' },
@@ -1443,8 +1999,8 @@ const MUTANTS = [
   { id: 'S32', file: 'story.ts', from: 'avgG % 10n === 0n ? 0 : 1', to: '1', why: '«1,250.0 غم»' },
   { id: 'S33', file: 'story.ts', from: 'if (!any) return [];', to: '', why: 'منشأة بلا فوج قطّ بقسم قاعات' },
   { id: 'S34', file: 'story.ts', from: 'const NAMED_ITEMS = 6;', to: 'const NAMED_ITEMS = 7;', why: 'سبع موادّ بأسمائها' },
-  { id: 'S35', file: 'story.ts', from: 'else if (p.credit === 0n)', to: 'else if (p.credit === 1n)', why: 'شراء نقداً «و0 دينار بالدين»' },
-  { id: 'S36', file: 'story.ts', from: 'made.batches > 0', to: 'made.batches >= 0', why: '«أنتج المعمل 0 كغم»' },
+  { id: 'S35', file: 'story.ts', from: "if (p.credit === 0n) return t('story.purchases.amount.cash'", to: "if (p.credit === 1n) return t('story.purchases.amount.cash'", why: 'شراء نقداً «و0 دينار بالدين»' },
+  { id: 'S36', file: 'story.ts', from: 'mill !== null && mill.batches > 0', to: 'mill !== null && mill.batches >= 0', why: '«أنتج المعمل 0 كغم»' },
   { id: 'S37', file: 'story.ts', from: 'issued !== null && issued > 0', to: 'issued !== null', why: '«0 عملية صرف»' },
   { id: 'S38', file: 'story.ts', from: 'gone.length === 0 && low.length === 0', to: 'gone.length === 0', why: 'قليلة مع «لم تكن قليلة»' },
   { id: 'S39', file: 'story.ts', from: 'm.open !== null && m.credit > 0n', to: 'm.open !== null', why: 'نقدٌ كلّه «سُدّد دينها»' },
@@ -1467,8 +2023,8 @@ const MUTANTS = [
   { id: 'S55', file: 'story.ts', from: 'if (tied.length === rows.length) {', to: 'if (false) {', why: 'القاعات المتساوية كلّها «أكثرها»' },
   { id: 'S56', file: 'story.ts', from: 'hallNamer([...places, ...e.placed', to: 'hallNamer([...e.placed', why: 'اسمٌ في حقل آخر من جدول الحقل بلا حقله' },
   { id: 'S57', file: 'story.ts', from: 'if (e.closed.length === 1)', to: 'if (e.closed.length >= 1)', why: 'إغلاق قاعتين «الدورة» بأولاهما' },
-  { id: 'S58', file: 'story.ts', from: 'else if (p.total === 0n && p.cash === 0n) out.push', to: 'else if (false) out.push', why: 'الشراء بلا سعر «دُفع كلّه نقداً»' },
-  { id: 'S59', file: 'story.ts', from: 'p.total === 0n && p.cash === 0n', to: 'p.total === 0n', why: 'مبلغٌ صفر بنقدٍ «بلا سعر»' },
+  { id: 'S58', file: 'story.ts', from: 'if (p.total === 0n && p.cash === 0n) return null;', to: '', why: 'الشراء بلا سعر «مبلغه 0 دينار، دُفع كلّه نقداً»' },
+  { id: 'S59', file: 'story.ts', from: 'if (p.total === 0n && p.cash === 0n) return null;', to: 'if (p.total === 0n) return null;', why: 'مبلغٌ صفر بنقدٍ «بلا سعر»' },
   { id: 'S60', file: 'story.ts', from: "else if (m.revenue === 0n) out.push(t('story.sales.free'", to: "else if (false) out.push(t('story.sales.free'", why: 'فاتورة بلا ثمن «قُبض كلّه»' },
   { id: 'S61', file: 'story.ts', from: "else if (m.revenue === 0n) out.push(t('story.birds.free'", to: "else if (false) out.push(t('story.birds.free'", why: 'طيور بلا ثمن «قُبض كلّه»' },
   { id: 'S62', file: 'story.ts', from: 'const pair = items.count === 2;', to: 'const pair = false;', why: 'الفاتورتان «منها» و«دينها»' },
@@ -1500,7 +2056,7 @@ const MUTANTS = [
   { id: 'F20', file: 'facts.ts', from: 'return x.revenue > y.revenue ? -1 : 1;', to: 'return x.revenue > y.revenue ? 1 : -1;', why: 'الأصغر أوّلاً' },
   { id: 'F21', file: 'facts.ts', from: 'return x.revenue === null ? 1 : -1;', to: 'return x.revenue === null ? -1 : 1;', why: 'بلا مبلغ أوّلاً' },
   { id: 'F22', file: 'facts.ts', from: 'return naturalCompare(x.label, y.label);', to: 'return 0;', why: 'التعادل بترتيب الخادم' },
-  { id: 'F23', file: 'facts.ts', from: "section.rows.filter((row) => row.state === 'out')", to: "section.rows.filter((row) => row.state !== null)", why: 'القليلة نافدة' },
+  { id: 'F23', file: 'facts.ts', from: "row.state === 'out' && row.entered)", to: "row.state !== null && row.entered)", why: 'القليلة نافدة' },
   { id: 'F24', file: 'facts.ts', from: ' - a.flow.value.opening.inflow', to: '', why: 'أرصدة البداية داخلة' },
   { id: 'F25', file: 'facts.ts', from: ' - a.flow.value.transfer.outflow', to: '', why: 'التحويل خارج' },
   { id: 'F26', file: 'facts.ts', from: '!(box.archived && box.closing === 0n)', to: '!box.archived', why: 'المؤرشف برصيد يُخفى' },
@@ -1535,30 +2091,152 @@ const MUTANTS = [
   { id: 'L22', file: 'load.ts', from: 'return from > oldest;', to: 'return from >= oldest;', why: 'الغائب أُغلق في أوّل المدّة' },
   { id: 'L23', file: 'load.ts', from: 'closed.length === 0 || closed.some((cycle) => cycle.closedOn === null)', to: 'closed.length === 0', why: 'إغلاقٌ مجهول اليوم' },
   { id: 'L24', file: 'load.ts', from: 'if (!cycles.more) return true;', to: 'if (cycles.more) return true;', why: 'المقصوصة كاملة والكاملة مقصوصة' },
+  // 0043: الشراء عدداً، و«لم يُنتج المعمل»، والنافدة ما دخلت، والتحويل، وبالكمية، والغاز والكاز صفراً، والمحلّلان.
+  { id: 'S69', file: 'story.ts', from: 'fmtCounted(BigInt(n) * MILLI_PER_UNIT, label, forms)', to: 'fmtCounted(BigInt(n), label, forms)', why: 'العدد بالآلاف «0.005 مرّة»' },
+  { id: 'S70', file: 'story.ts', from: "two: t('story.n.time.two', 'مرّتين')", to: "two: t('story.n.time.two', 'مرّتان')", why: '«اشترينا مرّتان»' },
+  { id: 'S71', file: 'story.ts', from: "two: t('story.n.earlier.two', 'شراءين')", to: "two: t('story.n.earlier.two', 'شراءان')", why: '«سعر شراءان»' },
+  { id: 'S72', file: 'story.ts', from: "many: t('story.n.transfer.many', 'تحويلاً آخر')", to: "many: t('story.n.transfer.many', 'تحويل آخر')", why: '«11 تحويل آخر»' },
+  { id: 'S73', file: 'story.ts', from: "if (sheets.gas === 0 && sheets.kerosene === 0) return t('story.fuel.zero', 'وسُجّل الغاز والكاز صفراً.');", to: '', why: '«الغاز صفراً والكاز صفراً»' },
+  { id: 'S74', file: 'story.ts', from: 'sheets.gas === null ? null :', to: 'false ? null :', why: 'غاز لم يُسجَّل «صفراً»' },
+  { id: 'S75', file: 'story.ts', from: 'sheets.kerosene === null ? null :', to: 'false ? null :', why: 'كاز لم يُسجَّل «صفراً»' },
+  { id: 'S76', file: 'story.ts', from: "if (gas !== null && kerosene !== null) return t('story.fuel.pair'", to: "if (false) return t('story.fuel.pair'", why: 'الغاز وحده حين سُجّل الاثنان' },
+  { id: 'S77', file: 'story.ts', from: 'return only === null ? null :', to: 'return only !== null ? null :', why: 'الواحد منهما لا يُقال' },
+  { id: 'S78', file: 'story.ts', from: "mode === 'day' ? t('story.purchases.none.day'", to: "mode !== 'day' ? t('story.purchases.none.day'", why: 'اليوم «في هذا الشهر»' },
+  { id: 'S79', file: 'story.ts', from: '} else if (p.unpriced === 0) out.push(', to: '} else if (p.unpriced < 0) out.push(', why: 'بسعر كلّه «و0 بلا سعر»' },
+  { id: 'S80', file: 'story.ts', from: 'else if (p.priced === 0) out.push(', to: 'else if (p.priced < 0) out.push(', why: 'بلا سعر كلّه «0 منها بسعر»' },
+  { id: 'S81', file: 'story.ts', from: "else if (p.count === 2) out.push(t('story.purchases.split_two'", to: "else if (p.count === 3) out.push(t('story.purchases.split_two'", why: 'مرّتان «واحدة منها وواحدة»' },
+  { id: 'S82', file: 'story.ts', from: "n === 1 ? t('story.part.one', 'واحدة')", to: "n === 0 ? t('story.part.one', 'واحدة')", why: '«1 منها»' },
+  { id: 'S83', file: 'story.ts', from: 'priced: part(p.priced), unpriced: part(p.unpriced)', to: 'priced: part(p.unpriced), unpriced: part(p.priced)', why: 'القسمان مقلوبان' },
+  { id: 'S84', file: 'story.ts', from: 'if (p.later.count > 0) {', to: 'if (p.later.count > 1) {', why: 'شراء واحد أُكمل سعره لا يُقال' },
+  { id: 'S85', file: 'story.ts', from: "if (diff !== null && diff > 0n) out.push(t('story.later.up'", to: "if (diff !== null && diff >= 0n) out.push(t('story.later.up'", why: '«بزيادة 0 دينار»' },
+  { id: 'S86', file: 'story.ts', from: 'diff: dinar(-diff)', to: 'diff: dinar(diff)', why: '«بنقص سالب»' },
+  { id: 'S87', file: 'story.ts', from: "else if (diff !== null && diff < 0n) out.push(t('story.later.down'", to: "else if (false) out.push(t('story.later.down'", why: 'النقص بلا مبلغه' },
+  { id: 'S88', file: 'story.ts', from: "if (p.cash === 0n) return t('story.purchases.amount.credit'", to: "if (p.cash === 1n) return t('story.purchases.amount.credit'", why: 'دين كلّه «0 دينار نقداً»' },
+  { id: 'S89', file: 'story.ts', from: "if (!counts.ok) out.push(t('story.counts.failed', 'تعذّرت قراءة المشتريات وإنتاج المعمل.'));", to: 'if (!counts.ok) out.push();', why: 'العدد تعذّر بلا جملة' },
+  { id: 'S90', file: 'story.ts', from: 'else out.push(...purchaseSentences(counts.value.purchases, facts.mode));', to: "else out.push(...purchaseSentences(counts.value.purchases, 'month'));", why: 'اليوم بشراء الشهر' },
+  { id: 'S91', file: 'story.ts', from: "if (month !== null && !month.ok) out.push(t('story.month.failed'", to: "if (false) out.push(t('story.month.failed'", why: 'مبلغ الشهر تعذّر بلا جملة' },
+  { id: 'S92', file: 'story.ts', from: 'const amount = month !== null && month.ok ? amountSentence(month.value.purchases) : null;', to: 'const amount = null;', why: 'الشهر بلا مبلغه' },
+  { id: 'S93', file: 'story.ts', from: "else if (mill !== null) out.push(facts.mode === 'day'", to: "else if (false) out.push(facts.mode === 'day'", why: 'معمل بلا إنتاج لا يُقال' },
+  { id: 'S94', file: 'story.ts', from: "facts.mode === 'day' ? t('story.production.none.day'", to: "facts.mode !== 'day' ? t('story.production.none.day'", why: '«لم يُنتج في هذا الشهر» يوماً' },
+  { id: 'S95', file: 'story.ts', from: 'const mill = counts.ok ? counts.value.mill : null;', to: 'const mill = null;', why: 'المعمل لا يُقال' },
+  { id: 'S96', file: 'story.ts', from: 'const issued = month !== null && month.ok ? month.value.feedIssues : null;', to: 'const issued = null;', why: 'الصرف لا يُقال' },
+  { id: 'S97', file: 'story.ts', from: "if (named.length > 0) out.push(t('story.top.qty'", to: "if (false) out.push(t('story.top.qty'", why: 'بالكمية لا يُقال' },
+  { id: 'S98', file: 'story.ts', from: 'const byQty = facts.topQty.ok ? facts.topQty.value : [];', to: 'const byQty = facts.top.ok ? facts.top.value : [];', why: 'بالكمية = بالمبلغ' },
+  { id: 'S99', file: 'story.ts', from: "row.qty !== null && row.unit !== null ? t('story.top.item_qty'", to: "false ? t('story.top.item_qty'", why: 'بالكمية بلا كمّيّاتها' },
+  { id: 'S100', file: 'story.ts', from: "if (flow.ok) out.push(t('story.transfer.failed'", to: "if (true) out.push(t('story.transfer.failed'", why: 'تعذّر التحويل مرّتين' },
+  { id: 'S101', file: 'story.ts', from: '} else if (transfers.value.lines.length > 0) {', to: '} else if (transfers.value.lines.length >= 0) {', why: '«وحُوِّل .» بلا تحويل' },
+  { id: 'S102', file: 'story.ts', from: 'if (rest !== null) {', to: 'if (false) {', why: 'ما بعد الحدّ يُسكت عنه' },
+  { id: 'S103', file: 'story.ts', from: "rest.count === 1 ? t('story.transfer.rest_one'", to: "rest.count === 0 ? t('story.transfer.rest_one'", why: '«تحويل آخر بمجموع»' },
+  { id: 'S104', file: 'story.ts', from: "if (line.reversal) return t('story.transfer.reversal'", to: "if (false) return t('story.transfer.reversal'", why: 'الإلغاء تحويلٌ جديد' },
+  { id: 'S105', file: 'story.ts', from: "if (line.voided) return t('story.transfer.voided'", to: "if (false) return t('story.transfer.voided'", why: 'الملغى بلا علامته' },
+  { id: 'S106', file: 'story.ts', from: "'من «{from}» إلى «{to}» {amount}'", to: "'من {from} إلى {to} {amount}'", why: '«صندوق 2 500,000» رقماً واحداً' },
+  { id: 'F34', file: 'facts.ts', from: "row.state === 'out' && row.entered", to: "row.state === 'out'", why: 'ما لم يدخل نافد' },
+  { id: 'F35', file: 'facts.ts', from: 'a.counts.value.from !== a.from || ', to: '', why: 'جوابٌ يبدأ بغير المدّة يُصدَّق' },
+  { id: 'F36', file: 'facts.ts', from: ' || a.counts.value.to !== a.to', to: '', why: 'جوابٌ ينتهي بغير المدّة يُصدَّق' },
+  { id: 'F37', file: 'facts.ts', from: 'mill: a.counts.value.mill })', to: 'mill: null })', why: 'المعمل لا يُقال' },
+  { id: 'F38', file: 'facts.ts', from: 'export const TRANSFER_ROWS = 20;', to: 'export const TRANSFER_ROWS = 10;', why: 'حدٌّ غير الذي سُجّل' },
+  { id: 'F39', file: 'facts.ts', from: 'if (row.outflow === 0n) continue;', to: '', why: 'الوجه الداخل تحويلٌ ثانٍ' },
+  { id: 'F40', file: 'facts.ts', from: 'if (row.counterAccount === null) return NOT_READ;', to: '', why: 'وجهٌ بلا صندوق آخر' },
+  { id: 'F41', file: 'facts.ts', from: 'voided: row.reversed,', to: 'voided: false,', why: 'الملغى بلا علامته' },
+  { id: 'F42', file: 'facts.ts', from: 'reversal: row.reverses !== null', to: 'reversal: false', why: 'الإلغاء بلا علامته' },
+  { id: 'F43', file: 'facts.ts', from: 'moves.totals.count / 2 - lines.length', to: 'moves.totals.count - lines.length', why: 'الباقي بالحركات لا بالتحويلات' },
+  { id: 'F44', file: 'facts.ts', from: 'moves.totals.outflow - lines.reduce((sum, line) => sum + line.amount, 0n)', to: 'moves.totals.outflow', why: 'مجموع الباقي بما قُرئ' },
+  { id: 'F45', file: 'facts.ts', from: '!Number.isInteger(count) || ', to: '', why: 'نصف تحويل' },
+  { id: 'F46', file: 'facts.ts', from: 'count < 0 || ', to: '', why: 'باقٍ سالب' },
+  { id: 'F47', file: 'facts.ts', from: '(count === 0) !== (total === 0n) || ', to: '', why: 'مبلغٌ بلا باقٍ' },
+  { id: 'F48', file: 'facts.ts', from: ' || (lines.length === 0 && count > 0)', to: '', why: 'تحويلٌ موجود يُسكت عنه' },
+  { id: 'F49', file: 'facts.ts', from: 'rest: count === 0 ? null : { count, total }', to: 'rest: null', why: 'ما بعد الحدّ يُسقط' },
+  { id: 'F50', file: 'facts.ts', from: 'const same = amount.filter((row) => row.baseUnit === unit);', to: 'const same = amount;', why: 'كيلو ولتر في ترتيب واحد' },
+  { id: 'F51', file: 'facts.ts', from: '.filter((row) => row.qty !== null && row.baseUnit !== null)', to: '.filter(() => true)', why: 'بلا كمية في الترتيب' },
+  { id: 'F52', file: 'facts.ts', from: '(x.qty as Milli) > (y.qty as Milli) ? -1 : 1', to: '(x.qty as Milli) > (y.qty as Milli) ? 1 : -1', why: 'الأقلّ أوّلاً' },
+  { id: 'F53', file: 'facts.ts', from: 'qty.every((row, i) => row === same[i]) ? [] :', to: 'false ? [] :', why: 'الترتيب نفسه مرّتين' },
+  { id: 'F54', file: 'facts.ts', from: 'topQty: a.top.ok ? okRead(topByQty(a.top.value)) : NOT_READ,', to: 'topQty: a.top.ok ? okRead([]) : NOT_READ,', why: 'بالكمية لا يُقال' },
+  { id: 'F55', file: 'facts.ts', from: 'transfers: a.transfers.ok ? transfersFacts(a.transfers.value) : NOT_READ,', to: 'transfers: NOT_READ,', why: 'التحويل تعذّر دائماً' },
+  { id: 'F56', file: 'facts.ts', from: 'cash: month.value.project.purchases.cash, credit: month.value.project.purchases.credit', to: 'cash: month.value.project.purchases.credit, credit: month.value.project.purchases.cash', why: 'النقد والدين مقلوبان' },
+  { id: 'L25', file: 'load.ts', from: 'settle(loadStoryCounts(from, to))', to: 'settle(loadStoryCounts(from, from))', why: 'الشهر بعدد يومه الأوّل' },
+  { id: 'L26', file: 'load.ts', from: "cls: 'transfer', limit: TRANSFER_ROWS", to: "cls: 'transfer', limit: 1", why: 'التحويل بحدّ وجه واحد' },
+  { id: 'L27', file: 'load.ts', from: 'const reads = [history, stock, counts, month,', to: 'const reads = [history, stock, month,', why: 'عدد الشراء ليس قراءة' },
+  { id: 'L28', file: 'load.ts', from: 'counts: storyCountsMissing(counts.reason) ? null : counts.read,', to: 'counts: storyCountsMissing(counts.reason) ? null : NOT_READ,', why: 'العدد تعذّر دائماً' },
+  { id: 'L29', file: 'load.ts', from: 'transfers: transfer.read,', to: 'transfers: NOT_READ,', why: 'التحويل تعذّر دائماً' },
+  { id: 'P1', file: 'dayBalance.ts', from: "entered: 'entered' in row ? bool(row, 'entered') : true,", to: "entered: 'entered' in row ? bool(row, 'entered') : false,", why: 'خادم قبل 0043 بلا نافدة' },
+  { id: 'P2', file: 'dayBalance.ts', from: "entered: 'entered' in row ? bool(row, 'entered') : true,", to: 'entered: true,', why: 'entered لا يُقرأ' },
+  { id: 'P3', file: 'storyCounts.ts', from: "if (counts.priced + counts.unpriced !== counts.count) throw new RowShapeError('purchases');", to: '', why: 'قسمان لا يجمعان العدد' },
+  { id: 'P4', file: 'storyCounts.ts', from: "diff: later.diff === null ? null : filsOf(later, 'diff')", to: "diff: filsOf(later, 'diff')", why: 'القناع يرمي' },
+  { id: 'P5', file: 'storyCounts.ts', from: "mill: bool(mill, 'exists') ? {", to: 'mill: true ? {', why: 'بلا معمل يرمي' },
+  { id: 'P6', file: 'storyCounts.ts', from: 'if (!DAY_SHAPE.test(value)) throw new RowShapeError(field);', to: '', why: 'تاريخ بلا شكله' },
+  { id: 'P7', file: 'storyCounts.ts', from: 'if (value === null) throw new RowShapeError(field);', to: '', why: 'عددٌ فارغ يُقبل' },
+  // خادمٌ قبل 0043 (B7b وF6 وF7b وL16)، والجزء «اثنتان».
+  { id: 'S107', file: 'story.ts', from: "n === 2 ? t('story.part.two', 'اثنتان')", to: "n === 0 ? t('story.part.two', 'اثنتان')", why: '«2 منها»' },
+  { id: 'S108', file: 'story.ts', from: 'const out = counts === null ? storeBefore0043(facts) : countedStore(facts, counts);', to: 'const out = countedStore(facts, counts ?? NOT_READ);', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'S109', file: 'story.ts', from: "if (month === null) return [t('story.store.day_note', 'مشتريات اليوم وإنتاج المعمل فيه تظهر مجموعةً في تقرير الشهر.')];", to: 'if (month === null) return [];', why: 'يومٌ من خادمٍ قبل 0043 بلا جملته' },
+  { id: 'S110', file: 'story.ts', from: "if (!month.ok) return [t('story.store.month_failed', 'تعذّرت قراءة مشتريات الشهر وإنتاجه.')];", to: 'if (!month.ok) return [];', why: 'الخلاصة تعذّرت بلا جملة' },
+  { id: 'S111', file: 'story.ts', from: "if (p.count === 0) out.push(t('story.purchases.none'", to: "if (p.count < 0) out.push(t('story.purchases.none'", why: '«سُجّلت 0 عملية شراء»' },
+  { id: 'S112', file: 'story.ts', from: 'else if (p.total === 0n && p.cash === 0n) out.push(', to: 'else if (p.total === 0n) out.push(', why: 'مبلغٌ صفر بنقدٍ «بلا سعر» (قبل 0043)' },
+  { id: 'S113', file: 'story.ts', from: "else if (p.credit === 0n) out.push(t('story.purchases.cash'", to: "else if (p.credit === 1n) out.push(t('story.purchases.cash'", why: 'نقداً كلّه «و0 دينار بالدين» (قبل 0043)' },
+  { id: 'S114', file: 'story.ts', from: "else if (p.cash === 0n) out.push(t('story.purchases.credit'", to: "else if (p.cash === 1n) out.push(t('story.purchases.credit'", why: 'دينٌ كلّه «0 دينار نقداً» (قبل 0043)' },
+  { id: 'S115', file: 'story.ts', from: 'made !== null && made.batches > 0', to: 'made !== null && made.batches >= 0', why: '«أنتج المعمل 0 كغم» (قبل 0043)' },
+  { id: 'S116', file: 'story.ts', from: 'const made = month.value.production;', to: 'const made = null;', why: 'إنتاج الشهر لا يُقال (قبل 0043)' },
+  { id: 'S117', file: 'story.ts', from: "many: t('story.n.purchase.many', 'عمليةَ شراء')", to: "many: t('story.n.purchase.many', 'عملية شراء')", why: '«12 عملية شراء»' },
+  { id: 'F57', file: 'facts.ts', from: 'count: month.value.project.purchases.count,', to: 'count: 0,', why: 'عدد الشراء من الخلاصة صفرٌ (قبل 0043)' },
+  { id: 'F58', file: 'facts.ts', from: 'production: month.value.project.production ?', to: 'production: false ?', why: 'إنتاج الشهر لا يُقرأ (قبل 0043)' },
+  { id: 'F59', file: 'facts.ts', from: 'if (a.counts === null) return null;', to: 'if (a.counts === null) return NOT_READ;', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'L30', file: 'load.ts', from: 'storyCountsMissing(counts.reason) ? null : counts.read', to: 'counts.read', why: 'خادمٌ قبل 0043 «تعذّرت»' },
+  { id: 'L31', file: 'load.ts', from: 'storyCountsMissing(counts.reason) ? null', to: 'counts.read.ok === false ? null', why: 'كلّ تعذّرٍ بجمل ما قبل 0043' },
+  { id: 'P8', file: 'storyCounts.ts', from: "error.code === 'PGRST202' || error.code === '42883'", to: "error.code === 'PGRST202'", why: '42883 «تعذّرت»' },
+  { id: 'P9', file: 'storyCounts.ts', from: "(error.code === 'PGRST202' || error.code === '42883')", to: "error.code === '42883'", why: 'PGRST202 «تعذّرت»' },
+  { id: 'P10', file: 'storyCounts.ts', from: 'error instanceof RejectedError && ', to: "error !== null && typeof error === 'object' && 'code' in error && ", why: 'ما لم يصنّفه core رفضاً غيابٌ' },
 ];
 
 export default async function (t) {
-  t.ok(real !== null, 'fixtures/story-0042.json موجودة (يكتبها supabase/tests/story.test بـSTORY_SAMPLES_OUT=1)');
+  t.ok(real !== null, 'fixtures/story-0043.json موجودة (يكتبها supabase/tests/story.test بـSTORY_SAMPLES_OUT=1)');
+  // P0 المصنّف الحقيقيّ: story_counts الغائبة كما يرجعها PostgREST (PGRST202 بـ404) وبوستغريس (42883) «غير موجودة» (L16 يعيدها كما يرميها)، والرفض
+  // برمز آخر وانقطاع الشبكة والبوّابة وصلاحية الدالّة وما لم يصنّفه core لا: تعذُّرٌ لا جمل ما قبل 0043.
+  try {
+    const core = await classifierBundle();
+    const missing = (failure, status, wasOnline = true) => core.storyCountsMissing(core.classifyPostgrest(failure, status, 'rpc', wasOnline));
+    t.same(
+      [
+        missing({ code: 'PGRST202', message: 'Could not find the function public.story_counts(p_from, p_to) in the schema cache', hint: null }, 404),
+        missing({ code: '42883', message: 'function public.story_counts(date, date) does not exist' }, 404),
+        missing({ code: 'P0001', message: 'range_too_long', hint: 'المدّة أطول من سنة' }, 400),
+        missing({ code: 'PGRST203', message: 'Could not choose the best candidate function' }, 300),
+        missing({ code: '42501', message: 'permission denied for function story_counts' }, 403),
+        missing({}, 0, false),
+        missing({}, 504),
+      ],
+      [true, true, false, false, false, false, false],
+      'P0 story_counts الغائبة كما يصنّفها core الحقيقيّ (PGRST202 بـ404، و42883): «غير موجودة»؛ والرفض والالتباس والصلاحية والانقطاع والبوّابة لا',
+    );
+    t.same(
+      [core.storyCountsMissing({ code: 'PGRST202' }), core.storyCountsMissing(Object.assign(new Error('PGRST202'), { code: 'PGRST202' })), core.storyCountsMissing(null)],
+      [false, false, false],
+      'P0 ما لم يصنّفه core رفضاً لا يُعدّ غياباً',
+    );
+  } catch (error) {
+    t.ok(false, `P0: رمى ${error?.stack ?? error}`);
+  }
   const p = await parsers();
-  const suite = async (m, h) => {
+  const suite = async (m, pm, h) => {
     builderSuite(m, h);
-    mapperSuite(m, p, h);
+    mapperSuite(m, pm, h);
     await realSuite(m, h);
     await loadSuite(m, h);
   };
-  await suite(await logic(), t);
+  await suite(await logic(), p, t);
   let caught = 0;
   for (const mutant of MUTANTS) {
     let m;
+    let pm = p;
     try {
       m = await logic(mutant);
+      if (PARSER_FILES.includes(mutant.file)) pm = await parsers(mutant);
     } catch (error) {
       t.ok(false, `${mutant.id} لا تنطبق: ${error.message}`);
       continue;
     }
     const probe = createHarness();
     try {
-      await suite(m, probe.t);
+      await suite(m, pm, probe.t);
     } catch {
       probe.t.ok(false, 'crashed');
     }

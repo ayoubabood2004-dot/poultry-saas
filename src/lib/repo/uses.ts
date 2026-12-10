@@ -134,6 +134,7 @@ export async function listUses(after: DocCursor | null = null): Promise<Omit<Doc
   const { result, wasOnline } = await send(
     (db) => Promise.all([usesPageQuery(db, after), after ? null : db.from('stock_uses').select('id', { count: 'exact', head: true })]),
     ([rows, total]) => (total ? [rows, total] : [rows]),
+    { name: 'listUses', args: { after } },
   );
   const [rows, total] = result;
   for (const answer of total ? [rows, total] : [rows]) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
@@ -147,8 +148,10 @@ export async function listUses(after: DocCursor | null = null): Promise<Omit<Doc
 }
 
 export async function loadUse(id: string): Promise<{ doc: UseDoc; lines: UseLine[] }> {
-  const list = await readAll((db) =>
-    Promise.all([db.from('stock_uses').select(USE_COLUMNS).eq('id', id), db.from('stock_use_lines').select(USE_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */]),
+  const list = await readAll(
+    (db) =>
+      Promise.all([db.from('stock_uses').select(USE_COLUMNS).eq('id', id), db.from('stock_use_lines').select(USE_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */]),
+    { name: 'loadUse', args: { id } },
   );
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();

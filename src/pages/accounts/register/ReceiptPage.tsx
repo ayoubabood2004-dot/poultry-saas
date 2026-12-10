@@ -12,6 +12,7 @@ import type { Day } from '../../../domain/dates';
 import { can } from '../../../domain/permissions';
 import { describeError, NotConnectedError } from '../../../lib/errors';
 import { noSubmit } from '../../../lib/formKeys';
+import { holdRun } from '../../../lib/keptOwner';
 import { fmtDay, fmtInt, fmtMoney, fmtPhone } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
 import { onlineStore } from '../../../lib/online';
@@ -159,9 +160,11 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
   const online = useStore(onlineStore);
   // الصناديق أوّلاً (حتى يوم الخادم)، ثمّ ما تبقى لكلّ حساب من كشف الجهة حتى يوم الخادم بمدّة تبدأ بيومه الذي أرسلته الصناديق (سطور يوم واحد، والرصيد
   // الختاميّ لا يتغيّر بأوّل المدّة): لا يوم من ساعة الجهاز في الطلبين، فجهاز متقدّم لا يطلب مدّة تبدأ بعد يوم الخادم فتُرفض.
+  // والكشف يبدأ بعد انتظار الصناديق، فيحمل محاولة useLoad (holdRun): نسخته تسقط حين يُغادَر الزبون إلى غيره في المسار نفسه (مراجعة «ن» N2).
   const loadSheet = useCallback(async () => {
+    const later = holdRun();
     const boxes = await cash.loadCashBalances(BOXES_FROM, null);
-    const statement = await statements.loadPartyStatement(partyId, null, boxes.to, null);
+    const statement = await later(() => statements.loadPartyStatement(partyId, null, boxes.to, null));
     return { boxes, statement };
   }, [partyId]);
   const sheet = useLoad(loadSheet, partyId);

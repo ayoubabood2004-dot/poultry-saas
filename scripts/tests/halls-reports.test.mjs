@@ -259,8 +259,8 @@ export default async function (t) {
           pwa.NOT_PRECACHED.some((pattern) => pattern.test('assets/ReportsDay-Ab12_x-Y.js')),
           pwa.exclusionRecordProblems(decisions).filter((problem) => problem.startsWith('ReportsPage')),
         ],
-        [true, true, true, false, []],
-        'S «التقارير» خارج التثبيت المسبق بالاسم كالقاعات: globIgnores وقائمة pwa-guard وسطرها في DECISIONS «السقوف المقيسة»',
+        [false, false, false, false, []],
+        'S «التقارير» والقاعات في التثبيت المسبق (المرحلة ٣، كلمة المالك 2026-12-05: كلّ الصفحات تنفتح بلا نت): لا globIgnores لها ولا استثناء بالاسم في pwa-guard، فلا سطر يُطلب في «السقوف المقيسة»',
       );
       const write = await import(pathToFileURL(path.join(ROOT, 'scripts', 'guards', 'write-guard.mjs')).href);
       const index = readFileSync(path.join(ROOT, 'src', 'lib', 'repo', 'index.ts'), 'utf8');

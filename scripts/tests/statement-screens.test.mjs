@@ -458,7 +458,9 @@ export default async function (t) {
         await env.mount(here, statementRoute);
         const [args] = env.calls('party_statement_v2');
         const today = localDayOf(new Date().toISOString());
-        t.same(args, { p_party: sample.party.id, p_book: null, p_from: `${today.slice(0, 4)}-01-01`, p_to: today }, `S ${who}: النداء بالجهة وكلّ الحسابات والسنة الجارية`);
+        // «ن» N6: العرض الافتراضيّ «حتى اليوم» يرسل p_to = null فيقرأ الخادم حتى يومه هو (لا يوم الجهاز)،
+        // ومفتاح النسخة لا يتغيّر بتغيّر اليوم؛ والفترة المعروضة من جواب الخادم (السطر التالي).
+        t.same(args, { p_party: sample.party.id, p_book: null, p_from: `${today.slice(0, 4)}-01-01`, p_to: null }, `S ${who}: النداء بالجهة وكلّ الحسابات والسنة الجارية حتى يوم الخادم`);
         t.same(
           [text(first('org-name')), text(first('party-name')), text(first('head-book')), text(first('head-period')), text(first('head-printed'))],
           [sample.org.name, sample.party.phone ? `${sample.party.name} — ${sample.party.phone}` : sample.party.name, 'كلّ حسابات الجهة', `من ${fmtDay(sample.from)} إلى ${fmtDay(sample.to)}`, fmtDay(sample.today)],

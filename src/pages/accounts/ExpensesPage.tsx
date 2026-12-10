@@ -30,7 +30,7 @@ import type { BookRef, PartyRow } from '../../lib/repo/parties';
 import { divisionLabel } from '../../lib/roles';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
-import { bookLabel, CashAccountPicker, DayField, FrozenAttempt, PartyPicker, PeriodFilter, postingDay, recordedToast, useAttempt, VoidDialog, type Sent } from './shared';
+import { bookLabel, CashAccountPicker, DayField, FrozenAttempt, monthBefore, PartyPicker, PeriodFilter, postingDay, recordedToast, untilToday, useAttempt, VoidDialog, type AskedPeriod, type Sent } from './shared';
 
 // المصاريف (الخطّة WP5، FOUNDATION ٥٥٧، Q13، Q14): المحاسب والمدير يسجّلان مصروفاً على وحدة بتصنيفه وتاريخه (اليوم أو قبله لحد 7
 // أيام) وشهره (شهر التاريخ أو قبله، Q14) ومبلغه بالدينار الصحيح، نقداً من صندوق أو بالدين على جهة بدفتر الوحدة؛ والمفقس بلا دفتر
@@ -429,12 +429,18 @@ export function expenseVoidSentence(row: ExpenseRow): string {
 export default function ExpensesPage() {
   const session = useSession();
   const workspace = session.status === 'ready' ? session.workspace : null;
-  const today = localDay();
-  const [period, setPeriod] = useState<{ from: Day; to: Day }>({ from: `${today.slice(0, 7)}-01`, to: today });
+  // الافتراضيّ من أوّل شهر الجهاز حتى يوم الخادم (to = null، untilToday): مفتاحٌ واحد كلّ يوم، فتُفتح المصاريف بلا نت صباح الغد من نسخة الأمس.
+  const [period, setPeriod] = useState<AskedPeriod>(() => ({ from: `${localDay().slice(0, 7)}-01`, to: null }));
   const [divisionId, setDivisionId] = useState('');
   const [tick, setTick] = useState(0);
-  const load = useCallback(() => cash.loadExpenses(period.from, period.to, divisionId || null), [period, divisionId]);
-  const report = useLoad(load, `${period.from}|${period.to}|${divisionId}|${tick}`);
+  const load = useCallback(
+    () =>
+      period.to === null
+        ? untilToday(period.from, monthBefore(period.from), (from) => cash.loadExpenses(from, null, divisionId || null))
+        : cash.loadExpenses(period.from, period.to, divisionId || null),
+    [period, divisionId],
+  );
+  const report = useLoad(load, `${period.from}|${period.to ?? ''}|${divisionId}|${tick}`, tick > 0);
   const books = useLoad(parties.listBooks, 'books');
   const [pages, setPages] = useState<{ key: string; list: ExpenseReport[] }>({ key: '', list: [] });
   const [more, setMore] = useState<{ busy: boolean; error: unknown }>({ busy: false, error: null });
@@ -454,15 +460,20 @@ export default function ExpensesPage() {
       return next;
     }, { replace: true });
   };
-  const key = `${period.from}|${period.to}|${divisionId}|${tick}`;
+  const key = `${period.from}|${period.to ?? ''}|${divisionId}|${tick}`;
   const all = report.data ? [report.data, ...(pages.key === key ? pages.list : [])] : [];
   const rows = all.flatMap((page) => page.rows);
   const next = all.at(-1)?.next ?? null;
+  // المدّة المعروضة، وما يُقرأ به «المزيد» والتصدير: مدّة الصفحة الأولى من جوابها (يوم نسخته بلا نت، والمدّة التي قبلها إن قُرئت بها)، فالصفحات
+  // التالية للمدّة نفسها؛ والمختارة كما كُتبت.
+  const shown = report.data && period.to === null ? { from: report.data.from, to: report.data.to } : { from: period.from, to: period.to ?? localDay() };
+  const pageFrom = report.data?.from ?? period.from;
+  const pageTo = report.data?.to ?? period.to;
   // التصدير (عقد المرحلة ٢ «ت»): باقي الصفحات بالقارئ نفسه ثمّ تُرسم كلّها (flushSync).
   const exportAll = async () => {
     const list = pages.key === key ? [...pages.list] : [];
     for (let after = next; after; ) {
-      const page = await cash.loadExpenses(period.from, period.to, divisionId || null, after);
+      const page = await cash.loadExpenses(pageFrom, pageTo, divisionId || null, after);
       list.push(page);
       after = page.next;
     }
@@ -471,7 +482,7 @@ export default function ExpensesPage() {
   const loadMore = () => {
     if (!next) return;
     setMore({ busy: true, error: null });
-    cash.loadExpenses(period.from, period.to, divisionId || null, next).then(
+    cash.loadExpenses(pageFrom, pageTo, divisionId || null, next).then(
       (page) => {
         setPages((current) => ({ key, list: [...(current.key === key ? current.list : []), page] }));
         setMore({ busy: false, error: null });
@@ -568,7 +579,7 @@ export default function ExpensesPage() {
           ) : null
         }
       />
-      <PeriodFilter from={period.from} to={period.to} onApply={setPeriod} />
+      <PeriodFilter key={`${shown.from}|${shown.to}`} from={shown.from} to={shown.to} onApply={setPeriod} />
       <Field id="expense-division-filter" label={t('expense.division', 'الوحدة')}>
         <select id="expense-division-filter" className="input" value={divisionId} onChange={(event) => setDivisionId(event.target.value)}>
           <option value="">{t('expense.division.all', 'كل الوحدات')}</option>

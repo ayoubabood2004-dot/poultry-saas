@@ -10,6 +10,7 @@ import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { Segmented } from '../../components/ui/Segmented';
 import { toast } from '../../components/ui/Toast';
+import { localDay } from '../../domain/dates';
 import { can } from '../../domain/permissions';
 import { describeError, NotConnectedError } from '../../lib/errors';
 import { fmtDay, fmtMoney } from '../../lib/format';
@@ -23,7 +24,7 @@ import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
 import { dayParam } from './money/shared';
 import { BackLink, backTarget, DocText, PageStyle, printAs } from './papers';
-import { AdjustDialog, bookLabel, defaultPeriod, PaymentDialog, PeriodFilter, SideAmount, VoidDialog } from './shared';
+import { AdjustDialog, bookLabel, defaultPeriod, PaymentDialog, PeriodFilter, SideAmount, untilToday, VoidDialog, yearBefore } from './shared';
 import { StatementSheet } from './statement/StatementSheet';
 import { docType, lineMemo, modeLabel, shareText, statementSheets, statementTitle, STATEMENT_MODES, type StatementMode } from './statement/text';
 
@@ -190,7 +191,9 @@ export default function PartyStatementPage() {
   const urlFrom = dayParam(params.get('from'));
   const urlTo = dayParam(params.get('to'));
   const chosen: Period | null = urlFrom && urlTo && urlFrom <= urlTo ? { from: urlFrom, to: urlTo } : null;
-  const period = chosen ?? defaultPeriod();
+  // بلا مدّة في الرابط: من أوّل سنة الجهاز حتى يوم الخادم (to = null، untilToday): مفتاحٌ واحد كلّ يوم، فيُفتح الكشف بلا نت صباح الغد من نسخة الأمس.
+  const askFrom = chosen?.from ?? defaultPeriod().from;
+  const askTo = chosen?.to ?? null;
   const back = backTarget(params.get('back'), '/accounts/debts');
   // طريق الرجوع إلى الكشف نفسه (بحسابه وصيغته وفترته ورجوعه) بلا ?send، فالرجوع لا يفتح نافذة المشاركة ثانيةً.
   const hereParams = new URLSearchParams(location.search);
@@ -213,10 +216,18 @@ export default function PartyStatementPage() {
     if (params.has('send')) setParams({});
   };
   const [dialog, setDialog] = useState<DialogState>(() => (params.get('send') === '1' ? { kind: 'share' } : null));
-  const load = useCallback(() => statements.loadPartyStatement(id, bookId || null, period.from, period.to), [id, bookId, period.from, period.to]);
-  const statement = useLoad(load, `${id}|${bookId}|${period.from}|${period.to}`);
+  const load = useCallback(
+    () =>
+      askTo === null
+        ? untilToday(askFrom, yearBefore(askFrom), (from) => statements.loadPartyStatement(id, bookId || null, from, null))
+        : statements.loadPartyStatement(id, bookId || null, askFrom, askTo),
+    [id, bookId, askFrom, askTo],
+  );
+  const statement = useLoad(load, `${id}|${bookId}|${askFrom}|${askTo ?? ''}`);
   const books = useLoad(parties.listBooks, 'books');
   const data = statement.data;
+  // المدّة المعروضة: من الجواب (أيّام نسخته بلا نت)، وقبله المطلوبة حتى يوم الجهاز.
+  const period: Period = data ? { from: data.from, to: data.to } : { from: askFrom, to: askTo ?? localDay() };
   const party = data?.party ?? null;
   const done = (title: string) => {
     setDialog(null);

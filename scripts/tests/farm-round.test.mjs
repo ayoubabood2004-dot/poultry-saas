@@ -6,8 +6,8 @@
 // N2 هلاكات يوم لم تُسجَّل: خانة، والحفظ set_flock_dead (لا زيارة) بلا نسخة؛ N3 سُجّلت (dead_entered، وخادم قبل 0036: في اليوم هلاكات): صندوق مقفول
 // برقمها و«سُجّلت هلاكات اليوم» وطريق التصحيح إلى صفحة القاعة، بلا خانة؛ N4 وعملية هلاكات على الجهاز لم تُرفع تقفلها برقمها و«بانتظار الرفع»؛ N5 بطاقات
 // العلف بـ«عندك» وآخر علف للقاعة مختار ورقائق الوحدة؛ N6 الإرسال الفوريّ (send_flock_feed ليوم الجولة) وقراءة الجولة بعده، والرفض الأكيد يبقي المكتوب،
-// والنتيجة المجهولة تجمّد الطلب بـ«أعد المحاولة» (ولو أُعيد فتح الجولة) ويُعاد بمرجعه نفسه؛ N7 أكثر ممّا عندك: «أرسل» مقفول وسببه؛ N8 بلا نت: مقفول
-// وجملته؛ N9 الغاز يُضاف: add_flock_gas بالقناني، و«اليوم» = المسجّل + ما على الجهاز، والصفر والأكثر من 1,000 يُمنعان؛ N10 البيّاض: البيض زيارة بلا
+// والنتيجة المجهولة تجمّد الطلب بـ«أعد المحاولة» (ولو أُعيد فتح الجولة) ويُعاد بمرجعه نفسه؛ N7 أكثر ممّا عندك: «أرسل» مقفول وسببه؛ N8 بلا نت (المرحلة ٣
+// «ع»): العلف على الجهاز بمعرّفاته و«على الجهاز» و«عندك» ناقصاً منه و«احذف من الجهاز»، ويُصرف حين يعود الاتصال بمرجعه، وما لم يكفه الرصيد إلى الرفّ بجملته؛ N9 الغاز يُضاف: add_flock_gas بالقناني، و«اليوم» = المسجّل + ما على الجهاز، والصفر والأكثر من 1,000 يُمنعان؛ N10 البيّاض: البيض زيارة بلا
 // هلاكات؛ N11 Enter ينقل إلى الخانة نفسها في القاعة التالية ولا يحفظ؛ N12 «احفظ الجولة» بعدد القاعات؛ N13 dead_recorded إلى الرفّ بالرقمين؛ N14 هلاكات
 // كُتبت ثمّ سُجّلت قبل الحفظ تُقال ولا تُرسل؛ H العيّنة اليدوية بأشكال العقد (fixtures/round-once.hand.json) بالمحلّلات الحقيقية في الشاشة.
 // وما بقي من قبل بعد تكييفه: T1 ناقل الطابور (save_flock_day وsave_flock_visit، ومنذ 0036 set_flock_dead وadd_flock_gas)؛ R2 بلا نت تُحفظ وترتفع لمّا
@@ -57,7 +57,7 @@ async function screens() {
     "export { default as FarmRoutes } from './src/pages/farm/FarmRoutes.tsx';",
     "export { onlineStore } from './src/lib/online.ts';",
     "export { localDay, addDays } from './src/domain/dates.ts';",
-    "export { openOutbox, pendingOps, reviewEntries, saveRound } from './src/lib/outbox/index.ts';",
+    "export { openOutbox, pendingOps, removeReview, reviewEntries, saveRound } from './src/lib/outbox/index.ts';",
     "export * as repo from './src/lib/repo/flocks.ts';",
     "export { fmtDay, fmtInt } from './src/lib/format.ts';",
     "export { default as HomePage } from './src/pages/home/HomePage.tsx';",
@@ -66,6 +66,7 @@ async function screens() {
     "export { isWindowDirty } from './src/lib/pwa/dirty.ts';",
     "export { updateStore } from './src/lib/pwa/update.ts';",
     "export { NetworkError, RejectedError, UnknownOutcomeError } from './src/lib/errors.ts';",
+    "export { parseFeedSent } from './src/lib/repo/hallSheet.ts';",
     "export { roundQueueStore, uploadRounds } from './src/lib/roundUploads.ts';",
   ].join('\n');
   const result = await build({
@@ -298,6 +299,39 @@ export default async function (t) {
         [{ kind: 'stale_kerosene', server: { on: '2026-10-31', liters: 200, version: 3 } }, { kind: 'parked', reason: 'flock_closed' }, 'throw:FlockShapeError'],
         'T3: stale_kerosene بقيمة الخادم، وparked بسببه، وحالة غير حالاته ترمي (تبقى بالطابور)',
       );
+      // المرحلة ٣ «ع»: علف الطابور بدالّة الإرسال المباشر ومعاملاتها حرفاً (feedArgs)، والمرجع معرّف العملية؛ والجواب بمحلّل المستند بلا نسخة، والرفض برمزه
+      // وتلميحه، والانقطاع يرمي (يُعاد بالمرجع نفسه)، والشكل الغريب يرمي؛ وورقة القاعة تُقرأ بعده (reread).
+      const feedOp = { ...op, id: '0a000000-0000-4000-8000-000000000001', fn: 'send_flock_feed', day: '2026-11-24', payload: { issueId: '0b000000-0000-4000-8000-000000000001', lineId: '0c000000-0000-4000-8000-000000000001', itemId: 'i-end', qty: '100.000', forDay: '2026-11-24', itemName: 'علف ناهي', baseUnit: 'kg' }, baseVersion: null };
+      const feedSaved = await outcome({ json: H.send_flock_feed }, feedOp);
+      t.same(
+        [feedSaved.kind, feedSaved.version, feedSaved.feed?.issue.id, feedSaved.feed?.issue.docNo, feedSaved.feed?.issue.qty, feedSaved.feed?.issue.forDay, feedSaved.feed?.day.feedKg],
+        ['saved', null, H.send_flock_feed.issue.id, 'FI-2026-0412', 100000n, '2026-11-24', 250000n],
+        'T5: send_flock_feed saved بمستنده بالمحلّل الحقيقي، بلا نسخة (لا يندمج ولا ينقل نسخة لما بعده)',
+      );
+      t.same(
+        [server.bodies.at(-1).url.endsWith('/rpc/send_flock_feed'), server.bodies.at(-1).body],
+        [true, { p_client_ref: feedOp.id, p_issue_id: feedOp.payload.issueId, p_line_id: feedOp.payload.lineId, p_flock: 'f-1', p_item: 'i-end', p_qty: '100.000', p_for_day: '2026-11-24' }],
+        'T5: send_flock_feed بمعاملات الإرسال المباشر حرفاً، والمرجع معرّف العملية',
+      );
+      t.same(
+        await outcome({ status: 400, json: { code: 'P0001', message: 'insufficient_stock', hint: 'لا يكفي «علف ناهي» في «رصيد العلف» اليوم.', details: null } }, feedOp),
+        { kind: 'rejected', code: 'insufficient_stock', hint: 'لا يكفي «علف ناهي» في «رصيد العلف» اليوم.' },
+        'T5: الرفض (insufficient_stock) برمزه وتلميحه: إلى رفّ المراجعة',
+      );
+      const before = server.bodies.length;
+      t.same(
+        [
+          await outcome('network', feedOp),
+          await outcome({ json: { status: 'parked', reason: 'flock_closed' } }, feedOp),
+          await outcome({ json: H.send_flock_feed }, { ...feedOp, payload: { ...feedOp.payload, qty: 'كثير' } }),
+          server.bodies.length - before,
+        ],
+        ['throw:UnknownOutcomeError', 'throw:HallSheetShapeError', 'throw:FlockShapeError', 2],
+        'T5: الانقطاع بعد الإرسال يرمي (مجهول، يُعاد بمرجعه)، وجوابٌ غير المستند يرمي، وكمية لا تُقرأ ترمي قبل أيّ طلب',
+      );
+      server.answer = { json: null };
+      await tr.flockDayTransport.reread('f-1').catch(() => null);
+      t.same([server.bodies.at(-1).url.endsWith('/rpc/hall_sheet'), server.bodies.at(-1).body], [true, { p_flock: 'f-1' }], 'T5: reread يقرأ ورقة القاعة (hall_sheet) لفوجها');
       t.eq(await tr.flockDayTransport.currentUserId(), 'u-1', 'T1: مستخدم الجلسة');
     } catch (error) {
       t.ok(false, `T1/T2: رمى ${error?.stack ?? error}`);
@@ -420,14 +454,30 @@ export default async function (t) {
           last_feed_item_id: row.feed.at(-1)?.itemId ?? row.last ?? null,
         };
       };
+      const answered = new Map();
+      /** send_flock_feed: يصرف من «عندك» ويضيف إلى علف يوم الفوج؛ الأكثر يُرفض؛ والمرجع نفسه ثانيةً يرجّع جوابه الأوّل (ref_claim) فلا يُصرف مرّتين. */
+      const sendFeed = (request) => {
+        if (answered.has(request.clientRef)) return answered.get(request.clientRef);
+        const item = feed.find((entry) => entry.item_id === request.itemId);
+        const kg = Number(request.qty / 1000n);
+        const have = Number(item.on_hand.split('.')[0]);
+        if (kg > have) throw new m.RejectedError('insufficient_stock', 'لا يكفي «رصيد العلف».');
+        item.on_hand = `${have - kg}.000`;
+        rows[request.flockId].feed.push({ itemId: item.item_id, name: item.name, kg });
+        const answer = { status: 'saved', issue: { id: request.issueId, doc_no: `FI-2026-${String(rows[request.flockId].feed.length).padStart(4, '0')}`, item_id: item.item_id, item_name: item.name, qty: `${kg}.000`, unit: 'kg', issued_on: TODAY, for_day: request.forDay }, day: { on: request.forDay, feed_kg: `${kg}.000` } };
+        answered.set(request.clientRef, answer);
+        return answer;
+      };
       return {
         rows,
         feed,
-        overview: () => ({
-          today: TODAY,
-          sites: [site('s-1', 'broiler', [hall('h-1', 'قاعة 1', flock('f-a', 'broiler', keys('f-a'))), hall('h-2', 'قاعة 2', flock('f-b', 'broiler', keys('f-b')))])],
-          feed_items: feed.filter((item) => item.on_hand !== '0.000'),
-        }),
+        // القراءة لقطة (نسخة): صرفٌ بعدها لا يغيّر ما قرأته الشاشة، كجواب الخادم الحقيقي (كانت الأعلاف نفسها فيُطرح الصرف من «عندك» مرّتين).
+        overview: () =>
+          clone({
+            today: TODAY,
+            sites: [site('s-1', 'broiler', [hall('h-1', 'قاعة 1', flock('f-a', 'broiler', keys('f-a'))), hall('h-2', 'قاعة 2', flock('f-b', 'broiler', keys('f-b')))])],
+            feed_items: feed.filter((item) => item.on_hand !== '0.000'),
+          }),
         async send(op) {
           const row = rows[op.flockId];
           if (op.fn === 'set_flock_dead') {
@@ -443,18 +493,19 @@ export default async function (t) {
             row.day = { ...(row.day ?? { version: 0, dead: 0, culled: 0, entered: false }), eggs: (row.day?.eggs ?? 0) + (op.payload.eggs_total ?? 0), version: (row.day?.version ?? 0) + 1 };
             return { kind: 'saved', version: 1, visit: null, day: dayOf(row) };
           }
+          if (op.fn === 'send_flock_feed') {
+            // المرحلة ٣ «ع»: علف الطابور بالطلب نفسه (مرجعه معرّف العملية)، وجوابه بالمحلّل الحقيقي كناقل الطابور؛ والرفض الأكيد برمزه وتلميحه.
+            const request = { clientRef: op.id, issueId: op.payload.issueId, lineId: op.payload.lineId, flockId: op.flockId, itemId: op.payload.itemId, qty: BigInt(op.payload.qty.replace('.', '')), forDay: op.payload.forDay };
+            try {
+              return { kind: 'saved', version: null, feed: m.parseFeedSent(sendFeed(request)) };
+            } catch (error) {
+              if (error instanceof m.RejectedError) return { kind: 'rejected', code: error.code, hint: error.hint };
+              throw error;
+            }
+          }
           return { kind: 'saved', version: 1 };
         },
-        /** send_flock_feed: يصرف من «عندك» ويضيف إلى علف يوم الفوج؛ الأكثر يُرفض. */
-        sendFeed(request) {
-          const item = feed.find((entry) => entry.item_id === request.itemId);
-          const kg = Number(request.qty / 1000n);
-          const have = Number(item.on_hand.split('.')[0]);
-          if (kg > have) throw new m.RejectedError('insufficient_stock', 'لا يكفي «رصيد العلف».');
-          item.on_hand = `${have - kg}.000`;
-          rows[request.flockId].feed.push({ itemId: item.item_id, name: item.name, kg });
-          return { status: 'saved', issue: { id: request.issueId, doc_no: `FI-2026-${String(rows[request.flockId].feed.length).padStart(4, '0')}`, item_id: item.item_id, item_name: item.name, qty: `${kg}.000`, unit: 'kg', issued_on: TODAY, for_day: request.forDay }, day: { on: request.forDay, feed_kg: `${kg}.000` } };
-        },
+        sendFeed,
       };
     };
     const owner = (userId) => ({ status: 'ready', workspace: ws({ userId }), offline: false });
@@ -669,10 +720,12 @@ export default async function (t) {
       t.same([textIn('f-a', 'round-feed-bad'), actionIn('f-a', 'round-feed-send')[0]?.hasAttribute('disabled')], ['اكتب كمية صحيحة بثلاث مراتب عشرية على الأكثر، مثل 1250.5.', true], 'N7 كمية غير صحيحة تُقال، و«أرسل» مقفول');
     });
 
-    // ── N8: بلا نت: «أرسل» مقفول وجملته، والجولة نفسها تُحفظ على الجهاز ────────────────────────────────────────────────────────────
+    // ── N8 (المرحلة ٣ «ع»، كلمة المالك 2026-12-08 «يُكتب ويُصرف لاحقاً»): بلا نت يُحفظ العلف على الجهاز بمعرّفاته، وفي بطاقة القاعة «على الجهاز» و«عندك»
+    // ناقصاً منه في كلّ القاعات («رصيد العلف» واحد)، و«احذف من الجهاز» بتأكيد يسمّيه. (كان: «أرسل» مقفول و«إرسال العلف يحتاج اتصالاً».) ────────────────
+    const feedItems = (flockId) => actionIn(flockId, 'round-feed-item').map((n) => n.textContent);
     await step('N8', async () => {
       const server = makeServer();
-      const { calls } = roundWith(server, 'u-n8');
+      const { calls, sent } = roundWith(server, 'u-n8');
       await mount('/broiler/round');
       await settle(60);
       m.onlineStore.set(false);
@@ -680,13 +733,405 @@ export default async function (t) {
       type(actionIn('f-a', 'round-feed-qty')[0], '1');
       await settle();
       t.same(
-        [actionIn('f-a', 'round-feed-send')[0]?.hasAttribute('disabled'), textIn('f-a', 'round-feed-offline')],
-        [true, 'إرسال العلف يحتاج اتصالاً بالإنترنت: يخرج من «رصيد العلف» لحظة الإرسال. أرسله حين يعود الاتصال.'],
-        'N8 بلا نت: «أرسل» مقفول وجملته في القسم',
+        [actionIn('f-a', 'round-feed-send')[0]?.hasAttribute('disabled'), textIn('f-a', 'round-feed-send'), textIn('f-a', 'round-feed-offline')],
+        [false, 'احفظ 50 كغم على الجهازمن «علف بادئ»', 'بلا اتصال: يُحفظ العلف على هذا الجهاز، ويُصرف من «رصيد العلف» حين يعود الاتصال بتاريخ وصوله، ويُعرض على يومه.'],
+        'N8 بلا نت: «احفظ 50 كغم على الجهاز» مفتوح وجملته في القسم',
       );
       fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
-      await settle(40);
-      t.eq(calls.filter(([name]) => name === 'sendFlockFeed').length, 0, 'N8 لا إرسال بلا نت');
+      await settle(120);
+      const { pending } = await queueOf('u-n8');
+      t.same(
+        [calls.filter(([name]) => name === 'sendFlockFeed').length, sent.length, pending.map((op) => [op.fn, op.flockId, op.day, op.payload.itemId, op.payload.qty, op.payload.forDay, op.payload.itemName, op.payload.baseUnit, op.baseVersion, op.state])],
+        [0, 0, [['send_flock_feed', 'f-a', TODAY, 'i-start', '50.000', TODAY, 'علف بادئ', 'kg', null, 'pending']]],
+        'N8 لا إرسال: عملية send_flock_feed على الجهاز ليوم الجولة بمادّتها وكميتها بوحدة الأساس، بلا نسخة',
+      );
+      t.same(
+        [globalThis.__farm.toasts.at(-1)?.tone, globalThis.__farm.toasts.at(-1)?.title, actionIn('f-a', 'round-feed-qty')[0]?.value],
+        ['info', `حُفظ على الجهاز: 50 كغم من «علف بادئ» ليوم ${m.fmtDay(TODAY)}، ويُصرف من «رصيد العلف» حين يعود الاتصال.`, ''],
+        'N8 تنبيه الحفظ على الجهاز بيومه ومتى يُصرف، والخانة فرغت',
+      );
+      t.same(
+        [textIn('f-a', 'feed-device'), actionIn('f-b', 'feed-device').length, feedItems('f-a'), feedItems('f-b')],
+        ['على الجهاز: 50 كغم من «علف بادئ»احذف من الجهاز', 0, ['علف بادئعندك 1,810 كغم (بعد 50 كغم على الجهاز)', 'علف ناهيعندك 950 كغم'], ['علف بادئعندك 1,810 كغم (بعد 50 كغم على الجهاز)', 'علف ناهيعندك 950 كغم']],
+        'N8 بطاقة القاعة: «على الجهاز» بـ«احذف من الجهاز» في قاعته وحدها، و«عندك» ناقصاً ما على الجهاز في كلّ القاعات ولمادّته وحدها',
+      );
+      fire(actionIn('f-a', 'feed-device-remove')[0] ?? body(), 'click');
+      await settle();
+      t.same(
+        [byAction('feed-device-remove-text')[0]?.textContent ?? null, (await queueOf('u-n8')).pending.length],
+        [`يُحذف من هذا الجهاز 50 كغم من «علف بادئ» ليوم ${m.fmtDay(TODAY)}، ولا يُرسل ولا يُصرف من «رصيد العلف».`, 1],
+        'N8 «احذف من الجهاز» يسأل بتأكيد يسمّي المادّة والكمية واليوم ونتيجته، ولا حذف قبله',
+      );
+      fire(byAction('feed-device-remove-go')[0] ?? body(), 'click');
+      await settle(80);
+      t.same(
+        [(await queueOf('u-n8')).pending.length, globalThis.__farm.toasts.at(-1)?.title, actionIn('f-a', 'feed-device').length, feedItems('f-a')[0], sent.length],
+        [0, `حُذف من هذا الجهاز: 50 كغم من «علف بادئ» ليوم ${m.fmtDay(TODAY)}، ولم يُصرف.`, 0, 'علف بادئعندك 1,860 كغم', 0],
+        'N8 بعد التأكيد: حُذف من الجهاز بتنبيه، وغاب سطره، و«عندك» كما في الخادم، ولا شيء أُرسل',
+      );
+      // بلا نت وأكثر ممّا عندك: تنبيهٌ لا قفل (الرصيد يُعرف حين يصل).
+      type(actionIn('f-a', 'round-feed-qty')[0], '40');
+      await settle();
+      t.same(
+        [actionIn('f-a', 'round-feed-send')[0]?.hasAttribute('disabled'), textIn('f-a', 'round-feed-over-device'), actionIn('f-a', 'round-feed-over').length],
+        [false, 'أكثر ممّا عندك (1,860 كغم): إن لم يكفِ «رصيد العلف» حين يصل لا يُصرف منه شيء، ويظهر في «جولات تحتاج مراجعة».', 0],
+        'N8 بلا نت أكثر ممّا عندك: جملةٌ تقول ما يحدث إن لم يكفِ، و«احفظ» مفتوح',
+      );
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      t.same(
+        [feedItems('f-a')[0], (await queueOf('u-n8')).pending.map((op) => op.payload.qty)],
+        ['علف بادئعندك 0 كغم (بعد 2,000 كغم على الجهاز)', ['2000.000']],
+        'N8 بلا نت أكثر ممّا عندك يُحفظ على الجهاز، و«عندك» بعده صفرٌ لا سالب',
+      );
+      fire(actionIn('f-a', 'feed-device-remove')[0] ?? body(), 'click');
+      await settle();
+      fire(byAction('feed-device-remove-go')[0] ?? body(), 'click');
+      await settle(80);
+      t.eq((await queueOf('u-n8')).pending.length, 0, 'N8 ضابط: حُذف من الجهاز بتأكيده');
+    });
+
+    // N8 الرفع: لمّا يرجع الاتصال يرتفع العلف من الطابور بمرجعه ومعرّفاته (لا بالإرسال المباشر)، فيُعرض ما صُرف («أُرسل اليوم» و«عندك») بلا انتظار قراءة.
+    await step('N8 يُصرف حين يعود الاتصال', async () => {
+      const server = makeServer();
+      const { calls, sent } = roundWith(server, 'u-n8b');
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      fire(actionIn('f-b', 'round-feed-item').find((n) => n.getAttribute('data-item') === 'i-end') ?? body(), 'click');
+      await settle();
+      type(actionIn('f-b', 'round-feed-qty')[0], '2');
+      await settle();
+      fire(actionIn('f-b', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      const [op] = (await queueOf('u-n8b')).pending;
+      t.same(
+        [textIn('f-b', 'round-feed-today'), feedItems('f-b')[1], textIn('f-b', 'feed-device')],
+        ['لم يُرسل علف اليوم بعد.', 'علف ناهيعندك 850 كغم (بعد 100 كغم على الجهاز)', 'على الجهاز: 100 كغم من «علف ناهي»احذف من الجهاز'],
+        'N8 الرفع ضابط: قبل الاتصال لم يُصرف شيء، و«عندك» ناقصاً ما على الجهاز',
+      );
+      m.onlineStore.set(true);
+      await settle(200);
+      t.same(
+        [sent.filter((x) => x.fn === 'send_flock_feed').map((x) => [x.id, x.payload.issueId, x.payload.lineId, x.payload.qty]), (await queueOf('u-n8b')).pending.length, calls.filter(([name]) => name === 'sendFlockFeed').length],
+        [[[op?.id, op?.payload.issueId, op?.payload.lineId, '100.000']], 0, 0],
+        'N8 رجع الاتصال: العلف ارتفع من الطابور مرّة بمرجعه ومعرّفاته وخرج منه (لا بالإرسال المباشر)',
+      );
+      t.same(
+        [textIn('f-b', 'round-feed-today'), feedItems('f-b')[1], actionIn('f-b', 'feed-device').length, server.feed.find((item) => item.item_id === 'i-end').on_hand],
+        ['أُرسل اليوم: 100 كغم«علف ناهي»: 100 كغم', 'علف ناهيعندك 850 كغم', 0, '850.000'],
+        'N8 بعد الصرف: «أُرسل اليوم» و«عندك» بما صُرف مرّة (لا يُنقص مرّتين)، ولا «على الجهاز»',
+      );
+    });
+
+    // N8 لم يكفِ: ما لم يكفه «رصيد العلف» وقت الوصول لا يُصرف منه شيء، ويُردّ إلى رفّ المراجعة بجملته وتلميح الخادم، ولا يُعاد وحده؛ و«احذف من الرفّ» بتأكيد.
+    await step('N8 لم يكفِ الرصيد وقت الوصول', async () => {
+      const server = makeServer();
+      const { sent } = roundWith(server, 'u-n8c');
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      type(actionIn('f-a', 'round-feed-qty')[0], '30');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      const [op] = (await queueOf('u-n8c')).pending;
+      // بين الحفظ والوصول صُرف من «علف بادئ» من جهاز آخر: بقي 1,000 كغم والمكتوب 1,500.
+      server.feed.find((item) => item.item_id === 'i-start').on_hand = '1000.000';
+      m.onlineStore.set(true);
+      await settle(200);
+      const { pending, review } = await queueOf('u-n8c');
+      t.same(
+        [pending.length, review.map((entry) => [entry.id, entry.reason, entry.hint, entry.op.fn, entry.op.payload.qty]), server.feed.find((item) => item.item_id === 'i-start').on_hand, server.rows['f-a'].feed.length],
+        [0, [[op?.id, 'insufficient_stock', 'لا يكفي «رصيد العلف».', 'send_flock_feed', '1500.000']], '1000.000', 0],
+        'N8 لم يكفِ وقت الوصول: لم يُصرف شيء، وخرج من الطابور إلى رفّ المراجعة برمزه وتلميح الخادم',
+      );
+      const shelf = all().find((n) => n.getAttribute('data-review') === op?.id) ?? null;
+      t.same(
+        [
+          Boolean(shelf?.textContent.includes(`قاعة 1 — ${m.fmtDay(TODAY)} — علف: 1,500 كغم من «علف بادئ»`)),
+          byAction('review-feed-reason', shelf ?? body())[0]?.textContent ?? null,
+          byAction('review-feed-hint', shelf ?? body())[0]?.textContent ?? null,
+          descendants(shelf ?? body()).filter((n) => n.localName === 'table').length,
+          byAction('review-remove', shelf ?? body())[0]?.textContent ?? null,
+          actionIn('f-a', 'feed-device').length,
+        ],
+        [true, 'لم يكفِ رصيد العلف وقت الوصول: لم يُصرف شيء.', 'لا يكفي «رصيد العلف».', 0, 'احذف من الرفّ', 0],
+        'N8 الرفّ: القاعة واليوم والعلف بكميته، وجملة «لم يكفِ» وتحتها تلميح الخادم، بلا جدول، و«احذف من الرفّ»؛ ولا «على الجهاز» بعده',
+      );
+      // رفعٌ بعده (هلاكات قاعة أخرى) لا يرسل ما في الرفّ.
+      type(inCard('f-b', '-dead'), '2');
+      await settle();
+      await save(150);
+      t.same(sent.map((x) => x.fn), ['send_flock_feed', 'set_flock_dead'], 'N8 رفعٌ بعده لا يعيد العلف المردود (لا يُرسل وحده)');
+      fire(byAction('review-remove', shelf ?? body())[0] ?? body(), 'click');
+      await settle();
+      t.same(
+        [byAction('review-feed-remove-text')[0]?.textContent ?? null, (await queueOf('u-n8c')).review.length],
+        [`يُحذف من هذا الجهاز ما كُتب: 1,500 كغم من «علف بادئ» ليوم ${m.fmtDay(TODAY)}، ولا يُرسل ولا يُصرف؛ وما في الخادم لا يتغيّر.`, 1],
+        'N8 «احذف من الرفّ» يسأل بتأكيد يسمّي ما كُتب ونتيجته، ولا حذف قبله',
+      );
+      fire(byAction('review-remove-go')[0] ?? body(), 'click');
+      await settle(80);
+      t.same([(await queueOf('u-n8c')).review.length, all().some((n) => n.getAttribute('data-review') === op?.id)], [0, false], 'N8 بعد التأكيد: حُذف من الرفّ');
+    });
+
+    // N8 لم يخرج أكيداً (NetworkError) والاتصال قائم: على الجهاز بمعرّفاته نفسها، ثمّ يرتفع بالطابور مرّة واحدة (لا يُصرف مرّتين).
+    await step('N8 NetworkError', async () => {
+      const server = makeServer();
+      const direct = [];
+      const { sent } = roundWith(server, 'u-n8d', {
+        sendFlockFeed: (request) => {
+          direct.push(request);
+          return Promise.reject(new m.NetworkError());
+        },
+      });
+      await mount('/broiler/round');
+      await settle(60);
+      type(actionIn('f-a', 'round-feed-qty')[0], '1');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(200);
+      const [request] = direct;
+      const feedSent = sent.filter((x) => x.fn === 'send_flock_feed');
+      t.same(
+        [direct.length, feedSent.map((x) => [x.id, x.payload.issueId, x.payload.lineId, x.payload.qty]), (await queueOf('u-n8d')).pending.length, server.rows['f-a'].feed.length],
+        [1, [[request?.clientRef, request?.issueId, request?.lineId, '50.000']], 0, 1],
+        'N8 NetworkError: الطلب حُفظ على الجهاز بمرجعه ومعرّفاته نفسها ثمّ ارتفع بالطابور مرّة، فصُرف مرّة',
+      );
+      t.same(
+        [globalThis.__farm.toasts.some((x) => x.tone === 'info' && x.title.startsWith('حُفظ على الجهاز: 50 كغم من «علف بادئ»')), actionIn('f-a', 'round-feed-pending').length, textIn('f-a', 'round-feed-today')],
+        [true, 0, 'أُرسل اليوم: 50 كغم«علف بادئ»: 50 كغم'],
+        'N8 NetworkError: تنبيه الحفظ على الجهاز، ولا طلب مجمَّد، وما صُرف في «أُرسل اليوم»',
+      );
+    });
+
+    // N8 في الطريق: علفٌ خرج ولم يصل جوابه (انقطاع) يبقى على الجهاز بمعرّفه «خرج إلى الخادم» بلا «احذف من الجهاز»؛ و«أرسل الآن» يعيده بمرجعه نفسه.
+    await step('N8 في الطريق', async () => {
+      const server = makeServer();
+      let down = true;
+      const { sent } = fresh(owner('u-n8e'), { loadOverviewJson: () => server.overview(), sendFlockFeed: (request) => server.sendFeed(request) }, async (op) => {
+        if (op.fn === 'send_flock_feed' && down) throw new TypeError('Failed to fetch');
+        return server.send(op);
+      });
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      type(actionIn('f-a', 'round-feed-qty')[0], '1');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      m.onlineStore.set(true);
+      await settle(200);
+      const [op] = (await queueOf('u-n8e')).pending;
+      t.same(
+        [op?.state, op?.attempts, actionIn('f-a', 'feed-device-remove').length, textIn('f-a', 'feed-device-busy'), textIn('f-a', 'feed-device')?.startsWith('على الجهاز: 50 كغم من «علف بادئ»')],
+        ['unknown', 1, 0, 'خرج إلى الخادم ولم يصل جوابه بعد: يُعاد بمرجعه فلا يُصرف مرّتين، ولا يُحذف من الجهاز.', true],
+        'N8 في الطريق: العلف باقٍ بمعرّفه مجهول النتيجة، «خرج إلى الخادم» بلا «احذف من الجهاز»',
+      );
+      // بالاتصال وما على الجهاز لم يُعرف مصيره: «عندك» بعده (1,810)، فـ1,850 كغم أكثر ممّا يبقى ولو كانت أقلّ ممّا في الخادم (1,860).
+      type(actionIn('f-a', 'round-feed-qty')[0], '37');
+      await settle();
+      t.same(
+        [actionIn('f-a', 'round-feed-send')[0]?.hasAttribute('disabled'), textIn('f-a', 'round-feed-over')],
+        [true, 'أكثر ما يُرسل من «علف بادئ» مرّة واحدة 1,810 كغم.'],
+        'N8 في الطريق: بالاتصال ما على الجهاز محسوب، فـ1,850 كغم أكثر ممّا يبقى و«أرسل» مقفول',
+      );
+      type(actionIn('f-a', 'round-feed-qty')[0], '');
+      await settle();
+      down = false;
+      fire(byAction('round-send')[0] ?? body(), 'click');
+      await settle(200);
+      const feedSent = sent.filter((x) => x.fn === 'send_flock_feed');
+      t.same(
+        [feedSent.length, feedSent.every((x) => x.id === op?.id && x.payload.issueId === op?.payload.issueId && x.payload.lineId === op?.payload.lineId), (await queueOf('u-n8e')).pending.length, server.rows['f-a'].feed.length, actionIn('f-a', 'feed-device').length],
+        [2, true, 0, 1, 0],
+        'N8 «أرسل الآن»: الطلب نفسه حرفاً بمرجعه، فصُرف مرّة وخرج من الجهاز',
+      );
+    });
+
+    // N8 ممسوك: علفٌ ردّ الخادم هويّة مرسله يبقى بمعرّفه «ينتظر دخولك من جديد» بلا «احذف من الجهاز» (ربّما خرج قبلها، فلا يُقال «لم يُصرف»).
+    await step('N8 ينتظر الدخول', async () => {
+      const server = makeServer();
+      let held = true;
+      fresh(owner('u-n8f'), { loadOverviewJson: () => server.overview() }, async (op) => (op.fn === 'send_flock_feed' && held ? { kind: 'identity_rejected' } : server.send(op)));
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      type(actionIn('f-a', 'round-feed-qty')[0], '1');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      m.onlineStore.set(true);
+      await settle(200);
+      const [op] = (await queueOf('u-n8f')).pending;
+      t.same(
+        [op?.state, actionIn('f-a', 'feed-device-remove').length, actionIn('f-a', 'feed-device-busy').length, textIn('f-a', 'feed-device-held')],
+        ['held_identity', 0, 0, 'ينتظر دخولك من جديد: يُرسل بمرجعه بعده، ولا يُحذف من الجهاز.'],
+        'N8 ممسوك لهويّته: «ينتظر دخولك من جديد» بلا «احذف من الجهاز»',
+      );
+      held = false;
+      fire(byAction('round-send')[0] ?? body(), 'click');
+      await settle(200);
+      t.same([(await queueOf('u-n8f')).pending.length, server.rows['f-a'].feed.length, actionIn('f-a', 'feed-device').length], [0, 1, 0], 'N8 ممسوك ضابط: بعد قبول الهويّة يُرسل بمرجعه فيُصرف ويخرج من الجهاز');
+    });
+
+    // N8 ليوم آخر: علفٌ حُفظ على الجهاز من ورقة القاعة ليومٍ فات يظهر في بطاقة قاعته بيومه، و«عندك» ناقصاً منه؛ ويُحذف بتأكيده.
+    await step('N8 ليوم آخر', async () => {
+      const server = makeServer();
+      roundWith(server, 'u-n8i');
+      const yesterday = m.addDays(TODAY, -1);
+      const stamp = { userId: 'u-n8i', orgId: 'org-1', displayName: 'علي' };
+      const payload = { issueId: crypto.randomUUID(), lineId: crypto.randomUUID(), itemId: 'i-start', qty: '50.000', forDay: yesterday, itemName: 'علف بادئ', baseUnit: 'kg' };
+      await m.saveRound(await m.openOutbox(), stamp, { fn: 'send_flock_feed', flockId: 'f-a', day: yesterday, payload, baseVersion: null, clientRef: crypto.randomUUID() });
+      m.onlineStore.set(false);
+      await mount('/broiler/round');
+      await settle(60);
+      t.same(
+        [textIn('f-a', 'feed-device'), feedItems('f-a')[0], actionIn('f-b', 'feed-device').length],
+        [`على الجهاز ليوم ${m.fmtDay(yesterday)}: 50 كغم من «علف بادئ»احذف من الجهاز`, 'علف بادئعندك 1,810 كغم (بعد 50 كغم على الجهاز)', 0],
+        'N8 علف ليوم آخر على الجهاز: سطره بيومه في بطاقة قاعته وحدها، و«عندك» ناقصاً منه',
+      );
+      fire(actionIn('f-a', 'feed-device-remove')[0] ?? body(), 'click');
+      await settle();
+      fire(byAction('feed-device-remove-go')[0] ?? body(), 'click');
+      await settle(80);
+      t.same([(await queueOf('u-n8i')).pending.length, actionIn('f-a', 'feed-device').length], [0, 0], 'N8 ليوم آخر: حُذف من الجهاز بتأكيده');
+    });
+
+    // N8 بين جواب الرفع وقراءة الطابور: علفٌ صُرف من الطابور يُعرض بما صُرف (fedStore) والطابور المعروض ما زال يحمله حتى يُقرأ بعد الرفع كلّه (هلاكات قاعة أخرى
+    // ممسوكة عند الخادم هنا)، فلا يُنقص «عندك» مرّتين ولا يبقى «على الجهاز».
+    await step('N8 بين الجواب وقراءة الطابور', async () => {
+      const server = makeServer();
+      let release = () => {};
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const { sent } = fresh(owner('u-n8g'), { loadOverviewJson: () => server.overview() }, async (op) => {
+        if (op.flockId === 'f-b') await gate;
+        return server.send(op);
+      });
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      fire(actionIn('f-a', 'round-feed-item').find((n) => n.getAttribute('data-item') === 'i-end') ?? body(), 'click');
+      await settle();
+      type(actionIn('f-a', 'round-feed-qty')[0], '2');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      type(inCard('f-b', '-dead'), '2');
+      await settle();
+      await save(150);
+      t.same(
+        [feedItems('f-a')[1], (await queueOf('u-n8g')).pending.map((op) => op.fn)],
+        ['علف ناهيعندك 850 كغم (بعد 100 كغم على الجهاز)', ['send_flock_feed', 'set_flock_dead']],
+        'N8 بين الجواب ضابط: العلف ثمّ الهلاكات على الجهاز، و«عندك» ناقصاً ما على الجهاز',
+      );
+      m.onlineStore.set(true);
+      await settle(200);
+      t.same(
+        [sent.map((op) => op.fn), server.feed.find((item) => item.item_id === 'i-end').on_hand, feedItems('f-a')[1], actionIn('f-a', 'feed-device').length, textIn('f-a', 'round-feed-today')],
+        [['send_flock_feed', 'set_flock_dead'], '850.000', 'علف ناهيعندك 850 كغم', 0, 'أُرسل اليوم: 100 كغم«علف ناهي»: 100 كغم'],
+        'N8 بين جواب الرفع وقراءة الطابور: ما صُرف يُعرض مرّة («عندك» 850 لا 750)، ولا «على الجهاز» له',
+      );
+      release();
+      await settle(200);
+      t.same([(await queueOf('u-n8g')).pending.length, feedItems('f-a')[1]], [0, 'علف ناهيعندك 850 كغم'], 'N8 بعد الرفع كلّه: الطابور فارغ و«عندك» كما في الخادم');
+    });
+
+    // N8 الإرسال المباشر: ما أُرسل يُعرض بجوابه («أُرسل اليوم» و«عندك») حتى تصل قراءة بعده، ولو تأخّرت القراءة (مراجعة 0036 R2، وrememberFed منذ «ع»).
+    await step('N8 أُرسل قبل القراءة', async () => {
+      const server = makeServer();
+      let reads = 0;
+      fresh(owner('u-n8h'), { loadOverviewJson: () => (reads++ === 0 ? server.overview() : new Promise(() => {})), sendFlockFeed: (request) => server.sendFeed(request) });
+      await mount('/broiler/round');
+      await settle(60);
+      type(actionIn('f-a', 'round-feed-qty')[0], '1');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      t.ok(reads > 1, 'N8 أُرسل قبل القراءة ضابط: الجولة تُقرأ من جديد بعد الإرسال (والقراءة لم تصل)');
+      t.same(
+        [textIn('f-a', 'round-feed-today'), feedItems('f-a')[0]],
+        ['أُرسل اليوم: 50 كغم«علف بادئ»: 50 كغم', 'علف بادئعندك 1,810 كغم'],
+        'N8 الإرسال المباشر: «أُرسل اليوم» و«عندك» من جوابه قبل أن تصل القراءة بعده',
+      );
+    });
+
+    // N8 أسباب الردّ (عقد «ع»): لكلّ سبب يعرفه المالك جملته في الرفّ («لم يُصرف شيء»)، وتلميح الخادم تحتها.
+    await step('N8 أسباب الردّ', async () => {
+      const server = makeServer();
+      const codes = new Map();
+      fresh(owner('u-n8k'), { loadOverviewJson: () => server.overview() }, async (op) => {
+        const code = codes.get(op.id);
+        return code ? { kind: 'rejected', code, hint: `تلميح ${code}` } : server.send(op);
+      });
+      const stamp = { userId: 'u-n8k', orgId: 'org-1', displayName: 'علي' };
+      const db = await m.openOutbox();
+      const expected = [
+        ['no_feed_store', 'لم يكن في منشأتك مخزن علف («رصيد العلف») وقت الوصول: لم يُصرف شيء.'],
+        ['not_feed', '«علف بادئ» لم يعد علفاً وقت الوصول: لم يُصرف شيء.'],
+        ['item_archived', '«علف بادئ» كان محذوفاً من القوائم وقت الوصول: لم يُصرف شيء.'],
+        ['flock_void', 'لم يُصرف شيء: كانت قاعة الوجبة محذوفة حين وصل.'],
+        ['flock_closed', 'لم يُصرف شيء: كانت الوجبة مغلقة حين وصل.'],
+        ['period_locked', 'لم يُصرف شيء: كان اليوم في فترة حسابات مقفلة.'],
+        ['out_of_scope', 'لم يُصرف شيء: لم يكن لمن أرسله وصول إلى القاعة.'],
+      ];
+      for (const [code] of expected) {
+        const payload = { issueId: crypto.randomUUID(), lineId: crypto.randomUUID(), itemId: 'i-start', qty: '50.000', forDay: TODAY, itemName: 'علف بادئ', baseUnit: 'kg' };
+        const op = await m.saveRound(db, stamp, { fn: 'send_flock_feed', flockId: 'f-a', day: TODAY, payload, baseVersion: null, clientRef: crypto.randomUUID() });
+        codes.set(op.id, code);
+      }
+      await mount('/broiler/round');
+      await settle(200);
+      const { pending, review } = await queueOf('u-n8k');
+      const shown = review.map((entry) => {
+        const shelf = all().find((n) => n.getAttribute('data-review') === entry.id) ?? null;
+        return [entry.reason, byAction('review-feed-reason', shelf ?? body())[0]?.textContent ?? null, byAction('review-feed-hint', shelf ?? body())[0]?.textContent ?? null];
+      });
+      t.same(
+        [pending.length, shown.sort((a, b) => a[0].localeCompare(b[0]))],
+        [0, expected.map(([code, text]) => [code, text, `تلميح ${code}`]).sort((a, b) => a[0].localeCompare(b[0]))],
+        'N8 أسباب الردّ: لكلّ سبب جملته («لم يُصرف شيء») وتلميح الخادم تحتها',
+      );
+      for (const entry of review) await m.removeReview(db, stamp, entry.id);
+      t.eq((await queueOf('u-n8k')).review.length, 0, 'N8 أسباب الردّ ضابط: الرفّ فارغ بعدها');
+    });
+
+    // N8 ردٌّ بسبب لا تعرف الشاشة جملته: جملة الخادم سببه في الرفّ (لا رمزه)، بلا تكرارها تحته؛ ويُحذف بتأكيده.
+    await step('N8 سبب لا تعرفه الشاشة', async () => {
+      const server = makeServer();
+      fresh(owner('u-n8j'), { loadOverviewJson: () => server.overview() }, async (op) =>
+        op.fn === 'send_flock_feed' ? { kind: 'rejected', code: 'feed_new_rule', hint: 'قاعدة جديدة في الخادم منعت هذا الصرف.' } : server.send(op),
+      );
+      await mount('/broiler/round');
+      await settle(60);
+      m.onlineStore.set(false);
+      await settle();
+      type(actionIn('f-a', 'round-feed-qty')[0], '1');
+      await settle();
+      fire(actionIn('f-a', 'round-feed-send')[0] ?? body(), 'click');
+      await settle(120);
+      m.onlineStore.set(true);
+      await settle(200);
+      const [entry] = (await queueOf('u-n8j')).review;
+      const shelf = all().find((n) => n.getAttribute('data-review') === entry?.id) ?? null;
+      t.same(
+        [entry?.reason, byAction('review-feed-reason', shelf ?? body())[0]?.textContent ?? null, byAction('review-feed-hint', shelf ?? body()).length],
+        ['feed_new_rule', 'قاعدة جديدة في الخادم منعت هذا الصرف.', 0],
+        'N8 سبب لا تعرف الشاشة جملته: جملة الخادم سببه (لا رمزه)، بلا تكرارها تحته',
+      );
+      fire(byAction('review-remove', shelf ?? body())[0] ?? body(), 'click');
+      await settle();
+      fire(byAction('review-remove-go')[0] ?? body(), 'click');
+      await settle(80);
+      t.eq((await queueOf('u-n8j')).review.length, 0, 'N8 سبب لا تعرفه الشاشة: حُذف من الرفّ بتأكيده');
     });
 
     // ── N9: الغاز يُضاف إلى مجموع اليوم (add_flock_gas)، و«اليوم» = المسجّل + ما على الجهاز؛ والصفر وما يتجاوز 1,000 يُمنعان قبل الحفظ ──────────
@@ -1038,7 +1483,7 @@ export default async function (t) {
       await mount('/broiler/round');
       m.onlineStore.set(false);
       await settle();
-      t.ok(text().includes('بلا اتصال: الهلاكات والغاز والبيض تُحفظ على هذا الجهاز'), 'R2: تنبيه «بلا اتصال»');
+      t.ok(text().includes('بلا اتصال: الهلاكات والغاز والبيض والعلف تُحفظ على هذا الجهاز وتُرسل حين يعود الاتصال.'), 'R2: تنبيه «بلا اتصال» (والعلف منذ المرحلة ٣ «ع»)');
       type(inCard('f-b', '-dead'), '3');
       await settle();
       await save(80);

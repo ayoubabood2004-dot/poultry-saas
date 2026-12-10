@@ -15,6 +15,7 @@ import { t } from '../../lib/i18n';
 import { archiveRecipe, loadMill, loadRecipe, setRecipeOrder, type MillHome, type RecipeCard } from '../../lib/repo/mill';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
+import { freshly } from '../../lib/keptOwner';
 import { kgText } from './cards';
 import { Chip, CompositionBar, dash, moveId, PALETTE, recipeColor, reconcileOrder, sameOrder } from './shared';
 
@@ -363,7 +364,7 @@ export default function MillPage() {
     setDeleteBusy(true);
     setDeleteFailure(null);
     try {
-      const now = await loadRecipe(target.id);
+      const now = await freshly(() => loadRecipe(target.id));
       if (!now.archived) await archiveRecipe(target.id, now.version, true);
       setDeleting(null);
       toast({ tone: 'success', title: t('mill.recipe.deleted_toast', 'حُذفت الخلطة «{name}» من المعمل.', { name: target.name }) });

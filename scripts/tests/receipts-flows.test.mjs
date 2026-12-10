@@ -41,6 +41,7 @@ async function bundle() {
     "export { onlineStore } from './src/lib/online.ts';",
     "export { searchable } from './src/domain/normalize.ts';",
     "export { RejectedError } from './src/lib/errors.ts';",
+    "export { dirtyStore } from './src/lib/pwa/dirty.ts';",
   ].join('\n');
   const result = await build({
     stdin: { contents: entry, resolveDir: ROOT, loader: 'tsx' },
@@ -402,6 +403,54 @@ export default async function (t) {
       await click(byAction('post-receipt')[0]);
       t.same([clean, ...typed, ...inFlight, named(calls, 'postReceipt').length], [false, true, true, 1, true, 0], 'R11: المبلغ المكتوب والإضافة الجارية يوقفان الترحيل بتنبيه، وما ينرسل ترحيل');
       await unmount();
+    });
+
+    // ── R15 (مراجعة «ن» N7): مبلغٌ مكتوب في لوحة المبالغ لم يُحفظ، أو حفظه جارٍ، يجعل النافذة «فيها ما لم يُحفظ» (lib/pwa/dirty)، فزرّ «اقرأ الصفحة
+    // من جديد» في شريط النسخ (وتطبيق التحديث والتعافي) لا يعيد تركيب الصفحة فوقه فتضيع المبالغ المكتوبة ──────────────────────────────────────
+    await step('R15', async () => {
+      let current = bundleOf({ lineAmounts: [{ id: 'la-1', lineId: 'l-1', lineTotal: 235_000_000n, zeroReason: null }] });
+      let release = null;
+      fresh('accountant', handlers({
+        loadReceipt: () => current,
+        setLineTotal: (lineId, before, total) =>
+          new Promise((resolve) => {
+            release = () => {
+              current = bundleOf({ lineAmounts: [{ id: 'la-1', lineId, lineTotal: total, zeroReason: null }] });
+              resolve(undefined);
+            };
+          }),
+      }));
+      await mount('/inventory/receipts/r-1');
+      const clean = m.dirtyStore.get();
+      type(lineTotal('l-1'), '2400000');
+      await settle();
+      const typed = m.dirtyStore.get();
+      await click(byAction('undo-amounts')[0]);
+      const undone = [m.dirtyStore.get(), lineTotal('l-1')?.value];
+      type(lineTotal('l-1'), '2400000');
+      await settle();
+      await click(byAction('save-amounts')[0]);
+      const saving = [release !== null, m.dirtyStore.get()];
+      // والخانات مفتوحة أثناء الحفظ: مبلغٌ أُرجع إلى المحفوظ والحفظ في الطريق لا يجعلها نظيفة (كتابةٌ لم يُعرف جوابها لا يُعاد تركيب الصفحة فوقها).
+      type(lineTotal('l-1'), '2350000');
+      await settle();
+      const backWhileSaving = m.dirtyStore.get();
+      type(lineTotal('l-1'), '2400000');
+      await settle();
+      release?.();
+      await settle();
+      await settle();
+      const saved = [m.dirtyStore.get(), lineTotal('l-1')?.value];
+      t.same(
+        [clean, typed, ...undone, ...saving, backWhileSaving, ...saved],
+        [false, true, false, '2350000', true, true, true, false, '2400000'],
+        'R15: النافذة «فيها ما لم يُحفظ» ما دام في لوحة المبالغ مبلغٌ مكتوب أو حفظه جارٍ (ولو أُرجع المبلغ أثناءه)، ونظيفة بعد التراجع وبعد الحفظ',
+      );
+      type(lineTotal('l-1'), '2500000');
+      await settle();
+      const before = m.dirtyStore.get();
+      await unmount();
+      t.same([before, m.dirtyStore.get()], [true, false], 'R15: ومغادرة الصفحة تُسقط علامتها');
     });
   } finally {
     restore();

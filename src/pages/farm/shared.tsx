@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n';
 import type { Stamp } from '../../lib/outbox';
 import { quietly } from '../../lib/pwa/recovery';
 import { loadOverviewJson, parseOverview, type FlockDetail, type FlockSummary, type FlocksOverview } from '../../lib/repo/flocks';
+import { warmHallSheets } from '../../lib/repo/kept';
 import { roundQueueStore } from '../../lib/roundUploads';
 import { useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
@@ -86,6 +87,8 @@ export async function loadOverviewKept(owner: Stamp | null): Promise<OverviewSta
       void keepOverview(owner, json, Date.now(), read).catch(() => {
         /* swallow-ok: نسخة الجهاز للفتح بلا نت؛ تعذّر حفظها ما يغيّر القراءة الحالية */
       });
+      // التسخين (المرحلة ٣ «ن»): ورقة القاعة تُفتح في القاعة بلا نت ولو لم يفتحها الجهاز قبلها والاتصال قائم.
+      void warmHallSheets(openFlocks(overview));
     }
     return { overview, savedAt: null, json, read };
   } catch (error) {
@@ -100,6 +103,10 @@ export async function loadOverviewKept(owner: Stamp | null): Promise<OverviewSta
     return { overview: parseOverview(saved.json), savedAt: saved.at, json: saved.json, read: saved.read };
   }
 }
+
+/** الوجبات القائمة (قيد التجهيز والجارية) في كلّ القاعات: أوراقها تُسخَّن على الجهاز. */
+export const openFlocks = (overview: FlocksOverview): string[] =>
+  overview.sites.flatMap((site) => site.halls.flatMap((hall) => (hall.flock && hall.flock.status !== 'closed' ? [hall.flock.id] : [])));
 
 /** قراءة الحقول لشاشة، ومن جديد بعد كل رفع جولات رجّع نتائج (من أيّ شاشة أو من الخلفية). */
 export function useOverview(stamp: Stamp | null) {
@@ -156,11 +163,14 @@ export function HallFlockCard(props: { flock: FlockDetail['flock']; onChanged: (
   );
 }
 
-/** إرسال العلف بلا حزمة القاعات (بلا نت، أو فشل تحميلها): جملة تقول إنّه يحتاج اتصالاً. */
+/**
+ * بطاقات العلف بلا حزمة القاعات (لم تُحمَّل على الجهاز، أو فشل تحميلها): جملة تقول ذلك. فالعلف يُكتب بلا نت من البطاقات نفسها (المرحلة ٣ «ع»)، وما
+ * يمنعه هنا غياب البطاقات لا الاتصال؛ وحزمة القاعات في التثبيت المسبق (المرحلة ٣ «ث») فلا تغيب إلّا قبل أن يكتمل تثبيت التطبيق على الجهاز.
+ */
 function FeedNeedsConnection() {
   return (
     <p className="text-sm text-ink-muted" data-action="round-feed-offline">
-      {t('sheet.feed.offline', 'إرسال العلف يحتاج اتصالاً بالإنترنت: يخرج من «رصيد العلف» لحظة الإرسال. أرسله حين يعود الاتصال.')}
+      {t('round.feed.not_loaded', 'بطاقات العلف لم تُحمَّل على هذا الجهاز بعد: تظهر حين يعود الاتصال، ويُكتب العلف بعدها ولو انقطع.')}
     </p>
   );
 }
@@ -168,9 +178,9 @@ function FeedNeedsConnection() {
 export type RoundFeedProps = ComponentProps<Halls['RoundFeed']>;
 
 /**
- * مكوّنات الجولة من حزمة القاعات (0036): التذكير، وبطاقات العلف و«أرسل» في كلّ قاعة (الإرسال يحتاج الخادم). استيراد واحد لكلّ فتح للجولة يشتركان فيه (مراجعة
- * 0026 GR-1: لا استيراد لكلّ مكوّن ولا لكلّ رسم)؛ والجولة تأخذها مرّة بـuseState، فالفشل يبقى لعمرها ويُعاد في الفتح التالي. وبلا الحزمة: لا تذكير، والعلف
- * جملة «يحتاج اتصالاً» (و«أُرسل اليوم» من قراءة الجولة باقٍ فوقها).
+ * مكوّنات الجولة من حزمة القاعات (0036): التذكير، وبطاقات العلف و«أرسل» في كلّ قاعة (بلا نت تُحفظ على الجهاز، المرحلة ٣ «ع»). استيراد واحد لكلّ فتح للجولة
+ * يشتركان فيه (مراجعة 0026 GR-1: لا استيراد لكلّ مكوّن ولا لكلّ رسم)؛ والجولة تأخذها مرّة بـuseState، فالفشل يبقى لعمرها ويُعاد في الفتح التالي. وبلا الحزمة:
+ * لا تذكير، والعلف جملة «لم تُحمَّل بعد» (و«أُرسل اليوم» من قراءة الجولة باقٍ فوقها).
  */
 export function roundLazies() {
   let loading: Promise<Halls> | null = null;
@@ -199,8 +209,8 @@ function FeedRetry(props: RoundFeedProps) {
 }
 
 /**
- * إرسال العلف وحزمة القاعات لم تُحمَّل (فُتحت الجولة بلا نت): جملة «يحتاج اتصالاً» ما دام بلا نت، وحين يعود الاتصال تُحمَّل الحزمة وتظهر البطاقات بلا فتح
- * الجولة من جديد (مراجعة 0036 R5).
+ * بطاقات العلف وحزمة القاعات لم تُحمَّل (فُتحت الجولة بلا نت قبل أن تُحفظ الحزمة): جملة «لم تُحمَّل بعد» ما دام بلا نت، وحين يعود الاتصال تُحمَّل
+ * الحزمة وتظهر البطاقات بلا فتح الجولة من جديد (مراجعة 0036 R5).
  */
 function FeedOffline(props: RoundFeedProps) {
   return props.online ? <FeedRetry {...props} /> : <FeedNeedsConnection />;

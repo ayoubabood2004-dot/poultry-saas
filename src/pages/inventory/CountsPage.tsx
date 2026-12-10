@@ -1154,7 +1154,7 @@ function CountEditor({ docId }: { docId: string }) {
   const workspace = session.status === 'ready' ? session.workspace : null;
   const load = useCallback(() => counts.loadCount(docId), [docId]);
   const [tick, setTick] = useState(0);
-  const doc = useLoad(load, `${docId}#${tick}`);
+  const doc = useLoad(load, `${docId}#${tick}`, tick > 0);
   const setup = useLoad(inventory.loadOrgSetup);
   // ما يلزم يبقى بعد القراءة الجديدة (الشاشة تنفتح من جديد بعدها): المحفوظ المرفوض، وفشل أفعال العدّ، ونتيجة «أعد الحساب».
   const [rejected, setRejected] = useState<readonly RejectedCount[]>([]);

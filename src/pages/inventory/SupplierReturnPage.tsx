@@ -27,6 +27,7 @@ import type { ReturnCredit, ReturnOptionLine, ReturnOptions, SupplierReturnBundl
 import { useSession } from '../../lib/session';
 import { sound } from '../../lib/sound';
 import { useStore } from '../../lib/store';
+import { freshly } from '../../lib/keptOwner';
 import { AmountField, dinarText, parseDinar } from './purchase-shared';
 import { isOwnRetry } from './countDevice';
 import { docBack } from './ReceiptsPage';
@@ -395,7 +396,7 @@ function SupplierReturnEditor({ docId }: { docId: string }) {
   const [loaded, setLoaded] = useState<{ key: string; bundle: SupplierReturnBundle | null; error: unknown }>({ key: '', bundle: null, error: null });
   useEffect(() => {
     let cancelled = false;
-    purchasing.loadSupplierReturn(docId, canPrice).then(
+    (tick > 0 ? freshly(() => purchasing.loadSupplierReturn(docId, canPrice)) : purchasing.loadSupplierReturn(docId, canPrice)).then(
       (next) => {
         if (!cancelled) setLoaded({ key: loadKey, bundle: next, error: null });
       },
@@ -417,7 +418,7 @@ function SupplierReturnEditor({ docId }: { docId: string }) {
   useEffect(() => {
     if (!wantsOptions || !receiptId) return;
     let cancelled = false;
-    purchasing.supplierReturnOptions(receiptId).then(
+    (tick > 0 ? freshly(() => purchasing.supplierReturnOptions(receiptId)) : purchasing.supplierReturnOptions(receiptId)).then(
       (next) => {
         if (!cancelled) setOptions({ key: optionsKey, data: next, error: null });
       },
@@ -428,7 +429,7 @@ function SupplierReturnEditor({ docId }: { docId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [wantsOptions, receiptId, optionsKey]);
+  }, [wantsOptions, receiptId, optionsKey, tick]);
   const [edits, setEdits] = useState<CreditEdits>({});
   const [saving, setSaving] = useState(false);
   const [creditFailure, setCreditFailure] = useState<unknown>(null);

@@ -33,6 +33,7 @@ import { fmtCounted, fmtDay, fmtQty, fmtUnitCost } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { parseDayText, parseMomentText } from '../../lib/dayText';
 import { onlineStore } from '../../lib/online';
+import { useDirtyForm } from '../../lib/pwa/dirty';
 import * as inventory from '../../lib/repo/inventory';
 import type { CategoryRow, ItemRow, ItemTwin } from '../../lib/repo/inventory';
 import * as purchasing from '../../lib/repo/purchasing';
@@ -41,6 +42,7 @@ import { useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { useLoad } from '../../lib/useLoad';
 import { divisionLabel } from '../../lib/roles';
+import { freshly } from '../../lib/keptOwner';
 import { AmountField, BoxPicker, dinarText, parseDinar, SupplierPicker } from './purchase-shared';
 import { PriceCorrectionPanel, ReceiptReturnsPanel } from './ReceiptPostedPanels';
 import { AddItemDialog } from './ItemCreate';
@@ -580,6 +582,9 @@ function AmountsPanel({
   const paid = edits.paid?.text ?? (bundle.amounts ? dinarText(bundle.amounts.paidNow) : '');
   const box = edits.box?.value ?? bundle.amounts?.cashAccountId ?? '';
   const dirty = plan.problem !== null || plan.lines.length > 0 || plan.amounts !== null;
+  // ما كُتب ولم يُحفظ، أو حفظٌ جارٍ: النافذة «فيها ما لم يُحفظ» (lib/pwa/dirty)، فلا يُعاد تركيب الصفحة فوقه («اقرأ الصفحة من جديد» في شريط النسخ،
+  // والتحديث والتعافي) فتضيع المبالغ المكتوبة (مراجعة «ن» N7).
+  useDirtyForm(dirty || busy);
   const failed = failure ? describeError(failure, 'once') : null;
   return (
     <form className="card flex flex-col gap-3 p-4" aria-labelledby={`${id}-title`} onSubmit={noSubmit} noValidate>
@@ -817,7 +822,7 @@ function ReceiptEditor({ docId }: { docId: string }) {
   const [loaded, setLoaded] = useState<{ key: string; bundle: ReceiptBundle | null; error: unknown }>({ key: '', bundle: null, error: null });
   useEffect(() => {
     let cancelled = false;
-    purchasing.loadReceipt(docId, canPrice).then(
+    (tick > 0 ? freshly(() => purchasing.loadReceipt(docId, canPrice)) : purchasing.loadReceipt(docId, canPrice)).then(
       (next) => {
         if (!cancelled) setLoaded({ key: loadKey, bundle: next, error: null });
       },

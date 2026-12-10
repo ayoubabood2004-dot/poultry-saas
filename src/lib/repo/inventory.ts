@@ -6,7 +6,7 @@ import { normalizeCode, searchable } from '../../domain/normalize';
 import { BASE_UNITS, DIVISION_ORDER, ITEM_KINDS, SITE_KINDS, WAREHOUSE_KINDS, type ItemKind, type SiteKind, type WarehouseKind } from '../../domain/stores';
 import type { BaseUnit, Dimension } from '../../domain/units';
 import { RejectedError, ZeroRowsError } from '../errors';
-import type { Answer, PostgrestFailure } from './core';
+import type { Answer, Keep, PostgrestFailure } from './core';
 import './constraints-stock';
 import './constraints-stores';
 import { call, classifyPostgrest, explained, send, updatedRows } from './core';
@@ -169,6 +169,7 @@ export async function loadOrgSetup(): Promise<OrgSetup> {
         db.rpc('archived_stores_with_stock'),
       ]),
     (answers) => answers,
+    { name: 'loadOrgSetup', args: null },
   );
   const list = rowsOf(result, wasOnline);
   const flagged = result[6]?.data;
@@ -215,6 +216,7 @@ async function written(make: (db: SupabaseClient) => Promise<Row[]>): Promise<Ro
       }
     },
     (answer) => [answer],
+    null /* not-kept: كتابة */,
   );
   if (result.error) throw await explained(classifyPostgrest(result.error, result.status, 'table', wasOnline));
   const [row] = result.rows;
@@ -381,6 +383,7 @@ export async function listItems({ search = '', archived = false, after = null }:
       return Promise.all([rows, after ? null : count]);
     },
     ([rows, count]) => (count ? [rows, count] : [rows]),
+    filter ? null /* not-kept: بحثٌ يتغيّر بكلّ حرف، ونسخه تُخرج نسخ الصفحات */ : { name: 'listItems', args: { archived, after } },
   );
   const [rows, count] = result;
   for (const answer of count ? [rows, count] : [rows]) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
@@ -405,6 +408,7 @@ export async function loadItem(id: string): Promise<ItemRow | null> {
   const { result, wasOnline } = await send(
     (db) => db.from('items').select(ITEM_COLUMNS).eq('id', id).limit(1),
     (answer) => [answer],
+    null /* not-kept: نسخة المادّة شرطٌ لكتابة (البطاقة وملفّ المادّة)، وتوائم الإضافة قبل الحفظ */,
   );
   const [row] = rowsOf([result], wasOnline)(0);
   return row ? parseItemRow(row) : null;
@@ -483,6 +487,7 @@ export async function listItemUnits(itemId: string): Promise<ItemUnitRow[]> {
   const { result, wasOnline } = await send(
     (db) => db.from('item_units').select(UNIT_COLUMNS).eq('item_id', itemId).order('factor_to_base'),
     (answer) => [answer],
+    { name: 'listItemUnits', args: { itemId } },
   );
   return rowsOf([result], wasOnline)(0).map(itemUnit);
 }
@@ -1005,9 +1010,9 @@ export interface DocPage {
   total: number | null;
 }
 
-/** قراءة أجوبة بصفوفها (كل جواب يرمي خطأه مصنّفاً). */
-async function readAll<R extends readonly (Answer & { data: unknown })[]>(make: (db: SupabaseClient) => PromiseLike<R>): Promise<(index: number) => Row[]> {
-  const { result, wasOnline } = await send(make, (answers) => answers);
+/** قراءة أجوبة بصفوفها (كل جواب يرمي خطأه مصنّفاً). keep كما في send: اسم القراءة ومعاملاتها لتُنسخ على الجهاز، أو null بتعليق «not-kept». */
+async function readAll<R extends readonly (Answer & { data: unknown })[]>(make: (db: SupabaseClient) => PromiseLike<R>, keep: Keep | null): Promise<(index: number) => Row[]> {
+  const { result, wasOnline } = await send(make, (answers) => answers, keep);
   return rowsOf(result, wasOnline);
 }
 
@@ -1029,6 +1034,7 @@ export async function listStockDocs(kind: StockDocKind, after: DocCursor | null 
       return Promise.all([rows, after ? null : db.from(table).select('id', { count: 'exact', head: true })]);
     },
     ([rows, count]) => (count ? [rows, count] : [rows]),
+    { name: 'listStockDocs', args: { kind, after } },
   );
   const [rows, count] = result;
   for (const answer of count ? [rows, count] : [rows]) if (answer.error) throw classifyPostgrest(answer.error, answer.status, 'table', wasOnline);
@@ -1109,13 +1115,15 @@ const transferLine = (row: Row): TransferLine => ({
 export async function loadStockDoc(kind: StockDocKind, id: string): Promise<{ doc: StockDoc; openingLines: OpeningLine[]; transferLines: TransferLine[] }> {
   const list =
     kind === 'opening'
-      ? await readAll((db) =>
-          Promise.all([
-            db.from('opening_docs').select(OPENING_COLUMNS).eq('id', id),
-            db.from('opening_lines').select(OPENING_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
-          ]),
+      ? await readAll(
+          (db) =>
+            Promise.all([
+              db.from('opening_docs').select(OPENING_COLUMNS).eq('id', id),
+              db.from('opening_lines').select(OPENING_LINE_COLUMNS).eq('doc_id', id).order('line_no') /* unbounded: سطور مستند واحد */,
+            ]),
+          { name: 'loadStockDoc', args: { kind, id } },
         )
-      : await readAll((db) => Promise.all([db.from('transfers').select(TRANSFER_COLUMNS).eq('id', id), db.from('transfer_lines').select(TRANSFER_LINE_COLUMNS).eq('doc_id', id).order('line_no')]));
+      : await readAll((db) => Promise.all([db.from('transfers').select(TRANSFER_COLUMNS).eq('id', id), db.from('transfer_lines').select(TRANSFER_LINE_COLUMNS).eq('doc_id', id).order('line_no')]), { name: 'loadStockDoc', args: { kind, id } });
   const [head] = list(0);
   if (!head) throw new ZeroRowsError();
   return {
