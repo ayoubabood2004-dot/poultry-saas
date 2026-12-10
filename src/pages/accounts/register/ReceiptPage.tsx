@@ -10,6 +10,7 @@ import { Notice } from '../../../components/ui/Notice';
 import { toast } from '../../../components/ui/Toast';
 import type { Day } from '../../../domain/dates';
 import { can } from '../../../domain/permissions';
+import { CopyNoteView, useCopiedForm } from '../../../lib/copiedForm';
 import { describeError, NotConnectedError } from '../../../lib/errors';
 import { noSubmit } from '../../../lib/formKeys';
 import { holdRun } from '../../../lib/keptOwner';
@@ -20,7 +21,7 @@ import * as cash from '../../../lib/repo/cash';
 import * as parties from '../../../lib/repo/parties';
 import type { BookRef, PaymentInput } from '../../../lib/repo/parties';
 import { isMissingFunction, loadRegister, type RegisterPage as Page, type RegisterRow } from '../../../lib/repo/register';
-import type { StatementBook } from '../../../lib/repo/statement';
+import type { PartyStatement, StatementBook } from '../../../lib/repo/statement';
 import * as statements from '../../../lib/repo/statement';
 import { useDirtyForm } from '../../../lib/pwa/dirty';
 import { useSession } from '../../../lib/session';
@@ -28,7 +29,7 @@ import { useStore } from '../../../lib/store';
 import { useLoad } from '../../../lib/useLoad';
 import { statementPath } from '../debts/DebtsPage';
 import { BackLink, backTarget, moneyText } from '../papers';
-import { afterFailure, BookPicker, bookLabel, CashAccountPicker, DayField, freshAttempt, FrozenAttempt, paymentProblems, paymentSentence, recordedToast, type Attempt, type PaymentForm, type Sent } from '../shared';
+import { afterFailure, BookPicker, bookLabel, CashAccountPicker, DayField, freshAttempt, FrozenAttempt, paymentProblems, paymentSentence, postingDay, recordedToast, type Attempt, type PaymentForm, type Sent } from '../shared';
 import { readReceiptPending, receiptPendingKey, storeReceiptPending } from './receiptPending';
 import { Remaining } from './RegisterPage';
 
@@ -191,13 +192,15 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
   const books = statement?.books ?? [];
   const accounts = sheet.data?.boxes.accounts ?? null;
   const activeBoxes = (accounts ?? []).filter((account) => !account.archived);
-  // يوم الخادم (today في الكشف): التاريخ الافتراضيّ وحدّ الأيام السبعة، لا ساعة الجهاز.
-  const today = statement?.today ?? null;
+  // يوم الخادم (today في الكشف): التاريخ الافتراضيّ وحدّ الأيام السبعة، لا ساعة الجهاز؛ وإن عُرض الكشف من نسخة الجهاز فمن قراءة الخادم قبل الحفظ
+  // (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<PartyStatement>();
+  const today = copied.pick(statement)?.today ?? null;
   // الحساب الواحد والصندوق الواحد يُختاران وحدهما (العقد هـ)؛ وإلّا يختار المستخدم.
   const bookId = form.bookId || (books.length === 1 && books[0] ? books[0].bookId : '');
   const accountId = form.accountId || (activeBoxes.length === 1 && activeBoxes[0] ? activeBoxes[0].accountId : '');
   const current: PaymentForm = { party, bookId, amount: form.amount, accountId, day: form.day ?? (today ? fmtDay(today) : '') };
-  const input = today ? paymentProblems(current, today).input : null;
+  const input = today ? paymentProblems(current, today, copied.due).input : null;
   const book = books.find((option) => option.bookId === bookId);
   const sentence = input && party && book ? paymentSentence('payment', party.name, bookLabel(book), input.amount) : '';
   // الفائض قبل الحفظ بجملة «قبضنا» نفسها (AllocationSummary): ما يزيد على ما تبقى على الجهة في الحساب المختار (وكلّه إن لم يبقَ عليها شيء) يبقى رصيداً لها فيه.
@@ -255,12 +258,23 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
     }
   };
 
+  /** يوم السند الذي يحمله النموذج بمصدر يومه (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const dayOf = (source: PartyStatement, due: boolean): string => {
+    const at = postingDay(form.day ?? fmtDay(source.today), source.today, !due);
+    return at.day ?? at.error ?? '';
+  };
+
   const save = () => {
-    if (busy || !online || !today) return;
-    const checked = paymentProblems(current, today);
+    if (busy || copied.checking || !online || !today || !statement || !sheet.data) return;
+    const checked = paymentProblems(current, today, copied.due);
     setErrors(checked.errors);
     if (!checked.input || !ready || !sentence) return;
-    void send({ input: checked.input, summary: sentence }, attempt);
+    const sent = { input: checked.input, summary: sentence };
+    const from = sheet.data.boxes.to;
+    const typed = form.day;
+    // وقف الحفظ بعد القراءة: أخطاء الخانات بيوم الخادم (تُحفظ عند الضغط، والضغطة كانت بلا حدود يوم النسخة).
+    const refuse = (fresh: PartyStatement) => setErrors(paymentProblems({ ...current, day: typed ?? fmtDay(fresh.today) }, fresh.today).errors);
+    copied.gate(() => statements.loadPartyStatement(partyId, null, from, null), statement, dayOf, () => void send(sent, attempt), refuse);
   };
 
   const failed = failure ? describeError(failure) : null;
@@ -327,7 +341,7 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
       </section>
       <form className="card flex flex-col gap-4 p-4 sm:p-6" onSubmit={noSubmit} noValidate data-action="receipt-form">
         {/* مقفولة أثناء الحفظ (fieldset يقفل كلّ ما فيه): ما يُكتب بعد الإرسال لا يُرسل، ولا يُمحى بصمت بما أُرسل حين يعود الرفض إلى الخانات. */}
-        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4" data-action="receipt-fields">
+        <fieldset disabled={busy || copied.checking} className="flex min-w-0 flex-col gap-4" data-action="receipt-fields">
           {books.length > 1 ? (
             <BookPicker id={`${id}-book`} books={books.map(asBookRef)} value={bookId} onChange={(value) => set({ bookId: value })} error={errors.book} />
           ) : book ? (
@@ -354,8 +368,9 @@ function ReceiptForm({ partyId, back, pendingKey, onChangeParty }: { partyId: st
             {failed.detail}
           </Notice>
         ) : null}
+        <CopyNoteView note={copied.note} />
         {offline}
-        <Button type="submit" size="lg" busy={busy} disabled={!online || !ready} onClick={save} data-action="save-receipt">
+        <Button type="submit" size="lg" busy={busy || copied.checking} disabled={!online || !ready} onClick={save} data-action="save-receipt">
           {t('rcpt.save', 'احفظ')}
         </Button>
       </form>

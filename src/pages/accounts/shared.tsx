@@ -367,7 +367,7 @@ export function recordedToast(): void {
 
 export type PaymentKind = 'payment' | 'payout';
 
-/** حالة نموذج القبض أو الدفع، ومشاكله قبل المعاينة (نفس قواعد الخادم: الدفتر والمبلغ والصندوق والتاريخ). */
+/** حالة نموذج القبض أو الدفع، ومشاكله قبل المعاينة (نفس قواعد الخادم: الدفتر والمبلغ والصندوق والتاريخ؛ وdue: من نسخة الجهاز تنتظر قراءتها، copiedForm، فالتاريخ بصيغته وحدها). */
 export interface PaymentForm {
   party: PartyRow | null;
   bookId: string;
@@ -376,14 +376,14 @@ export interface PaymentForm {
   day: string;
 }
 
-export function paymentProblems(form: PaymentForm, today: Day = localDay()): { input: parties.PaymentInput | null; errors: Partial<Record<'party' | 'book' | 'amount' | 'account' | 'day', string>> } {
+export function paymentProblems(form: PaymentForm, today: Day = localDay(), due = false): { input: parties.PaymentInput | null; errors: Partial<Record<'party' | 'book' | 'amount' | 'account' | 'day', string>> } {
   const errors: Partial<Record<'party' | 'book' | 'amount' | 'account' | 'day', string>> = {};
   if (!form.party) errors.party = t('party.required', 'اختر الجهة.');
   if (!form.bookId) errors.book = t('book.required', 'اختر الحساب أوّلاً.');
   const amount = parseMoneyText(form.amount);
   if (amount === null || amount <= 0n) errors.amount = t('money.required', 'اكتب مبلغاً أكبر من صفر بالدينار الصحيح.');
   if (!form.accountId) errors.account = t('cash.required', 'اختر الصندوق.');
-  const day = postingDay(form.day, today);
+  const day = postingDay(form.day, today, !due);
   if (day.error) errors.day = day.error;
   if (Object.keys(errors).length || !form.party || amount === null || !day.day) return { input: null, errors };
   return { input: { partyId: form.party.id, bookId: form.bookId, amount, accountId: form.accountId, onDate: day.day }, errors };

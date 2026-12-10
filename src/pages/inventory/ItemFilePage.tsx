@@ -568,7 +568,7 @@ export default function ItemFilePage() {
       {op === 'convert' ? (
         <ConvertDialog
           item={opItem}
-          today={file.today}
+          file={file}
           stores={file.stores}
           session={conversionNow}
           onPending={(pending) => setConversion({ ...conversionNow, pending })}
@@ -594,7 +594,7 @@ export default function ItemFilePage() {
       {op === 'move' ? (
         <TransferDialog
           item={opItem}
-          today={file.today}
+          file={file}
           stores={file.stores}
           targets={file.transferTargets}
           session={transferNow}

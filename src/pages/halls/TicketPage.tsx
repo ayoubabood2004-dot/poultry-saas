@@ -25,6 +25,7 @@ import { useDirtyForm } from '../../lib/pwa/dirty';
 import { finishWeighTicket, loadTicketOptions, loadWeighTicket, saveWeighTicket, voidWeighTicket, type OptionsHall, type TicketDraft, type TicketOptions, type WeighTicket } from '../../lib/repo/weighTickets';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
+import { CopyNoteView, failedNote, usePageFromCopy, type CopyNote } from '../../lib/copiedForm';
 import { freshly } from '../../lib/keptOwner';
 import { failureText, surelyUnsaved } from './GivePage';
 import { BackLink, printAs } from './parts';
@@ -350,6 +351,10 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
   const [dayOptions, setDayOptions] = useState<SiteOptions | null>(null);
   const loaded = keptOptions?.kind === 'site' ? keptOptions : null;
   const options = dayOptions !== null && (loaded === null || dayOptions.today > loaded.today) ? dayOptions : loaded;
+  // صفحةٌ من نسخة الجهاز لم يُقرأ فيها يوم الخادم بعد (قرار المالك 2026-12-09، copiedForm): لا يُحكم اليوم المكتوب بيوم النسخة ولا بحدّها (اليوم الحقيقيّ
+  // بعد يوم النسخة لا يُرفض قبل أن يُسأل الخادم)، والحفظ يقرأ يوم الخادم أوّلاً كما يقرؤه لليوم الفارغ؛ وإن تعذّرت قراءته لا يُرسل شيء (copyNote).
+  const due = usePageFromCopy() && dayOptions === null;
+  const [copyNote, setCopyNote] = useState<CopyNote | null>(null);
 
   /**
    * نسخة الجهاز عند الفتح: تُستعاد ما دامت فوق نسخة الخادم نفسها؛ وفوق غيرها «تغيّرت» بالنسختين. وsaved ما في الخادم (أو النموذج الفارغ لتذكرة
@@ -411,8 +416,8 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
     if (!net || net.netKg === null || net.problem !== null || birds === null || averageInRange(net.netKg, birds)) return [];
     return [t('halls.ticket.avg_out', 'معدّل الطير في «{hall}» = {avg} كغم، وهو خارج المعقول (0.3 إلى 6 كغم). راجع العدد أو الوزن.', { hall: hallName(stop.hallId), avg: net.avgKg === null ? dash() : fmtQtyCell(net.avgKg, 3) })];
   });
-  const future = parsed.day !== null && today !== null && parsed.day > today;
-  const dayProblem = future ? t('day.future', 'التاريخ بعد اليوم.') : parsed.day !== null && options && parsed.day < options.earliestOn ? t('halls.ticket.day_old', 'أقدم يوم تكتمل به التذكرة {day}.', { day: fmtDay(options.earliestOn) }) : null;
+  const future = !due && parsed.day !== null && today !== null && parsed.day > today;
+  const dayProblem = due ? null : future ? t('day.future', 'التاريخ بعد اليوم.') : parsed.day !== null && options && parsed.day < options.earliestOn ? t('halls.ticket.day_old', 'أقدم يوم تكتمل به التذكرة {day}.', { day: fmtDay(options.earliestOn) }) : null;
   const allowed = base ? base.can.edit : options?.canCreate === true;
   const locked = busy || unknown !== null || !allowed;
   const canSave = allowed && dirty && parsed.draft !== null && problems.length === 0 && !future && !busy && unknown === null && stale === null;
@@ -422,19 +427,20 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
   /**
    * يوم الخادم ساعةَ يُثبَّت يوم التذكرة (أوّل وزنة تُعتمد أو أوّل حفظ): تُقرأ خياراتها من جديد، وبلا شبكة آخر يوم عرفه الخادم. واليوم المثبَّت يبقى
    * معها في نسخة الجهاز: ما وُزن ليلةً ولم يُحفظ لا يُحفظ صباحاً بيوم الفتح (مراجعة 0028 S4)، ولا تأخذ صفحةٌ فُتحت قبل منتصف ليل الخادم وأوّلُ وزنها
-   * بعده أمسِ من خيارات قديمة (N4).
+   * بعده أمسِ من خيارات قديمة (N4). fresh: قرأه الخادم الآن؛ وerror ما منع القراءة.
    */
-  const serverDay = async (): Promise<Day | null> => {
+  const serverDay = async (): Promise<{ day: Day | null; fresh: boolean; error: unknown }> => {
     try {
       const fresh = await freshly(() => loadTicketOptions(siteId));
       if (fresh.kind === 'site') {
         setDayOptions(fresh);
-        return fresh.today;
+        return { day: fresh.today, fresh: true, error: null };
       }
-    } catch {
+    } catch (error) {
       // بلا شبكة أو فشلت القراءة: آخر يوم عرفه الخادم.
+      return { day: today, fresh: false, error };
     }
-    return today;
+    return { day: today, fresh: false, error: null };
   };
 
   /**
@@ -460,12 +466,20 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
     sending.current = true;
     setBusy(true);
     setFailure(null);
+    setCopyNote(null);
     try {
       let next = raw;
       let day = today;
-      if (raw.day.trim() === '') {
-        day = await serverDay();
-        if (day !== null) {
+      if (raw.day.trim() === '' || due) {
+        // اليوم الفارغ يوم الخادم؛ والمكتوب في صفحةٍ من نسخة الجهاز يُحكم بيوم الخادم بعد قراءته. وفيها إن تعذّرت القراءة لا يُرسل شيء، لا بيوم النسخة
+        // ولا بالمكتوب، وما كُتب باقٍ في الجهاز.
+        const read = await serverDay();
+        if (due && !read.fresh) {
+          setCopyNote(failedNote(read.error));
+          return;
+        }
+        day = read.day;
+        if (raw.day.trim() === '' && day !== null) {
           next = { ...raw, day: fmtDay(day) };
           setForm(next);
         }
@@ -678,6 +692,7 @@ function TicketEditor({ ticketId, siteId, initial, hallId, back, onFirstSave, on
       {optionsState.error && !options ? <LoadFailed what={t('halls.ticket.options_what', 'قاعات الحقل')} error={optionsState.error} onRetry={optionsState.retry} /> : null}
       {options && !allowed ? <Notice tone="info" title={t('halls.ticket.forbidden', 'لا يكتب حسابك هذه التذكرة الآن؛ الصفحة للعرض فقط.')} /> : null}
       {failure ? <Notice tone="danger" title={failureText(failure)} /> : null}
+      <CopyNoteView note={copyNote} />
       {unknown ? (
         <Notice
           tone="warning"

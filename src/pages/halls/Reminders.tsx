@@ -12,12 +12,13 @@ import type { FlockKind } from '../../domain/flocks';
 import type { Milli } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { parseQty } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { noSubmit } from '../../lib/formKeys';
 import { countForm, fmtCounted, fmtDay, fmtInt } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { useDirtyForm } from '../../lib/pwa/dirty';
 import { loadIssueOptions, type IssueItem } from '../../lib/repo/flockIssues';
-import { giveToFlocks, loadReminders, type GiveLine, type LinkedItem, type Reminder, type ReminderWhen } from '../../lib/repo/halls';
+import { giveToFlocks, loadReminders, type GiveLine, type LinkedItem, type Reminder, type Reminders as ReminderData, type ReminderWhen } from '../../lib/repo/halls';
 import { loadWeighTickets } from '../../lib/repo/weighTickets';
 import { RejectedError } from '../../lib/errors';
 import { useSession } from '../../lib/session';
@@ -99,15 +100,20 @@ type Outcome = { kind: 'done' } | { kind: 'unknown' } | { kind: 'reread' } | { k
 
 interface MarkProps {
   group: ReminderGroup;
-  today: Day;
+  /** التذكير كما قُرئ: منه يوم التأشير (today). */
+  source: ReminderData;
   busy: boolean;
   onClose: () => void;
   onSend: (request: GiveRequest) => Promise<Outcome>;
 }
 
 /** «تمّ» لمجموعة: قاعاتها كلّها مؤشَّرة، وللقاح المربوط كمية لكلّ قاعة ومخزن واحد؛ المعرّفات والمرجع مرّة للنافذة. */
-function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
+function MarkDialog({ group, source, busy, onClose, onSend }: MarkProps) {
   const id = useId();
+  // صفحة من نسخة الجهاز: يوم التأشير من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<ReminderData>();
+  const today = (copied.pick(source) ?? source).today;
+  const locked = busy || copied.checking;
   const linked = group.linked && group.item !== null;
   const first = group.halls[0]?.flockId ?? '';
   // «عندك» ومخازن المادّة المربوطة من «ما يُصرف» لقاعة من المجموعة (المخازن نفسها لكلّ قاعات النطاق).
@@ -148,11 +154,11 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
     }
   }
   if (!halls.length) problems.push(t('reminders.mark.halls_need', 'اختر قاعة واحدة على الأقلّ.'));
-  const ready = problems.length === 0 && !busy;
+  const ready = problems.length === 0 && !locked;
   const label = t('reminders.mark.go', 'أشّر «{name}» {halls}', { name: group.name, halls: forHalls(halls.length || group.halls.length, (halls[0] ?? group.halls[0])?.hallName ?? '') });
   const dirty = Object.values(qty).some((text) => text.trim() !== '') || halls.length !== group.halls.length;
 
-  const send = async () => {
+  const go = async () => {
     if (!ready) return;
     const lines: GiveLine[] = [];
     for (const hall of halls) {
@@ -181,16 +187,22 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
     }
   };
 
+  const send = () => {
+    if (!ready) return;
+    // من نسخة الجهاز: التذكير من الخادم أوّلاً، ولا يُرسل إن تغيّر يوم التأشير (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(loadReminders, source, (from) => from.today, () => void go());
+  };
+
   return (
     <Dialog
       open
       size="wide"
       onClose={onClose}
-      locked={busy}
+      locked={locked}
       dirty={dirty}
       title={t('reminders.mark.title', 'تمّ «{name}» يوم العمر {age}', { name: group.name, age: fmtInt(group.ageDay) })}
       footer={
-        <Button type="submit" form={`${id}-form`} size="lg" busy={busy} disabled={!ready} onClick={() => void send()} data-action="mark-go">
+        <Button type="submit" form={`${id}-form`} size="lg" busy={locked} disabled={!ready} onClick={send} data-action="mark-go">
           {label}
         </Button>
       }
@@ -210,7 +222,7 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
                 size="sm"
                 variant={from?.warehouseId === entry.warehouseId ? 'primary' : 'secondary'}
                 aria-pressed={from?.warehouseId === entry.warehouseId}
-                disabled={busy}
+                disabled={locked}
                 onClick={() => setStore(entry.warehouseId)}
                 data-action="mark-store"
                 data-store={entry.warehouseId}
@@ -229,7 +241,7 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
                 type="checkbox"
                 className="size-5 accent-brand-600"
                 checked={checked[hall.flockId] === true}
-                disabled={busy}
+                disabled={locked}
                 onChange={(event) => setChecked({ ...checked, [hall.flockId]: event.target.checked })}
                 data-action="mark-check"
               />
@@ -246,7 +258,7 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
                   inputMode="decimal"
                   autoComplete="off"
                   value={qty[hall.flockId] ?? ''}
-                  disabled={busy}
+                  disabled={locked}
                   onChange={(event) => setQty({ ...qty, [hall.flockId]: event.target.value })}
                   data-action="mark-qty"
                 />
@@ -261,6 +273,7 @@ function MarkDialog({ group, today, busy, onClose, onSend }: MarkProps) {
             ))}
           </ul>
         ) : null}
+        <CopyNoteView note={copied.note} />
         {failure ? <Notice tone="danger" title={failureText(failure)} /> : null}
       </form>
     </Dialog>
@@ -502,7 +515,7 @@ function RemindersView({ kind, compact = false, onCount }: RemindersProps) {
           ))}
         </ul>
       ) : null}
-      {marking ? <MarkDialog key={marking.key} group={marking} today={data.today} busy={busy} onClose={() => setMarking(null)} onSend={(request) => send(request, false)} /> : null}
+      {marking ? <MarkDialog key={marking.key} group={marking} source={data} busy={busy} onClose={() => setMarking(null)} onSend={(request) => send(request, false)} /> : null}
     </section>
   );
 }

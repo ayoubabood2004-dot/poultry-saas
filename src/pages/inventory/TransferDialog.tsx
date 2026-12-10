@@ -8,11 +8,12 @@ import type { Day } from '../../domain/dates';
 import { MILLI_PER_UNIT } from '../../domain/money';
 import { toWesternDigits } from '../../domain/normalize';
 import { parseQty } from '../../domain/units';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { fmtDay } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
 import * as purchases from '../../lib/repo/purchases';
-import type { FileStore, FileTarget, RecordedTransfer, TransferInput } from '../../lib/repo/purchases';
+import type { FileStore, FileTarget, ItemFile, RecordedTransfer, TransferInput } from '../../lib/repo/purchases';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { useStore } from '../../lib/store';
 import { FailureNotice, UnknownNotice, useSend, type OpItem, type OpSession, type Pending } from './ItemOps';
@@ -26,7 +27,8 @@ export interface TransferForm {
   fromWarehouseId: string;
   toWarehouseId: string;
   qty: string;
-  day: string;
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم (today)، فيتبعه إن قُرئ الملفّ من الخادم قبل الحفظ (copiedForm). */
+  day: string | null;
 }
 
 export type TransferField = 'from' | 'to' | 'qty' | 'day';
@@ -36,7 +38,8 @@ export function transferTargets(targets: readonly FileTarget[], fromId: string):
   return targets.filter((store) => store.warehouseId !== fromId);
 }
 
-export function transferInput(form: TransferForm, item: OpItem, today: Day, stores: readonly FileStore[]): { input: TransferInput | null; errors: Partial<Record<TransferField, string>> } {
+/** النقل من النموذج أو أخطاء حقوله؛ وdue: الملفّ من نسخة الجهاز ينتظر قراءته (copiedForm)، فالتاريخ بصيغته وحدها. */
+export function transferInput(form: TransferForm, item: OpItem, today: Day, stores: readonly FileStore[], due = false): { input: TransferInput | null; errors: Partial<Record<TransferField, string>> } {
   const errors: Partial<Record<TransferField, string>> = {};
   const from = stores.length === 1 ? stores[0] : stores.find((row) => row.warehouseId === form.fromWarehouseId);
   if (!from) errors.from = t('transfer.from.required', 'اختر المخزن الذي تخرج منه.');
@@ -45,7 +48,7 @@ export function transferInput(form: TransferForm, item: OpItem, today: Day, stor
   if (qty === null || qty <= 0n) errors.qty = t('convert.qty.required', 'اكتب الكمية ({unit}) رقماً أكبر من صفر، بثلاث مراتب عشرية كحدّ أقصى.', { unit: baseUnitLabel(item.baseUnit) });
   else if (item.baseUnit === 'pc' && qty % MILLI_PER_UNIT !== 0n) errors.qty = t('purchase.qty.whole', 'القطع تُعدّ عدداً صحيحاً.');
   else if (from && qty > from.available) errors.qty = t('sale.qty.over', 'الموجود {qty} فقط.', { qty: baseQty(from.available, item.baseUnit) });
-  const day = postingDay(form.day, today);
+  const day = postingDay(form.day ?? fmtDay(today), today, !due);
   if (day.error) errors.day = day.error;
   if (Object.keys(errors).length || !from || qty === null || !day.day) return { input: null, errors };
   return { input: { itemId: item.id, qty, fromWarehouseId: from.warehouseId, toWarehouseId: form.toWarehouseId, on: day.day }, errors };
@@ -53,7 +56,7 @@ export function transferInput(form: TransferForm, item: OpItem, today: Day, stor
 
 export function TransferDialog({
   item,
-  today,
+  file,
   stores,
   targets: allTargets,
   session,
@@ -63,7 +66,8 @@ export function TransferDialog({
   onSaved,
 }: {
   item: OpItem;
-  today: Day;
+  /** ملفّ المادّة: يوم الخادم (today)، ويُقرأ من الخادم قبل الحفظ إن عُرض من نسخة الجهاز (copiedForm). */
+  file: ItemFile;
   stores: readonly FileStore[];
   targets: readonly FileTarget[];
   /** معرّفات النقل ونداؤه المعلَّق من الصفحة (يبقيان بعد إغلاق النافذة). */
@@ -76,12 +80,15 @@ export function TransferDialog({
   const id = useId();
   const online = useStore(onlineStore);
   const ids = session.ids;
-  const [form, setForm] = useState<TransferForm>({ fromWarehouseId: '', toWarehouseId: '', qty: '', day: fmtDay(today) });
+  const [form, setForm] = useState<TransferForm>({ fromWarehouseId: '', toWarehouseId: '', qty: '', day: null });
+  // صفحة من نسخة الجهاز: يوم الملفّ من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<ItemFile>();
+  const today = (copied.pick(file) ?? file).today;
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<TransferForm>) => setForm((current) => ({ ...current, ...patch }));
   const fromId = stores.length === 1 && stores[0] ? stores[0].warehouseId : form.fromWarehouseId;
   const targets = transferTargets(allTargets, fromId);
-  const { input, errors } = transferInput(form, item, today, stores);
+  const { input, errors } = transferInput(form, item, today, stores, copied.due);
   const shown = tried ? errors : {};
   const { state, send, pending: lifted } = useSend((sent: TransferInput) => purchases.recordTransfer(ids, sent), onSaved, undefined, { pending: session.pending, onPending });
   const pending = state.unknown;
@@ -90,15 +97,24 @@ export function TransferDialog({
   const label = input
     ? t('move.save.full', 'انقل {qty} «{item}» من «{from}» إلى «{to}»', { qty: baseQty(input.qty, item.baseUnit), item: item.name, from: fromName, to: names.get(input.toWarehouseId) ?? '' })
     : t('move.save', 'انقل');
+  /** يوم النقل الذي سيُرسل بيوم مصدر (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const carried = (source: ItemFile, due: boolean): string => {
+    const next = transferInput(form, item, source.today, stores, due);
+    return next.input?.on ?? next.errors.day ?? '';
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!online || state.busy) return;
+    if (!online || state.busy || copied.checking) return;
     if (pending) {
       void send(pending, '');
       return;
     }
     setTried(true);
-    if (input) void send(input, t('move.sent', 'المرسَل: {label}، بتاريخ {day}.', { label, day: fmtDay(input.on) }));
+    if (!input) return;
+    const sent = input;
+    const summary = t('move.sent', 'المرسَل: {label}، بتاريخ {day}.', { label, day: fmtDay(sent.on) });
+    // من نسخة الجهاز: الملفّ من الخادم أوّلاً، ولا يُرسل إن تغيّر يوم النقل (copiedForm)؛ وبلا نسخة فوراً.
+    copied.gate(() => purchases.loadItemFile(file.item.id), file, carried, () => void send(sent, summary));
   };
   const formId = `${id}-form`;
   const close = pending ? onAbandon : onClose;
@@ -109,13 +125,13 @@ export function TransferDialog({
       title={t('move.title', 'انقل «{name}» إلى مخزن آخر', { name: item.name })}
       size="wide"
       dirty={form.qty.trim() !== '' && !pending}
-      locked={state.busy}
+      locked={state.busy || copied.checking}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={close} disabled={state.busy} data-action="move-cancel">
+          <Button variant="secondary" onClick={close} disabled={state.busy || copied.checking} data-action="move-cancel">
             {pending ? t('purchase.close', 'أغلق') : t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={state.busy} disabled={!online} data-action="save-move">
+          <Button type="submit" form={formId} busy={state.busy || copied.checking} disabled={!online} data-action="save-move">
             {pending ? t('purchase.retry', 'أعد المحاولة') : label}
           </Button>
         </div>
@@ -161,10 +177,11 @@ export function TransferDialog({
             <Field id={`${id}-qty`} label={t('purchase.qty', 'الكمية ({unit})', { unit: baseUnitLabel(item.baseUnit) })} error={shown.qty}>
               <input id={`${id}-qty`} inputMode="decimal" dir="ltr" autoComplete="off" className="input text-end tabular-nums" value={form.qty} onChange={(event) => set({ qty: toWesternDigits(event.target.value) })} data-action="move-qty" />
             </Field>
-            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
+            <DayField id={`${id}-day`} label={t('purchase.day', 'التاريخ')} value={form.day ?? fmtDay(today)} onChange={(day) => set({ day: toWesternDigits(day) })} error={shown.day} />
           </div>
         )}
         {state.failure && !pending ? <FailureNotice failure={state.failure} /> : null}
+        <CopyNoteView note={copied.note} />
       </form>
     </Dialog>
   );

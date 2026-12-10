@@ -13,6 +13,7 @@ import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
 import { FILS_PER_DINAR, type Fils, type Milli } from '../../domain/money';
 import { toWesternDigits } from '../../domain/normalize';
 import { billedKg, MAX_DEDUCTION, revenueSplit, saleTotal } from '../../domain/weighTicket';
+import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { fmtDay } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -196,6 +197,8 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
   const [kept, setKept] = useState<BirdSaleForm | null>(null);
   if (state.data !== null && state.data !== kept) setKept(state.data);
   const form = state.data ?? kept;
+  // صفحة من نسخة الجهاز: أيّام الفاتورة من الخادم قبل الإصدار (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<BirdSaleForm>();
 
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [ids, setIds] = useState<{ ref: string; saleId: string }>(() => ({ ref: crypto.randomUUID(), saleId: crypto.randomUUID() }));
@@ -356,13 +359,16 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
   }));
   const halls = shownTicket.stops.map((stop) => ({ name: stop.hallName, birds: stop.birds ?? 0 }));
   // أيّام الفاتورة من الخادم (أجوبة المالك 2026-11-13): يوم الفاتورة، ويوم التذكرة (تخرج به الطيور)، ويوم دخول المقبوض الصندوق، ويوم الخادم.
-  const dates: PendingDates = { late: form.late, invoiceOn: form.invoiceOn, ticketOn: shownTicket.onDate, paidOn: form.paidOn, today: form.today };
+  // وإن عُرض النموذج من نسخة الجهاز فمن قراءة الخادم قبل الإصدار (copiedForm).
+  const days = copied.pick(form) ?? form;
+  const dates: PendingDates = { late: days.late, invoiceOn: days.invoiceOn, ticketOn: shownTicket.onDate, paidOn: days.paidOn, today: days.today };
+  /** أيّام الفاتورة التي يقولها النموذج والتأكيد بمصدر (الإصدار لا يحمل تاريخاً، فالخادم يكتبها بيومه): ما تقارنه القراءة قبل الإصدار. */
+  const daysOf = (source: BirdSaleForm): string => `${source.late}|${source.invoiceOn}|${source.paidOn}|${source.today}`;
 
   const askConfirm = () => {
     setTried(true);
-    if (blocked || busy || Object.keys(errors).length || !draft.party || price === null || deduction === null || paid === null || !preview || shownTicket.ticketNo === null) return;
-    setFailure(null);
-    setConfirm({
+    if (blocked || busy || copied.checking || Object.keys(errors).length || !draft.party || price === null || deduction === null || paid === null || !preview || shownTicket.ticketNo === null) return;
+    const ask: PendingBirdSale = {
       request: {
         clientRef: ids.ref,
         saleId: ids.saleId,
@@ -382,16 +388,20 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
       halls,
       // الأيّام كما قالها النموذج المعروض نفسه (لقطة واحدة مع الطلب)، فالتأكيد والطلب المجمَّد يقولان ما رآه المحاسب.
       dates,
+    };
+    copied.gate(() => loadBirdSaleForm(ticketId), form, daysOf, () => {
+      setFailure(null);
+      setConfirm(ask);
     });
   };
 
   const facts = [
     t('birds.fact.site', 'الحقل: {site}', { site: shownTicket.siteName }),
-    form.late
-      ? t('birds.fact.day_late', 'يوم الفاتورة: {day} (اليوم)، ويوم التذكرة {ticket}', { day: fmtDay(form.invoiceOn), ticket: fmtDay(shownTicket.onDate) })
-      : form.invoiceOn === shownTicket.onDate
+    days.late
+      ? t('birds.fact.day_late', 'يوم الفاتورة: {day} (اليوم)، ويوم التذكرة {ticket}', { day: fmtDay(days.invoiceOn), ticket: fmtDay(shownTicket.onDate) })
+      : days.invoiceOn === shownTicket.onDate
         ? t('birds.fact.day', 'يوم الفاتورة: {day} (يوم التذكرة)', { day: fmtDay(shownTicket.onDate) })
-        : t('birds.fact.day_other', 'يوم الفاتورة: {day}، ويوم التذكرة {ticket}', { day: fmtDay(form.invoiceOn), ticket: fmtDay(shownTicket.onDate) }),
+        : t('birds.fact.day_other', 'يوم الفاتورة: {day}، ويوم التذكرة {ticket}', { day: fmtDay(days.invoiceOn), ticket: fmtDay(shownTicket.onDate) }),
     ...(form.book ? [t('birds.fact.book', 'الحساب: {book}', { book: form.book.name })] : []),
   ].join(t('list.separator', '، '));
 
@@ -423,17 +433,17 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
       ) : !form.canPost ? (
         <Notice tone="info" title={t('birds.role', 'لا يصدر حسابك هذه الفاتورة الآن: حدّث الصفحة، فإن بقي المنع فاسأل مالك المنشأة.')} />
       ) : null}
-      {form.late && form.invoiceable ? (
+      {days.late && form.invoiceable ? (
         <div data-action="bird-late">
           <Notice
             tone="info"
             title={t('birds.late', 'التذكرة {no} بيوم {ticket}، أقدم من سبعة أيّام: تُسجَّل الفاتورة {on}، وتخرج الطيور من القاعات بتاريخ التذكرة {ticket}.', {
               no: ticketNo,
               ticket: fmtDay(shownTicket.onDate),
-              on: dayPhrase(form.invoiceOn, form.today),
+              on: dayPhrase(days.invoiceOn, days.today),
             })}
           >
-            {t('birds.late.paid', 'والمقبوض الآن يدخل الصندوق {day}.', { day: dayPhrase(form.paidOn, form.today) })}
+            {t('birds.late.paid', 'والمقبوض الآن يدخل الصندوق {day}.', { day: dayPhrase(days.paidOn, days.today) })}
           </Notice>
         </div>
       ) : null}
@@ -529,9 +539,9 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
                   {shown.box}
                 </p>
               ) : null}
-              {form.paidOn !== form.invoiceOn ? (
+              {days.paidOn !== days.invoiceOn ? (
                 <p className="text-sm text-ink-muted" data-action="bird-paid-day">
-                  {t('birds.paid_day', 'يدخل المقبوض الصندوق {day}، والفاتورة {on}.', { day: dayPhrase(form.paidOn, form.today), on: dayPhrase(form.invoiceOn, form.today) })}
+                  {t('birds.paid_day', 'يدخل المقبوض الصندوق {day}، والفاتورة {on}.', { day: dayPhrase(days.paidOn, days.today), on: dayPhrase(days.invoiceOn, days.today) })}
                 </p>
               ) : null}
             </div>
@@ -546,7 +556,8 @@ function NewBirdSale({ ticketId, back }: { ticketId: string; back: string }) {
           </Field>
           <div className="flex flex-col gap-2 sm:col-span-2">
             {failure ? <Notice tone="danger" title={failureText(failure)} /> : null}
-            <Button type="submit" size="lg" busy={busy} disabled={!online || blocked} data-action="bird-sale-submit">
+            <CopyNoteView note={copied.note} />
+            <Button type="submit" size="lg" busy={busy || copied.checking} disabled={!online || blocked} data-action="bird-sale-submit">
               {preview && preview.total > 0n ? t('birds.submit.total', 'أصدر الفاتورة بـ{total}', { total: dinarsText(preview.total) }) : t('birds.submit', 'أصدر الفاتورة')}
             </Button>
           </div>
