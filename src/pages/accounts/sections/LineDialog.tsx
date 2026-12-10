@@ -25,6 +25,7 @@ import {
   type Section,
 } from '../../../domain/accountLines';
 import type { Day } from '../../../domain/dates';
+import { CopyNoteView, useCopiedForm } from '../../../lib/copiedForm';
 import { fmtDay } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
 import { useDirtyForm } from '../../../lib/pwa/dirty';
@@ -39,7 +40,8 @@ import { Choice, Failure, FrozenWriteDialog, Loading, NumberField } from './ui';
 // كراتين وطبقات، ولكلّ قاعة حين في المنشأة وجبة بيّاض قائمة يوم السطر؛ والعلف «كيلو | أكياس»)، والسعر (فارغاً في «لنا» = «باقٍ — يُسعَّر لاحقاً»)،
 // والمادّة (العلف، والدواء مع المخزن)، و«يدخل المخزن» لـ«له» في العلف والأدوية مؤشَّراً افتراضياً والمخزن تلقائيّ إن كان واحداً، وسعر الصرف للدولار
 // (مطلوب مع المخزن)، والملاحظة؛ والمبلغ معاينةً بمرآة حساب الخادم (domain/accountLines). Enter ينقل وفي آخر خانة يحفظ (lib/formKeys)، والطلب الذي لم
-// تُعرف نتيجته يُحفظ خارج النافذة بمرجعه ومعرّفاته (pending.ts) فيعود مجمَّداً.
+// تُعرف نتيجته يُحفظ خارج النافذة بمرجعه ومعرّفاته (pending.ts) فيعود مجمَّداً. والورقة من نسخة الجهاز تُقرأ من الخادم قبل أوّل حفظ (copiedForm،
+// قرار المالك 2026-12-09): التاريخ الافتراضيّ يتبع يوم الخادم، والمكتوب يُحكم به.
 
 export interface HallInput {
   cartons: string;
@@ -47,7 +49,8 @@ export interface HallInput {
 }
 
 export interface LineForm {
-  day: string;
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم (sheet.today)، فيتبعه إن قُرئت الورقة من الخادم قبل الحفظ (copiedForm). */
+  day: string | null;
   direction: Direction;
   /** العلف: كيلو أو أكياس. */
   unit: 'kg' | 'bag';
@@ -96,11 +99,11 @@ export function storeRefusal(section: Section, item: { name: string; baseUnit: s
     : t('acs.line.item.expiry.medicine', '«{item}» تتابع تاريخ الانتهاء؛ سجّل شراءها من ملفّ المادّة لتكتب تاريخ انتهائها، أو اكتب السطر «مبلغ».', { item: item.name });
 }
 
-/** «له» افتراضاً للعلف والأدوية (الشراء)، و«لنا» لما لا يكون إلّا بيعاً. */
-export function blankLine(section: Section, today: Day): LineForm {
+/** «له» افتراضاً للعلف والأدوية (الشراء)، و«لنا» لما لا يكون إلّا بيعاً؛ والتاريخ يوم الخادم (null) ما لم يُكتب. */
+export function blankLine(section: Section): LineForm {
   const directions = sectionDirections(section);
   return {
-    day: fmtDay(today),
+    day: null,
     direction: directions.includes(-1) ? -1 : 1,
     unit: 'kg',
     mode: 'store',
@@ -128,11 +131,12 @@ export const warehouseOf = (form: Pick<LineForm, 'warehouse'>, options: Pick<For
 
 /**
  * يقرأ النافذة كما يقرؤها الخادم (عقد 0044 «د» ٢): يرجّع السطر المرسل، أو أخطاء كلّ خانة؛ والمبلغ بالمرآة. options غائبة (لم تُقرأ بعد) لا تمنع
- * القراءة إلّا للقاعات والمادّة والمخزن، والإرسال ينتظرها.
+ * القراءة إلّا للقاعات والمادّة والمخزن، والإرسال ينتظرها. today يوم الخادم (التاريخ الفارغ هو، والحكم به: اليوم أو قبله لحدّ 7 أيام)؛ وdue: الورقة من
+ * نسخة الجهاز تنتظر قراءتها (copiedForm)، فالتاريخ بصيغته وحدها.
  */
-export function checkLine(section: Section, currency: Currency, party: string, form: LineForm, options: FormOptions | null, today: Day): LineCheck {
+export function checkLine(section: Section, currency: Currency, party: string, form: LineForm, options: FormOptions | null, today: Day, due = false): LineCheck {
   const errors: Partial<Record<LineField, string>> = {};
-  const day = postingDay(form.day, today);
+  const day = postingDay(form.day ?? fmtDay(today), today, !due);
   if (day.error) errors.day = day.error;
   const store = storeOf(section, form);
   const amountMode = section === 'medicine' && !store;
@@ -283,7 +287,7 @@ const SECTION_HINT: Readonly<Record<Section, () => string>> = {
   medicine: () => t('acs.line.hint.medicine', 'مبلغ، أو مادّة تدخل المخزن بكميتها وسعر الوحدة.'),
 };
 
-export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
+export function LineDialog({ sheet, reload, onClose, onSaved }: { sheet: AccountSheet; reload: () => Promise<AccountSheet>; onClose: (reread?: boolean) => void; onSaved: () => void }) {
   const id = useId();
   const navigate = useNavigate();
   const location = useLocation();
@@ -291,15 +295,19 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
   const section = sheet.section.code;
   const currency = sheet.currency;
   const write = useWrite(`line:${sheet.party.id}:${section}`);
-  const [form, setForm] = useState<LineForm>(() => blankLine(section, sheet.today));
+  const [form, setForm] = useState<LineForm>(() => blankLine(section));
   const [shown, setShown] = useState<Partial<Record<LineField, string>>>({});
-  const on = postingDay(form.day, sheet.today).day ?? sheet.today;
+  // الورقة من نسخة الجهاز: يومها من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<AccountSheet>();
+  const today = (copied.pick(sheet) ?? sheet).today;
+  const on = postingDay(form.day ?? fmtDay(today), today, !copied.due).day ?? today;
   const load = useCallback(() => loadFormOptions(section, on), [section, on]);
   const options = useLoad(load, `${section}|${on}`);
-  const check = checkLine(section, currency, sheet.party.id, form, options.data, sheet.today);
+  const check = checkLine(section, currency, sheet.party.id, form, options.data, today, copied.due);
   const set = (patch: Partial<LineForm>) => setForm((before) => ({ ...before, ...patch }));
   const setHall = (flockId: string, patch: Partial<HallInput>) => setForm((before) => ({ ...before, halls: { ...before.halls, [flockId]: { cartons: '', trays: '', ...before.halls[flockId], ...patch } } }));
-  const dirty = JSON.stringify(form) !== JSON.stringify(blankLine(section, sheet.today));
+  const dirty = JSON.stringify(form) !== JSON.stringify(blankLine(section));
+  const working = write.busy || copied.checking;
   const store = storeOf(section, form);
   const item = options.data?.items.find((option) => option.id === form.item) ?? null;
   const formId = `${id}-form`;
@@ -323,12 +331,20 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
       done(false);
     }
   };
+  /** التاريخ الذي سيُرسل بيوم مصدر (أو خطؤه): ما تقارنه القراءة قبل الحفظ. */
+  const carried = (source: AccountSheet, due: boolean): string => {
+    const day = postingDay(form.day ?? fmtDay(source.today), source.today, !due);
+    return day.day ?? day.error ?? '';
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (working) return;
     setShown(check.errors);
-    if (!check.line || write.busy) return;
+    if (!check.line) return;
     const summary = lineSummary(sheet, check.line, check, item?.baseUnit ?? null);
-    void send({ v: 1, fn: 'record_account_line', args: lineArgs(write.ids.clientRef, { id: write.ids.id, receiptId: write.ids.receiptId, receiptLineId: write.ids.receiptLineId }, check.line), summary });
+    const pending = { v: 1, fn: 'record_account_line', args: lineArgs(write.ids.clientRef, { id: write.ids.id, receiptId: write.ids.receiptId, receiptLineId: write.ids.receiptLineId }, check.line), summary } as const;
+    // من نسخة الجهاز: الورقة من الخادم أوّلاً، ولا يُرسل إن تغيّر التاريخ (والخانة بخطئها من يوم الخادم)؛ وبلا نسخة فوراً.
+    copied.gate(reload, sheet, carried, () => void send(pending), (fresh) => setShown(checkLine(section, currency, sheet.party.id, form, options.data, fresh.today).errors));
   };
 
   if (write.frozen) {
@@ -361,14 +377,14 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
       onClose={close}
       title={title}
       dirty={dirty}
-      locked={write.busy}
+      locked={working}
       size="wide"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={close} disabled={write.busy}>
+          <Button variant="secondary" onClick={close} disabled={working}>
             {t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={write.busy} disabled={!options.data} data-action="acs-line-save">
+          <Button type="submit" form={formId} busy={working} disabled={!options.data} data-action="acs-line-save">
             {t('org.save', 'احفظ')}
           </Button>
         </div>
@@ -377,7 +393,7 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
       <form id={formId} className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <p className="text-sm text-ink-muted">{SECTION_HINT[section]()}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={form.day} onChange={(day) => set({ day })} error={error('day')} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
+          <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={form.day ?? fmtDay(today)} onChange={(day) => set({ day })} error={error('day')} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
           {directions.length > 1 ? (
             <Choice label={t('acs.line.side', 'الجهة')} options={directions.map((value) => ({ value: value === 1 ? 'ours' : 'theirs', label: directionLabel(value) }))} value={form.direction === 1 ? 'ours' : 'theirs'} onChange={(value) => set({ direction: value === 'ours' ? 1 : -1 })} />
           ) : null}
@@ -408,7 +424,7 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
           )
         ) : null}
         {section === 'feed' || store ? (
-          <Button variant="ghost" size="sm" className="self-start" onClick={() => (dirty ? setLeaving(true) : addItem())} disabled={write.busy} data-action="acs-line-add-item">
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => (dirty ? setLeaving(true) : addItem())} disabled={working} data-action="acs-line-add-item">
             {t('acs.line.item.add', 'أضف مادّة من «المخزن»')}
           </Button>
         ) : null}
@@ -534,6 +550,7 @@ export function LineDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; o
             ) : null}
           </Notice>
         ) : null}
+        <CopyNoteView note={copied.note} />
         <Failure error={write.failure} />
       </form>
     </Dialog>

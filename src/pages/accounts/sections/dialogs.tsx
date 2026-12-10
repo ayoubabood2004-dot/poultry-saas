@@ -7,6 +7,7 @@ import { Notice } from '../../../components/ui/Notice';
 import { toast } from '../../../components/ui/Toast';
 import { divisorOf, lineAmount, priceUnitOf, SECTIONS, sectionCurrencies, type Currency, type Direction, type Section } from '../../../domain/accountLines';
 import type { Day } from '../../../domain/dates';
+import { CopyNoteView, useCopiedForm, type CopyNote } from '../../../lib/copiedForm';
 import { parseDayText } from '../../../lib/dayText';
 import { describeError } from '../../../lib/errors';
 import { fmtDay, fmtMoney } from '../../../lib/format';
@@ -23,6 +24,7 @@ import {
   voidLineArgs,
   voidTransferArgs,
   type AccountSheet,
+  type SectionAccounts,
   type SheetLine,
   type SheetRow,
 } from '../../../lib/repo/register';
@@ -39,6 +41,8 @@ import { Choice, Failure, FrozenWriteDialog, NumberField } from './ui';
 // و«رصيد سابق» (الدينار record_opening_balance بدفتر القسم، والدولار record_fx_opening)، و«قبض/صرف» بالدولار إلى «صندوق الدولار» (الدينار بنافذة
 // القبض والدفع القائمة PaymentDialog بدفتر القسم)، و«نقل» إلى حساب آخر (قسم وجهة)، و«سعّر» للباقي، وخطّة «ألغِ» لكلّ صفّ تسمّي ما سيحدث (القيد
 // العكسي، والمخزن، والتسويق الذي ينقص) لنافذة الإلغاء القائمة (VoidDialog). وكلّ كتابة بخانة طلبها (pending.ts): ما لم تُعرف نتيجته يعود مجمَّداً.
+// والورقة وقائمة القسم من نسخة الجهاز تُقرآن من الخادم قبل أوّل حفظ (copiedForm، قرار المالك 2026-12-09): التاريخ الافتراضيّ يتبع يوم الخادم
+// والمكتوب يُحكم به، ويوم قيد «سعّر» كما يكتبه الخادم.
 
 type Write = ReturnType<typeof useWrite>;
 
@@ -66,6 +70,7 @@ export function WriteDialog({
   action,
   disabled = false,
   wide = false,
+  note = null,
   onClose,
   onSubmit,
   onRetry,
@@ -74,12 +79,14 @@ export function WriteDialog({
   title: string;
   write: Write;
   dirty: boolean;
-  /** انشغال يتبع الكتابة (رصيد «حساب جديد» السابق بعد فتحه): يقفل النافذة كالكتابة نفسها. */
+  /** انشغال يتبع الكتابة (رصيد «حساب جديد» السابق بعد فتحه، والقراءة قبل الحفظ): يقفل النافذة كالكتابة نفسها. */
   busy?: boolean;
   saveLabel?: string;
   action: string;
   disabled?: boolean;
   wide?: boolean;
+  /** جملة القراءة قبل الحفظ (copiedForm). */
+  note?: CopyNote | null;
   onClose: (reread?: boolean) => void;
   onSubmit: () => void;
   onRetry: (pending: PendingWrite) => void;
@@ -121,6 +128,7 @@ export function WriteDialog({
         noValidate
       >
         {children}
+        <CopyNoteView note={note} />
         <Failure error={write.failure} />
       </form>
     </Dialog>
@@ -130,10 +138,14 @@ export function WriteDialog({
 /** الجهة كما يعرفها منتقي الجهة (النسخة والصفات لا تلزم هنا: النوافذ تقرأ المعرّف والاسم). */
 export const asPartyRow = (party: AccountSheet['party']): PartyRow => ({ id: party.id, version: 0, archived: party.archived, name: party.name, phone: party.phone, isCustomer: false, isSupplier: false });
 
-/** تاريخ رصيد سابق: اليوم أو قبله بلا حدّ الأيّام السبعة (check_opening_date). */
-export function openingDay(text: string, today: Day): { day: Day | null; error: string | null } {
+/**
+ * تاريخ رصيد سابق: اليوم أو قبله بلا حدّ الأيّام السبعة (check_opening_date). وbounded = false الصيغة وحدها: نموذجٌ من نسخة الجهاز ينتظر قراءة
+ * يومه من الخادم (copiedForm) لا يُحكم بيوم النسخة.
+ */
+export function openingDay(text: string, today: Day, bounded = true): { day: Day | null; error: string | null } {
   const day = parseDayText(text);
   if (!day) return { day: null, error: t('day.invalid', 'اكتب التاريخ يوم/شهر/سنة، مثل 30/09/2026.') };
+  if (!bounded) return { day, error: null };
   if (day > today) return { day: null, error: t('day.future', 'التاريخ بعد اليوم.') };
   return { day, error: null };
 }
@@ -163,19 +175,24 @@ export function openingPending(ids: { clientRef: string; id: string }, account: 
 /**
  * «حساب جديد» (UIF-1): الرصيد السابق المكتوب تالٍ (next) في طلب open_account نفسه بمرجعه ومعرّفه، فالإعادة بعد نتيجة مجهولة تفتح الحساب ثمّ ترسله
  * بالوسائط نفسها ولا يضيع. وحين يُفتح الحساب يُرسل الرصيد بخانة نافذة «رصيد سابق» في ورقته: نتيجته المجهولة تبقى هناك مجمَّدة تُعاد من «رصيد سابق»،
- * وتقول الرسالة ذلك؛ والرفض والانقطاع يقولان إنّه لم يُحفظ. واليوم من الخادم (section_accounts.today) لا من ساعة الجهاز (UIF-5).
+ * وتقول الرسالة ذلك؛ والرفض والانقطاع يقولان إنّه لم يُحفظ. واليوم من الخادم (section_accounts.today) لا من ساعة الجهاز (UIF-5)، وقائمة القسم من
+ * نسخة الجهاز تُقرأ من الخادم قبل الحفظ (copiedForm). source: قائمة القسم كما كانت حين فُتحت النافذة، وreload قارئها.
  */
-export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: { section: Section; bookId: string; today: Day; onClose: () => void; onOpened: (partyId: string) => void }) {
+export function NewAccountDialog({ section, source, reload, onClose, onOpened }: { section: Section; source: SectionAccounts; reload: () => Promise<SectionAccounts>; onClose: () => void; onOpened: (partyId: string) => void }) {
   const id = useId();
   const session = useSession();
   const write = useWrite(`open-account:${section}`);
   const currencies = sectionCurrencies(section);
+  const bookId = source.section.bookId;
+  const copied = useCopiedForm<SectionAccounts>();
+  const today = (copied.pick(source) ?? source).today;
   const [party, setParty] = useState<PartyRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [currency, setCurrency] = useState<Currency>('IQD');
   const [side, setSide] = useState<Side>('ours');
   const [opening, setOpening] = useState('');
-  const [dayText, setDayText] = useState(() => fmtDay(today));
+  /** تاريخ الرصيد السابق كما كُتب، أو null ما لم يُكتب: يوم الخادم. */
+  const [dayText, setDayText] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<'party' | 'opening' | 'day', string>>>({});
   const [busy, setBusy] = useState(false);
   const title = t('acs.account.new.title', 'حساب جديد في «{section}»', { section: sectionLabel(section) });
@@ -213,22 +230,36 @@ export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: 
     onOpened(partyId);
   };
 
-  const submit = () => {
+  /** خانات النافذة بيوم مصدر: الرصيد السابق وتاريخه (إن كُتب رصيد)، وأخطاؤها. due: النسخة تنتظر قراءتها، فالتاريخ بصيغته وحدها. */
+  const inputs = (day: Day, due: boolean) => {
     const found: Partial<Record<'party' | 'opening' | 'day', string>> = {};
     if (!party) found.party = t('party.required', 'اختر الجهة.');
     const amount = blank(opening) ? null : readAmount(opening, currency);
     if (!blank(opening) && amount === null) found.opening = amountError(currency);
-    const day = blank(opening) ? null : openingDay(dayText, today);
-    if (day?.error) found.day = day.error;
+    const onDate = blank(opening) ? null : openingDay(dayText ?? fmtDay(day), day, !due);
+    if (onDate?.error) found.day = onDate.error;
+    return { found, amount, onDate };
+  };
+  /** تاريخ الرصيد السابق الذي سيُرسل بيوم مصدر (أو خطؤه)، ولا شيء بلا رصيد: ما تقارنه القراءة قبل الحفظ. */
+  const carried = (from: SectionAccounts, due: boolean): string => {
+    const { onDate } = inputs(from.today, due);
+    return onDate ? (onDate.day ?? onDate.error ?? '') : '';
+  };
+
+  const submit = () => {
+    if (copied.checking) return;
+    const { found, amount, onDate } = inputs(today, copied.due);
     setErrors(found);
     if (Object.keys(found).length || !party) return;
     const chosen = currency;
     // معرّفا الرصيد من معرّفات المحاولة (تبقى حتى جواب نهائي)، ومرجعه غير مرجع فتح الحساب.
-    const next = amount !== null && day?.day ? openingPending({ clientRef: write.ids.receiptId, id: write.ids.id }, { party: party.id, partyName: party.name, section, bookId, currency: chosen }, signed(amount, side), day.day) : null;
+    const next = amount !== null && onDate?.day ? openingPending({ clientRef: write.ids.receiptId, id: write.ids.id }, { party: party.id, partyName: party.name, section, bookId, currency: chosen }, signed(amount, side), onDate.day) : null;
     const head = t('acs.account.summary', 'فتح حساب «{party}» في «{section}» بال{currency}.', { party: party.name, section: sectionLabel(section), currency: currencyLabel(chosen) });
     const summary = next ? t('acs.account.summary.opening', '{account} ثمّ {opening}', { account: head, opening: next.summary }) : head;
     const args = openAccountArgs(write.ids.clientRef, party.id, section, chosen);
-    void send(next ? { v: 1, fn: 'open_account', args, summary, next } : { v: 1, fn: 'open_account', args, summary });
+    const pending: PendingWrite = next ? { v: 1, fn: 'open_account', args, summary, next } : { v: 1, fn: 'open_account', args, summary };
+    // من نسخة الجهاز: قائمة القسم من الخادم أوّلاً، ولا يُفتح الحساب إن تغيّر تاريخ الرصيد السابق (والخانة بخطئها من يوم الخادم)؛ وبلا نسخة فوراً.
+    copied.gate(reload, source, carried, () => void send(pending), (fresh) => setErrors(inputs(fresh.today, false).found));
   };
 
   if (creating) {
@@ -248,9 +279,10 @@ export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: 
       title={title}
       write={write}
       dirty={party !== null || opening !== ''}
-      busy={busy}
+      busy={busy || copied.checking}
       saveLabel={t('acs.account.open', 'افتح الحساب')}
       action="acs-open-account"
+      note={copied.note}
       onClose={onClose}
       onSubmit={submit}
       onRetry={(pending) => void send(pending)}
@@ -275,7 +307,7 @@ export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: 
           <Choice label={t('acs.opening.side', 'الرصيد')} options={sideOptions()} value={side} onChange={setSide} />
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberField id={`${id}-opening`} label={t('acs.opening.amount', 'المبلغ ({currency})', { currency: currencyLabel(currency) })} value={opening} onChange={setOpening} error={errors.opening} />
-            <DayField id={`${id}-day`} label={t('acs.opening.day', 'بتاريخ')} value={dayText} onChange={setDayText} error={errors.day} />
+            <DayField id={`${id}-day`} label={t('acs.opening.day', 'بتاريخ')} value={dayText ?? fmtDay(today)} onChange={setDayText} error={errors.day} />
           </div>
         </fieldset>
       ) : null}
@@ -285,35 +317,59 @@ export function NewAccountDialog({ section, bookId, today, onClose, onOpened }: 
 
 // ─── رصيد سابق ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function OpeningDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
+/** نوافذ الورقة بتاريخ: الورقة كما فُتحت النافذة، وقارئها للقراءة قبل الحفظ (copiedForm). */
+interface SheetDialogProps {
+  sheet: AccountSheet;
+  reload: () => Promise<AccountSheet>;
+  onClose: (reread?: boolean) => void;
+  onSaved: () => void;
+}
+
+export function OpeningDialog({ sheet, reload, onClose, onSaved }: SheetDialogProps) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`opening:${sheet.party.id}:${section}`);
+  // الورقة من نسخة الجهاز: يومها من الخادم قبل الحفظ (copiedForm، قرار المالك 2026-12-09).
+  const copied = useCopiedForm<AccountSheet>();
+  const today = (copied.pick(sheet) ?? sheet).today;
   const [side, setSide] = useState<Side>('ours');
   const [amountText, setAmountText] = useState('');
-  const [dayText, setDayText] = useState(() => fmtDay(sheet.today));
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم. */
+  const [dayText, setDayText] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<'amount' | 'day', string>>>({});
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: t('acs.opening.saved', 'حُفظ الرصيد السابق') });
     onSaved();
   };
-  const submit = () => {
+  /** الخانات بيوم مصدر وأخطاؤها (due: الصيغة وحدها، copiedForm). */
+  const inputs = (day: Day, due: boolean) => {
     const amount = readAmount(amountText, sheet.currency);
-    const day = openingDay(dayText, sheet.today);
+    const onDate = openingDay(dayText ?? fmtDay(day), day, !due);
     const found: Partial<Record<'amount' | 'day', string>> = {};
     if (amount === null) found.amount = amountError(sheet.currency);
-    if (day.error) found.day = day.error;
+    if (onDate.error) found.day = onDate.error;
+    return { found, amount, onDate };
+  };
+  const carried = (from: AccountSheet, due: boolean): string => {
+    const { onDate } = inputs(from.today, due);
+    return onDate.day ?? onDate.error ?? '';
+  };
+  const submit = () => {
+    const { found, amount, onDate } = inputs(today, copied.due);
     setErrors(found);
-    if (amount === null || !day.day) return;
+    if (amount === null || !onDate.day) return;
     const account = { party: sheet.party.id, partyName: sheet.party.name, section, bookId: sheet.section.bookId, currency: sheet.currency };
-    void sendWith(write, openingPending({ clientRef: write.ids.clientRef, id: write.ids.id }, account, signed(amount, side), day.day), done);
+    const pending = openingPending({ clientRef: write.ids.clientRef, id: write.ids.id }, account, signed(amount, side), onDate.day);
+    copied.gate(reload, sheet, carried, () => void sendWith(write, pending, done), (fresh) => setErrors(inputs(fresh.today, false).found));
   };
   return (
     <WriteDialog
       title={t('acs.opening.title', 'رصيد سابق — {party}', { party: sheet.party.name })}
       write={write}
       dirty={amountText !== ''}
+      busy={copied.checking}
       action="acs-opening-save"
+      note={copied.note}
       onClose={onClose}
       onSubmit={submit}
       onRetry={(pending) => void sendWith(write, pending, done)}
@@ -321,48 +377,63 @@ export function OpeningDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet
       <p className="text-sm text-ink-muted">{t('acs.opening.hint', 'ما كان على الحساب قبل أن يُكتب هنا: «لنا» ما عليه لنا، و«له» ما علينا له. يُكتب مرّة واحدة.')}</p>
       <Choice label={t('acs.opening.side', 'الرصيد')} options={sideOptions()} value={side} onChange={setSide} />
       <NumberField id={`${id}-amount`} label={t('acs.opening.amount', 'المبلغ ({currency})', { currency: currencyLabel(sheet.currency) })} value={amountText} onChange={setAmountText} error={errors.amount} />
-      <DayField id={`${id}-day`} label={t('acs.opening.day', 'بتاريخ')} value={dayText} onChange={setDayText} error={errors.day} hint={t('acs.opening.day.hint', 'اليوم أو قبله.')} />
+      <DayField id={`${id}-day`} label={t('acs.opening.day', 'بتاريخ')} value={dayText ?? fmtDay(today)} onChange={setDayText} error={errors.day} hint={t('acs.opening.day.hint', 'اليوم أو قبله.')} />
     </WriteDialog>
   );
 }
 
 // ─── قبض وصرف بالدولار ─────────────────────────────────────────────────────────────────────────────────────────
 
-export function FxPaymentDialog({ sheet, direction, onClose, onSaved }: { sheet: AccountSheet; direction: Direction; onClose: (reread?: boolean) => void; onSaved: () => void }) {
+export function FxPaymentDialog({ sheet, direction, reload, onClose, onSaved }: SheetDialogProps & { direction: Direction }) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`fx-pay:${direction}:${sheet.party.id}:${section}`);
+  const copied = useCopiedForm<AccountSheet>();
+  const today = (copied.pick(sheet) ?? sheet).today;
   const [amountText, setAmountText] = useState('');
   const [rateText, setRateText] = useState('');
-  const [dayText, setDayText] = useState(() => fmtDay(sheet.today));
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم. */
+  const [dayText, setDayText] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<'amount' | 'rate' | 'day', string>>>({});
   const receiving = direction === -1;
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: receiving ? t('acs.fx.received', 'سُجّل القبض بالدولار') : t('acs.fx.paid', 'سُجّل الصرف بالدولار') });
     onSaved();
   };
-  const submit = () => {
+  /** الخانات بيوم مصدر وأخطاؤها (due: الصيغة وحدها، copiedForm). */
+  const inputs = (day: Day, due: boolean) => {
     const amount = readAmount(amountText, 'USD');
     const rate = blank(rateText) ? null : readRate(rateText);
-    const day = postingDay(dayText, sheet.today);
+    const onDate = postingDay(dayText ?? fmtDay(day), day, !due);
     const found: Partial<Record<'amount' | 'rate' | 'day', string>> = {};
     if (amount === null) found.amount = amountError('USD');
     if (!blank(rateText) && rate === null) found.rate = t('acs.line.rate.bad', 'اكتب سعر الصرف (دينار للدولار) أكبر من صفر، حتى مرتبتين.');
-    if (day.error) found.day = day.error;
+    if (onDate.error) found.day = onDate.error;
+    return { found, amount, rate, onDate };
+  };
+  const carried = (from: AccountSheet, due: boolean): string => {
+    const { onDate } = inputs(from.today, due);
+    return onDate.day ?? onDate.error ?? '';
+  };
+  const submit = () => {
+    const { found, amount, rate, onDate } = inputs(today, copied.due);
     setErrors(found);
-    if (amount === null || !day.day || found.rate) return;
-    const vars = { amount: moneyIn(amount, 'USD'), party: sheet.party.name, section: sectionLabel(section), day: fmtDay(day.day) };
+    if (amount === null || !onDate.day || found.rate) return;
+    const vars = { amount: moneyIn(amount, 'USD'), party: sheet.party.name, section: sectionLabel(section), day: fmtDay(onDate.day) };
     const summary = receiving
       ? t('acs.fx.receive.summary', 'قبض {amount} دولار من «{party}» في «{section}» إلى «صندوق الدولار» يوم {day}.', vars)
       : t('acs.fx.pay.summary', 'صرف {amount} دولار لـ«{party}» في «{section}» من «صندوق الدولار» يوم {day}.', vars);
-    void sendWith(write, { v: 1, fn: 'record_fx_payment', args: fxPaymentArgs(write.ids.clientRef, { id: write.ids.id, party: sheet.party.id, section, direction, amount, onDate: day.day, rate }), summary }, done);
+    const pending: PendingWrite = { v: 1, fn: 'record_fx_payment', args: fxPaymentArgs(write.ids.clientRef, { id: write.ids.id, party: sheet.party.id, section, direction, amount, onDate: onDate.day, rate }), summary };
+    copied.gate(reload, sheet, carried, () => void sendWith(write, pending, done), (fresh) => setErrors(inputs(fresh.today, false).found));
   };
   return (
     <WriteDialog
       title={receiving ? t('acs.fx.receive', 'قبض بالدولار من «{party}»', { party: sheet.party.name }) : t('acs.fx.pay', 'صرف بالدولار لـ«{party}»', { party: sheet.party.name })}
       write={write}
       dirty={amountText !== '' || rateText !== ''}
+      busy={copied.checking}
       action={receiving ? 'acs-fx-receive' : 'acs-fx-pay'}
+      note={copied.note}
       onClose={onClose}
       onSubmit={submit}
       onRetry={(pending) => void sendWith(write, pending, done)}
@@ -372,36 +443,48 @@ export function FxPaymentDialog({ sheet, direction, onClose, onSaved }: { sheet:
       </p>
       <NumberField id={`${id}-amount`} label={t('acs.fx.amount', 'المبلغ (دولار)')} value={amountText} onChange={setAmountText} error={errors.amount} />
       <NumberField id={`${id}-rate`} label={t('acs.line.rate', 'سعر الصرف (دينار للدولار، اختياري)')} value={rateText} onChange={setRateText} error={errors.rate} />
-      <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={dayText} onChange={setDayText} error={errors.day} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
+      <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={dayText ?? fmtDay(today)} onChange={setDayText} error={errors.day} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
     </WriteDialog>
   );
 }
 
 // ─── نقل ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountSheet; onClose: (reread?: boolean) => void; onSaved: () => void }) {
+export function TransferDialog({ sheet, reload, onClose, onSaved }: SheetDialogProps) {
   const id = useId();
   const section = sheet.section.code;
   const write = useWrite(`transfer:${sheet.party.id}:${section}`);
+  const copied = useCopiedForm<AccountSheet>();
+  const today = (copied.pick(sheet) ?? sheet).today;
   const [way, setWay] = useState<'out' | 'in'>('out');
   const [otherSection, setOtherSection] = useState<Section>(() => SECTIONS.find((code) => code !== section) ?? section);
   const [other, setOther] = useState<PartyRow | null>(() => asPartyRow(sheet.party));
   const [amountText, setAmountText] = useState('');
-  const [dayText, setDayText] = useState(() => fmtDay(sheet.today));
+  /** التاريخ كما كُتب، أو null ما لم يُكتب: يوم الخادم. */
+  const [dayText, setDayText] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'other' | 'amount' | 'day', string>>>({});
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: t('acs.transfer.saved', 'سُجّل النقل') });
     onSaved();
   };
-  const submit = () => {
+  /** الخانات بيوم مصدر وأخطاؤها (due: الصيغة وحدها، copiedForm). */
+  const inputs = (day: Day, due: boolean) => {
     const amount = readAmount(amountText, sheet.currency);
-    const day = postingDay(dayText, sheet.today);
+    const onDate = postingDay(dayText ?? fmtDay(day), day, !due);
     const found: Partial<Record<'other' | 'amount' | 'day', string>> = {};
     if (!other) found.other = t('party.required', 'اختر الجهة.');
     else if (other.id === sheet.party.id && otherSection === section) found.other = t('acs.transfer.same', 'اختر حساباً آخر: قسماً آخر أو شخصاً آخر.');
     if (amount === null) found.amount = amountError(sheet.currency);
-    if (day.error) found.day = day.error;
+    if (onDate.error) found.day = onDate.error;
+    return { found, amount, onDate };
+  };
+  const carried = (from: AccountSheet, due: boolean): string => {
+    const { onDate } = inputs(from.today, due);
+    return onDate.day ?? onDate.error ?? '';
+  };
+  const submit = () => {
+    const { found, amount, onDate: day } = inputs(today, copied.due);
     setErrors(found);
     if (!other || amount === null || !day.day || found.other) return;
     const here = { party: sheet.party.id, name: sheet.party.name, section };
@@ -417,23 +500,22 @@ export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountShee
       day: fmtDay(day.day),
     });
     const trimmed = note.trim();
-    void sendWith(
-      write,
-      {
-        v: 1,
-        fn: 'record_account_transfer',
-        args: transferArgs(write.ids.clientRef, { id: write.ids.id, fromParty: from.party, fromSection: from.section, toParty: to.party, toSection: to.section, amount, currency: sheet.currency, onDate: day.day, note: trimmed === '' ? null : trimmed }),
-        summary,
-      },
-      done,
-    );
+    const pending: PendingWrite = {
+      v: 1,
+      fn: 'record_account_transfer',
+      args: transferArgs(write.ids.clientRef, { id: write.ids.id, fromParty: from.party, fromSection: from.section, toParty: to.party, toSection: to.section, amount, currency: sheet.currency, onDate: day.day, note: trimmed === '' ? null : trimmed }),
+      summary,
+    };
+    copied.gate(reload, sheet, carried, () => void sendWith(write, pending, done), (fresh) => setErrors(inputs(fresh.today, false).found));
   };
   return (
     <WriteDialog
       title={t('acs.transfer.title', 'نقل من حساب إلى حساب')}
       write={write}
       dirty={amountText !== '' || note !== ''}
+      busy={copied.checking}
       action="acs-transfer-save"
+      note={copied.note}
       onClose={onClose}
       onSubmit={submit}
       onRetry={(pending) => void sendWith(write, pending, done)}
@@ -466,7 +548,7 @@ export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountShee
         </p>
       ) : null}
       <NumberField id={`${id}-amount`} label={t('acs.opening.amount', 'المبلغ ({currency})', { currency: currencyLabel(sheet.currency) })} value={amountText} onChange={setAmountText} error={errors.amount} />
-      <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={dayText} onChange={setDayText} error={errors.day} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
+      <DayField id={`${id}-day`} label={t('acs.line.day', 'التاريخ')} value={dayText ?? fmtDay(today)} onChange={setDayText} error={errors.day} hint={t('payment.day.hint', 'اليوم أو قبله حتى 7 أيام.')} />
       <Field id={`${id}-note`} label={t('acs.line.note', 'الملاحظة (اختيارية)')}>
         <input id={`${id}-note`} className="input" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
@@ -476,11 +558,12 @@ export function TransferDialog({ sheet, onClose, onSaved }: { sheet: AccountShee
 
 // ─── سعّر الباقي ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountSheet; line: SheetLine; onClose: (reread?: boolean) => void; onSaved: () => void }) {
+export function PriceDialog({ sheet, line, reload, onClose, onSaved }: SheetDialogProps & { line: SheetLine }) {
   const id = useId();
   const section = sheet.section.code;
   const currency = sheet.currency;
   const write = useWrite(`price:${line.id}`);
+  const copied = useCopiedForm<AccountSheet>();
   const [priceInput, setPriceText] = useState('');
   const [rateText, setRateText] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'price' | 'rate', string>>>({});
@@ -488,8 +571,12 @@ export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountS
   const price = readPrice(priceInput, currency);
   const amount = price !== null && line.qty !== null ? lineAmount(line.qty, price, divisorOf(section), currency) : null;
   const qty = line.qty !== null ? qtyText(line.qty, unit, line.item?.baseUnit ?? null) : '';
-  // تاريخ القيد كما يكتبه price_account_line (account_price_on): يوم السطر ضمن الأيّام السبعة وخارج فترة مقفلة، وإلّا اليوم؛ من الخادم (UIF-5).
-  const entryDay = line.priceOn ?? sheet.today;
+  /**
+   * تاريخ القيد كما يكتبه price_account_line (account_price_on) بورقة مصدر: يوم السطر ضمن الأيّام السبعة وخارج فترة مقفلة، وإلّا اليوم؛ من الخادم
+   * (UIF-5)، ومن الورقة كما قُرئت قبل الحفظ إن كانت من نسخة الجهاز (copiedForm): يومٌ ضمن السبعة أمسِ قد يخرج منها اليوم.
+   */
+  const entryDayIn = (from: AccountSheet): Day => from.rows.find((row) => row.line?.id === line.id)?.line?.priceOn ?? from.today;
+  const entryDay = entryDayIn(copied.pick(sheet) ?? sheet);
   const done = (saved: boolean) => {
     if (saved) toast({ tone: 'success', title: t('acs.price.saved', 'سُعِّر السطر') });
     onSaved();
@@ -510,14 +597,18 @@ export function PriceDialog({ sheet, line, onClose, onSaved }: { sheet: AccountS
       currency: currencyLabel(currency),
       day: fmtDay(entryDay),
     });
-    void sendWith(write, { v: 1, fn: 'price_account_line', args: priceArgs(write.ids.clientRef, line.id, line.version, price, rate), summary }, done);
+    const pending: PendingWrite = { v: 1, fn: 'price_account_line', args: priceArgs(write.ids.clientRef, line.id, line.version, price, rate), summary };
+    // من نسخة الجهاز: الورقة من الخادم أوّلاً، ولا يُرسل إن تغيّر يوم القيد (والمعاينة تقول يومه من الخادم)؛ وبلا نسخة فوراً.
+    copied.gate(reload, sheet, entryDayIn, () => void sendWith(write, pending, done));
   };
   return (
     <WriteDialog
       title={t('acs.price.title', 'سعّر الباقي — {day}', { day: fmtDay(line.onDate) })}
       write={write}
       dirty={priceInput !== '' || rateText !== ''}
+      busy={copied.checking}
       action="acs-price-save"
+      note={copied.note}
       onClose={onClose}
       onSubmit={submit}
       onRetry={(pending) => void sendWith(write, pending, done)}

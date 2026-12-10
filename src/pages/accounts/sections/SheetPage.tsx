@@ -26,7 +26,8 @@ import './sheet.css';
 // لما له سعر صرف وعدد السطور بلا سعر)، ثمّ الجدول الرسميّ «السيد: …» بالأعمدة ت | لنا | له | الرصيد | العدد/السعر | التاريخ | الملاحظات. الرصيد
 // الجاري لكلّ صفّ من الخادم (لا جمع في الشاشة)، وصفّ الباقي مظلّل بلا مبلغ، والملغى مشطوب ويتبعه صفّ إلغائه. الملاحظة تُبنى من بيانات الصفّ
 // (text.tsx: rowNote)، وفي خليتها «سعّر» للباقي و«ألغِ» بنافذة تسمّي ما سيحدث (dialogs.tsx: voidPlan). والأزرار فوق: «سطر جديد»، «قبض»، «صرف»،
-// «رصيد سابق» (إن لم يوجد)، «نقل». القبض والصرف بالدينار بنافذة الحسابات القائمة بدفتر القسم، وبالدولار إلى «صندوق الدولار».
+// «رصيد سابق» (إن لم يوجد)، «نقل». القبض والصرف بالدينار بنافذة الحسابات القائمة بدفتر القسم، وبالدولار إلى «صندوق الدولار». والنوافذ بتاريخ تأخذ
+// قارئ الورقة (load) لتقرأها من الخادم قبل الحفظ حين تُعرض من نسخة الجهاز (copiedForm).
 
 type SheetDialog =
   | { kind: 'line' }
@@ -253,12 +254,12 @@ export default function SheetPage() {
           <SheetTable sheet={data} onPrice={(line) => setDialog({ kind: 'price', line })} onVoid={(plan) => setDialog({ kind: 'void', plan })} />
         </>
       )}
-      {data && dialog?.kind === 'line' ? <LineDialog sheet={data} onClose={close} onSaved={saved} /> : null}
+      {data && dialog?.kind === 'line' ? <LineDialog sheet={data} reload={load} onClose={close} onSaved={saved} /> : null}
       {data && dialog?.kind === 'cash' ? <PaymentDialog kind={dialog.payment} party={asPartyRow(data.party)} bookId={data.section.bookId} onClose={() => close()} onPosted={saved} /> : null}
-      {data && dialog?.kind === 'fx' ? <FxPaymentDialog sheet={data} direction={dialog.direction} onClose={close} onSaved={saved} /> : null}
-      {data && dialog?.kind === 'opening' ? <OpeningDialog sheet={data} onClose={close} onSaved={saved} /> : null}
-      {data && dialog?.kind === 'transfer' ? <TransferDialog sheet={data} onClose={close} onSaved={saved} /> : null}
-      {data && dialog?.kind === 'price' ? <PriceDialog sheet={data} line={dialog.line} onClose={close} onSaved={saved} /> : null}
+      {data && dialog?.kind === 'fx' ? <FxPaymentDialog sheet={data} reload={load} direction={dialog.direction} onClose={close} onSaved={saved} /> : null}
+      {data && dialog?.kind === 'opening' ? <OpeningDialog sheet={data} reload={load} onClose={close} onSaved={saved} /> : null}
+      {data && dialog?.kind === 'transfer' ? <TransferDialog sheet={data} reload={load} onClose={close} onSaved={saved} /> : null}
+      {data && dialog?.kind === 'price' ? <PriceDialog sheet={data} reload={load} line={dialog.line} onClose={close} onSaved={saved} /> : null}
       {dialog?.kind === 'void' ? (
         <VoidDialog
           slot={dialog.plan.slot}

@@ -7,11 +7,10 @@ import { Field } from '../../../components/ui/Field';
 import { LoadFailed } from '../../../components/ui/LoadFailed';
 import { Notice } from '../../../components/ui/Notice';
 import { CURRENCIES, SECTIONS, type Section } from '../../../domain/accountLines';
-import type { Day } from '../../../domain/dates';
 import { describeError, NotConnectedError } from '../../../lib/errors';
 import { fmtDay, fmtInt, fmtPhone } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
-import { isMissingFunction, loadSectionAccounts, type AccountRow, type CurrencyTotals } from '../../../lib/repo/register';
+import { isMissingFunction, loadSectionAccounts, type AccountRow, type CurrencyTotals, type SectionAccounts } from '../../../lib/repo/register';
 import { useSession } from '../../../lib/session';
 import { useLoad } from '../../../lib/useLoad';
 import { BackLink } from '../papers';
@@ -125,9 +124,9 @@ export default function SectionPage() {
   const searchId = useId();
   const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
   const deferred = useDeferredValue(search);
-  // دفتر القسم لحظة فتح «حساب جديد» (الرصيد السابق بالدينار يُكتب فيه): القراءة تفرغ أثناء البحث فلا تُقرأ من جديد هنا.
-  // «حساب جديد» بدفتر القسم ويوم الخادم (section_accounts.today: تاريخ الرصيد السابق الافتراضيّ وحدّه، UIF-5).
-  const [adding, setAdding] = useState<{ bookId: string; today: Day } | null>(null);
+  // قائمة القسم لحظة فتح «حساب جديد»: دفتر القسم (الرصيد السابق بالدينار يُكتب فيه) ويوم الخادم (section_accounts.today: تاريخ الرصيد السابق
+  // الافتراضيّ وحدّه، UIF-5)؛ القراءة تفرغ أثناء البحث فلا تُقرأ من جديد هنا، والنافذة تقرأ القائمة من الخادم قبل الحفظ إن كانت من نسخة الجهاز.
+  const [adding, setAdding] = useState<SectionAccounts | null>(null);
   const load = useCallback(() => (section ? loadSectionAccounts(section, deferred) : Promise.reject(new Error('section_unknown'))), [section, deferred]);
   const accounts = useLoad(load, `${orgId}|${section ?? ''}|${deferred}`);
   if (!section) return <Notice tone="info" title={t('acs.section.unknown', 'لا قسم بهذا الاسم في الحسابات.')} />;
@@ -139,7 +138,7 @@ export default function SectionPage() {
         title={sectionLabel(section)}
         subtitle={t('acs.section.subtitle', 'حساب لكلّ شخص في هذا القسم: «لنا» ما عليه، و«له» ما له.')}
         actions={
-          <Button onClick={() => (accounts.data ? setAdding({ bookId: accounts.data.section.bookId, today: accounts.data.today }) : undefined)} disabled={!accounts.data} data-action="acs-new-account">
+          <Button onClick={() => (accounts.data ? setAdding(accounts.data) : undefined)} disabled={!accounts.data} data-action="acs-new-account">
             {t('acs.account.new', 'حساب جديد')}
           </Button>
         }
@@ -197,7 +196,7 @@ export default function SectionPage() {
           )}
         </>
       )}
-      {adding ? <NewAccountDialog section={section} bookId={adding.bookId} today={adding.today} onClose={() => setAdding(null)} onOpened={(partyId) => navigate(sheetHref(section, partyId, back))} /> : null}
+      {adding ? <NewAccountDialog section={section} source={adding} reload={load} onClose={() => setAdding(null)} onOpened={(partyId) => navigate(sheetHref(section, partyId, back))} /> : null}
     </div>
   );
 }

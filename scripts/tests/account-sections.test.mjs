@@ -531,9 +531,10 @@ export default async function (t) {
     // ── C: نافذة «سطر جديد» (checkLine) ─────────────────────────────────────────────────────────────────────────────
     await step('C checkLine', async () => {
       const options = Object.fromEntries(Object.entries(F.FORM).map(([section, answer]) => [section, R.parseFormOptions(clone(answer))]));
-      const blank = (section) => D.blankLine(section, F.TODAY);
-      t.same([blank('chicks').direction, blank('table_eggs').direction, blank('feed').direction, blank('medicine').direction, blank('feed').store, blank('medicine').mode, blank('chicks').day], [1, 1, -1, -1, true, 'store', '06/12/2026'], 'C0 الافتراض: «لنا» لما لا يكون إلّا بيعاً، و«له» للعلف والأدوية مع «يدخل المخزن»، واليوم يوم الخادم');
+      const blank = (section) => D.blankLine(section);
+      t.same([blank('chicks').direction, blank('table_eggs').direction, blank('feed').direction, blank('medicine').direction, blank('feed').store, blank('medicine').mode, blank('chicks').day], [1, 1, -1, -1, true, 'store', null], 'C0 الافتراض: «لنا» لما لا يكون إلّا بيعاً، و«له» للعلف والأدوية مع «يدخل المخزن»، واليوم يتبع يوم الخادم (null: الورقة كما قُرئت قبل الحفظ، copiedForm)');
       const check = (section, currency, form, opts = options[section]) => D.checkLine(section, currency, F.IDS.ali, { ...blank(section), ...form }, opts, F.TODAY);
+      t.eq(check('chicks', 'IQD', { qty: '1', price: '1' }).line?.onDate, F.TODAY, 'C0 والتاريخ الفارغ يُرسل يوم الخادم');
       const eggs = check('table_eggs', 'IQD', { halls: { [F.IDS.flocks[0]]: { cartons: '6', trays: '' }, [F.IDS.flocks[1]]: { cartons: '4', trays: '0' } }, price: '72,000' });
       t.same(
         [eggs.errors, eggs.pending, eggs.amount, eggs.line],
