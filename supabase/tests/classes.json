@@ -55,10 +55,14 @@
     "receipt_charge_shares",
     "receipt_revaluations",
     "rpc_refs",
+    "sale_corrections",
     "sales_invoices",
     "sales_line_costs",
     "sales_lines",
     "sales_payments",
+    "sales_return_lines",
+    "sales_return_refunds",
+    "sales_returns",
     "stock_balances",
     "stock_conversions",
     "stock_day_notes",
@@ -845,6 +849,7 @@
     "party_accounts",
     "party_allocations",
     "party_entries",
+    "sale_corrections",
     "stock_moves",
     "units"
   ],
@@ -867,6 +872,7 @@
     "receipt_revaluations",
     "recipe_cost_rates",
     "sales_line_costs",
+    "sales_return_lines",
     "stock_balances",
     "stock_count_line_costs",
     "stock_lots",
@@ -889,9 +895,13 @@
     "bird_sale_sources",
     "bird_sales",
     "parties",
+    "sale_corrections",
     "sales_invoices",
     "sales_lines",
-    "sales_payments"
+    "sales_payments",
+    "sales_return_lines",
+    "sales_return_refunds",
+    "sales_returns"
   ],
   "global": [
     "units"
@@ -901,7 +911,9 @@
     "bird_sales",
     "sales_invoices",
     "sales_lines",
-    "sales_payments"
+    "sales_payments",
+    "sales_return_refunds",
+    "sales_returns"
   ],
   "reserved": {
     "functionOnly": [
@@ -918,9 +930,7 @@
       "hatch_costs",
       "party_offsets",
       "sales_line_sources",
-      "sales_return_line_sources",
-      "sales_return_lines",
-      "sales_returns"
+      "sales_return_line_sources"
     ]
   }
 }

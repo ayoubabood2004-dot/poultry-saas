@@ -60,6 +60,9 @@
 // المحفّز حساب دينار)، فالتراجع يكمل ويرجّع الجسمين ويُسقط السجلّ وعمود account_eggs؛ وبين التراجع والإعادة قبض منه وإضافة تسويق اليوم بالأجسام القديمة،
 // وبعد الإعادة السجلّ مملوء من القيود، وورقته بالقيدين وسطر بيع بيض من القاعة، والتسويق اليدويّ يبقى جزءاً منه. والطريق الثاني بأربعة فروع، كلّ واحد ببذرته:
 // سطر حسابات، ونقل بين حسابين، وحساب دولار بقيوده وصندوقه، وحساب دينار فُتح بلا قيد.
+// 0046: البذرة نفسها وفوقها فاتورة الذرة بالدين وفاتورة نقديّة أُلغيت بـvoid_sale الجديد (ROLLBACK_EXTRAS، بلا مرتجع ولا تصحيح)، فالتراجع يكمل ويرجّع
+// الأجسام السبعة عشر ويُسقط الجداول الأربعة؛ وبين التراجع والإعادة فاتورة ثالثة بجسم 0033، وبعد الإعادة مرتجع بردّ نقديّ يُلغى ثمّ مرتجع الباقي كلّه، وتصحيح
+// الثالثة، وتقرير اليوم بالبائع والمخزن والنوع والشهر. والطريق الثاني بثلاثة فروع، كلّ واحد ببذرته: مرتجع بيع، وتصحيح فاتورة، وتصحيح حُذف يدويّاً (أثر وحده).
 
 const U = {
   owner: '60000000-0000-4000-8000-000000000001',
@@ -1236,7 +1239,132 @@ const accountsRedone = async (db) => {
   return problems;
 };
 
+const H46 = (n) => `60000000-0000-4000-8000-0000000046${String(n).padStart(2, '0')}`;
+
+/** 0046: فاتورة الذرة بالدين لـ«أبو علي» (10 كغم بـ600، سطر واحد بمعرّفه، 6,000)، وما يلزم لمرتجعها وتصحيحها. */
+const returnsReady = async (db) => {
+  const s = await salesV2Ready(db);
+  await saleV2(db, s, { ref: H46(1), sale: H46(2), lines: [{ id: H46(3), qty: '10', price: '600' }] });
+  return s;
+};
+
+/** 0046: مرتجع بالمدير بـrecord_sale_return (السطر وكميته والمبلغ الذي رأته الشاشة، وردّ نقديّ اختياريّ)، يثبت. */
+const saleReturn = async (db, o) => db.asUser(U.manager, async (q) => value(q, 'select public.record_sale_return($1, $2, $3, public.app_today(), $4::jsonb, $5::jsonb, $6)', [
+  o.ref, o.id, o.sale, JSON.stringify(o.lines.map((l) => ({ id: l.id, sale_line_id: l.line, qty: l.qty, amount: l.amount }))),
+  JSON.stringify((o.refunds ?? []).map((g) => ({ id: g.id, cash_account_id: g.box, amount: g.amount }))), o.note ?? null]), { commit: true });
+
+/** 0046: تصحيح بالمدير بـcorrect_sale: تُلغى القديمة وتُسجَّل الجديدة (سطور الذرة بالأساس، بالدين لـ«أبو علي») في معاملة واحدة، يثبت. */
+const correctSale = async (db, s, o) => db.asUser(U.manager, async (q) => {
+  const lines = o.lines.map((l) => ({ line_id: l.id, item_id: s.corn, unit_id: null, qty: l.qty, unit_price: l.price, discount: '0' }));
+  return value(q, 'select public.correct_sale($1, $2, $3, $4, $5, $6, public.app_today(), $7::jsonb, 0, $8::jsonb, null)', [o.ref, o.old, o.reason, o.sale, s.raw,
+    s.customer, JSON.stringify(lines), '[]']);
+}, { commit: true });
+
+/**
+ * 0046 (طريق الرفض): ما لا يحمله النموذج القديم، كلّ حقيقة ببذرتها وحدها على فاتورة الذرة (المدير بدوالّ 0046): مرتجع 4 كغم منها (2,400) ردّ منه
+ * 1,000 من الصندوق (return)؛ وتصحيحها بفاتورة 9 كغم بـ600 (correction)؛ وتصحيح حُذف صفّه يدويّاً فبقي في سجلّ التدقيق وحده (trace؛ حالة مصنوعة: لا دالّة
+ * تحذف تصحيحاً، والحذف بلا محفّزاته كما يفعله مدير القاعدة، وتُصنع هنا ليثبت أنّ فرع الأثر يوقف التراجع وحده). كلّ فرع يرفضها وحده، وطفرة فرعها تعبر بذرتها.
+ */
+const returnsSeed = (variant) => async (db) => {
+  const s = await returnsReady(db);
+  if (variant === 'return') {
+    await saleReturn(db, { ref: H46(10), id: H46(11), sale: H46(2), lines: [{ id: H46(12), line: H46(3), qty: '4', amount: '2400' }],
+      refunds: [{ id: H46(13), box: s.box, amount: '1000' }] });
+    return;
+  }
+  await correctSale(db, s, { ref: H46(20), old: H46(2), reason: 'الكمية 9 كغم', sale: H46(21), lines: [{ id: H46(22), qty: '9', price: '600' }] });
+  if (variant === 'trace') {
+    await db.admin('set session_replication_role = replica');
+    try {
+      await db.admin('delete from public.sale_corrections where new_sale_id = $1', [H46(21)]);
+    } finally {
+      await db.admin('set session_replication_role = origin');
+    }
+  }
+};
+
+const RETURNS_DATA = "select (select count(*) from public.sales_returns)::text || '/' || (select count(*) from public.sales_return_lines)::text || '/' || (select count(*) from public.sales_return_refunds)::text || '/' || (select count(*) from public.stock_moves where doc_kind = 'sale_return')::text || '/' || (select count(*) from public.party_entries where doc_kind = 'sale_return')::text || '/' || (select count(*) from public.items)::text as v";
+const CORRECTIONS_DATA = "select (select count(*) from public.sale_corrections)::text || '/' || (select count(*) from public.sales_invoices where status = 'void')::text || '/' || (select count(*) from public.sales_invoices)::text || '/' || (select count(*) from public.items)::text as v";
+const TRACE_DATA = "select (select count(*) from public.audit_log where table_name = 'sale_corrections')::text || '/' || (select count(*) from public.sales_invoices where status = 'void')::text || '/' || (select count(*) from public.items)::text as v";
+
+/**
+ * 0046: حالة التراجع الكاملة بلا مرتجع ولا تصحيح: فاتورة الذرة بالدين، وفاتورة نقديّة (4 كغم بـ650 من الصندوق) أُلغيت بـvoid_sale بجسمه الجديد، فالتراجع
+ * يكمل ويرجّع الأجسام السبعة عشر؛ وبين التراجع والإعادة فاتورة ثالثة بالدين (2 كغم بـ700) بجسم 0033.
+ */
+const returnsFullReady = async (db) => {
+  const s = await returnsReady(db);
+  await saleV2(db, s, { ref: H46(30), sale: H46(31), seq: 1, lines: [{ id: H46(32), qty: '4', price: '650' }], payments: [{ box: s.box, amount: '2600' }] });
+  await db.asUser(U.manager, (q) => q("select public.void_sale($1, 'خطأ في الكمية', $2)", [H46(31), H46(33)]), { commit: true });
+};
+
+const returnsOn0044 = async (db) => {
+  const s = await db.asUser(U.manager, async (q) => ({
+    corn: await value(q, "select id from public.items where name = 'ذرة صفراء'"),
+    customer: await value(q, ABU_ALI),
+    raw: await value(q, "select id from public.warehouses where kind = 'raw'"),
+  }));
+  await saleV2(db, s, { ref: H46(40), sale: H46(41), seq: 2, lines: [{ id: H46(42), qty: '2', price: '700' }] });
+};
+
+/**
+ * 0046: بعد الإعادة على تلك البيانات: مرتجع 4 كغم من فاتورة الذرة (2,400) ردّ منه 1,000 نقداً ثمّ إلغاؤه، فمرتجع العشرة كلّها (6,000) بلا ردّ، والفاتورة
+ * لا يبقى فيها ما يُرجَع؛ وتصحيح الثالثة (2 كغم بـ700) بفاتورة 3 كغم بـ650؛ وتقرير اليوم بالبائع والمخزن والنوع والشهر = المبيعات الحيّة − المرتجع الحيّ
+ * (6,000 + 1,950 − 6,000)؛ والثوابت صفر.
+ */
+const returnsRedone = async (db) => {
+  const problems = [];
+  try {
+    const got = await db.asUser(U.manager, async (q) => {
+      const box = await value(q, "select id from public.cash_accounts where name = 'الصندوق'");
+      const s = { corn: await value(q, "select id from public.items where name = 'ذرة صفراء'"), customer: await value(q, ABU_ALI),
+        raw: await value(q, "select id from public.warehouses where kind = 'raw'") };
+      return { box, s };
+    });
+    const first = await saleReturn(db, { ref: H46(50), id: H46(51), sale: H46(2), lines: [{ id: H46(52), line: H46(3), qty: '4', amount: '2400' }],
+      refunds: [{ id: H46(53), box: got.box, amount: '1000' }] });
+    const voided = await db.asUser(U.manager, (q) => value(q, "select public.void_sale_return($1, 'عدّ خاطئ', $2)", [H46(51), H46(54)]), { commit: true });
+    const all = await saleReturn(db, { ref: H46(55), id: H46(56), sale: H46(2), lines: [{ id: H46(57), line: H46(3), qty: '10', amount: '6000' }] });
+    const fixed = await correctSale(db, got.s, { ref: H46(58), old: H46(41), reason: 'السعر 650', sale: H46(59), lines: [{ id: H46(60), qty: '3', price: '650' }] });
+    const read = await db.asUser(U.manager, async (q) => {
+      const detail = await value(q, 'select public.sale_detail($1)', [H46(2)]);
+      const groups = {};
+      for (const group of ['seller', 'warehouse', 'kind', 'month']) {
+        const report = await value(q, 'select public.sales_report(public.app_today(), public.app_today(), $1)', [group]);
+        groups[group] = [report.rows.length, report.totals.money.revenue, report.totals.money.sales, report.totals.money.returns];
+      }
+      return { detail: [detail.returned_total, detail.can_return, detail.return_block, detail.returns?.map((r) => r.status)], groups };
+    });
+    const answer = {
+      first: [first.total, first.refunded, first.credited],
+      voided: voided.status,
+      all: [all.total, all.refunded],
+      fixed: [fixed.old?.id, fixed.sale?.total],
+      ...read,
+    };
+    const want = {
+      first: ['2400', '1000', '1400'],
+      voided: 'void',
+      all: ['6000', '0'],
+      fixed: [H46(41), '1950'],
+      detail: ['6000', false, 'nothing_left', ['void', 'posted']],
+      groups: { seller: [1, '1950', '7950', '6000'], warehouse: [1, '1950', '7950', '6000'], kind: [1, '1950', '7950', '6000'], month: [1, '1950', '7950', '6000'] },
+    };
+    if (JSON.stringify(answer) !== JSON.stringify(want)) problems.push(`المرتجع والتصحيح بعد الإعادة: ${JSON.stringify(answer)}`);
+  } catch (error) {
+    problems.push(`المرتجع والتصحيح بعد الإعادة رُفضا: ${error.message}`);
+  }
+  const bad = await db.asService(async (q) => (await q('select check_name, violations::text as v from public.verify_sale_returns() union all select check_name, violations::text from public.verify_sales()')).rows
+    .filter((r) => r.v !== '0').map((r) => `${r.check_name} = ${r.v}`));
+  if (bad.length) problems.push(`الثوابت بعد المرتجع: ${bad.join('، ')}`);
+  return problems;
+};
+
 export const BLOCKING_SEEDS = {
+  46: [
+    { name: 'مرتجع بيع بردّ نقديّ', code: 'rollback_blocked', seed: returnsSeed('return'), data: RETURNS_DATA, mutate: (sql) => sql.replace('if v_returns > 0 then', 'if false then') },
+    { name: 'تصحيح فاتورة', code: 'rollback_blocked', seed: returnsSeed('correction'), data: CORRECTIONS_DATA, mutate: (sql) => sql.replace('if v_corrections > 0 then', 'if false then') },
+    { name: 'تصحيح حُذف يدويّاً (سجلّ تدقيق وحده)', code: 'rollback_blocked', seed: returnsSeed('trace'), data: TRACE_DATA, mutate: (sql) => sql.replace('= 0 and v_traces > 0 then', '= 0 and false then') },
+  ],
   44: [
     {
       name: 'سطر حسابات',
@@ -1928,6 +2056,7 @@ export const BLOCKING_REQUIRED = [
   [41, 1, 'ترتيب قاعات محفوظ لحقل يوقف التراجع'],
   [42, 7, 'تسويق مسجَّل، وتسويق مُسح فبقي صفّه بنسخته، ورصيد بيض سابق، ورصيد سابق مُسح فبقيت نسخته، وتسويق مركون، وإضافة تسويق مركونة، ورصيد سابق مركون، كلّ واحد يوقف التراجع'],
   [44, 4, 'سطر حسابات، ونقل بين حسابين، وحساب دولار بقيوده وصندوقه، وحساب دينار فُتح بلا قيد، كلّ واحد يوقف التراجع'],
+  [46, 3, 'مرتجع بيع بردّ نقديّ، وتصحيح فاتورة، وتصحيح حُذف يدويّاً فبقي في سجلّ التدقيق وحده، كلّ واحد يوقف التراجع'],
 ];
 
 /**
@@ -2648,6 +2777,11 @@ const sectionsRedone = async (db) => {
 };
 
 export const ROLLBACK_EXTRAS = {
+  46: {
+    seed: returnsFullReady,
+    afterRollback: returnsOn0044,
+    afterRedo: returnsRedone,
+  },
   44: {
     seed: accountsFullReady,
     afterRollback: accountsOn0042,

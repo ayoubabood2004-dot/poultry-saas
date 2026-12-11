@@ -158,7 +158,7 @@ export default async function (t) {
         safe(() => parsed.rows[1]),
         {
           on: '2026-11-05', kind: 'production', docId: corn.rows[1].doc_id, doc: 'PD-2026-0020', in: null, out: 1_550_000n, balance: 72_248_000n, reversal: false, voided: false,
-          party: null, recipe: { name: 'جرش بياض احمر', batchKg: 5_000_000n, output: false }, hall: null, store: null, otherItem: null, category: null, reason: null, note: null,
+          party: null, recipe: { name: 'جرش بياض احمر', batchKg: 5_000_000n, output: false }, hall: null, store: null, otherItem: null, category: null, reason: null, note: null, ofSale: null,
         },
         'P سطر الإنتاج: الصادر وحده، والخلطة وكمية دفعتها، والباقي null',
       );

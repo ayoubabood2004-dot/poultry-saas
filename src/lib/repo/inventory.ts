@@ -809,7 +809,9 @@ export interface ItemLots {
   total: number | null;
 }
 
-const SOURCE_KINDS = ['opening', 'receipt', 'transfer', 'count_gain', 'production'] as const;
+// كلّ مصادر الدفعة في قيد stock_lots_source_kind_check (فحص يشتقّها منه): التحويل من مادّة (0020) والإرجاع من القاعة (0035) غابا عن هذه القائمة حتى 0046،
+// فدفعة منهما في المخزن كانت تكسر «تفاصيل المادّة»؛ ومرتجع البيع (0046).
+export const SOURCE_KINDS = ['opening', 'receipt', 'transfer', 'count_gain', 'production', 'conversion', 'flock_return', 'sale_return'] as const;
 export type LotSourceKind = (typeof SOURCE_KINDS)[number];
 
 /**

@@ -86,6 +86,24 @@ export const RECEIPT_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = 
   sales_lines_discount_check: () => t('constraint.sales_lines_discount_check', 'خصم السطر ونصيبه من خصم الفاتورة بالدينار الصحيح، صفر أو أكثر.'),
   sales_payments_leg_no_check: () => t('constraint.sales_payments_leg_no_check', 'الدفع الآن من خمسة صناديق على الأكثر.'),
   sales_payments_amount_check: () => t('constraint.sales_payments_amount_check', 'مبلغ كلّ دفعة أكبر من صفر، بالدينار الصحيح.'),
+  // 0046: مرتجع البيع وسطوره وردّه النقديّ، وسجلّ تصحيح الفاتورة.
+  sales_returns_doc_no_check: () => t('constraint.sales_returns_doc_no_check', 'رقم المرتجع بصيغة SR-السنة-الرقم.'),
+  sales_returns_total_check: () => t('constraint.sales_returns_total_check', 'مجموع المرتجع صفر أو أكثر، بالدينار الصحيح.'),
+  sales_returns_refunded_check: () => t('constraint.sales_returns_refunded_check', 'ما يُردّ نقداً بالدينار الصحيح، من صفر حتى مجموع المرتجع، وللزبون النقديّ يُردّ المجموع كلّه.'),
+  sales_returns_entry_check: () => t('constraint.sales_returns_entry_check', 'قيد المرتجع على حساب الزبون يُكتب حين يكون للمرتجع مبلغ، ولا يُكتب لمرتجع بلا مبلغ.'),
+  sales_returns_note_check: () => t('constraint.sales_returns_note_check', 'ملاحظة المرتجع لا تزيد على 500 حرف، بلا فراغ في طرفيها.'),
+  sales_returns_status_check: () => t('constraint.sales_returns_status_check', 'حالة المرتجع غير معروفة.'),
+  sales_returns_void_check: () => t('constraint.sales_returns_void_check', 'حالة المرتجع لا تناسب ختم إلغائه وسببه.'),
+  sales_returns_void_reason_check: () => t('constraint.sales_returns_void_reason_check', 'سبب إلغاء المرتجع بين حرف و500 حرف.'),
+  sales_returns_version_check: () => t('constraint.sales_returns_version_check', 'نسخة المرتجع تبدأ من 1.'),
+  sales_return_lines_line_no_check: () => t('constraint.sales_return_lines_line_no_check', 'سطور المرتجع من 1 إلى 100.'),
+  sales_return_lines_qty_check: () => t('constraint.sales_return_lines_qty_check', 'الكمية المرتجعة أكبر من صفر بوحدة البيع وبوحدة الأساس، بثلاث مراتب عشرية كحدّ أقصى.'),
+  sales_return_lines_amount_check: () => t('constraint.sales_return_lines_amount_check', 'مبلغ سطر المرتجع بالدينار الصحيح وكلفته بمرتبتين عشريتين، وكلاهما صفر أو أكثر.'),
+  sales_return_lines_left_check: () => t('constraint.sales_return_lines_left_check', 'لا يُرجَع من سطر البيع أكثر ممّا بقي منه: كميةً ومبلغاً وكلفة.'),
+  sales_return_refunds_leg_no_check: () => t('constraint.sales_return_refunds_leg_no_check', 'الردّ نقداً من خمسة صناديق على الأكثر.'),
+  sales_return_refunds_amount_check: () => t('constraint.sales_return_refunds_amount_check', 'مبلغ كلّ ردّ نقديّ أكبر من صفر، بالدينار الصحيح.'),
+  sale_corrections_pair_check: () => t('constraint.sale_corrections_pair_check', 'الفاتورة الجديدة غير الفاتورة التي تصحّحها.'),
+  sale_corrections_reason_check: () => t('constraint.sale_corrections_reason_check', 'سبب التصحيح بين حرف و500 حرف.'),
 };
 
 registerConstraintHints(RECEIPT_CONSTRAINT_HINTS);

@@ -37,15 +37,22 @@ export const lineUnitLabel = (line: Pick<InvoiceLine, 'unitLabel' | 'baseUnit'>)
 
 // ─── الطرق ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** الفاتورة الجديدة (/sales/new)، ومعها مادّة تُضاف أوّلاً ومخزنها، وطريق الرجوع. */
-export function newSalePath(options: { item?: string; store?: string; back?: string } = {}): string {
+/**
+ * الفاتورة الجديدة (/sales/new)، ومعها مادّة تُضاف أوّلاً ومخزنها، وطريق الرجوع؛ و«صحّح الفاتورة» (عقد 0046 «ب»): correct معرّف الفاتورة القديمة،
+ * فتُفتح السلّة منسوخةً منها وتُحفظ بـcorrect_sale.
+ */
+export function newSalePath(options: { item?: string; store?: string; back?: string; correct?: string } = {}): string {
   const params = new URLSearchParams();
+  if (options.correct) params.set('correct', options.correct);
   if (options.item) params.set('item', options.item);
   if (options.store) params.set('store', options.store);
   if (options.back) params.set('back', options.back);
   const query = params.toString();
   return query ? `/sales/new?${query}` : '/sales/new';
 }
+
+/** صفحة مرتجع البيع (عقد 0046 «ب»). */
+export const returnPagePath = (id: string): string => `/sales/returns/${id}`;
 
 /** طريق الرجوع من الفاتورة الجديدة: المبيعات أو المخزن أو الرئيسية (مسار داخليّ وحده)، وإلّا المبيعات. */
 export function checkoutBack(value: string | null): string {

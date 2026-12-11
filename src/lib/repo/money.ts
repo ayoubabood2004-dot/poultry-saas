@@ -79,8 +79,9 @@ const divisionKind = (row: Row, field: string): DivisionKind => {
 // ─── أصناف الحركة النقدية (العقد §5) ────────────────────────────────────────────────────────────────────────────
 
 /** صنف الحركة النقدية بترتيبه الثابت (العقد §5): القارئ يرتّب «اليوم» به، والفلتر يقبله وحده (class_unknown لغيره). */
-export type MoneyClass = 'customer_receipt' | 'cash_sale' | 'supplier_payment' | 'cash_purchase' | 'purchase_charge' | 'expense' | 'transfer' | 'opening' | 'other';
-export const MONEY_CLASSES: readonly MoneyClass[] = ['customer_receipt', 'cash_sale', 'supplier_payment', 'cash_purchase', 'purchase_charge', 'expense', 'transfer', 'opening', 'other'];
+export type MoneyClass = 'customer_receipt' | 'cash_sale' | 'sale_refund' | 'supplier_payment' | 'cash_purchase' | 'purchase_charge' | 'expense' | 'transfer' | 'opening' | 'other';
+/** sale_refund: ما رُدّ للزبون نقداً بمرتجع البيع (0046)، بعد cash_sale كـprivate.cash_class_rank. */
+export const MONEY_CLASSES: readonly MoneyClass[] = ['customer_receipt', 'cash_sale', 'sale_refund', 'supplier_payment', 'cash_purchase', 'purchase_charge', 'expense', 'transfer', 'opening', 'other'];
 
 const moneyClass = (row: Row, field: string): MoneyClass => {
   const value = row[field];

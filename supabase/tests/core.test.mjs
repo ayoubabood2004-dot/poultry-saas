@@ -591,6 +591,28 @@ export default async function (t, db) {
     }, { commit: true });
   }
 
+  // 0046: مرتجع سطر فاتورة 0033 كلّه يُردّ نقداً من صندوقها (فبجداول المرتجع وسطوره وردّه صفوف للطرفين)، وفاتورة بالدين لـ«زبون العزل»
+  // تُصحَّح بفاتورة بسعر آخر (فبجدول التصحيح صفوف للطرفين)؛ والمرتجع لقارئه sale_return_detail.
+  const returnsOf = {};
+  for (const [key, owner] of [['a', U.aOwner], ['b', U.bOwner]]) {
+    returnsOf[key] = await db.asUser(owner, async (q) => {
+      const store = saleStoreOf[key];
+      const grits = await value(q, "select id from public.items where name = 'جريش الخلطة'");
+      const buyer = await value(q, "select id from public.parties where name = 'زبون العزل'");
+      const box = await value(q, 'select id from public.cash_accounts order by created_at, id limit 1');
+      const sale = await value(q, "select id from public.sales_invoices where note = 'سيقان العزل'");
+      const line = await value(q, 'select id from public.sales_lines where sale_id = $1', [sale]);
+      const returned = await value(q, `select public.record_sale_return(gen_random_uuid(), gen_random_uuid(), $1, public.app_today(),
+        jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'sale_line_id', $2::uuid, 'qty', '1', 'amount', '1000')),
+        jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'cash_account_id', $3::uuid, 'amount', '1000')), 'مرتجع العزل') ->> 'id'`, [sale, line, box]);
+      const wrong = await value(q, `select public.record_sale_v2(gen_random_uuid(), gen_random_uuid(), $1, $2, public.app_today(),
+        jsonb_build_array(jsonb_build_object('line_id', gen_random_uuid(), 'item_id', $3::uuid, 'qty', '1', 'unit_price', '900')), 0, '[]'::jsonb, null) ->> 'sale_id'`, [store, buyer, grits]);
+      await q(`select public.correct_sale(gen_random_uuid(), $1, 'سعر خطأ', gen_random_uuid(), $2, $3, public.app_today(),
+        jsonb_build_array(jsonb_build_object('line_id', gen_random_uuid(), 'item_id', $4::uuid, 'qty', '1', 'unit_price', '950')), 0, '[]'::jsonb, null)`, [wrong, store, buyer, grits]);
+      return returned;
+    }, { commit: true });
+  }
+
   // ── العزل بكل جدول مستأجر (القائمة من الكتالوج، فجدول جديد يدخل وحده) ──────────────────────────────────────────
   const tenantTables = (await db.admin(`
     select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -912,6 +934,8 @@ export default async function (t, db) {
     sales_overview: () => ['2026-01-01', '2026-12-31'],
     sale_detail: (persona) => [salesOf[persona === U.bOwner ? 'b' : 'a']],
     sales_report: () => ['2026-01-01', '2026-12-31', 'party'],
+    // 0046: مرتجع كلّ منشأة (سطر فاتورة 0033 بردّ نقديّ).
+    sale_return_detail: (persona) => [returnsOf[persona === U.bOwner ? 'b' : 'a']],
     // 0033: موادّ البيع من مخزن الموادّ لكلّ منشأة (فيه «جريش الخلطة»).
     sale_catalog: (persona) => [saleStoreOf[persona === U.bOwner ? 'b' : 'a']],
     // 0022: الرصيد اليومي لكلّ الموادّ (بلا تصنيف) بيوم مضى وبكلّ مخازن النطاق.
@@ -1017,6 +1041,8 @@ export default async function (t, db) {
     sales_overview: { [U.aSpare]: 'forbidden' },
     sale_detail: { [U.aSpare]: 'forbidden' },
     sales_report: { [U.aSpare]: 'forbidden' },
+    // 0046: قارئ المرتجع كقارئ الفاتورة: بلا منشأة forbidden.
+    sale_return_detail: { [U.aSpare]: 'forbidden' },
     // 0033: موادّ البيع لمن يبيع (sale.record): العامل وبلا منشأة forbidden.
     sale_catalog: { [U.aSpare]: 'forbidden' },
     // 0022: الرصيد اليومي لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.

@@ -20,6 +20,8 @@ export function classLabel(cls: MoneyClass): string {
       return t('mclass.customer_receipt', 'قبض من زبائن');
     case 'cash_sale':
       return t('mclass.cash_sale', 'بيع نقدي');
+    case 'sale_refund':
+      return t('mclass.sale_refund', 'ردّ مرتجع');
     case 'supplier_payment':
       return t('mclass.supplier_payment', 'دفع لمورّدين');
     case 'cash_purchase':
@@ -49,6 +51,8 @@ export function docHref(docKind: string | null, docId: string | null): string | 
       return `/sales/${docId}`;
     case 'bird_sale':
       return `/sales/birds/${docId}`;
+    case 'sale_return':
+      return `/sales/returns/${docId}`;
     case 'supplier_return':
       return `/inventory/supplier-returns/${docId}`;
     case 'cash_transfer':
@@ -109,6 +113,8 @@ function memoWhat(row: MoneyMove): string {
     case 'cash_sale':
       // المقبوض عند فاتورة الطيور (0028) صنفه «بيع نقدي» أيضاً، وبيانه يسمّيه.
       return row.docKind === 'bird_sale' ? t('moves.memo.bird_sale', 'بيع طيور نقداً') : t('moves.memo.sale', 'بيع نقداً');
+    case 'sale_refund':
+      return t('moves.memo.sale_refund', 'ردّ نقديّ لمرتجع بيع');
     case 'cash_purchase':
       return t('moves.memo.purchase', 'دفع عند الشراء');
     case 'purchase_charge':

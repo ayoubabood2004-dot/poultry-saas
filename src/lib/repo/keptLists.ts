@@ -50,6 +50,7 @@ export const KEPT_READERS: readonly string[] = [
   'round_visits',
   'sale_catalog',
   'sale_detail',
+  'sale_return_detail',
   'sales_overview',
   'sales_report',
   'section_accounts',

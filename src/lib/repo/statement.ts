@@ -296,6 +296,32 @@ export interface RevaluationDetail {
   diff: Fils;
 }
 
+/** قيد مرتجع البيع (0046): ما طُرح من دين الزبون بسطوره. */
+export interface SaleReturnEntryDetail {
+  type: 'sale_return';
+  docId: string;
+  docNo: string;
+  status: DocStatus;
+  returnedOn: Day;
+  sale: { id: string; docNo: string };
+  warehouse: Named;
+  walkIn: boolean;
+  note: string | null;
+  lines: readonly { lineNo: number; itemId: string; itemName: string; qty: Milli; baseUnit: BaseUnit; unitQty: Milli; unitLabel: string; amount: Fils }[];
+  total: Fils;
+  refunded: Fils;
+}
+
+/** ساق الردّ النقديّ للمرتجع بصندوقها (0046). */
+export interface SaleRefundEntryDetail {
+  type: 'sale_refund';
+  docId: string;
+  docNo: string;
+  sale: { id: string; docNo: string };
+  legNo: number;
+  account: Named | null;
+}
+
 export type EntryDetail =
   | PurchaseDetail
   | PurchasePaymentDetail
@@ -306,9 +332,16 @@ export type EntryDetail =
   | BirdSalePaymentEntryDetail
   | SupplierReturnDetail
   | ExpenseDetail
-  | RevaluationDetail;
+  | RevaluationDetail
+  | SaleReturnEntryDetail
+  | SaleRefundEntryDetail;
 
-const DETAIL_TYPES = ['purchase', 'purchase_payment', 'purchase_charge', 'sale', 'sale_payment', 'bird_sale', 'bird_sale_payment', 'supplier_return', 'expense', 'revaluation'] as const;
+const DETAIL_TYPES = ['purchase', 'purchase_payment', 'purchase_charge', 'sale', 'sale_payment', 'bird_sale', 'bird_sale_payment', 'supplier_return', 'expense', 'revaluation', 'sale_return', 'sale_refund'] as const;
+
+const saleRefOf = (value: unknown): { id: string; docNo: string } => {
+  const row = object(value, 'sale');
+  return { id: str(row, 'id'), docNo: str(row, 'doc_no') };
+};
 
 function parsePurchaseLine(value: unknown): PurchaseLine {
   const row = object(value, 'lines');
@@ -414,6 +447,35 @@ export function parseDetail(value: unknown): EntryDetail | null {
         }),
         total: fils(row, 'total'),
       };
+    case 'sale_return':
+      return {
+        type,
+        docId: str(row, 'doc_id'),
+        docNo: str(row, 'doc_no'),
+        status: oneOf(row, 'status', STATUSES),
+        returnedOn: str(row, 'returned_on'),
+        sale: saleRefOf(row.sale),
+        warehouse: named(row.warehouse, 'warehouse'),
+        walkIn: row.walk_in === true,
+        note: optStr(row, 'note'),
+        lines: list(row.lines, 'lines').map((item) => {
+          const line = object(item, 'lines');
+          return {
+            lineNo: whole(line, 'line_no'),
+            itemId: str(line, 'item_id'),
+            itemName: str(line, 'item_name'),
+            qty: qty(line, 'qty'),
+            baseUnit: oneOf(line, 'base_unit', BASE_UNITS),
+            unitQty: qty(line, 'unit_qty'),
+            unitLabel: str(line, 'unit_label'),
+            amount: fils(line, 'amount'),
+          };
+        }),
+        total: fils(row, 'total'),
+        refunded: fils(row, 'refunded'),
+      };
+    case 'sale_refund':
+      return { type, docId: str(row, 'doc_id'), docNo: str(row, 'doc_no'), sale: saleRefOf(row.sale), legNo: whole(row, 'leg_no'), account: optNamed(row.account, 'account') };
     case 'expense':
       return { type, expenseId: str(row, 'expense_id'), category: str(row, 'category'), divisionKind: divisionKind(row), note: optStr(row, 'note'), forMonth: str(row, 'for_month') };
     case 'revaluation':

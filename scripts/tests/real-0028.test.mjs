@@ -134,6 +134,9 @@ const OPTIONAL = [
   /(^|\.)(section_counts|section_dead|dead_parts|sections)$/u,
   // 0042 (البيض): مفاتيح تضيفها لملخّص الفوج، وغيابها (خادم قبلها) «لا مكسور ولا تسويق ولا رصيد» (null).
   /(^|\.)(eggs_broken_today|eggs_out_today|eggs_out_today_version|eggs_balance)$/u,
+  // 0046 (المرتجع): مرتجعات المدّة ومجاميعها في قائمة المبيعات، والمبيعات قبل المرتجع في التقرير؛ وغيابها (خادم قبلها) «لا مرتجع» ([] وnull)،
+  // والشكل الجديد يحملها دائماً (فحص O في sales-returns-parsers بعيّنات 0046).
+  /^\.(returns|returns_more)$/u, /^\.totals\.returns$/u, /(^|\.)money\.sales$/u,
 ];
 
 const camel = (key) => key.replace(/_([a-z0-9])/gu, (_, c) => c.toUpperCase());

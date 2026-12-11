@@ -78,6 +78,7 @@ const DOC_PAGES: Partial<Record<LedgerKind, string>> = {
   receipt: '/inventory/receipts/',
   supplier_return: '/inventory/supplier-returns/',
   sale: '/sales/',
+  sale_return: '/sales/returns/',
   production: '/mill/batch/',
   transfer: '/inventory/transfers/',
   opening: '/inventory/openings/',
@@ -113,6 +114,13 @@ export function notePhrase(row: LedgerRow): ReactNode {
       if (row.kind === 'receipt') return party ? <Trans k="iledger.note.receipt" text="شراء من «{party}»" vars={{ party }} /> : t('iledger.note.receipt_plain', 'شراء');
       if (row.kind === 'sale') return party ? <Trans k="iledger.note.sale" text="بيع إلى «{party}»" vars={{ party }} /> : t('iledger.note.sale_plain', 'بيع');
       return party ? <Trans k="iledger.note.return" text="مرتجع إلى «{party}»" vars={{ party }} /> : t('iledger.note.return_plain', 'مرتجع إلى المورّد');
+    }
+    case 'sale_return': {
+      // 0046: مرتجع البيع من الزبون، وفاتورته رابطاً.
+      const party = row.party ? part(`/accounts/parties/${row.party.id}`, row.party.name, 'ledger-party', voided) : null;
+      const sale = row.ofSale ? part(`/sales/${row.ofSale.id}`, row.ofSale.docNo, 'ledger-sale', voided) : null;
+      if (party && sale) return <Trans k="iledger.note.sale_return" text="مرتجع من «{party}» (الفاتورة {sale})" vars={{ party, sale }} />;
+      return party ? <Trans k="iledger.note.sale_return_party" text="مرتجع من «{party}»" vars={{ party }} /> : t('iledger.note.sale_return_plain', 'مرتجع بيع');
     }
     case 'production': {
       if (!row.recipe) return t('iledger.note.production_plain', 'إنتاج المعمل');

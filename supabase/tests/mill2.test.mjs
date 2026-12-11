@@ -1037,7 +1037,7 @@ async function scenario(t, db) {
   t.same(noReason.found, { production_substitute_reason: 1 }, 'طفرة: التبديل يحفظ البديل بلا سببه ← production_substitute_reason');
   // حفظ القيمة في verify_stock يعدّ الكلف اليدوية للمرحَّلة: بلا الحدّ الجديد تصير كلّ منشأة رحّلت دفعة بتكاليف خرقاً، ولا غيرها.
   // الثابت يعدّ المنشآت المخالفة في القاعدة كلّها (ومنها منشآت ملفّات قبله)، فالمتوقّع عددها بالضبط، وهو واحد على الأقلّ (هذه المنشأة).
-  const noExtra = await mutated([['public.verify_stock()', [["\n      + coalesce((select sum(pv.extra_value) from public.production_values pv join public.production_batches b on b.org_id = pv.org_id and b.id = pv.batch_id\n          where pv.org_id = o.id and b.status = 'posted'), 0) as inputs,", ' as inputs,']]]],
+  const noExtra = await mutated([['public.verify_stock()', [["\n      + coalesce((select sum(pv.extra_value) from public.production_values pv join public.production_batches b on b.org_id = pv.org_id and b.id = pv.batch_id\n          where pv.org_id = o.id and b.status = 'posted'), 0)", '']]]],
     async (oq) => (await oq(`select count(distinct b.org_id)::int as n from public.production_batches b
       join public.production_values pv on pv.org_id = b.org_id and pv.batch_id = b.id where b.status = 'posted' and pv.extra_value > 0`)).rows[0].n,
     'verify_stock');

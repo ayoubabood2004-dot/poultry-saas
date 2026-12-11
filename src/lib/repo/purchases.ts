@@ -699,6 +699,10 @@ export interface SaleRow {
   canVoid: boolean | null;
   money: SaleRowMoney | null;
   cost: SaleCost | null;
+  /** مجموع مرتجعاتها المرحَّلة (0046)، أو null من قاعدة قبلها. */
+  returned: Fils | null;
+  /** عليها مرتجع (ولو ملغى، 0046). */
+  hasReturns: boolean;
 }
 
 /** المال في الصفّ نفسه أو في money منه (مكانه يقرّره دمج 0033 بالعيّنات؛ القيمة تُقرأ بصرامة). */
@@ -722,6 +726,8 @@ function saleRow(row: Row): SaleRow {
     free: bool(row, 'free'),
     paymentRefunded: flagOr(row, 'payment_refunded', false),
     cost: costOf(row),
+    returned: scaled(row, 'returned', 2),
+    hasReturns: flagOr(row, 'has_returns', false),
   };
   // عدد السطور lines_count كما ترسله القاعدة (عيّنات sales-0033.json)؛ غيابه = صفّ 0021 بسطر واحد.
   if (row.lines_count === undefined) {
@@ -755,6 +761,41 @@ function saleRow(row: Row): SaleRow {
   };
 }
 
+/** مرتجع في قائمة المبيعات (0046)، بيومه. */
+export interface SaleReturnRow {
+  id: string;
+  docNo: string;
+  returnedOn: string;
+  status: SaleStatus;
+  saleId: string;
+  saleDocNo: string;
+  partyId: string;
+  partyName: string;
+  walkIn: boolean;
+  warehouseName: string;
+  total: Fils;
+  refunded: Fils;
+  linesCount: number;
+  firstItemName: string;
+  /** كلفة ما رجع للمخزن. */
+  cost: Fils | null;
+}
+
+/** مرتجعات المدّة (0046): العدد والملغى، والمبلغ وما رُدّ نقداً، وكلفة ما رجع. */
+export interface SalesReturnsTotals {
+  count: number;
+  voided: number;
+  amount: Fils | null;
+  refunded: Fils | null;
+  cost: Fils | null;
+}
+
+/** صافي المدّة بعد المرتجع (0046): الإيراد، والكلفة والربح. */
+export interface SalesNetTotals {
+  revenue: Fils | null;
+  cost: SaleCost | null;
+}
+
 export interface SalesOverview {
   from: string;
   to: string;
@@ -764,8 +805,65 @@ export interface SalesOverview {
   rows: readonly SaleRow[];
   /** بعد الـ1,000 فواتير أقدم لم تُرسل (المجاميع على الفترة كلّها). */
   more: boolean;
-  /** open: الباقي على فواتير الفترة الآن (0033)، أو null لشكل 0021. */
-  totals: { count: number; voided: number; money: { revenue: Fils; cash: Fils; credit: Fils; open: Fils | null } | null; cost: SaleCost | null };
+  /** open: الباقي على فواتير الفترة الآن (0033)، أو null لشكل 0021. returns وnet من 0046 (null قبلها: لا مرتجع ولا تقارير جديدة). */
+  totals: {
+    count: number;
+    voided: number;
+    money: { revenue: Fils; cash: Fils; credit: Fils; open: Fils | null } | null;
+    cost: SaleCost | null;
+    returns: SalesReturnsTotals | null;
+    net: SalesNetTotals | null;
+  };
+  /** مرتجعات المدّة بيومها، الأحدث أوّلاً ([] قبل 0046). */
+  returns: readonly SaleReturnRow[];
+  /** بعد الـ1,000 مرتجعات أقدم لم تُرسل. */
+  returnsMore: boolean;
+}
+
+/** الكلفة وحدها من cost.money. */
+const costAlone = (row: Row): Fils | null => {
+  if (row.cost === undefined || row.cost === null) return null;
+  const money = moneyOf(obj(row.cost, 'cost'));
+  return money ? filsOf(money, 'cost') : null;
+};
+
+function saleReturnRow(entry: unknown): SaleReturnRow {
+  const row = obj(entry, 'returns');
+  return {
+    id: str(row, 'id'),
+    docNo: str(row, 'doc_no'),
+    returnedOn: str(row, 'returned_on'),
+    status: oneOf(row, 'status', SALE_STATUSES),
+    saleId: str(row, 'sale_id'),
+    saleDocNo: str(row, 'sale_doc_no'),
+    partyId: str(row, 'party_id'),
+    partyName: str(row, 'party_name'),
+    walkIn: bool(row, 'walk_in'),
+    warehouseName: str(row, 'warehouse_name'),
+    total: filsOf(row, 'total'),
+    refunded: filsOf(row, 'refunded'),
+    linesCount: nat(row, 'lines_count'),
+    firstItemName: str(row, 'first_item_name'),
+    cost: costAlone(row),
+  };
+}
+
+function returnsTotals(totals: Row): { returns: SalesReturnsTotals | null; net: SalesNetTotals | null } {
+  if (totals.returns === undefined) return { returns: null, net: null };
+  const returns = obj(totals.returns, 'returns');
+  const returnsMoney = moneyOf(returns);
+  const net = obj(totals.net, 'net');
+  const netMoney = moneyOf(net);
+  return {
+    returns: {
+      count: nat(returns, 'count'),
+      voided: nat(returns, 'voided'),
+      amount: returnsMoney ? filsOf(returnsMoney, 'amount') : null,
+      refunded: returnsMoney ? filsOf(returnsMoney, 'refunded') : null,
+      cost: costAlone(returns),
+    },
+    net: { revenue: netMoney ? filsOf(netMoney, 'revenue') : null, cost: costOf(net) },
+  };
 }
 
 export function parseSalesOverview(value: unknown): SalesOverview {
@@ -787,7 +885,10 @@ export function parseSalesOverview(value: unknown): SalesOverview {
         ? { revenue: filsOf(totalMoney, 'revenue'), cash: filsOf(totalMoney, 'cash'), credit: filsOf(totalMoney, 'credit'), open: totals.open === undefined ? null : filsOf(totals, 'open') }
         : null,
       cost: costOf(totals),
+      ...returnsTotals(totals),
     },
+    returns: json.returns === undefined ? [] : arr(json.returns, 'returns').map(saleReturnRow),
+    returnsMore: flagOr(json, 'returns_more', false),
   };
 }
 
@@ -796,8 +897,19 @@ export async function loadSalesOverview(from: string, to: string): Promise<Sales
   return parseSalesOverview(await call<unknown>('sales_overview', { p_from: from, p_to: to }));
 }
 
-export type SalesGroup = 'party' | 'item' | 'day';
-const SALES_GROUPS: readonly SalesGroup[] = ['party', 'item', 'day'];
+/** التجميع: الثلاثة الأولى منذ 0021، والأربعة بعدها من 0046 (تُعرض حين تقول القائمة إنّ القاعدة فيها: totals.returns غير null). */
+export type SalesGroup = 'party' | 'item' | 'day' | 'seller' | 'warehouse' | 'kind' | 'month';
+export const SALES_GROUPS: readonly SalesGroup[] = ['party', 'item', 'day', 'seller', 'warehouse', 'kind', 'month'];
+
+/** المبيعات قبل المرتجع، والمرتجع، والخصم (0046)؛ revenue بعدها صافٍ (المبيعات − المرتجع، وقد يكون سالباً ليوم مرتجعه أكبر من بيعه). */
+export interface SalesParts {
+  sales: Fils;
+  returns: Fils;
+  discount: Fils;
+}
+
+const partsOf = (money: Row | null): SalesParts | null =>
+  money === null || money.sales === undefined ? null : { sales: filsOf(money, 'sales'), returns: filsOf(money, 'returns'), discount: filsOf(money, 'discount') };
 
 export interface SalesReportRow {
   key: string;
@@ -808,6 +920,8 @@ export interface SalesReportRow {
   baseUnit: BaseUnit | null;
   revenue: Fils | null;
   cost: SaleCost | null;
+  /** null من قاعدة قبل 0046 أو بلا مال. */
+  parts: SalesParts | null;
 }
 
 export interface SalesReport {
@@ -815,7 +929,7 @@ export interface SalesReport {
   /** يوم الخادم (0033 بعد مراجعة A7)، أو null من جواب قبله: المدّة الافتراضية للتقرير منه لا من ساعة الجهاز. */
   today: string | null;
   rows: readonly SalesReportRow[];
-  totals: { count: number; revenue: Fils | null; cost: SaleCost | null };
+  totals: { count: number; revenue: Fils | null; cost: SaleCost | null; parts: SalesParts | null };
 }
 
 export function parseSalesReport(value: unknown): SalesReport {
@@ -836,9 +950,10 @@ export function parseSalesReport(value: unknown): SalesReport {
         baseUnit: optStr(row, 'base_unit') === null ? null : oneOf(row, 'base_unit', BASE_UNITS),
         revenue: money ? filsOf(money, 'revenue') : null,
         cost: costOf(row),
+        parts: partsOf(money),
       };
     }),
-    totals: { count: nat(totals, 'count'), revenue: totalMoney ? filsOf(totalMoney, 'revenue') : null, cost: costOf(totals) },
+    totals: { count: nat(totals, 'count'), revenue: totalMoney ? filsOf(totalMoney, 'revenue') : null, cost: costOf(totals), parts: partsOf(totalMoney) },
   };
 }
 
@@ -853,8 +968,8 @@ export async function loadSalesReport(from: string, to: string, group: SalesGrou
 // والرصيد بعده، ومجموع الشهر ورصيد آخره، وما يصف كلّ سطر من المستند نفسه (المورّد أو الزبون، والخلطة وكمية دفعتها، والقاعة، والمخزن الآخر، والمادّة
 // الأخرى، وفئة المصروف، وملاحظة المستند المكتوبة). الكمّيات نصوص بثلاث مراتب (Milli)، وكلّ خانة قد تأتي null تُقرأ null، وما يُرسل بشكله كلّه أو يُرفض.
 
-export type LedgerKind = 'receipt' | 'supplier_return' | 'sale' | 'production' | 'flock_issue' | 'flock_return' | 'transfer' | 'conversion' | 'stock_use' | 'opening' | 'count';
-export const LEDGER_KINDS: readonly LedgerKind[] = ['receipt', 'supplier_return', 'sale', 'production', 'flock_issue', 'flock_return', 'transfer', 'conversion', 'stock_use', 'opening', 'count'];
+export type LedgerKind = 'receipt' | 'supplier_return' | 'sale' | 'sale_return' | 'production' | 'flock_issue' | 'flock_return' | 'transfer' | 'conversion' | 'stock_use' | 'opening' | 'count';
+export const LEDGER_KINDS: readonly LedgerKind[] = ['receipt', 'supplier_return', 'sale', 'sale_return', 'production', 'flock_issue', 'flock_return', 'transfer', 'conversion', 'stock_use', 'opening', 'count'];
 const FLOCK_KINDS: readonly FlockKind[] = ['broiler', 'layer'];
 
 /** جهة أو مخزن أو مادّة بمعرّفها واسمها. */
@@ -905,6 +1020,8 @@ export interface LedgerRow {
   reason: string | null;
   /** ملاحظة المستند المكتوبة بيد المستخدم، أو null. */
   note: string | null;
+  /** فاتورة المرتجع (0046)، أو null. */
+  ofSale: { id: string; docNo: string } | null;
 }
 
 export interface ItemLedger {
@@ -988,8 +1105,14 @@ function ledgerRowOf(entry: unknown, month: string): LedgerRow {
     category: textOf(row, 'category'),
     reason: textOf(row, 'reason'),
     note: textOf(row, 'note'),
+    ofSale: ofSaleOf(row),
   };
 }
+
+const ofSaleOf = (row: Row): { id: string; docNo: string } | null => {
+  const box = boxOf(row, 'of_sale');
+  return box ? { id: str(box, 'id'), docNo: str(box, 'doc_no') } : null;
+};
 
 /** جواب item_ledger بشكله كلّه؛ والمادّة والمخزن المطلوبان نفساهما حين يُعطيان. */
 export function parseItemLedger(value: unknown, itemId?: string, warehouseId?: string): ItemLedger {

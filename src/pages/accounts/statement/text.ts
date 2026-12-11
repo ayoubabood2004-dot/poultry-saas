@@ -81,6 +81,10 @@ function baseDocType({ kind, docKind, detail }: Pick<StatementLine, 'kind' | 'do
       return t('stmt.type.bird_sale', 'فاتورة بيع طيور');
     case 'supplier_return':
       return t('stmt.type.supplier_return', 'مرتجع إلى المورّد');
+    case 'sale_return':
+      return t('stmt.type.sale_return', 'مرتجع بيع');
+    case 'sale_refund':
+      return t('stmt.type.sale_refund', 'ردّ نقديّ لمرتجع');
     case 'expense':
       return t('stmt.type.expense', 'مصروف بالدين');
     case 'revaluation':
@@ -111,6 +115,9 @@ export function kindDocType(kind: EntryKind, docKind: string | null): string {
       break;
     case 'supplier_return':
       return t('stmt.type.supplier_return', 'مرتجع إلى المورّد');
+    // 0046: قيد المرتجع (return) وساق ردّه النقديّ (payout).
+    case 'sale_return':
+      return kind === 'payout' ? t('stmt.type.sale_refund', 'ردّ نقديّ لمرتجع') : t('stmt.type.sale_return', 'مرتجع بيع');
     case 'expense':
       if (kind === 'bill') return t('stmt.type.expense', 'مصروف بالدين');
       break;
@@ -197,6 +204,21 @@ function detailMemo(detail: EntryDetail, line: Pick<StatementLine, 'kind' | 'acc
       return detail.lines.length === 1 && only
         ? t('stmt.memo.return_one', 'إرجاع {qty} {item} إلى المورّد من {receipt} — {store}', { ...vars, qty: qtyUnit(only.qty, unitText(only.baseUnit)), item: only.itemName })
         : t('stmt.memo.return_many', 'إرجاع {items} إلى المورّد من {receipt} — {store}', { ...vars, items: itemsCount(detail.lines.length) });
+    }
+    case 'sale_return': {
+      const [only] = detail.lines;
+      const vars = { sale: detail.sale.docNo, store: detail.warehouse.name };
+      const head =
+        detail.lines.length === 1 && only
+          ? t('stmt.memo.sale_return_one', 'إرجاع {qty} {item} من الفاتورة {sale} — {store}', { ...vars, qty: qtyUnit(only.unitQty, unitText(only.unitLabel)), item: only.itemName })
+          : t('stmt.memo.sale_return_many', 'إرجاع {items} من الفاتورة {sale} — {store}', { ...vars, items: itemsCount(detail.lines.length) });
+      return detail.refunded > 0n ? t('stmt.memo.sale_return_refunded', '{memo}، ورُدّ منه نقداً {amount}', { memo: head, amount: moneyText(detail.refunded) }) : head;
+    }
+    case 'sale_refund': {
+      const box = detail.account?.name ?? line.account?.name;
+      return box
+        ? t('stmt.memo.sale_refund_box', 'رُدّ نقداً من «{box}» عن المرتجع {doc}', { box, doc: detail.docNo })
+        : t('stmt.memo.sale_refund', 'رُدّ نقداً عن المرتجع {doc}', { doc: detail.docNo });
     }
     case 'expense': {
       // الشهر باسمه («تشرين الثاني 2026»، منسّق خلاصة الشهر)، لا «11/2026» خاماً.
@@ -306,6 +328,9 @@ export function docLink(line: Pick<StatementLine, 'voucherId' | 'detail' | 'docK
     case 'bird_sale':
     case 'bird_sale_payment':
       return withBack(`/sales/birds/${detail.docId}`, back);
+    case 'sale_return':
+    case 'sale_refund':
+      return withBack(`/sales/returns/${detail.docId}`, back);
     case 'expense':
       return null;
     case undefined:
@@ -321,6 +346,7 @@ export function docKindLink(docKind: string | null, docId: string | null, back: 
   if (docKind === 'supplier_return') return withBack(`/inventory/supplier-returns/${docId}`, back);
   if (docKind === 'sale') return withBack(`/sales/${docId}`, back);
   if (docKind === 'bird_sale') return withBack(`/sales/birds/${docId}`, back);
+  if (docKind === 'sale_return') return withBack(`/sales/returns/${docId}`, back);
   return null;
 }
 
@@ -486,6 +512,14 @@ export function docItemsOf(line: Pick<StatementLine, 'detail' | 'reverses'>): Do
               ? t('stmt.received_now.box', 'قُبض منه عند البيع {amount} في «{box}».', { amount: moneyText(detail.paidNow), box: detail.account.name })
               : t('stmt.received_now', 'قُبض منه عند البيع {amount}.', { amount: moneyText(detail.paidNow) })
             : null,
+      };
+    case 'sale_return':
+      // بوحدة سطر البيع، والمبلغ ما طُرح من كلّ سطر (من صافيه: لا سعر للوحدة).
+      return {
+        priced: false,
+        items: detail.lines.map((entry) => ({ key: `${entry.lineNo}`, name: entry.itemName, qty: entry.unitQty, unit: unitText(entry.unitLabel), price: null, amount: entry.amount })),
+        footers: [{ key: 'net', label: t('stmt.items.sale_return_total', 'مجموع المرتجع (مبلغ الحركة)'), amount: detail.total }],
+        note: detail.refunded > 0n ? t('stmt.refunded_now', 'رُدّ منه نقداً {amount}.', { amount: moneyText(detail.refunded) }) : null,
       };
     case 'supplier_return':
       return {

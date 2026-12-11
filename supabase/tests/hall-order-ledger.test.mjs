@@ -49,7 +49,7 @@ const SIG = {
   inScopeWh: 'public.in_scope_wh(uuid)',
 };
 const NEW_ORDER = 'order by array_position(o.hall_ids, h.id) nulls last, private.natural_key(h.name) collate "C", h.id)';
-const ROW_KEYS = ['balance', 'category', 'doc', 'doc_id', 'hall', 'in', 'kind', 'note', 'on', 'other_item', 'out', 'party', 'reason', 'recipe', 'reversal', 'store', 'voided'];
+const ROW_KEYS = ['balance', 'category', 'doc', 'doc_id', 'hall', 'in', 'kind', 'note', 'of_sale', 'on', 'other_item', 'out', 'party', 'reason', 'recipe', 'reversal', 'store', 'voided'];
 const LEDGER_KEYS = ['closing', 'in_total', 'item', 'month', 'more', 'next', 'opening', 'out_total', 'prev', 'rows', 'today', 'voided', 'warehouse'];
 
 /** مفاتيح كلّ كائن بترتيب ثابت (jsonb يرتّبها بالطول ثمّ بالبايت). */

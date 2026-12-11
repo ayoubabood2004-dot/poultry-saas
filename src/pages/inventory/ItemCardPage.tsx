@@ -52,6 +52,14 @@ function age(lot: LotRow): string {
  * الوجبة (ج٢، ق٢٥): وجبة الإنتاج الجذر في مخزن الناتج نفسه (المنقولة وجبة تحويل بمستندها)، والدفعة تُقرأ من طرفيها كالتحويل.
  */
 function LotSource({ lot }: { lot: LotRow }) {
+  if (lot.sourceKind === 'sale_return') {
+    // 0046: دفعة رجعت بمرتجع بيع، ورقمه رابطاً إلى صفحته.
+    return (
+      <Link className="font-medium text-brand-700 dark:text-brand-200" to={`/sales/returns/${lot.sourceId}`} data-action="open-sale-return">
+        <Trans k="stock.lot.sale_return" text="مرتجع بيع {no}" vars={{ no: <bdi dir="ltr">{lot.source}</bdi> }} />
+      </Link>
+    );
+  }
   if (lot.sourceKind !== 'production') return <bdi dir="ltr">{lot.source}</bdi>;
   return (
     <Link className="font-medium text-brand-700 dark:text-brand-200" to={`/mill/batch/${lot.sourceId}`} data-action="open-production">

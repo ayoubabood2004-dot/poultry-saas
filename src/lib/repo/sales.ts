@@ -1,6 +1,8 @@
 import type { Day } from '../../domain/dates';
 import { decimalText, parseDecimal, toScale } from '../../domain/decimal';
 import { FILS_PER_DINAR, type Fils, type Milli } from '../../domain/money';
+import type { ReturnLeft } from '../../domain/saleReturn';
+import { BASE_FACTOR } from '../../domain/saleInvoice';
 import { BASE_UNITS, ITEM_KINDS, type ItemKind } from '../../domain/stores';
 import type { BaseUnit } from '../../domain/units';
 import { call } from './core';
@@ -207,6 +209,16 @@ export interface SaleRequest {
   invoiceDiscount: Fils;
   payments: readonly SalePaymentInput[];
   note: string | null;
+  /** تصحيح فاتورة (0046): تُلغى القديمة وتُسجَّل هذه بمعاملة واحدة (correct_sale)؛ غيابه = فاتورة جديدة. */
+  correct?: SaleCorrection;
+}
+
+export interface SaleCorrection {
+  oldSaleId: string;
+  /** رقم القديمة للعرض وحده (لا يُرسل). */
+  oldDocNo: string;
+  /** null = «تصحيح» وحده. */
+  reason: string | null;
 }
 
 export interface RecordedInvoiceLine {
@@ -246,29 +258,57 @@ export function parseRecordedInvoice(value: unknown): RecordedInvoice {
   };
 }
 
+/** معاملات الفاتورة كما يأخذها record_sale_v2 (وcorrect_sale معها) بلا المرجع: كلّ نداء يكتبه بنفسه في كائنه (write-guard يقرؤه). */
+const saleArgs = (request: SaleRequest) => ({
+  p_sale_id: request.saleId,
+  p_warehouse: request.warehouseId,
+  p_party: request.partyId,
+  p_sold_on: request.soldOn,
+  p_lines: request.lines.map((line) => ({
+    line_id: line.lineId,
+    item_id: line.itemId,
+    unit_id: line.unitId,
+    ...(line.factor === undefined ? {} : { factor: decimalText(line.factor, 6) }),
+    qty: decimalText(line.qty, 3),
+    unit_price: decimalText(line.unitPrice, 2),
+    discount: dinarArg(line.discount),
+  })),
+  p_invoice_discount: dinarArg(request.invoiceDiscount),
+  p_payments: request.payments.map((leg) => ({ leg_id: leg.legId, cash_account_id: leg.cashAccountId, amount: dinarArg(leg.amount) })),
+  p_note: request.note,
+});
+
 /** الفاتورة بنداء واحد يُحفظ فوراً؛ الإعادة بالمرجع نفسه ترجع النتيجة الأولى (والمحتوى غيره id_conflict). */
 export async function recordSaleV2(request: SaleRequest): Promise<RecordedInvoice> {
-  return parseRecordedInvoice(
-    await call<unknown>('record_sale_v2', {
-      p_client_ref: request.clientRef,
-      p_sale_id: request.saleId,
-      p_warehouse: request.warehouseId,
-      p_party: request.partyId,
-      p_sold_on: request.soldOn,
-      p_lines: request.lines.map((line) => ({
-        line_id: line.lineId,
-        item_id: line.itemId,
-        unit_id: line.unitId,
-        ...(line.factor === undefined ? {} : { factor: decimalText(line.factor, 6) }),
-        qty: decimalText(line.qty, 3),
-        unit_price: decimalText(line.unitPrice, 2),
-        discount: dinarArg(line.discount),
-      })),
-      p_invoice_discount: dinarArg(request.invoiceDiscount),
-      p_payments: request.payments.map((leg) => ({ leg_id: leg.legId, cash_account_id: leg.cashAccountId, amount: dinarArg(leg.amount) })),
-      p_note: request.note,
-    }),
+  return parseRecordedInvoice(await call<unknown>('record_sale_v2', { p_client_ref: request.clientRef, ...saleArgs(request) }));
+}
+
+export interface CorrectedSale {
+  old: DocRef;
+  sale: RecordedInvoice;
+}
+
+export function parseCorrectedSale(value: unknown): CorrectedSale {
+  const json = record(value, 'correct_sale');
+  const old = docRef(json.old, 'old');
+  if (old === null) throw new SaleShapeError('old');
+  return { old, sale: parseRecordedInvoice(json.sale) };
+}
+
+/**
+ * التصحيح (0046): تُلغى القديمة وتُسجَّل الجديدة بمعاملة واحدة أو لا شيء، فلا يختفي دين الزبون إن انقطع النت بين خطوتين؛ والإعادة بالمرجع نفسه ترجع
+ * النتيجة الأولى.
+ */
+export async function correctSale(request: SaleRequest & { correct: SaleCorrection }): Promise<CorrectedSale> {
+  return parseCorrectedSale(
+    await call<unknown>('correct_sale', { p_client_ref: request.clientRef, p_old_sale: request.correct.oldSaleId, p_reason: request.correct.reason, ...saleArgs(request) }),
   );
+}
+
+/** يرسل الطلب بنداء الفاتورة أو التصحيح بحسبه (والطلب المعلَّق يُعاد به حرفاً). */
+export async function sendSale(request: SaleRequest): Promise<RecordedInvoice> {
+  const correct = request.correct;
+  return correct === undefined ? recordSaleV2(request) : (await correctSale({ ...request, correct })).sale;
 }
 
 // ─── الفاتورة للقراءة (sale_detail) ───────────────────────────────────────────────────────────────────────────────
@@ -288,6 +328,8 @@ export interface InvoiceLine {
    * يُعرض لاتينيّاً (مراجعة 0033 C1/D4).
    */
   unitLabel: string | null;
+  /** معرّف وحدة السطر، أو null لوحدة الأساس (unit_id؛ للتصحيح، عقد 0046 «ب»: السلّة تُنسخ بوحداتها). */
+  unitId: string | null;
   /** الكمية بوحدة السطر. */
   unitQty: Milli;
   /** السعر لوحدة السطر. */
@@ -299,6 +341,16 @@ export interface InvoiceLine {
   net: Fils;
   /** لأدوار الكلفة وحدها. */
   cost: { cost: Fils; profit: Fils } | null;
+  /** معامل وحدة السطر إلى الأساس بستّ مراتب (BASE_FACTOR لوحدة الأساس). */
+  factor: bigint;
+  /** المادّة مؤرشفة الآن (0046): لا يُرجَع منها حتى تُعاد من الأرشيف. */
+  itemArchived: boolean;
+  /** ما رجع من السطر بمرتجعات مرحَّلة (0046)، بوحدته وبالأساس وبالمبلغ؛ صفر من قاعدة قبلها. */
+  returnedUnitQty: Milli;
+  returnedQtyBase: Milli;
+  returnedAmount: Fils;
+  /** ما بقي للإرجاع (0046، الكلفة لأدوار الكلفة)؛ من قاعدة قبلها: السطر كلّه. */
+  left: ReturnLeft;
 }
 
 export interface InvoicePayment {
@@ -350,7 +402,51 @@ export interface SaleInvoice {
   cost: { cost: Fils; profit: Fils } | null;
   /** قُرئت بشكل 0021 (سطر واحد في الجذر، بلا lines). */
   legacy: boolean;
+  /** مرتجعات الفاتورة كلّها، والملغى بعلامته (0046؛ [] من قاعدة قبلها). */
+  returns: readonly InvoiceReturnRef[];
+  /** مجموع المرتجعات المرحَّلة. */
+  returnedTotal: Fils;
+  /** «مرتجع» ممكن الآن (فحوص record_sale_return نفسها)؛ false من قاعدة قبل 0046. */
+  canReturn: boolean;
+  /** لماذا لا يُرجَع منها، أو null. */
+  returnBlock: ReturnBlock | null;
+  /** هذه تصحيح للفاتورة …، أو صُحّحت بالفاتورة … (0046). */
+  corrects: DocRef | null;
+  correctedBy: DocRef | null;
 }
+
+/** مستند برقمه. */
+export interface DocRef {
+  id: string;
+  docNo: string;
+}
+
+/** مرتجع على الفاتورة كما يذكره sale_detail. */
+export interface InvoiceReturnRef {
+  id: string;
+  docNo: string;
+  returnedOn: Day;
+  status: InvoiceStatus;
+  total: Fils;
+  refunded: Fils;
+}
+
+/** أسباب sale_return_block بترتيب فحوص الكاتب. */
+export const RETURN_BLOCKS = ['forbidden', 'out_of_scope', 'period_locked', 'already_void', 'warehouse_archived', 'nothing_left', 'item_archived'] as const;
+export type ReturnBlock = (typeof RETURN_BLOCKS)[number];
+
+const docRef = (value: unknown, field: string): DocRef | null => {
+  if (value === null || value === undefined) return null;
+  const row = record(value, field);
+  return { id: str(row, 'id'), docNo: str(row, 'doc_no') };
+};
+
+/** الكلفة وحدها من cost.money (الباقي في سطر الفاتورة بلا ربح). */
+const costOnly = (row: Row): Fils | null => {
+  if (row.cost === null || row.cost === undefined) return null;
+  const cost = record(row.cost, 'cost');
+  return cost.money === null || cost.money === undefined ? null : fils(record(cost.money, 'cost.money'), 'cost');
+};
 
 /** اسم وحدة السطر: null لوحدة الأساس (unit_id null من القاعدة، أو الاسم = رمز الأساس، أو بلا اسم). */
 function lineLabel(line: Row): string | null {
@@ -369,6 +465,7 @@ function invoiceLine(entry: Row): InvoiceLine {
     // أسماء القاعدة الحقيقية (عيّنات sales-0033.json): الكمية بالأساس qty_base، والسعر لوحدة السطر unit_price (وللأساس base_unit_price للعرض القديم).
     qty: milli(line, 'qty_base'),
     unitLabel: lineLabel(line),
+    unitId: optStr(line, 'unit_id'),
     unitQty: milli(line, 'unit_qty'),
     unitPrice: fils(line, 'unit_price'),
     gross: fils(line, 'gross_total'),
@@ -376,6 +473,24 @@ function invoiceLine(entry: Row): InvoiceLine {
     invoiceShare: fils(line, 'invoice_discount_share'),
     net: fils(line, 'line_total'),
     cost: costOf(entry),
+    ...lineReturns(line, entry),
+  };
+}
+
+/** خانات 0046 في السطر (والمعامل من 0033)؛ غيابها = قاعدة قبلها: لا مرتجع والباقي السطر كلّه. */
+function lineReturns(line: Row, entry: Row): Pick<InvoiceLine, 'factor' | 'itemArchived' | 'returnedUnitQty' | 'returnedQtyBase' | 'returnedAmount' | 'left'> {
+  const unitQty = milli(line, 'unit_qty');
+  const qty = milli(line, 'qty_base');
+  const left = line.left === undefined ? null : record(line.left, 'left');
+  return {
+    factor: optScaled(line, 'unit_factor', 6) ?? BASE_FACTOR,
+    itemArchived: line.item_archived === undefined ? false : flag(line, 'item_archived'),
+    returnedUnitQty: optScaled(line, 'returned_unit_qty', 3) ?? 0n,
+    returnedQtyBase: optScaled(line, 'returned_qty_base', 3) ?? 0n,
+    returnedAmount: optScaled(line, 'returned_amount', 2) ?? 0n,
+    left: left
+      ? { unitQty: milli(left, 'unit_qty'), qtyBase: milli(left, 'qty_base'), net: fils(left, 'net'), cost: costOnly(left) }
+      : { unitQty, qtyBase: qty, net: fils(line, 'line_total'), cost: costOf(entry)?.cost ?? null },
   };
 }
 
@@ -400,6 +515,19 @@ export function parseSaleInvoice(value: unknown): SaleInvoice {
     voidBlock: optStr(json, 'void_block'),
     paymentRefunded: json.payment_refunded === undefined ? false : flag(json, 'payment_refunded'),
     cost: costOf(json),
+    returns: json.returns === undefined ? [] : list(json.returns, 'returns').map((row) => ({
+      id: str(row, 'id'),
+      docNo: str(row, 'doc_no'),
+      returnedOn: str(row, 'returned_on'),
+      status: oneOf(row, 'status', STATUSES),
+      total: fils(row, 'total'),
+      refunded: fils(row, 'refunded'),
+    })),
+    returnedTotal: optScaled(json, 'returned_total', 2) ?? 0n,
+    canReturn: json.can_return === undefined ? false : flag(json, 'can_return'),
+    returnBlock: json.return_block === undefined || json.return_block === null ? null : oneOf(json, 'return_block', RETURN_BLOCKS),
+    corrects: docRef(json.corrects, 'corrects'),
+    correctedBy: docRef(json.corrected_by, 'corrected_by'),
   };
   if (json.lines === undefined) {
     // شكل 0021: سطر واحد في الجذر بوحدة الأساس، والمبلغ في money (unit_price وline_total وpaid_now)، بلا خصم.
@@ -413,6 +541,7 @@ export function parseSaleInvoice(value: unknown): SaleInvoice {
       baseUnit: oneOf(json, 'base_unit', BASE_UNITS),
       qty: milli(json, 'qty'),
       unitLabel: null,
+      unitId: null,
       unitQty: milli(json, 'qty'),
       unitPrice: fils(money, 'unit_price'),
       gross: total,
@@ -420,6 +549,12 @@ export function parseSaleInvoice(value: unknown): SaleInvoice {
       invoiceShare: 0n,
       net: total,
       cost: head.cost,
+      factor: BASE_FACTOR,
+      itemArchived: false,
+      returnedUnitQty: 0n,
+      returnedQtyBase: 0n,
+      returnedAmount: 0n,
+      left: { unitQty: milli(json, 'qty'), qtyBase: milli(json, 'qty'), net: total, cost: head.cost?.cost ?? null },
     };
     return {
       ...head,
@@ -471,6 +606,226 @@ export async function loadSaleInvoice(saleId: string): Promise<SaleInvoice> {
   return parseSaleInvoice(await call<unknown>('sale_detail', { p_sale: saleId }));
 }
 
+// ─── المرتجع (0046) ──────────────────────────────────────────────────────────────────────────────────────────────
+// عقد 0046 «أ»: سطور من سطور الفاتورة بكمية بوحدة السطر، والبضاعة ترجع لمخزنها بكلفتها، والمال يُطرح من دين الزبون أو يُردّ نقداً من صندوق أو أكثر؛
+// نداء واحد بمرجع يُحفظ فوراً (لا يدخل الطابور بلا نت كالبيع)، والشاشة ترسل ما رأته من المبالغ والخادم يقارنها تحت أقفاله (stale_return).
+
+export interface SaleReturnLineInput {
+  id: string;
+  saleLineId: string;
+  /** الكمية بوحدة سطر البيع. */
+  qty: Milli;
+  /** ما رأته الشاشة (المرآة splitReturn)، بالدينار الصحيح. */
+  amount: Fils;
+}
+
+export interface SaleRefundInput {
+  id: string;
+  cashAccountId: string;
+  /** بالدينار الصحيح. */
+  amount: Fils;
+}
+
+export interface SaleReturnRequest {
+  clientRef: string;
+  returnId: string;
+  saleId: string;
+  returnedOn: Day;
+  lines: readonly SaleReturnLineInput[];
+  refunds: readonly SaleRefundInput[];
+  note: string | null;
+}
+
+export interface SaleReturnLine {
+  id: string;
+  lineNo: number;
+  saleLineId: string;
+  itemId: string;
+  itemName: string;
+  baseUnit: BaseUnit;
+  /** null = وحدة الأساس. */
+  unitLabel: string | null;
+  factor: bigint;
+  unitQty: Milli;
+  qtyBase: Milli;
+  amount: Fils;
+  cost: { cost: Fils; profit: Fils } | null;
+}
+
+export interface SaleRefund {
+  id: string;
+  legNo: number;
+  cashAccountId: string;
+  cashAccountName: string;
+  amount: Fils;
+}
+
+/** أين ذهب ما طُرح بالمرتجع (توزيع قيده): الفاتورة أوّلاً ثمّ الأقدم. kind نوع القيد (invoice، opening، …). */
+export interface SaleReturnApplied {
+  kind: string;
+  docKind: string | null;
+  docId: string | null;
+  docNo: string | null;
+  onDate: Day | null;
+  amount: Fils;
+}
+
+/** ما يزيده sale_return_detail على جواب الكاتب. */
+export interface SaleReturnExtra {
+  note: string | null;
+  postedAt: string | null;
+  postedByName: string | null;
+  voidedAt: string | null;
+  voidedByName: string | null;
+  voidReason: string | null;
+  canVoid: boolean;
+  /** forbidden | out_of_scope | period_locked | already_void | lot_consumed | count_superseded، أو null. */
+  voidBlock: string | null;
+  applied: readonly SaleReturnApplied[];
+  /** ما بقي منه رصيداً للزبون. */
+  leftCredit: Fils;
+}
+
+export interface SaleReturn {
+  id: string;
+  docNo: string;
+  returnedOn: Day;
+  status: InvoiceStatus;
+  saleId: string;
+  saleDocNo: string;
+  partyId: string;
+  partyName: string;
+  walkIn: boolean;
+  warehouseId: string;
+  warehouseName: string;
+  total: Fils;
+  refunded: Fils;
+  /** ما طُرح من دين الزبون = total − refunded. */
+  credited: Fils;
+  lines: readonly SaleReturnLine[];
+  refunds: readonly SaleRefund[];
+  cost: { cost: Fils; profit: Fils } | null;
+  /** من sale_return_detail وحده؛ null لجواب الكاتب. */
+  detail: SaleReturnExtra | null;
+}
+
+const optDay = (row: Row, field: string): Day | null => optStr(row, field);
+
+export function parseSaleReturn(value: unknown): SaleReturn {
+  const json = record(value, 'sale_return');
+  const head: SaleReturn = {
+    id: str(json, 'id'),
+    docNo: str(json, 'doc_no'),
+    returnedOn: str(json, 'returned_on'),
+    status: oneOf(json, 'status', STATUSES),
+    saleId: str(json, 'sale_id'),
+    saleDocNo: str(json, 'sale_doc_no'),
+    partyId: str(json, 'party_id'),
+    partyName: str(json, 'party_name'),
+    walkIn: flag(json, 'walk_in'),
+    warehouseId: str(json, 'warehouse_id'),
+    warehouseName: str(json, 'warehouse_name'),
+    total: fils(json, 'total'),
+    refunded: fils(json, 'refunded'),
+    credited: fils(json, 'credited'),
+    lines: list(json.lines, 'lines').map((line) => ({
+      id: str(line, 'id'),
+      lineNo: int(line, 'line_no'),
+      saleLineId: str(line, 'sale_line_id'),
+      itemId: str(line, 'item_id'),
+      itemName: str(line, 'item_name'),
+      baseUnit: oneOf(line, 'base_unit', BASE_UNITS),
+      unitLabel: optStr(line, 'unit_label') === line.base_unit ? null : optStr(line, 'unit_label'),
+      factor: scaled(line, 'unit_factor', 6),
+      unitQty: milli(line, 'unit_qty'),
+      qtyBase: milli(line, 'qty_base'),
+      amount: fils(line, 'amount'),
+      cost: costOf(line),
+    })),
+    refunds: list(json.refunds, 'refunds').map((leg) => ({
+      id: str(leg, 'id'),
+      legNo: int(leg, 'leg_no'),
+      cashAccountId: str(leg, 'cash_account_id'),
+      cashAccountName: str(leg, 'cash_account_name'),
+      amount: fils(leg, 'amount'),
+    })),
+    cost: costOf(json),
+    detail: null,
+  };
+  if (json.can_void === undefined) return head;
+  return {
+    ...head,
+    detail: {
+      note: optStr(json, 'note'),
+      postedAt: optStr(json, 'posted_at'),
+      postedByName: optStr(json, 'posted_by_name'),
+      voidedAt: optStr(json, 'voided_at'),
+      voidedByName: optStr(json, 'voided_by_name'),
+      voidReason: optStr(json, 'void_reason'),
+      canVoid: flag(json, 'can_void'),
+      voidBlock: optStr(json, 'void_block'),
+      applied: list(json.applied, 'applied').map((row) => ({
+        kind: str(row, 'kind'),
+        docKind: optStr(row, 'doc_kind'),
+        docId: optStr(row, 'doc_id'),
+        docNo: optStr(row, 'doc_no'),
+        onDate: optDay(row, 'on_date'),
+        amount: fils(row, 'amount'),
+      })),
+      leftCredit: fils(json, 'left_credit'),
+    },
+  };
+}
+
+/** المرتجع بنداء واحد يُحفظ فوراً؛ الإعادة بالمرجع نفسه ترجع النتيجة الأولى. */
+export async function recordSaleReturn(request: SaleReturnRequest): Promise<SaleReturn> {
+  return parseSaleReturn(
+    await call<unknown>('record_sale_return', {
+      p_client_ref: request.clientRef,
+      p_return_id: request.returnId,
+      p_sale_id: request.saleId,
+      p_returned_on: request.returnedOn,
+      p_lines: request.lines.map((line) => ({ id: line.id, sale_line_id: line.saleLineId, qty: decimalText(line.qty, 3), amount: dinarArg(line.amount) })),
+      p_refunds: request.refunds.map((leg) => ({ id: leg.id, cash_account_id: leg.cashAccountId, amount: dinarArg(leg.amount) })),
+      p_note: request.note,
+    }),
+  );
+}
+
+/** المرتجع للقراءة: جواب الكاتب وملاحظته وإلغاؤه وأين ذهب ما طُرح. */
+export async function loadSaleReturn(returnId: string): Promise<SaleReturn> {
+  return parseSaleReturn(await call<unknown>('sale_return_detail', { p_return: returnId }));
+}
+
+export interface VoidedSaleReturn {
+  id: string;
+  docNo: string;
+  voidedOn: Day;
+  saleId: string;
+  /** ما رُدّ للزبون باسمه ويبقى عليه (يُستلم بـ«استلم دفعة»). */
+  refundKept: Fils;
+  /** ما رُدّ للزبون النقديّ ورجع للصندوق. */
+  refundBack: Fils;
+}
+
+export function parseVoidedSaleReturn(value: unknown): VoidedSaleReturn {
+  const json = record(value, 'void_sale_return');
+  if (json.status !== 'void') throw new SaleShapeError('status');
+  return {
+    id: str(json, 'id'),
+    docNo: str(json, 'doc_no'),
+    voidedOn: str(json, 'voided_on'),
+    saleId: str(json, 'sale_id'),
+    refundKept: fils(json, 'refund_kept'),
+    refundBack: fils(json, 'refund_back'),
+  };
+}
+
+/** إلغاء المرتجع بحركات عكسية وقيد عكسي، بسبب. */
+export async function voidSaleReturn(clientRef: string, returnId: string, reason: string): Promise<VoidedSaleReturn> {
+  return parseVoidedSaleReturn(await call<unknown>('void_sale_return', { p_return_id: returnId, p_reason: reason, p_client_ref: clientRef }));
+}
+
 // ─── الطلب المعلَّق ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** ما يُعرض عن الطلب المجمَّد («المرسَل: …») بلا قراءة: كما رآه البائع لحظة الإرسال. */
@@ -519,6 +874,9 @@ function asPending(value: unknown): PendingSale | null {
   const { request, summary } = value;
   const head = texts(request, ['clientRef', 'saleId', 'warehouseId', 'soldOn']) && (request.partyId === null || typeof request.partyId === 'string') && typeof request.invoiceDiscount === 'bigint';
   const note = request.note === null || typeof request.note === 'string';
+  const correct =
+    request.correct === undefined ||
+    (isRecord(request.correct) && texts(request.correct, ['oldSaleId', 'oldDocNo']) && (request.correct.reason === null || typeof request.correct.reason === 'string'));
   const lines =
     Array.isArray(request.lines) &&
     request.lines.length > 0 &&
@@ -537,7 +895,7 @@ function asPending(value: unknown): PendingSale | null {
     bigs(summary, ['total', 'paid']) &&
     Array.isArray(summary.lines) &&
     summary.lines.every((line: unknown) => isRecord(line) && typeof line.name === 'string' && typeof line.qty === 'string');
-  return head && note && lines && legs && shown ? (value as unknown as PendingSale) : null;
+  return head && note && correct && lines && legs && shown ? (value as unknown as PendingSale) : null;
 }
 
 export function readSalePending(key: string): PendingSale | null {

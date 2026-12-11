@@ -539,6 +539,30 @@ export default async function (t, db) {
     },
     { commit: true },
   );
+  // 0046 (المرتجع والتصحيح): «سولار المرتجع» بافتتاح خمسة لترات بلا قيمة في المخزن العامّ قبل ثلاثة أيّام (فصار المخزن العامّ 11 مادّة، وقيمته
+  // كما هي)، وفاتورة «الجهة الجديدة» بلترين منه بلا مقابل بيومها (خارج مدّة قائمة المبيعات وتقريرها، وبلا قيد فلا يتغيّر رصيد ولا صندوق)، ومرتجع لتر منها بيومها مثبَّت لخانتي الإلغاء والتفصيل؛ وكلّ خانة تُرجَع: كلّ دور يُرجِع اللتر
+  // الباقي، ويلغي المرتجع، ويصحّح فاتورة 0021 بلتر بـ1,000 بالدين.
+  const p46 = await db.asUser(
+    USERS.owner,
+    async (q) => {
+      const one = async (sql, params) => Object.values((await q(sql, params)).rows[0])[0];
+      const item = await one("insert into public.items (name, kind, base_unit) values ('سولار المرتجع', 'fuel', 'L') returning id");
+      const opening = await one('insert into public.opening_docs (warehouse_id, on_date) values ($1, public.app_today() - 3) returning id', [generalStore]);
+      await q("insert into public.opening_lines (doc_id, item_id, qty_base, value, zero_reason) values ($1, $2, 5, 0, 'عيّنة مجانية')", [opening, item]);
+      await q('select public.post_opening_stock($1, (select version from public.opening_docs where id = $1), gen_random_uuid())', [opening]);
+      const sale = await one(
+        "select public.record_sale_v2(gen_random_uuid(), gen_random_uuid(), $1, $2, public.app_today() - 3, jsonb_build_array(jsonb_build_object('line_id', gen_random_uuid(), 'item_id', $3::uuid, 'unit_id', null, 'qty', '2', 'unit_price', '0', 'discount', '0')), 0, '[]'::jsonb, null) ->> 'sale_id'",
+        [generalStore, ledger.fresh, item],
+      );
+      const line = await one('select id from public.sales_lines where sale_id = $1', [sale]);
+      const ret = await one(
+        "select public.record_sale_return(gen_random_uuid(), gen_random_uuid(), $1, public.app_today() - 3, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'sale_line_id', $2::uuid, 'qty', '1', 'amount', '0')), '[]'::jsonb, null) ->> 'id'",
+        [sale, line],
+      );
+      return { sale, line, ret };
+    },
+    { commit: true },
+  );
 
   const ROWS = {
     accept_invite_code: { sql: (role) => ["select public.accept_invite_code($1, '000000')", [member[role]]], expect: all('invite_not_found') },
@@ -613,7 +637,7 @@ export default async function (t, db) {
     // WP7 زاد مادّتين بالمخزن العامّ (6,750 بعد مرتجع لتر، و6,080 بعد صرف لترين وتصحيح بحصّة 80)، وجهة برصيد، وثلاث مصاريف.
     // 0014: القائمة تشمل كلّ مادّة فعّالة يستلم المخزن نوعها ولو برصيد صفر (كانت 5: من لها رصيد أو حدّ أدنى)،
     // فالمادّة التي تُضاف اليوم تظهر بقسمها اليوم. و0020 زاد مادّتي وقود («كاز التسعير» المشترى بلا سعر و«زيت المصفوفة» المحوَّل إليه) بقيمة صفر.
-    stock_on_hand: { sql: () => ["select jsonb_array_length(public.stock_on_hand($1, null, 50) -> 'rows') as v", [generalStore]], value: true, expect: all('ok:10') },
+    stock_on_hand: { sql: () => ["select jsonb_array_length(public.stock_on_hand($1, null, 50) -> 'rows') as v", [generalStore]], value: true, expect: all('ok:11') },
     item_lots_qty: { sql: () => ["select jsonb_array_length(public.item_lots_qty($1, $2, null, 50) -> 'rows') as v", [stock.kerosene, generalStore]], value: true, expect: all('ok:1') },
     item_moves_qty: { sql: () => ["select jsonb_array_length(public.item_moves_qty($1, $2, null, 50) -> 'rows') as v", [stock.kerosene, generalStore]], value: true, expect: all('ok:2') },
     stock_values: { sql: () => ["select (select sum((r ->> 'available')::numeric) from jsonb_array_elements(public.stock_values($1, null, 50) -> 'rows') as r) = 487330 as v", [generalStore]], value: true, expect: all('ok:true') },
@@ -912,6 +936,25 @@ export default async function (t, db) {
       sql: () => ["select public.sales_report(public.app_today() - 1, public.app_today(), 'party') -> 'totals' ->> 'count' as v", []],
       value: true,
       expect: all('ok:1'),
+    },
+    // 0046: المرتجع بفعل sale_return.post، وإلغاؤه بـvoid، والتصحيح بـvoid وsale.record، والتفصيل لمن يرى المبيعات؛ وكلّ دور كالمالك (0034).
+    record_sale_return: {
+      sql: () => [
+        "select public.record_sale_return(gen_random_uuid(), gen_random_uuid(), $1, public.app_today(), jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'sale_line_id', $2::uuid, 'qty', '1', 'amount', '0')), '[]'::jsonb, null) ->> 'doc_no' like 'SR-%' as v",
+        [p46.sale, p46.line],
+      ],
+      value: true,
+      expect: all('ok:true'),
+    },
+    void_sale_return: { sql: () => ["select public.void_sale_return($1, 'مرتجع خاطئ', gen_random_uuid()) ->> 'status' as v", [p46.ret]], value: true, expect: all('ok:void') },
+    sale_return_detail: { sql: () => ["select public.sale_return_detail($1) ->> 'status' as v", [p46.ret]], value: true, expect: all('ok:posted') },
+    correct_sale: {
+      sql: () => [
+        "select public.correct_sale(gen_random_uuid(), $1, null, gen_random_uuid(), $2, $3, public.app_today(), jsonb_build_array(jsonb_build_object('line_id', gen_random_uuid(), 'item_id', $4::uuid, 'unit_id', null, 'qty', '1', 'unit_price', '1000', 'discount', '0')), 0, '[]'::jsonb, null) -> 'sale' ->> 'debt' as v",
+        [p21.sale, generalStore, ledger.fresh, p20.fuel],
+      ],
+      value: true,
+      expect: all('ok:1000'),
     },
     // 0022 (قرار المالك 2026-11-09): الجدول لكلّ دور (read)، و«يكتب ملاحظة اليوم» علم الفعل stock_note.write (الأمين ومشغّلا المعمل والمفقس والمدير
     // والمالك)؛ والملاحظة بالفعل نفسه؛ وملء التصنيف لمن يدير المخازن (المالك والمدير).
