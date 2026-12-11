@@ -2,7 +2,7 @@ import { parseMoneyText } from '../../components/ui/MoneyInput';
 import { decimalText } from '../../domain/decimal';
 import { MILLI_PER_UNIT, type Fils, type Milli } from '../../domain/money';
 import { normalizeCode } from '../../domain/normalize';
-import { BASE_FACTOR, baseQtyOf, unitPriceOf } from '../../domain/saleInvoice';
+import { BASE_FACTOR, baseQtyOf, convertUnitPrice, unitPriceOf } from '../../domain/saleInvoice';
 import { parseQty } from '../../domain/units';
 import { fmtDay, fmtQty, type CountedForms } from '../../lib/format';
 import { t } from '../../lib/i18n';
@@ -37,6 +37,21 @@ export interface CartLine {
    * عنه قبل الحفظ كتغيّر السعر، فلا يُباع الكيس الأصغر بسعر الأكبر بلا علم البائع (مراجعة البيع S12).
    */
   factor: string | null;
+  /** سطرٌ نُسخ من الفاتورة التي تُصحَّح: ما سُلّم به يوم البيع (resizedSince)؛ وغائب في البيع. */
+  delivered?: Delivered;
+}
+
+/**
+ * ما سُلّم بسطر الفاتورة القديمة (التصحيح، مراجعة 0046 UB1-3): وحدته وحجمها يوم البيع وكميته بوحدة الأساس، نصوصاً كما تُحفظ على الجهاز. وحدةٌ تغيّر
+ * حجمها بعده تجعل الكمية نفسها بوحدتها كميةً أخرى بالأساس (كيسان من 50 كغم سُلّما 100 كغم، والكيس الآن 40 كغم فهما 80 كغم)، فيُقال ذلك.
+ */
+export interface Delivered {
+  /** null = وحدة الأساس. */
+  unitId: string | null;
+  /** حجم الوحدة يوم البيع بستّ مراتب. */
+  factor: string;
+  /** الكمية التي سُلّمت بوحدة الأساس (بالألف). */
+  base: string;
 }
 
 export interface Leg {
@@ -282,12 +297,15 @@ export function restoreBody(body: unknown): { draft: Draft; ids: Ids } | null {
   const lines = Array.isArray(d.lines) ? d.lines : null;
   const legs = Array.isArray(d.legs) ? d.legs : null;
   if (!lines || !legs || lines.length > MAX_LINES || legs.length > MAX_LEGS) return null;
+  const digits = (value: unknown): value is string => str(value) && /^\d{1,24}$/u.test(value);
+  const okDelivered = (value: unknown): boolean => rec(value) && (value.unitId === null || str(value.unitId)) && digits(value.factor) && digits(value.base);
   const okLine = (line: unknown): line is Record<string, unknown> =>
     rec(line) &&
     ['lineId', 'itemId', 'name', 'qty', 'price', 'discount'].every((field) => str(line[field])) &&
     (line.unitId === null || str(line.unitId)) &&
     (line.suggestedFrom === null || (str(line.suggestedFrom) && /^-?\d{1,18}$/u.test(line.suggestedFrom))) &&
-    (line.factor === undefined || line.factor === null || (str(line.factor) && /^\d{1,24}$/u.test(line.factor)));
+    (line.factor === undefined || line.factor === null || digits(line.factor)) &&
+    (line.delivered === undefined || okDelivered(line.delivered));
   const okLeg = (leg: unknown): leg is Record<string, unknown> => rec(leg) && str(leg.legId) && str(leg.boxId) && str(leg.amount);
   const party = d.party === null ? null : rec(d.party) && str(d.party.id) && str(d.party.name) ? { id: d.party.id, name: d.party.name } : undefined;
   if (
@@ -319,6 +337,7 @@ export function restoreBody(body: unknown): { draft: Draft; ids: Ids } | null {
         suggestedFrom: line.suggestedFrom === null ? null : BigInt(line.suggestedFrom as string),
         discount: line.discount as string,
         factor: str(line.factor) ? line.factor : null,
+        ...(rec(line.delivered) ? { delivered: { unitId: line.delivered.unitId as string | null, factor: line.delivered.factor as string, base: line.delivered.base as string } } : {}),
       })),
       invoiceDiscount: d.invoiceDiscount,
       mode: d.mode,
@@ -355,11 +374,15 @@ export function correctBlockOf(invoice: Pick<SaleInvoice, 'status' | 'voidBlock'
 
 /**
  * سلّة التصحيح من الفاتورة القديمة: المخزن والزبون، وكلّ سطر بوحدته (null = الأساس) وكميته بها وسعره كما بيع وخصمه، وخصم الفاتورة والملاحظة،
- * ويومها (والأيّام السبعة تحكم بعد قراءة يوم الخادم). والدفع بقول المالك كالبيع: النقديّ نقداً كلّه (من صندوقه الأوّل)، والزبون باسمه بالدين كلّه.
- * السعر مكتوب لا مقترح (suggestedFrom null)، فتغيّر سعر البيع بعده لا يُسأل عنه؛ وحجم الوحدة كما بيعت (factor) فتغيّره يُسأل عنه.
+ * ويومها (والأيّام السبعة تحكم بعد قراءة يوم الخادم). والدفع بقول المالك كالبيع: الزبون باسمه بالدين كلّه (ما دفعه للقديمة يبقى رصيداً له)، والنقديّ
+ * بما قُبض منه: ساقٌ حيّة واحدة نقداً كلّه من صندوقها، وأكثر «جزء الآن» بساقٍ لكلّ صندوق بمبلغها كما قُبض وبمعرّف ساقٍ جديد (مراجعة 0046 UB1-1: كانت
+ * الدفعة كلّها تُنسخ في الصندوق الأوّل). السعر مكتوب لا مقترح (suggestedFrom null)، فتغيّر سعر البيع بعده لا يُسأل عنه؛ وحجم الوحدة كما بيعت (factor)
+ * فتغيّره يُسأل عنه، وما سُلّم بالسطر يُحفظ معه (delivered).
  */
 export function draftFromInvoice(invoice: SaleInvoice): Draft {
   const walkIn = invoice.walkIn;
+  const live = invoice.payments.filter((leg) => !leg.refunded);
+  const split = walkIn && live.length > 1;
   return {
     warehouseId: invoice.warehouseId,
     lines: invoice.lines.map((line) => ({
@@ -372,17 +395,60 @@ export function draftFromInvoice(invoice: SaleInvoice): Draft {
       suggestedFrom: null,
       discount: line.lineDiscount > 0n ? inputMoney(line.lineDiscount) : '',
       factor: String(line.factor),
+      delivered: { unitId: line.unitId, factor: String(line.factor), base: String(line.qty) },
     })),
     invoiceDiscount: invoice.invoiceDiscount > 0n ? inputMoney(invoice.invoiceDiscount) : '',
     mode: walkIn ? 'walk_in' : 'party',
     party: walkIn ? null : { id: invoice.partyId, name: invoice.partyName },
-    pay: 'auto',
+    pay: split ? 'part' : 'auto',
     cashLegId: crypto.randomUUID(),
-    cashBox: walkIn ? (invoice.payments.find((leg) => !leg.refunded)?.cashAccountId ?? '') : '',
-    legs: [],
+    cashBox: walkIn ? (live[0]?.cashAccountId ?? '') : '',
+    legs: split ? live.map((leg) => ({ legId: crypto.randomUUID(), boxId: leg.cashAccountId, amount: inputMoney(leg.amount) })) : [],
     note: invoice.note ?? '',
     day: fmtDay(invoice.soldOn),
   };
+}
+
+/** ما سُلّم بسطرٍ وما يصير إليه بكميته الآن، بوحدة الأساس، وحجما وحدته يوم البيع والآن. */
+export interface Resized {
+  delivered: Milli;
+  now: Milli;
+  from: bigint;
+  to: bigint;
+}
+
+/**
+ * سطرٌ نُسخ من الفاتورة القديمة كما هو (وحدته وكميته والحجم الذي كُتب سعره له) ووحدته الآن بحجم غير حجمها يوم البيع (مراجعة 0046 UB1-3): بكميته
+ * نفسها يُباع بالأساس غيرُ ما سُلّم. ما سُلّم وما يصير إليه، أو null (سطر غُيّرت كميته أو وحدته أو سعرها: اختيار البائع، ويُقرّ الحجم كالبيع).
+ */
+export function resizedSince(line: CartLine, unit: Pick<CatalogUnit, 'unitId' | 'factor'> | null): Resized | null {
+  const was = line.delivered;
+  if (!was || !unit || line.unitId !== was.unitId || unit.unitId !== was.unitId || line.factor !== was.factor) return null;
+  const qty = line.qty.trim() ? parseQty(line.qty) : null;
+  const from = BigInt(was.factor);
+  const delivered = BigInt(was.base);
+  if (qty === null || unit.factor === from || baseQtyOf(qty, from) !== delivered) return null;
+  return { delivered, now: baseQtyOf(qty, unit.factor), from, to: unit.factor };
+}
+
+/**
+ * «أبقِه كما سُلّم» (UB1-3): السطر بوحدة الأساس بالكمية التي سُلّمت، وسعره لها من سعر الفاتورة (السعر نفسه لكلّ وحدة أساس، فالمبلغ نفسه إلّا تقريب
+ * الفلس). الأساس يحمل أيّ كمية سُلّمت بالضبط، والوحدة نفسها بحجمها الجديد لا تحملها إلّا بكسر («2.5 كيس»).
+ */
+export function asDelivered(line: CartLine): CartLine {
+  const was = line.delivered;
+  if (!was) return line;
+  const typed = line.price.trim() ? parseMoneyText(line.price, false) : null;
+  const price =
+    line.suggestedFrom !== null ? inputMoney(line.suggestedFrom) : typed !== null && typed >= 0n ? inputMoney(convertUnitPrice(typed, BigInt(line.factor ?? was.factor), BASE_FACTOR)) : line.price;
+  return { lineId: line.lineId, itemId: line.itemId, name: line.name, unitId: null, qty: qtyText(BigInt(was.base)), price, suggestedFrom: line.suggestedFrom, discount: line.discount, factor: String(BASE_FACTOR) };
+}
+
+/** السطر بلا ما سُلّم به: اختار البائع وحدته بحجمها الجديد («اعتمد الأسعار الجديدة»)، فلا يُسأل عنه ثانيةً. */
+export function withoutDelivered(line: CartLine): CartLine {
+  const rest = { ...line };
+  delete rest.delivered;
+  return rest;
 }
 
 /** ما أخذته الفاتورة القديمة من مخزنها بوحدة الأساس لكلّ مادّة: يعود إليه حين تُلغى، فهو متاح لسلّة التصحيح من المخزن نفسه. */
