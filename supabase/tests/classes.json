@@ -51,6 +51,8 @@
     "production_input_values",
     "production_values",
     "purchase_prices",
+    "push_sends",
+    "push_subscriptions",
     "receipt_charge_lines",
     "receipt_charge_shares",
     "receipt_revaluations",

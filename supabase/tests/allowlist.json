@@ -112,6 +112,10 @@
     "public.production_detail(uuid)",
     "public.production_form(uuid)",
     "public.productions_overview(jsonb, integer)",
+    "public.push_status(text)",
+    "public.push_subscribe(text, text, text, text)",
+    "public.push_test(text)",
+    "public.push_unsubscribe(text)",
     "public.recipe_detail(uuid, uuid)",
     "public.recipe_history(uuid, date, date)",
     "public.recipes_overview()",
@@ -222,6 +226,8 @@
     "public.weigh_tickets(date, date, text)"
   ],
   "service_role_only": [
+    "public.push_claim(integer, boolean)",
+    "public.push_done(jsonb)",
     "public.verify_account_sections()",
     "public.verify_bird_sales()",
     "public.verify_core()",
@@ -241,6 +247,7 @@
     "public.verify_money()",
     "public.verify_parties_register()",
     "public.verify_purchases()",
+    "public.verify_push()",
     "public.verify_round_once()",
     "public.verify_round_visits()",
     "public.verify_sales()",

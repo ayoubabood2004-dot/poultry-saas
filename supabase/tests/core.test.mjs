@@ -591,6 +591,35 @@ export default async function (t, db) {
     }, { commit: true });
   }
 
+  // 0045: «إشعار المساء» لكلّ منشأة (المالك): هاتف يُفعَّل بالمفتاح ويُجرَّب ثمّ يُوقف، وحجزٌ بمفتاح الخادم يطوي التجربتين «retired»؛ فجدولا
+  // الاشتراكات والإرسال بصفوف للطرفين وكلّها منتهية، والمفتاح يرجع فارغاً كما بعد الهجرة، فلا يرث ملفّ بعده مفتاحاً ولا عملاً مفتوحاً.
+  const pushKey = `B${'C'.repeat(86)}`;
+  await db.admin('select private.set_push_key($1)', [pushKey]);
+  for (const [n, owner] of [[1, U.aOwner], [2, U.bOwner]]) {
+    const endpoint = `https://fcm.googleapis.com/fcm/send/core-isolation-${n}`;
+    await db.asUser(owner, async (q) => {
+      await q('select public.push_subscribe($1, $2, $3, $4)', [endpoint, `B${'D'.repeat(86)}`, 'E'.repeat(22), pushKey]);
+      await q('select public.push_test($1)', [endpoint]);
+      await q('select public.push_unsubscribe($1)', [endpoint]);
+    }, { commit: true });
+  }
+  await db.admin('begin');
+  let pushClaimed;
+  try {
+    await db.admin('set local role service_role');
+    pushClaimed = (await db.admin('select public.push_claim(50, true) as v')).rows[0].v;
+  } finally {
+    await db.admin(pushClaimed ? 'commit' : 'rollback');
+  }
+  await db.admin('update private.push_config set public_key = null, updated_at = null where id');
+  t.same(
+    [pushClaimed.sends, (await db.admin("select status, error, count(*)::int as n from public.push_sends where org_id in ($1, $2) group by 1, 2", [orgA, orgB])).rows,
+      (await db.admin('select count(*)::int as n from public.push_subscriptions where org_id in ($1, $2) and retired_at is null', [orgA, orgB])).rows[0].n,
+      (await db.admin('select public_key from private.push_config')).rows],
+    [[], [{ status: 'skipped', error: 'retired', n: 2 }], 0, [{ public_key: null }]],
+    'إشعار المساء للعزل: تجربتان طُويتا «retired» بلا إرسال، ولا هاتف حيّ، والمفتاح فارغ كما بعد الهجرة',
+  );
+
   // ── العزل بكل جدول مستأجر (القائمة من الكتالوج، فجدول جديد يدخل وحده) ──────────────────────────────────────────
   const tenantTables = (await db.admin(`
     select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1055,6 +1084,8 @@ export default async function (t, db) {
     fx_box_statement: NO_ACCOUNTS,
     // 0043: عدّ التقرير المكتوب لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.
     story_counts: { [U.aSpare]: 'forbidden' },
+    // 0045: حالة إشعار المساء لهذا الهاتف لكلّ دور بمنشأة (read)، وبلا منشأة forbidden.
+    push_status: { [U.aSpare]: 'forbidden' },
   };
   const readOnlyFailures = [];
   let rejected = 0;
