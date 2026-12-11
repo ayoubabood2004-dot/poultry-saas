@@ -31,4 +31,22 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  // عامل الخدمة الإضافيّ (0045، push-sw.js بـworkbox importScripts): نصّ كلاسيكيّ في سياق عامل الخدمة، لا وحدة Node.
+  {
+    files: ['public/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: globals.serviceworker,
+    },
+  },
+  // وظائف الحافّة (0045، supabase/functions): Deno بواجهات الويب، وتُفحص أنواعها بـtsconfig.functions.json.
+  {
+    files: ['supabase/functions/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: { ...globals.serviceworker, Deno: 'readonly' },
+    },
+  },
 ]);

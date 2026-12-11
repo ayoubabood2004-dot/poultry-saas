@@ -213,8 +213,10 @@ function resolveSpecifier(file, specifier) {
  * و«التقرير المكتوب» (0043): عدد الشراء والإنتاج للمدّة (storyCounts، story_counts) تستورده صفحة التقرير المكتوب وحدها.
  * ونسخ القراءة على الجهاز (المرحلة ٣ «ن»): منطق النسخ والقوائم وما عُرض من نسخة (kept؛ والقاعدة المحلّية في lib/keptStore خارج repo، فلا حذف في
  * repo) يحمّلها core بـimport() مع أوّل قراءة لصاحب، ويستوردها شريط القشرة الكسول والتسخين في شاشات الحقول ونسيان الهويّة (lib/identity).
+ * و«إشعار المساء» (0045): حال الهاتف والاشتراك والإيقاف والتجربة واستدعاء المُرسِل (push) تستوردها بطاقة التقرير اليوميّ وإطلاق الخروج وحدهما
+ * (كسولاً من زرّ الخروج، فلا تدخل مسار الجلسة).
  */
-export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register', 'storyCounts', 'kept']);
+export const PAGE_MODULES = new Set(['inventory', 'scopes', 'members', 'home', 'parties', 'cash', 'signin', 'uses', 'counts', 'purchasing', 'flocks', 'mill', 'purchases', 'flockIssues', 'dayBalance', 'millReport', 'money', 'debts', 'statement', 'halls', 'hallReports', 'weighTickets', 'flockClose', 'birdSales', 'flockEdits', 'sales', 'hallSheet', 'hallAdmin', 'hallDelete', 'storeMarks', 'register', 'storyCounts', 'kept', 'push']);
 
 /** المسار ملف وحدة كسول بـrepo (src/lib/repo/inventory.ts …). */
 const isPageModule = (resolved) => {
