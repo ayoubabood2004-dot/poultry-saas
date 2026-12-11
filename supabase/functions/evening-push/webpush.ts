@@ -102,8 +102,11 @@ export function onP256(point: Uint8Array): boolean {
 
 // ------------------------------------------------------------------ التشفير (RFC 8291)
 
-/** أكبر حمولة تُقبل: 4096 بايتاً تضمنها كلّ خدمة إشعارات، ناقصاً الرأس (86) والفاصل (1) والوسم (16) = 3,993؛ والباقي هامش. */
-export const MAX_PLAINTEXT = 3800;
+/**
+ * أكبر حمولة تُقبل: 2,800 بايت. أضيق الخدمات Firefox على أندرويد (جسر FCM في autopush يحدّ الجسم المشفّر بعد base64 بـ4096، فالنصّ ≤ 2,912)،
+ * والقاعدة تقصّ النصّ إلى 2,800 نفسها (push_evening_text، والثابت push_text_size).
+ */
+export const MAX_PLAINTEXT = 2800;
 /** rs: أكبر من الحمولة والفاصل والوسم معاً (RFC 8291 §4)، فالسجلّ واحد. */
 export const RECORD_SIZE = 4096;
 
@@ -281,11 +284,12 @@ export function vapidAuthorizer(signer: VapidSigner, subject: string, nowSeconds
 // ------------------------------------------------------------------ النقاط المسموحة
 
 /**
- * خدمات الإشعارات المعروفة وحدها، ومسارٌ من حروف ASCII الظاهرة: النمط حرفاً كقيد endpoint في الهجرة 0045 (والفحص يقارنهما).
+ * خدمات الإشعارات المعروفة وحدها، ومسارٌ من حروف ASCII الظاهرة: النمط حرفاً كقيد endpoint في الهجرة 0045 (والفحص يقارنهما). FCM ونقاط Chrome
+ * القديمة (jmt17.google.com)، وMozilla، ونطاقات Apple كلّها (*.push.apple.com كما توصي Apple)، وWNS.
  * ولا منفذ ولا اسم آخر، فلا يصير نداء الوظيفة طلباً إلى غير خدمة إشعارات.
  */
 export const ENDPOINT_PATTERN =
-  '^https://(fcm\\.googleapis\\.com|updates\\.push\\.services\\.mozilla\\.com|web\\.push\\.apple\\.com|[a-z0-9-]+\\.notify\\.windows\\.com)/[!-~]*$';
+  '^https://(fcm\\.googleapis\\.com|jmt17\\.google\\.com|updates\\.push\\.services\\.mozilla\\.com|[a-z0-9-]+\\.push\\.apple\\.com|[a-z0-9-]+\\.notify\\.windows\\.com)/[!-~]*$';
 export const ENDPOINT_MAX = 1024;
 const ENDPOINT_RE = new RegExp(ENDPOINT_PATTERN);
 

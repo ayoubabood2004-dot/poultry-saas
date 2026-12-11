@@ -12,14 +12,20 @@ import { toast } from '../ui/Toast';
 
 export const OPEN_MESSAGE = 'poultry-open';
 
-/** المسار الذي تطلبه رسالة الفتح (بعد قراءته عنواناً)، أو null لغير رسالتنا أو لمسارٍ من خارج الأصل. */
+const LOCAL = /^\/(?![/\\])/u;
+
+/**
+ * المسار الذي تطلبه رسالة الفتح (بعد قراءته عنواناً)، أو null لغير رسالتنا أو لمسارٍ من خارج الأصل. والمسار المقروء يُفحص كالنصّ: النقاط تُحلّ،
+ * فـ«/..//مضيف/…» مساره المقروء «//مضيف/…» (مراجعة 0045 UI-3).
+ */
 export function openPath(data: unknown, origin: string = window.location.origin): string | null {
   if (!data || typeof data !== 'object') return null;
   const { type, url } = data as { type?: unknown; url?: unknown };
-  if (type !== OPEN_MESSAGE || typeof url !== 'string' || !/^\/(?![/\\])/u.test(url)) return null;
+  if (type !== OPEN_MESSAGE || typeof url !== 'string' || !LOCAL.test(url)) return null;
   try {
     const target = new URL(url, origin);
-    return target.origin === origin ? target.pathname + target.search + target.hash : null;
+    const path = target.pathname + target.search + target.hash;
+    return target.origin === origin && LOCAL.test(path) ? path : null;
   } catch { // swallow-ok: رابطٌ لا يُقرأ عنواناً لا يُفتح، والنافذة كما هي
     return null;
   }

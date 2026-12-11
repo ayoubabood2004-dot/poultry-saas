@@ -25,6 +25,8 @@ drop table if exists private.push_config;
 drop function if exists private.push_digest(date);
 drop function if exists private.push_evening_text(date, text, jsonb, jsonb, jsonb);
 drop function if exists private.set_push_key(text);
+drop function if exists private.push_caller_session(timestamptz);
+drop function if exists private.push_session_live(uuid, uuid, timestamptz);
 drop function if exists private.push_test_wait(timestamptz, timestamptz);
 drop function if exists private.push_title(text, text);
 drop function if exists private.push_list(text[], integer);

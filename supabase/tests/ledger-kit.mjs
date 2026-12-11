@@ -78,9 +78,9 @@ export async function makeOrg(db, { name, id, phone, roles }) {
 }
 
 /** نداء بمستخدم: { ok: true, value } (أوّل عمود بأوّل صفّ) أو { ok: false, code, hint }. commit يثبّت الناجح. */
-export async function call(db, user, sql, params = [], { commit = true } = {}) {
+export async function call(db, user, sql, params = [], { commit = true, session } = {}) {
   try {
-    const result = await db.asUser(user, (q) => q(sql, params), { commit });
+    const result = await db.asUser(user, (q) => q(sql, params), { commit, session });
     return { ok: true, value: Object.values(result.rows[0] ?? {})[0] };
   } catch (error) {
     return { ok: false, code: outcome(error), hint: error.hint ?? '' };

@@ -28,8 +28,9 @@ import { useStore } from '../../lib/store';
 // (print:hidden، فلا تدخل الصورة ولا الطباعة). حالاتها بترتيبها: لا دعم، والآيفون خارج الشاشة الرئيسية، ولا عامل تطبيق، والقراءة وفشلها، ولم يُهيَّأ
 // الخادم (key null)، وممنوع (denied)، ومفعَّل، ومطفأ أو لحساب آخر (taken). «فعّله» يطلب الإذن ثمّ يشترك بمفتاح الخادم ثمّ push_subscribe، وكلّها تبدأ
 // في الضغطة نفسها (سفاري لا يطلب الإذن إلّا منها)؛ و«أرسل تجربة» push_test ثمّ المُرسِل ثمّ push_status؛ و«أوقفه» push_unsubscribe ثمّ إلغاء اشتراك
-// المتصفّح. وعند الفتح والإذن ممنوح والاشتراك قائم يُجدَّد push_subscribe مرّة في اليوم (علامة الجهاز)، ومفتاحٌ تغيّر يُعاد الاشتراك به؛ ولا يُحيا
-// تلقائيّاً إلّا اشتراك صاحب العلامة في منشأته، ولا يُؤخذ هاتفٌ حيّ لحساب آخر إلّا بالضغط. بلا اتّصال الأزرار معطّلة. والأرقام والأيّام من format.
+// المتصفّح (ولهاتفٍ لحسابٍ آخر أيضاً: يُطوى للجميع). وعند الفتح والإذن ممنوح والاشتراك قائم يُجدَّد push_subscribe مرّة في اليوم (علامة الجهاز)، ومفتاحٌ
+// تغيّر يُعاد الاشتراك به؛ ولا يُحيا تلقائيّاً (ولا يعود اشتراكٌ غاب من المتصفّح) إلّا لصاحب العلامة في منشأته، ولا يُؤخذ هاتفٌ حيّ لحساب آخر إلّا
+// بالضغط. ورسالة التجربة من صفّها بعد المُرسِل. بلا اتّصال الأزرار معطّلة. والأرقام والأيّام من format.
 
 type Read = { kind: 'reading' } | { kind: 'failed'; error: unknown } | { kind: 'read'; status: PushStatus };
 type Busy = 'enable' | 'test' | 'stop' | null;
@@ -37,18 +38,19 @@ type Busy = 'enable' | 'test' | 'stop' | null;
 /**
  * التجديد عند فتح البطاقة (العقد: «يُجدَّد push_subscribe مرّة في اليوم، وإن لم يكن مفتاح الاشتراك مفتاح الخادم أُعيد الاشتراك بالجديد»). لا يمسّ هاتفاً
  * حيّاً لحساب آخر (taken)، ولا يُحيي اشتراكاً موقوفاً (off) إلّا لصاحب العلامة في منشأته، وبنقطة جديدة (القديمة قد تكون ميّتة عند خدمة الإشعارات).
- * يرجع الحال الجديد، أو null حين لا تجديد أو تعذّر (بصمت: البطاقة تعرض ما قرأته).
+ * واشتراك المتصفّح الغائب (current null) يعود لصاحب العلامة كذلك: غاب بغير يده (إعادة ضبط التطبيق تُلغي تسجيل العامل فيُلغى اشتراكه، أو أسقطته
+ * خدمة الإشعارات)، و«أوقفه» والخروج يمسحان العلامة. يرجع الحال الجديد، أو null حين لا تجديد أو تعذّر (بصمت: البطاقة تعرض ما قرأته).
  */
-async function renew(registration: ServiceWorkerRegistration, current: PushSubscription, status: PushStatus, userId: string, orgId: string): Promise<PushStatus | null> {
+async function renew(registration: ServiceWorkerRegistration, current: PushSubscription | null, status: PushStatus, userId: string, orgId: string): Promise<PushStatus | null> {
   const key = status.key;
   if (status.state === 'taken' || key === null) return null;
   const mark = readMark();
   const mine = mark !== null && mark.user === userId && mark.org === orgId;
-  if (status.state === 'off' && !mine) return null;
-  const keyChanged = subscribedWith(current, key) === false;
-  if (status.state === 'on' && !keyChanged && mine && mark.day === localDay()) return null;
+  if ((status.state === 'off' || current === null) && !mine) return null;
+  const keyChanged = current !== null && subscribedWith(current, key) === false;
+  if (current !== null && status.state === 'on' && !keyChanged && mine && mark.day === localDay()) return null;
   try {
-    const device = status.state === 'off' || keyChanged ? await resubscribe(registration, key, current) : current;
+    const device = current === null ? await subscribeWith(registration, key, null) : status.state === 'off' || keyChanged ? await resubscribe(registration, key, current) : current;
     const keys = deviceKeys(device);
     if (!keys) return null;
     const next = await pushSubscribe(keys, key);
@@ -112,6 +114,10 @@ function reasonText(error: string | null): string | null {
       return t('push.why.no_result', 'حُجز ثلاث مرّات ولم تُعرف نتيجته');
     case 'digest_failed':
       return t('push.why.digest_failed', 'تعذّر بناء الخلاصة');
+    case 'digest_timeout':
+      return t('push.why.digest_timeout', 'استغرق بناء الخلاصة أطول من المسموح');
+    case 'session_ended':
+      return t('push.why.session_ended', 'انتهت جلسة الدخول التي فُعّل بها على هذا الهاتف');
     default:
       return null;
   }
@@ -201,11 +207,11 @@ export function EveningPushCard() {
       let status: PushStatus;
       try {
         status = await pushStatus(device?.endpoint ?? null);
-        if (renewing && device && userId && orgId && notificationPermission() === 'granted') {
+        if (renewing && userId && orgId && notificationPermission() === 'granted') {
           const renewed = await renew(found, device, status, userId, orgId);
           const now = await currentSubscription(found);
           if (renewed) status = renewed;
-          else if (now?.endpoint !== device.endpoint) status = await pushStatus(now?.endpoint ?? null);
+          else if (now?.endpoint !== device?.endpoint) status = await pushStatus(now?.endpoint ?? null);
           device = now;
         }
       } catch (error) { // swallow-ok: الفشل يُعرض في البطاقة («تعذّرت قراءة حال الإشعار» و«أعد المحاولة»)، وnull للمنادي يعني «لا حال جديد»
@@ -341,19 +347,22 @@ export function EveningPushCard() {
         run = null;
       }
       const after = await load(registration, false);
-      if (run === null || !run.ok) {
+      // الرسالة من صفّ التجربة كما قرأه الخادم بعد المُرسِل، لا من جوابه وحده: جوابٌ ضاع (مهلة 30 ثانية أو انقطاع) والتجربة وصلت، أو مُرسِلٌ عمل والتجربة
+      // ما زالت تنتظر (مراجعة 0045 UI-4). «لم يعمل» حين تبقى التجربة مستحقّةً ولم يجب المُرسِل بنجاح وحده.
+      const last = after?.last ?? null;
+      const test = last?.kind === 'test' ? last : null;
+      if (test?.status === 'sent') {
+        toast({ tone: 'success', title: t('push.test.sent', 'وصلت التجربة إلى خدمة الإشعارات، ويظهر الإشعار على هذا الهاتف عادةً خلال ثوانٍ.') });
+      } else if (test !== null && test.status !== 'due' && test.status !== 'claimed') {
+        toast({ tone: 'warning', title: lastState(test) });
+      } else if (test?.status === 'due' && (run === null || !run.ok)) {
         toast({
           tone: 'warning',
           title: t('push.test.no_run', 'لم يعمل مُرسِل الإشعارات الآن، فقد لا تصل التجربة. أعد المحاولة بعد دقيقة.'),
           detail: run?.error ? t('push.test.run_error', 'الرمز: {code}', { code: run.error }) : undefined,
         });
-        return;
-      }
-      const last = after?.last ?? null;
-      if (last?.kind === 'test' && last.status === 'sent') {
-        toast({ tone: 'success', title: t('push.test.sent', 'أُرسلت التجربة: يظهر الإشعار على هذا الهاتف خلال ثوانٍ.') });
-      } else if (last?.kind === 'test' && (last.status === 'failed' || last.status === 'gone')) {
-        toast({ tone: 'warning', title: lastState(last) });
+      } else {
+        toast({ tone: 'info', title: t('push.test.unknown', 'لم تُعرف نتيجة التجربة بعد. إن لم يظهر الإشعار خلال دقيقة فأعد المحاولة.') });
       }
     } finally {
       setBusy(null);
@@ -495,7 +504,9 @@ export function EveningPushCard() {
       </Line>
       {current.state === 'taken' ? (
         <Line action="push-taken" muted>
-          {t('push.taken', 'هذا الهاتف يستقبل الآن إشعار المساء لحسابٍ آخر، وتفعيله هنا يجعله لحسابك.')}
+          {current.sameUser
+            ? t('push.taken_mine', 'هذا الهاتف يستقبل الآن إشعار المساء لحسابك في منشأةٍ أخرى. فعّله هنا ليصير لهذه المنشأة، أو أوقفه فلا يستقبله هذا الهاتف.')
+            : t('push.taken', 'هذا الهاتف يستقبل الآن إشعار المساء لحسابٍ آخر. فعّله هنا ليصير لحسابك، أو أوقفه فلا يستقبله هذا الهاتف.')}
         </Line>
       ) : null}
       {offline}
@@ -503,6 +514,8 @@ export function EveningPushCard() {
         <Button busy={busy === 'enable'} disabled={!online || busy !== null || !userId} onClick={() => void enable()} data-action="push-enable">
           {busy === 'enable' ? t('push.enabling', 'جارٍ التفعيل…') : t('push.enable', 'فعّله على هذا الهاتف')}
         </Button>
+        {/* هاتفٌ يستقبل خلاصة حسابٍ آخر (انتهت جلسته ولم يمرّ بزرّ الخروج): «أوقفه» يطويه في الخادم ويُلغي اشتراك المتصفّح، مراجعة 0045 UI-1. */}
+        {current.state === 'taken' && subscription !== null ? stopButton : null}
       </div>
     </Frame>
   );

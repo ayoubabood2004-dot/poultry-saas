@@ -17,6 +17,11 @@
 --   • العضو الذي خرج يُطوى اشتراكه عند أوّل حجز (member_gone، أو org_changed إن صار عضواً فعّالاً في منشأة أخرى)، والنصّ يُبنى بهويّته فلا يحمل
 --     إلّا نطاقه؛ والهويّة تُعاد قبل أيّ كتابة فلا يُنسب سطر تدقيق إليه.
 --   • تغيير المفتاح يطوي في الحال كلّ اشتراك حيّ بغيره (key_changed)، والحجز يعيد الطيّ احتياطاً.
+--   • الاشتراك مربوط بجلسة الدخول التي فعّلته أو جرّبته آخر مرّة (session_id من رمز Supabase، وصفّه في auth.sessions)، والحجز يطوي ما انتهت
+--     جلسته (session_ended): الخروج من الحساب على الهاتف أو من مكان آخر يُسقط صفّ الجلسة، فلا يصل الهاتفَ إشعارٌ بعده (هدف العقد ٤).
+--   • الحمولة ≤ 2,800 بايت (Firefox على أندرويد يرفض فوق 2,912): النصّ يُقصّ بالبايت لأسوأ الحالين (عنوان التجربة ووسم المساء) لا بالحرف وحده.
+--   • القاعة باسمها، وباسم حقلها حين يتكرّر اسمها في اليوم، وبرقمها بين أخواتها حين يتكرّر الاسمان معاً؛ والفوج المغلق لا ينتظر جولة.
+--   • التجربة المحجوزة تُنهى بعد عشر دقائق من حجزها لا من إنشائها؛ والخلاصة التي تتجاوز حدّ الطلب تُنهي صفّها digest_timeout ولا تُسقط الحجز.
 -- تراجع: rollback_0045.sql — يُسقط الدوالّ والجداول الأربعة (public.push_sends وpublic.push_subscriptions وprivate.push_endpoints وprivate.push_config).
 --   لا طريق رفض: الجداول لا تمسّ مالاً ولا مخزوناً ولا يقرؤها شيء قبل 0045؛ والتشغيل يلغي جدولتي pg_cron قبله (العقد، «التراجع»).
 -- تنعاد بأمان: create table/index if not exists، وكتلة do تفحص الكتالوج قبل السياسة، وcreate or replace، وrevoke وgrant، وإدراج صفّ الإعداد بلا تكرار.
@@ -31,11 +36,12 @@ language sql stable set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- نقطة الاشتراك: https من خدمات الإشعارات المعروفة وحدها وطولها ≤ 1024 (فلا تصير الوظيفة أداة طلب لأيّ عنوان)، ونمطها هو نمط الوظيفة حرفاً
--- (ENDPOINT_PATTERN في supabase/functions/evening-push/webpush.ts، وفحص evening-push-flow يقارنهما).
+-- (ENDPOINT_PATTERN في supabase/functions/evening-push/webpush.ts، وفحص evening-push-flow يقارنهما). FCM ونقاط Chrome القديمة (jmt17.google.com)،
+-- وMozilla، ونطاقات Apple كلّها (*.push.apple.com كما توصي Apple)، وWNS.
 create or replace function private.push_endpoint_ok(p_endpoint text) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   select coalesce(length(p_endpoint) <= 1024
-    and p_endpoint ~ '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)/[!-~]*$', false)
+    and p_endpoint ~ '^https://(fcm\.googleapis\.com|jmt17\.google\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)/[!-~]*$', false)
 $$;
 
 -- بصمة النقطة: المفتاح الفريد للهاتف في الجدول العامّ بدل النقطة نفسها.
@@ -78,6 +84,27 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
   select case when p_last is null then 0 else least(60, greatest(0, ceil(60 - extract(epoch from (p_now - p_last)))))::int end
 $$;
 
+-- جلسة الدخول (المراجعة UI-1b): صفّ auth.sessions يُدرجه الدخول ويحذفه الخروج من الحساب (على هذا الهاتف أو «الخروج من كلّ مكان»)، ويقف بـnot_after.
+-- الدوالّ المنادية definer ملك postgres (bypassrls، وله select على auth.sessions كالإنتاج المقيس 2026-12-11)؛ ولا منح لأحد.
+create or replace function private.push_session_live(p_session uuid, p_user uuid, p_now timestamptz) returns boolean
+language sql stable set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from auth.sessions x where x.id = p_session and x.user_id = p_user and (x.not_after is null or x.not_after > p_now))
+$$;
+
+-- جلسة المنادي من رمزه (session_id) إن كانت قائمة له، وإلّا push_no_session: رمز بلا جلسة، أو بمعرّف مشوّه، أو بجلسة انتهت أو لمستخدم آخر.
+create or replace function private.push_caller_session(p_now timestamptz) returns uuid
+language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  v_raw text := auth.jwt() ->> 'session_id';
+begin
+  if v_raw is null or v_raw !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+    or not private.push_session_live(v_raw::uuid, auth.uid(), p_now) then
+    raise exception 'push_no_session' using hint = 'لا جلسة دخول قائمة لهذا الطلب؛ اخرج من الحساب ثمّ ادخل من جديد وأعد المحاولة.';
+  end if;
+  return v_raw::uuid;
+end
+$$;
+
 -- ─── ب. الجداول ──────────────────────────────────────────────────────────────────────────────────────────────────────
 create table if not exists private.push_config (
   id boolean primary key default true,
@@ -97,6 +124,8 @@ create table if not exists public.push_subscriptions (
   user_id uuid not null,
   endpoint_hash text not null,
   vapid_key text not null,
+  -- جلسة الدخول التي فعّلته أو جرّبته آخر مرّة (auth.sessions.id؛ بلا مفتاح أجنبيّ: الخروج يحذف صفّها والاشتراك يبقى سجلّاً حتى يطويه الحجز).
+  session_id uuid not null,
   created_at timestamptz not null default now(),
   created_by uuid default auth.uid(),
   enabled_at timestamptz not null,
@@ -108,7 +137,7 @@ create table if not exists public.push_subscriptions (
   constraint push_subscriptions_hash_check check (endpoint_hash ~ '^[0-9a-f]{64}$'),
   constraint push_subscriptions_key_check check (vapid_key ~ '^B[A-Za-z0-9_-]{86}$'),
   constraint push_subscriptions_retired_check check ((retired_at is null) = (retired_reason is null)
-    and (retired_reason is null or retired_reason in ('unsubscribed', 'replaced', 'gone', 'member_gone', 'org_changed', 'key_changed'))),
+    and (retired_reason is null or retired_reason in ('unsubscribed', 'replaced', 'gone', 'member_gone', 'org_changed', 'key_changed', 'session_ended'))),
   unique (org_id, id),
   -- التفعيل بعد الإيقاف يُحيي الصفّ نفسه.
   unique (org_id, user_id, endpoint_hash)
@@ -146,6 +175,8 @@ create table if not exists public.push_sends (
   body text,
   url text,
   tag text,
+  -- المنشأة التي بُني النصّ بهويّتها (auth_org() داخل الخلاصة)، فيمسك verify_push نصّاً بُني لمنشأة غير منشأة الاشتراك.
+  text_org uuid,
   attempts integer not null default 0,
   created_at timestamptz not null default now(),
   created_by uuid default auth.uid(),
@@ -157,10 +188,14 @@ create table if not exists public.push_sends (
   constraint push_sends_kind_check check (kind in ('evening', 'test')),
   constraint push_sends_status_check check (status in ('due', 'claimed', 'sent', 'failed', 'gone', 'skipped')),
   constraint push_sends_on_date_check check (isfinite(on_date)),
-  -- المحجوز والمرسل لا يكونان بلا نصّ، والنصّ بحدوده (الحمولة كلّها دون 3,000 بايت يحرسها verify_push).
+  -- المحجوز والمرسل لا يكونان بلا نصّ، والنصّ بحدوده (الحمولة كلّها ≤ 2,800 بايت يحرسها verify_push)، والعنوان صفحة التقرير اليوميّ بيومٍ وحدها
+  -- (عامل الخدمة يفتحه داخل التطبيق، فلا يُكتب فيه غيرها)، والنصّ ومنشأته معاً.
   constraint push_sends_text_check check ((status not in ('claimed', 'sent') or (title is not null and body is not null and url is not null and tag is not null))
     and (title is null or length(title) between 1 and 200) and (body is null or length(body) between 1 and 1000)
-    and (url is null or url ~ '^/[!-~]{0,199}$') and (tag is null or tag ~ '^[a-z0-9-]{1,40}$')),
+    and (url is null or url ~ '^/halls/day\?on=[0-9]{4}-[0-9]{2}-[0-9]{2}$') and (tag is null or tag ~ '^[a-z0-9-]{1,40}$')
+    and ((title is null) = (text_org is null))),
+  -- لحظة الانتهاء للمنتهي وحده: المفتوح (due وclaimed) بلا done_at، وغيره به.
+  constraint push_sends_done_check check ((status in ('due', 'claimed')) = (done_at is null)),
   constraint push_sends_attempts_check check (attempts between 0 and 9),
   constraint push_sends_result_check check ((result_code is null or result_code between 0 and 999) and (error is null or length(error) between 1 and 300)),
   unique (org_id, id)
@@ -213,8 +248,10 @@ $$;
 
 -- ─── د. النصّ ────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- الخلاصة من جواب halls_day وvaccine_reminders كما هما، وp_recorded معرّفات الأفواج التي سُجّلت هلاكات يومها (flock_daily.dead_entered، 0036).
--- صافية (immutable) فتُفحص وحدها بأيّ جواب. السطور بترتيبها ويُسقط الفارغ (الوسم || null = null)، و«الوسم: الرقم» فلا تمييز عدد. القاعة باسمها، وباسم حقلها بين قوسين
--- حين يتكرّر اسمها في حقلين. قوائم القاعات ستّ ثمّ « (+n)»، وثلاث إن زاد الجسم على 900 حرف، والقصّ الأخير 1,000 حرف بـ«…».
+-- صافية (immutable) فتُفحص وحدها بأيّ جواب. السطور بترتيبها ويُسقط الفارغ (الوسم || null = null)، و«الوسم: الرقم» فلا تمييز عدد. القاعة باسمها حين
+-- لا يتكرّر في اليوم، وباسم حقلها بين قوسين حين يتكرّر، وبرقمها بين أخواتها بترتيب التقرير حين يتكرّر الاسمان معاً (حقلان بالاسم نفسه أو قاعتان
+-- بالاسم نفسه في حقل). والفوج المغلق (status closed) لا ينتظر جولة: set_flock_dead يرفضه. قوائم القاعات ستّ ثمّ « (+n)»، وثلاث إن زاد الجسم على
+-- 900 حرف، والقصّ الأخير بأطول بداية تبقي الجسم ≤ 1,000 حرف والحمولة ≤ 2,800 بايت لأسوأ الحالين (عنوان التجربة «تجربة: …» ووسم المساء)، بـ«…».
 create or replace function private.push_evening_text(p_on date, p_org_name text, p_day jsonb, p_rem jsonb, p_recorded jsonb) returns jsonb
 language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
 declare
@@ -231,20 +268,30 @@ declare
   v_tomorrow text;
   v_today text;
   v_body text;
+  v_title text := private.push_title(p_org_name, 'خلاصة يوم ' || to_char(p_on, 'DD/MM/YYYY'));
+  v_url text := '/halls/day?on=' || to_char(p_on, 'YYYY-MM-DD');
+  v_tag text := 'evening-' || to_char(p_on, 'YYYY-MM-DD');
+  v_base integer;
+  v_keep bigint;
 begin
   -- قاعات اليوم بترتيب halls_day (الحقول ثمّ القاعات)، بأسمائها المعروضة.
-  select coalesce(jsonb_agg(jsonb_build_object('hall_id', z.hall_id, 'name', z.name || case when z.dup then ' (' || z.site || ')' else '' end,
+  select coalesce(jsonb_agg(jsonb_build_object('hall_id', z.hall_id,
+      'name', z.name || case when z.same_name = 1 then '' when z.same_pair = 1 then ' (' || z.site || ')'
+        else ' (' || z.site || '، ' || private.push_int(z.pair_n) || ')' end,
       'flock_id', z.flock_id, 'expects', z.expects, 'layer', z.layer, 'eggs', z.eggs) order by z.sn, z.hn), '[]'::jsonb)
   into v_halls
   from (
-    select s.sn, x.hn, x.j ->> 'hall_id' as hall_id, x.j ->> 'hall_name' as name, s.j ->> 'name' as site, x.j -> 'flock' ->> 'id' as flock_id,
-      coalesce((x.j -> 'flock' ->> 'expects_round')::boolean, false) as expects,
-      coalesce(x.j -> 'flock' ->> 'kind' = 'layer', false) as layer,
-      (x.j -> 'flock' ->> 'eggs_total')::bigint as eggs,
-      exists (select 1 from jsonb_array_elements(p_day -> 'sites') as s2(j) cross join lateral jsonb_array_elements(coalesce(s2.j -> 'halls', '[]'::jsonb)) as x2(j)
-        where x2.j ->> 'hall_name' = x.j ->> 'hall_name' and s2.j ->> 'id' is distinct from s.j ->> 'id') as dup
-    from jsonb_array_elements(coalesce(p_day -> 'sites', '[]'::jsonb)) with ordinality as s(j, sn)
-    cross join lateral jsonb_array_elements(coalesce(s.j -> 'halls', '[]'::jsonb)) with ordinality as x(j, hn)
+    select y.*, count(*) over (partition by y.name) as same_name, count(*) over (partition by y.name, y.site) as same_pair,
+      row_number() over (partition by y.name, y.site order by y.sn, y.hn) as pair_n
+    from (
+      select s.sn, x.hn, x.j ->> 'hall_id' as hall_id, coalesce(x.j ->> 'hall_name', '') as name, coalesce(s.j ->> 'name', '') as site,
+        x.j -> 'flock' ->> 'id' as flock_id,
+        coalesce((x.j -> 'flock' ->> 'expects_round')::boolean, false) and coalesce(x.j -> 'flock' ->> 'status', '') not in ('closed', 'void') as expects,
+        coalesce(x.j -> 'flock' ->> 'kind' = 'layer', false) as layer,
+        (x.j -> 'flock' ->> 'eggs_total')::bigint as eggs
+      from jsonb_array_elements(coalesce(p_day -> 'sites', '[]'::jsonb)) with ordinality as s(j, sn)
+      cross join lateral jsonb_array_elements(coalesce(s.j -> 'halls', '[]'::jsonb)) with ordinality as x(j, hn)
+    ) as y
   ) as z;
 
   select coalesce(array_agg(e.h ->> 'name' order by e.n) filter (where not coalesce(p_recorded, '[]'::jsonb) ? (e.h ->> 'flock_id')), '{}'),
@@ -290,19 +337,24 @@ begin
     exit when length(v_body) <= 900;
   end loop;
 
-  if length(v_body) > 1000 then
-    v_body := left(v_body, 999) || '…';
+  -- الحمولة كما يرسلها الحجز (jsonb نصّاً، وهو ≥ ما يشفّره المُرسِل) لأسوأ الحالين: كلّ ما عدا الجسم ثابت (v_base)، والجسم يزيد بحجم كلّ حرف
+  -- مهروباً في JSON (حرف بأربعة بايتات أربعة، وسطر جديد اثنان)، و«…» ثلاثة.
+  v_base := octet_length(jsonb_build_object('v', 1, 'title', 'تجربة: ' || v_title, 'body', '', 'url', v_url, 'tag', v_tag,
+    'on', to_char(p_on, 'YYYY-MM-DD'))::text);
+  if length(v_body) > 1000 or v_base + octet_length(to_jsonb(v_body)::text) - 2 > 2800 then
+    select coalesce(max(c.n), 0) into v_keep
+    from (select x.n, sum(octet_length(to_jsonb(x.c)::text) - 2) over (order by x.n) as bytes
+      from string_to_table(v_body, null) with ordinality as x(c, n)) as c
+    where c.n <= 999 and v_base + c.bytes + 3 <= 2800;
+    v_body := left(v_body, v_keep::int) || '…';
   end if;
 
-  return jsonb_build_object(
-    'title', private.push_title(p_org_name, 'خلاصة يوم ' || to_char(p_on, 'DD/MM/YYYY')),
-    'body', v_body,
-    'url', '/halls/day?on=' || to_char(p_on, 'YYYY-MM-DD'),
-    'tag', 'evening-' || to_char(p_on, 'YYYY-MM-DD'));
+  return jsonb_build_object('title', v_title, 'body', v_body, 'url', v_url, 'tag', v_tag);
 end
 $$;
 
--- خلاصة يوم p_on بهويّة النداء الحاليّة (المستلم نفسه): null حين لا فوج في نطاقه ذلك اليوم. وتُبنى من القرّاء أنفسهم، فأرقامها أرقام التقرير اليوميّ.
+-- خلاصة يوم p_on بهويّة النداء الحاليّة (المستلم نفسه): null حين لا فوج في نطاقه ذلك اليوم. وتُبنى من القرّاء أنفسهم، فأرقامها أرقام التقرير اليوميّ،
+-- ومعها org: المنشأة التي بُنيت بهويّتها (يقارنها الحجز بمنشأة الاشتراك، ويحفظها text_org).
 create or replace function private.push_digest(p_on date) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -320,13 +372,15 @@ begin
     and d.flock_id in (select (h.j -> 'flock' ->> 'id')::uuid
       from jsonb_array_elements(v_day -> 'sites') as s(j) cross join lateral jsonb_array_elements(s.j -> 'halls') as h(j)
       where jsonb_typeof(h.j -> 'flock') = 'object');
-  return private.push_evening_text(p_on, (select o.name from public.orgs o where o.id = v_org), v_day, public.vaccine_reminders(), v_recorded);
+  return private.push_evening_text(p_on, (select o.name from public.orgs o where o.id = v_org), v_day, public.vaccine_reminders(), v_recorded)
+    || jsonb_build_object('org', v_org);
 end
 $$;
 
 -- ─── هـ. دوالّ الهاتف ────────────────────────────────────────────────────────────────────────────────────────────────
 -- حال هذا الهاتف: المفتاح العامّ (null = لم يُهيَّأ الخادم)، و«on» حين الصفّ الحيّ للنقطة للمنادي في منشأته، و«taken» حين هو لغيره (بلا اسمه)،
--- و«off» غير ذلك؛ وآخر إشعار لصفّ المنادي على هذه النقطة، وثوانٍ قبل أن تُقبل تجربة. p_endpoint null = لا اشتراك في المتصفّح.
+-- وsame_user حين ذلك الغير حسابُ المنادي نفسه في منشأة أخرى (فتقول البطاقة ذلك لا «حساب آخر»)، و«off» غير ذلك؛ وآخر إشعار لصفّ المنادي على هذه
+-- النقطة، وثوانٍ قبل أن تُقبل تجربة. p_endpoint null = لا اشتراك في المتصفّح. بلا فحص جلسة: قراءة، والحجز يطوي ما انتهت جلسته.
 create or replace function public.push_status(p_endpoint text) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -352,6 +406,7 @@ begin
   return jsonb_build_object(
     'key', (select c.public_key from private.push_config c where c.id),
     'state', case when v_live.id is null then 'off' when v_live.org_id = v_org and v_live.user_id = v_user then 'on' else 'taken' end,
+    'same_user', coalesce(v_live.id is not null and v_live.user_id = v_user and v_live.org_id <> v_org, false),
     'since', case when v_live.id is not null and v_live.org_id = v_org and v_live.user_id = v_user then v_live.enabled_at end,
     'last', case when v_last.id is not null then jsonb_build_object('kind', v_last.kind, 'on', v_last.on_date, 'status', v_last.status,
       'at', coalesce(v_last.done_at, v_last.claimed_at, v_last.created_at), 'code', v_last.result_code, 'error', v_last.error) end,
@@ -361,6 +416,7 @@ $$;
 
 -- تفعيل هذا الهاتف للمنادي. الصفّ الحيّ للنقطة إن كان لغيره يُطوى (replaced)، وصفّ (المنشأة، المستخدم، النقطة) يُحيا إن وُجد وإلّا يُدرج؛ والحدّ عشرة
 -- اشتراكات حيّة للمستخدم، وما زاد يُطوى أقدمها رؤيةً. التزامن: for update ثمّ insert … on conflict do nothing في حلقة محدودة (بلا قفل استشاريّ).
+-- والجلسة أوّلاً (push_no_session)، والصفّ يُربط بها (المُحيا والمرئيّ من جديد بها أيضاً).
 create or replace function public.push_subscribe(p_endpoint text, p_p256dh text, p_auth text, p_key text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -373,9 +429,11 @@ declare
   v_mine public.push_subscriptions;
   v_id uuid;
   v_try integer := 0;
+  v_session uuid;
 begin
   set local lock_timeout = '5s';
   perform private.require('read');
+  v_session := private.push_caller_session(v_now);
   select c.public_key into v_key from private.push_config c where c.id;
   if v_key is null then
     raise exception 'push_not_ready' using hint = 'لم يُهيَّأ إشعار المساء على الخادم بعد.';
@@ -399,7 +457,7 @@ begin
     select * into v_mine from public.push_subscriptions s where s.org_id = v_org and s.user_id = v_user and s.endpoint_hash = v_hash for update;
     if v_mine.id is not null then
       update public.push_subscriptions
-      set vapid_key = v_key, seen_at = v_now, enabled_at = case when retired_at is null then enabled_at else v_now end,
+      set vapid_key = v_key, session_id = v_session, seen_at = v_now, enabled_at = case when retired_at is null then enabled_at else v_now end,
         retired_at = null, retired_reason = null
       where org_id = v_org and id = v_mine.id;
       update private.push_endpoints set endpoint = p_endpoint, p256dh = p_p256dh, auth_secret = p_auth
@@ -407,8 +465,8 @@ begin
       v_id := v_mine.id;
       exit;
     end if;
-    insert into public.push_subscriptions (org_id, user_id, endpoint_hash, vapid_key, created_at, enabled_at, seen_at)
-    values (v_org, v_user, v_hash, v_key, v_now, v_now, v_now)
+    insert into public.push_subscriptions (org_id, user_id, endpoint_hash, vapid_key, session_id, created_at, enabled_at, seen_at)
+    values (v_org, v_user, v_hash, v_key, v_session, v_now, v_now, v_now)
     on conflict do nothing
     returning id into v_id;
     if v_id is not null then
@@ -440,7 +498,8 @@ end
 $$;
 
 -- تجربة على هذا الهاتف: صفّ test بنصّه الآن بهويّة المنادي («تجربة: » ثمّ عنوان الخلاصة)، دقيقة بين تجربتين وعشر في يوم بغداد للمستخدم.
--- تجارب المستخدم متسلسلة: تُقفل اشتراكاته الحيّة كلّها بترتيب المعرّف قبل العدّ.
+-- تجارب المستخدم متسلسلة: تُقفل اشتراكاته الحيّة كلّها بترتيب المعرّف قبل العدّ. والجلسة أوّلاً (push_no_session)، والتجربة المقبولة تنقل ربط
+-- الاشتراك إلى جلسة المنادي (دخل من جديد على الهاتف نفسه).
 create or replace function public.push_test(p_endpoint text) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -453,9 +512,11 @@ declare
   v_count integer;
   v_text jsonb;
   v_id uuid;
+  v_session uuid;
 begin
   set local lock_timeout = '5s';
   perform private.require('read');
+  v_session := private.push_caller_session(v_now);
   perform 1 from public.push_subscriptions s where s.org_id = v_org and s.user_id = v_user and s.retired_at is null order by s.id for no key update;
   select s.id into v_sub from public.push_subscriptions s
   where s.org_id = v_org and s.user_id = v_user and s.endpoint_hash = private.push_hash(p_endpoint) and s.retired_at is null;
@@ -472,27 +533,32 @@ begin
   if v_count >= 10 then
     raise exception 'push_test_limit' using hint = 'بلغت عشر تجارب اليوم على حسابك؛ أعد المحاولة غداً.';
   end if;
+  update public.push_subscriptions set session_id = v_session where org_id = v_org and id = v_sub and session_id is distinct from v_session;
   v_text := private.push_digest(v_on);
   if v_text is null then
     v_text := jsonb_build_object(
       'title', private.push_title((select o.name from public.orgs o where o.id = v_org), 'إشعار المساء'),
       'body', 'إشعار المساء يعمل على هذا الهاتف، ولا يصل في مساءٍ لا طيور فيه.',
-      'url', '/halls/day?on=' || to_char(v_on, 'YYYY-MM-DD'));
+      'url', '/halls/day?on=' || to_char(v_on, 'YYYY-MM-DD'),
+      'org', v_org);
   end if;
-  insert into public.push_sends (org_id, subscription_id, kind, on_date, status, title, body, url, tag, created_at)
-  values (v_org, v_sub, 'test', v_on, 'due', 'تجربة: ' || (v_text ->> 'title'), v_text ->> 'body', v_text ->> 'url', 'evening-test', v_now)
+  insert into public.push_sends (org_id, subscription_id, kind, on_date, status, title, body, url, tag, text_org, created_at)
+  values (v_org, v_sub, 'test', v_on, 'due', 'تجربة: ' || (v_text ->> 'title'), v_text ->> 'body', v_text ->> 'url', 'evening-test',
+    (v_text ->> 'org')::uuid, v_now)
   returning id into v_id;
   return jsonb_build_object('id', v_id);
 end
 $$;
 
 -- ─── و. دوالّ الخادم ─────────────────────────────────────────────────────────────────────────────────────────────────
--- الحجز (وظيفة evening-push بمفتاح الخادم، كلّ مساء وعند «أرسل تجربة»): بلا مفتاح لا شيء. يطوي ما بغير المفتاح، ويُنهي التجارب الأقدم من عشر دقائق
--- والأمسيات الماضية (failed/expired)، ثمّ في نافذة المساء [20:00، 23:00) ببغداد (وp_tests_only خطأ) يُدرج مساء اليوم لكلّ اشتراك حيّ فُعّل قبل
+-- الحجز (وظيفة evening-push بمفتاح الخادم، كلّ مساء وعند «أرسل تجربة»): بلا مفتاح لا شيء. يطوي ما بغير المفتاح، ويُنهي التجارب التي مضت عشر دقائق
+-- على إنشائها (due) أو حجزها (claimed، فلا تسقط نتيجة إرسالٍ ما زال جارياً) والأمسيات الماضية (failed/expired)، ثمّ في نافذة المساء [20:00، 23:00) ببغداد (وp_tests_only خطأ) يُدرج مساء اليوم لكلّ اشتراك حيّ فُعّل قبل
 -- الثامنة، ثمّ يحجز بـskip locked حتى least(p_limit، 50): التجارب أوّلاً ثمّ الأقدم؛ التجربة due وحدها (لا تُعاد، وما مضت عليه عشر دقائق أُنهي
 -- قبله)، والمساء due والمحجوز الأقدم من عشر دقائق (وظيفة انقطعت؛ والمحجوز ثلاثاً بلا نتيجة أُنهي failed/no_result قبله) والفاشل بأقلّ من ثلاث
--- محاولات وبعد عشر دقائق. ولكلّ محجوز: المطويّ والعضو الذي خرج skipped، والنصّ يُبنى مرّة بهويّة المستلم (مرّة لكلّ مستخدم في
--- النداء) والهويّة تُعاد قبل أيّ كتابة؛ وبناء النصوص يقف بعد ثلاث ثوانٍ (حدّ الطلب ثماني ثوانٍ) فيرجع more، بعد صفّ واحد على الأقلّ فيتقدّم كلّ حجز.
+-- محاولات وبعد عشر دقائق. ولكلّ محجوز: المطويّ والعضو الذي خرج ومن انتهت جلسته skipped، والنصّ يُبنى مرّة بهويّة المستلم (مرّة لكلّ مستخدم في
+-- النداء) والهويّة تُعاد قبل أيّ كتابة، ونصٌّ بُني لمنشأة غير منشأة الاشتراك (سباق انتقال) لا يُرسل؛ وبناء النصوص يقف بعد ثلاث ثوانٍ (حدّ الطلب
+-- ثماني ثوانٍ) فيرجع more، بعد صفّ واحد على الأقلّ فيتقدّم كلّ حجز؛ وخلاصة تجاوزت حدّ الطلب نفسه (57014) تُنهي صفّها failed/digest_timeout
+-- ويرجع الحجز بما حجز وmore، ولا يسقط كلّه فيُعاد على الخلاصة نفسها كلّ دورة.
 create or replace function public.push_claim(p_limit integer, p_tests_only boolean) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -532,7 +598,8 @@ begin
   update public.push_sends set status = 'failed', error = 'expired', done_at = v_now
   where id in (select x.id from public.push_sends x
     where x.status in ('due', 'claimed')
-      and ((x.kind = 'test' and x.created_at < v_now - interval '10 minutes')
+      and ((x.kind = 'test' and ((x.status = 'due' and x.created_at < v_now - interval '10 minutes')
+          or (x.status = 'claimed' and x.claimed_at < v_now - interval '10 minutes')))
         or (x.kind = 'evening' and (x.on_date < v_on or (x.on_date = v_on and v_local::time >= time '23:00'))))
     for update skip locked);
   -- محجوز ثلاث مرّات بلا نتيجة (وظيفة تنقطع على هذا الإشعار نفسه): لا يُحجز رابعة، وإلّا دار كلّ عشر دقائق حتى الحادية عشرة.
@@ -579,9 +646,13 @@ begin
         where m.org_id = s.org_id and m.user_id = s.user_id and m.archived_at is null and m.accepted_at is not null)) then
       v_reason := case when private.account_live(s.user_id) and exists (select 1 from public.members m
           where m.user_id = s.user_id and m.archived_at is null and m.accepted_at is not null) then 'org_changed' else 'member_gone' end;
-      update public.push_subscriptions set retired_at = v_now, retired_reason = v_reason where org_id = s.org_id and id = s.id and retired_at is null;
+    elsif not private.push_session_live(s.session_id, s.user_id, v_now) then
+      v_reason := 'session_ended';
     end if;
     if v_reason is not null then
+      if v_reason <> 'retired' then
+        update public.push_subscriptions set retired_at = v_now, retired_reason = v_reason where org_id = s.org_id and id = s.id and retired_at is null;
+      end if;
       update public.push_sends set status = 'skipped', error = v_reason, done_at = v_now where id = v_id;
       continue;
     end if;
@@ -594,11 +665,20 @@ begin
         perform set_config('request.jwt.claim.sub', s.user_id::text, true);
         begin
           v_text := coalesce(private.push_digest(v_on), '{"none": true}'::jsonb);
-        exception when others then
-          v_text := '{"failed": true}'::jsonb;
+        exception
+          -- حدّ الطلب (statement_timeout) لا يلتقطه when others؛ يُلتقط هنا فلا يسقط الحجز كلّه، والمؤقّت لا يُطلق مرّة ثانية في الطلب نفسه.
+          when query_canceled then
+            v_text := '{"timeout": true}'::jsonb;
+          when others then
+            v_text := '{"failed": true}'::jsonb;
         end;
         perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
         perform set_config('request.jwt.claim.sub', coalesce(v_sub, ''), true);
+        if v_text ? 'timeout' then
+          update public.push_sends set status = 'failed', error = 'digest_timeout', attempts = attempts + 1, done_at = v_now where id = v_id;
+          v_more := true;
+          exit;
+        end if;
         v_cache := v_cache || jsonb_build_object(s.user_id::text, v_text);
       end if;
       if v_text ? 'failed' then
@@ -607,8 +687,15 @@ begin
       elsif v_text ? 'none' then
         update public.push_sends set status = 'skipped', error = 'no_flocks', done_at = v_now where id = v_id;
         continue;
+      elsif (v_text ->> 'org') is distinct from s.org_id::text then
+        -- بُنيت الخلاصة بمنشأة غير منشأة الاشتراك (انتقل المستلم بين فحص العضوية وبنائها): لا تُرسل، والاشتراك لمنشأة لم تعد منشأته.
+        update public.push_subscriptions set retired_at = v_now, retired_reason = 'org_changed' where org_id = s.org_id and id = s.id and retired_at is null;
+        update public.push_sends set status = 'skipped', error = 'org_changed', done_at = v_now where id = v_id;
+        continue;
       end if;
-      update public.push_sends set title = v_text ->> 'title', body = v_text ->> 'body', url = v_text ->> 'url', tag = v_text ->> 'tag' where id = v_id;
+      update public.push_sends set title = v_text ->> 'title', body = v_text ->> 'body', url = v_text ->> 'url', tag = v_text ->> 'tag',
+        text_org = (v_text ->> 'org')::uuid
+      where id = v_id;
     end if;
 
     update public.push_sends set status = 'claimed', attempts = attempts + 1, claimed_at = v_now, done_at = null, result_code = null, error = null
@@ -679,8 +766,9 @@ begin
 end
 $$;
 
--- الثوابت، رخيصة (تجري بعد كلّ ملفّ فحص): نقطة حيّة مرّة، والطيّ بسببه، ونقطة لكلّ اشتراك ببصمته، ومساء واحد، ولا محجوز أو مرسل بلا نصّ، وكلّ مرسل
--- برمز 2xx ووقت، ولا مال في نصّ، ولا اشتراك حيّ بغير مفتاح الخادم، والحمولة دون 3,000 بايت.
+-- الثوابت، رخيصة (تجري بعد كلّ ملفّ فحص): نقطة حيّة مرّة، والطيّ بسببه، ونقطة لكلّ اشتراك ببصمته، ومساء واحد، ولا محجوز أو مرسل بلا نصّ ولا عنوان
+-- لغير يومه، وكلّ مرسل برمز 2xx ووقت، ولا مال في نصّ، ولا اشتراك حيّ بغير مفتاح الخادم، والحمولة ≤ 2,800 بايت، ولا حجز لعضو أُرشف قبله (بهامش
+-- خمس دقائق لسباق معاملتين)، ولا نصّ لغير منشأة صفّه، ولحظة الانتهاء للمنتهي وحده، ولا مساء لاشتراك فُعّل بعد ثامنة يومه.
 create or replace function public.verify_push() returns table (check_name text, violations bigint)
 language sql stable security definer set search_path = public, pg_temp as $$
   select 'push_live_endpoint_once'::text, count(*)
@@ -688,7 +776,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   union all
   select 'push_retired_pairs', count(*) from public.push_subscriptions s
   where (s.retired_at is null) <> (s.retired_reason is null)
-    or s.retired_reason not in ('unsubscribed', 'replaced', 'gone', 'member_gone', 'org_changed', 'key_changed')
+    or s.retired_reason not in ('unsubscribed', 'replaced', 'gone', 'member_gone', 'org_changed', 'key_changed', 'session_ended')
   union all
   select 'push_endpoint_rows', count(*) from public.push_subscriptions s
   where not exists (select 1 from private.push_endpoints p where p.org_id = s.org_id and p.subscription_id = s.id and private.push_hash(p.endpoint) = s.endpoint_hash)
@@ -697,21 +785,40 @@ language sql stable security definer set search_path = public, pg_temp as $$
   from (select 1 from public.push_sends e where e.kind = 'evening' group by e.subscription_id, e.on_date having count(*) > 1) as x
   union all
   select 'push_built_rows', count(*) from public.push_sends e
-  where e.status in ('claimed', 'sent') and (e.title is null or e.body is null or e.url is null or e.tag is null)
+  where (e.status in ('claimed', 'sent') and (e.title is null or e.body is null or e.url is null or e.tag is null))
+    or e.url <> '/halls/day?on=' || to_char(e.on_date, 'YYYY-MM-DD')
   union all
   select 'push_sent_codes', count(*) from public.push_sends e
   where e.status = 'sent' and (e.result_code is null or e.result_code not between 200 and 299 or e.done_at is null)
   union all
-  -- مبلغ بعملته (رقم ثمّ دينار أو فلس أو «د.ع»)، لا الكلمة وحدها: اسم قاعة أو منشأة فيه «دينار» لا يكسر الثابت.
+  -- مبلغ بعملته (رقم، وألف أو مليون أو مليار إن وُجد، ثمّ دينار أو فلس أو دولار أو «د.ع» أو IQD أو USD أو $، أو $ ثمّ رقم)، لا الكلمة وحدها:
+  -- اسم قاعة أو منشأة فيه «دينار» أو «الدولار» لا يكسر الثابت.
   select 'push_no_money', count(*) from public.push_sends e
-  where concat_ws(' ', e.title, e.body) ~ '[0-9٠-٩]\s*((دينار|دنانير|فلس|فلوس)(ا|ين|ان|ات)?([^ء-ي]|$)|د\.\s?ع|IQD)'
+  where concat_ws(' ', e.title, e.body)
+    ~* '[0-9٠-٩]\s*((ألف|آلاف|مليون|ملايين|مليار)\s*)?((دينار|دنانير|فلس|فلوس|دولار)(ا|ين|ان|ات)?([^ء-ي]|$)|د\.\s?ع|iqd|usd|\$)|\$\s*[0-9٠-٩]'
   union all
   select 'push_key_alive', count(*) from public.push_subscriptions s join private.push_config c on c.id
   where c.public_key is not null and s.retired_at is null and s.vapid_key <> c.public_key
   union all
   select 'push_text_size', count(*) from public.push_sends e
   where e.title is not null
-    and octet_length(jsonb_build_object('v', 1, 'title', e.title, 'body', e.body, 'url', e.url, 'tag', e.tag, 'on', e.on_date)::text) > 3000
+    and octet_length(jsonb_build_object('v', 1, 'title', e.title, 'body', e.body, 'url', e.url, 'tag', e.tag, 'on', e.on_date)::text) > 2800
+  union all
+  select 'push_member_claimed', count(*) from public.push_sends e
+  join public.push_subscriptions s on s.org_id = e.org_id and s.id = e.subscription_id
+  join public.members m on m.org_id = s.org_id and m.user_id = s.user_id
+  where e.status in ('claimed', 'sent') and m.archived_at < e.claimed_at - interval '5 minutes'
+  union all
+  select 'push_text_org', count(*) from public.push_sends e
+  where e.title is not null and e.text_org is distinct from e.org_id
+  union all
+  select 'push_done_at', count(*) from public.push_sends e
+  where (e.status in ('due', 'claimed')) = (e.done_at is not null)
+  union all
+  -- enabled_at يتقدّم وحده (الإحياء الآن)، فاشتراك تفعيله ≤ إنشاء الصفّ كان كذلك يوم أُنشئ.
+  select 'push_evening_enabled', count(*) from public.push_sends e
+  join public.push_subscriptions s on s.org_id = e.org_id and s.id = e.subscription_id
+  where e.kind = 'evening' and s.enabled_at >= ((e.on_date + time '20:00') at time zone 'Asia/Baghdad') and s.enabled_at <= e.created_at
 $$;
 
 -- ─── ز. الصلاحيات ──────────────────────────────────────────────────────────────────────────────────────────────────

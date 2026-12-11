@@ -3,20 +3,24 @@
 // وlib/pwa/push الحقيقيّين على core بديل يحوّل كلّ نداء إلى خادمٍ مزيّف هنا بقواعد الهجرة (المفتاح وشكل النقطة والمفاتيح، والحيّ لي أو لغيري،
 // والتجربة بانتظارها) وجملها، وعلى متصفّحٍ مزيّف (عامل التطبيق وPushManager وNotification وlocalStorage) يسجّل كلّ نداء في سجلّ واحد مع الخادم.
 // S الحالات: لا دعم، والآيفون خارج الشاشة الرئيسية (والمضاف إليها يُكمل)، ولا عامل، والقراءة وفشلها وإعادتها، ولم يُهيَّأ الخادم، وممنوع (بـ«أوقفه»
-//   حين يكون مفعَّلاً)، ومطفأ، ولحساب آخر، ومفعَّل بيومه وآخر إشعار وانتظار التجربة؛ وجمل آخر إشعار.
+//   حين يكون مفعَّلاً)، ومطفأ، ولحساب آخر (بـ«فعّله» و«أوقفه»، مراجعة 0045 UI-1)، ومفعَّل بيومه وآخر إشعار وانتظار التجربة؛ وجمل آخر إشعار.
 // E «فعّله»: الإذن ثمّ الاشتراك بمفتاح الخادم ثمّ push_subscribe بالنقطة والمفتاحين بـbase64url بلا حشو (شكل الهجرة)، وعلامة الجهاز، والرفض والتجاهل،
 //   والاشتراك القائم بمفتاح آخر، وفشل المتصفّح مرّتين، وكلّ رفض بجملته (ومضيف النقطة لـpush_bad_endpoint، وإلغاء اشتراك المتصفّح للنقطة والمفاتيح)،
 //   والضغطة الثانية أثناء العمل.
-// T «أرسل تجربة»: push_test ثمّ المُرسِل {tests:true} بمهلته ثمّ push_status، وحال التجربة وانتظار التالية؛ والرفض بجمله، والمُرسِل الذي لم يعمل.
+// T «أرسل تجربة»: push_test ثمّ المُرسِل {tests:true} بمهلته ثمّ push_status، وحال التجربة وانتظار التالية؛ والرفض بجمله، والمُرسِل الذي لم يعمل؛
+//   والرسالة من صفّ التجربة لا من جواب المُرسِل وحده (جوابٌ ضاع والتجربة وصلت، ومُرسِلٌ عمل والتجربة تنتظر، مراجعة 0045 UI-4).
 // P «أوقفه»: push_unsubscribe ثمّ إلغاء اشتراك المتصفّح ومسح العلامة؛ وفشله يُبقي الاشتراك.
 // O بلا اتّصال: الأزرار معطّلة والجملة؛ وعودة الاتّصال بعد قراءة فشلت تعيدها مرّة.
 // D التجديد عند الفتح مرّة في اليوم: لا نداء بعلامة اليوم، ونداء واحد بعلامة أمس أو بلا علامة ثمّ لا شيء في اليوم نفسه، ولا تجديد بلا إذن، والموقوف
-//   يُحيا بنقطة جديدة لصاحب العلامة في منشأته وحده، ولا يُؤخذ هاتفٌ لحساب آخر، والعودة إلى الصفحة تقرأ ولا تجدّد.
+//   يُحيا بنقطة جديدة لصاحب العلامة في منشأته وحده، ولا يُؤخذ هاتفٌ لحساب آخر، والعودة إلى الصفحة تقرأ ولا تجدّد؛ واشتراك المتصفّح الغائب (إعادة ضبط
+//   التطبيق تُلغي تسجيل العامل) يعود لصاحب العلامة في منشأته والإذن ممنوح وحده.
 // K المفتاح تغيّر: يُعاد الاشتراك بالجديد ثمّ push_subscribe بالنقطة الجديدة؛ وتعذّره صامت.
-// X الخروج: سطر «ويتوقّف إشعار المساء على هذا الجهاز.» حين يكون للجهاز اشتراك وحده، والإطلاق (push_unsubscribe ثمّ إلغاء اشتراك المتصفّح) قبل
-//   signOut، وبلا اشتراك لا نداء ولا انتظار، وpush_unsubscribe المعلَّق لا يؤخّر الخروج أكثر من مهلته (2.5 ثانية) ولا إلغاء المتصفّح المعلَّق
-//   أكثر من ثانية، والإطلاق كلّه حين لا يجيب (حزمته) لا يؤخّره أكثر من سقف الزرّ (3.5 ثانية).
-// N مستمع الفتح: poultry-open بمسار من الأصل يوجّه الموجّه، وما سواه (نوعٌ آخر، «//…»، «/» ثمّ tab ثمّ «/…»، عنوانٌ لأصل آخر) لا؛ والنافذة الوسخة
+// X الخروج: سطر «ويتوقّف إشعار المساء على هذا الجهاز.» حين يكون للجهاز اشتراك وحده، والإطلاق قبل signOut: الجهاز أوّلاً (تُغلق الإشعارات الظاهرة
+//   ويُلغى اشتراك المتصفّح، مراجعة 0045 UI-2) ثمّ push_unsubscribe، وبلا اشتراك لا نداء ولا انتظار، وpush_unsubscribe المعلَّق لا يؤخّر الخروج
+//   أكثر من مهلته (2.5 ثانية) ولا إلغاء المتصفّح المعلَّق أكثر من ثانية، والإطلاق كلّه حين لا يجيب (حزمته) لا يؤخّره أكثر من سقف الزرّ (3.5 ثانية)؛
+//   وصفحة الدخول (جلسةٌ أنهاها الخادم بلا زرّ الخروج، مراجعة 0045 UI-1) تطلق الجهاز وحده بلا نداء وتمسح العلامة.
+// N مستمع الفتح: poultry-open بمسار من الأصل يوجّه الموجّه، وما سواه (نوعٌ آخر، «//…»، «/» ثمّ tab ثمّ «/…»، عنوانٌ لأصل آخر، ونقاطٌ يصير مسارها
+//   المقروء «//…») لا؛ والنافذة الوسخة
 //   لا تُوجَّه وتقول لماذا؛ والمستمع يُزال مع القشرة.
 import { build } from 'esbuild';
 import path from 'node:path';
@@ -58,6 +62,7 @@ async function bundle() {
     "export { MemoryRouter, useLocation } from 'react-router-dom';",
     "export { EveningPushCard, lastLine, lastState, waitText } from './src/pages/halls/EveningPushCard.tsx';",
     "export { SignOutButton } from './src/components/shell/SignOutButton.tsx';",
+    "export { useReleasePushSignedOut } from './src/lib/pwa/signedOut.ts';",
     "export { OPEN_MESSAGE, openPath, useNotificationOpen } from './src/components/shell/notificationOpen.ts';",
     "export * as repo from './src/lib/repo/push.ts';",
     "export * as pwa from './src/lib/pwa/push.ts';",
@@ -161,7 +166,7 @@ function memoryStorage() {
  * InvalidStateError، وإلّا نقطة جديدة من fcm.
  */
 function browser(trail, { permission = 'granted', answer = 'granted', subscribed = null, ua = ANDROID, standalone = false, worker = 'ready', push = true, lacks = null } = {}) {
-  const env = { permission, answer, sub: null, n: 0, subscribeErrors: [], unsubscribeHang: false, listeners: new Set(), storage: memoryStorage() };
+  const env = { permission, answer, sub: null, n: 0, subscribeErrors: [], unsubscribeHang: false, listeners: new Set(), storage: memoryStorage(), shown: [] };
   class Sub {
     constructor(key) {
       env.n += 1;
@@ -184,6 +189,10 @@ function browser(trail, { permission = 'granted', answer = 'granted', subscribed
   env.Sub = Sub;
   const registration = {
     active: { state: 'activated' },
+    // الإشعارات الظاهرة في الشريط (tag لكلّ واحد)، وclose() يُسجَّل.
+    getNotifications() {
+      return Promise.resolve(env.shown.map((tag) => ({ tag, close: () => trail.push(['browser.close', tag]) })));
+    },
     pushManager: {
       getSubscription() {
         return Promise.resolve(env.sub);
@@ -252,7 +261,8 @@ function server(m, trail, { key = KEY, me = USER, org = ORG } = {}) {
   const shape = (endpoint) => {
     const row = endpoint ? s.rows.get(endpoint) : undefined;
     const state = !row ? 'off' : row.user === s.me && row.org === s.org ? 'on' : 'taken';
-    return { key: s.key, state, since: state === 'on' ? row.since : null, last: (endpoint ? s.last.get(endpoint) : null) ?? null, test_wait: s.wait };
+    const sameUser = state === 'taken' && row.user === s.me;
+    return { key: s.key, state, same_user: sameUser, since: state === 'on' ? row.since : null, last: (endpoint ? s.last.get(endpoint) : null) ?? null, test_wait: s.wait };
   };
   const refuse = (code) => new m.RejectedError(code, HINTS[code] ?? null);
   s.live = (endpoint, user = s.me, rowOrg = s.org) => s.rows.set(endpoint, { user, org: rowOrg, since: SINCE });
@@ -465,12 +475,39 @@ export default async function (t) {
       const endpoint = env.sub.endpoint;
       s.live(endpoint, 'u-other');
       await mountCard();
-      t.eq(textOf('push-taken'), 'هذا الهاتف يستقبل الآن إشعار المساء لحسابٍ آخر، وتفعيله هنا يجعله لحسابك.', 'S9 لحساب آخر ← السطر');
-      t.eq(byAction('push-enable').length, 1, 'S9 و«فعّله»');
+      t.eq(textOf('push-taken'), 'هذا الهاتف يستقبل الآن إشعار المساء لحسابٍ آخر. فعّله هنا ليصير لحسابك، أو أوقفه فلا يستقبله هذا الهاتف.', 'S9 لحساب آخر ← السطر');
+      t.same([byAction('push-enable').length, byAction('push-stop').length, byAction('push-test').length], [1, 1, 0], 'S9 «فعّله» و«أوقفه» بلا «أرسل تجربة»');
       trail.length = 0;
       await click(one('push-enable'));
       t.same([names(trail), calls(trail, 'push_subscribe')[0]?.p_endpoint, s.rows.get(endpoint)?.user], [['push_subscribe'], endpoint, USER], 'S9 «فعّله» يأخذه بالاشتراك القائم نفسه (بلا اشتراك جديد)');
       t.same([byAction('push-taken').length, byAction('push-test').length], [0, 1], 'S9 ثمّ مفعَّل لي');
+    });
+    await step('S9a', async () => {
+      // مراجعة 0045 UI-5: الهاتف حيّ لحسابي نفسه في منشأتي السابقة، فلا يُقال «لحسابٍ آخر».
+      const { trail, env, s } = fresh({ subscribed: KEY });
+      const endpoint = env.sub.endpoint;
+      s.live(endpoint, USER, 'org-before');
+      await mountCard();
+      t.eq(textOf('push-taken'), 'هذا الهاتف يستقبل الآن إشعار المساء لحسابك في منشأةٍ أخرى. فعّله هنا ليصير لهذه المنشأة، أو أوقفه فلا يستقبله هذا الهاتف.', 'S9a لحسابي في منشأة أخرى ← السطر');
+      t.same([byAction('push-enable').length, byAction('push-stop').length, byAction('push-test').length], [1, 1, 0], 'S9a «فعّله» و«أوقفه» بلا «أرسل تجربة»');
+      trail.length = 0;
+      await click(one('push-enable'));
+      t.same([names(trail), s.rows.get(endpoint)?.org], [['push_subscribe'], ORG], 'S9a «فعّله» ينقله إلى هذه المنشأة');
+      t.same([byAction('push-taken').length, byAction('push-test').length], [0, 1], 'S9a ثمّ مفعَّل هنا');
+    });
+    await step('S9b', async () => {
+      // مراجعة 0045 UI-1c: حسابٌ انتهت جلسته والهاتف ما زال يستقبل خلاصته، فمن دخل بعده لا يملك إلّا «فعّله» (يأخذه لنفسه): «أوقفه» يوقفه للجميع.
+      const { trail, env, s } = fresh({ subscribed: KEY });
+      const endpoint = env.sub.endpoint;
+      s.live(endpoint, 'u-other');
+      setMark(env, '2026-12-09', 'u-other');
+      await mountCard();
+      trail.length = 0;
+      await click(one('push-stop'));
+      t.same(trail, [['push_unsubscribe', { p_endpoint: endpoint }], ['browser.unsubscribe', endpoint]], 'S9b «أوقفه» على هاتفٍ لحساب آخر: push_unsubscribe ثمّ إلغاء اشتراك المتصفّح');
+      t.same([s.rows.has(endpoint), env.sub, mark(env)], [false, null, null], 'S9b لا صفّ حيّ ولا اشتراك ولا علامة');
+      t.same([byAction('push-taken').length, byAction('push-stop').length, byAction('push-enable').length], [0, 0, 1], 'S9b والبطاقة مطفأة بـ«فعّله»');
+      t.same(toasts(), [{ tone: 'success', title: 'أُوقف إشعار المساء على هذا الهاتف.', detail: null }], 'S9b ورسالة الإيقاف');
     });
     await step('S10', async () => {
       const { env, s } = fresh({ subscribed: KEY });
@@ -502,6 +539,8 @@ export default async function (t) {
           m.lastState(last({ status: 'failed', error: 'bad_keys' })),
           m.lastState(last({ status: 'failed', error: 'vapid_failed' })),
           m.lastState(last({ status: 'failed', code: 403, error: 'http_403: forbidden' })),
+          m.lastState(last({ status: 'skipped', error: 'session_ended' })),
+          m.lastState(last({ status: 'failed', error: 'digest_timeout' })),
           m.lastLine(last({ kind: 'test', on: null, at: null })),
           m.lastLine(last({ kind: 'evening', on: null })),
         ],
@@ -520,6 +559,8 @@ export default async function (t) {
           'تعذّر الإرسال: مفاتيح الاشتراك ليست بالشكل المتوقَّع',
           'تعذّر الإرسال (vapid_failed)',
           'تعذّر الإرسال (الرمز 403)',
+          'لم يُرسل: انتهت جلسة الدخول التي فُعّل بها على هذا الهاتف',
+          'تعذّر الإرسال: استغرق بناء الخلاصة أطول من المسموح',
           'آخر إشعار: تجربة، وصل إلى خدمة الإشعارات.',
           'آخر إشعار: خلاصة المساء، وصل إلى خدمة الإشعارات.',
         ],
@@ -532,9 +573,12 @@ export default async function (t) {
         [
           m.repo.parsePushStatus({ key: KEY, state: 'weird', since: 'x', last: { status: 'nope' }, test_wait: -3 }),
           m.repo.parsePushStatus({ key: '', state: 'taken', since: SINCE, last: null, test_wait: 12.2 }).testWait,
+          m.repo.parsePushStatus({ key: KEY, state: 'taken', same_user: true }).sameUser,
+          m.repo.parsePushStatus({ key: KEY, state: 'on', same_user: true }).sameUser,
+          m.repo.parsePushStatus({ key: KEY, state: 'taken', same_user: 'yes' }).sameUser,
         ],
-        [{ key: KEY, state: 'off', since: null, last: null, testWait: 0 }, 13],
-        'S12 الحال بلا افتراض: حالٌ غريب off، ولحظة وآخر غير صالحين null، والانتظار السالب 0 والكسر يُرفع',
+        [{ key: KEY, state: 'off', sameUser: false, since: null, last: null, testWait: 0 }, 13, true, false, false],
+        'S12 الحال بلا افتراض: حالٌ غريب off، ولحظة وآخر غير صالحين null، والانتظار السالب 0 والكسر يُرفع، وsameUser لـtaken بـtrue وحده',
       );
       t.throws(() => m.repo.parsePushStatus([]), 'S12 مصفوفة بدل كائن ← خطأ شكل', /push_shape/);
     });
@@ -656,7 +700,7 @@ export default async function (t) {
       await settle();
       t.same(names(trail), ['push_test', 'invoke', 'push_status'], 'T1 push_test ثمّ المُرسِل ثمّ push_status');
       t.same([calls(trail, 'push_test')[0], trail[1].slice(1)], [{ p_endpoint: env.sub.endpoint }, ['evening-push', { tests: true }, 30_000]], 'T1 التجربة لهذه النقطة، والمُرسِل evening-push بـ{tests:true} ومهلة 30 ثانية');
-      t.same(toasts(), [{ tone: 'success', title: 'أُرسلت التجربة: يظهر الإشعار على هذا الهاتف خلال ثوانٍ.', detail: null }], 'T1 رسالة الوصول');
+      t.same(toasts(), [{ tone: 'success', title: 'وصلت التجربة إلى خدمة الإشعارات، ويظهر الإشعار على هذا الهاتف عادةً خلال ثوانٍ.', detail: null }], 'T1 رسالة الوصول');
       t.ok(/^آخر إشعار: تجربة .+، وصل إلى خدمة الإشعارات\.$/u.test(textOf('push-last') ?? ''), 'T1 آخر إشعار: التجربة وصلت');
       t.same([textOf('push-wait'), disabled(one('push-test'))], ['يمكن إرسال تجربة أخرى بعد 60 ثانيةً.', true], 'T1 والتالية بعد دقيقة');
     });
@@ -701,6 +745,31 @@ export default async function (t) {
       await click(one('push-test'));
       t.same(toasts(), [{ tone: 'warning', title: 'تعذّر الإرسال (الرمز 403)', detail: null }], 'T6 التجربة فشلت ← حالها برمزه');
       t.ok(/تعذّر الإرسال \(الرمز 403\)\.$/u.test(textOf('push-last') ?? ''), 'T6 وآخر إشعار بحاله');
+    });
+    // مراجعة 0045 UI-4: جواب المُرسِل ضاع (مهلة 30 ثانية، أو انقطع) والتجربة وصلت: الرسالة من صفّ التجربة لا من الجواب.
+    await step('T8', async () => {
+      const { env, s } = await onCard();
+      s.run = () => {
+        s.last.set(env.sub.endpoint, { ...s.last.get(env.sub.endpoint), status: 'sent', code: 201 });
+        return Promise.resolve({ data: null, error: new Error('FunctionsFetchError') });
+      };
+      await click(one('push-test'));
+      t.same(toasts(), [{ tone: 'success', title: 'وصلت التجربة إلى خدمة الإشعارات، ويظهر الإشعار على هذا الهاتف عادةً خلال ثوانٍ.', detail: null }], 'T8 الجواب ضاع والتجربة وصلت ← رسالة الوصول لا «لم يعمل»');
+    });
+    await step('T9', async () => {
+      const { s } = await onCard();
+      s.run = () => Promise.resolve({ data: { ok: true, claimed: 0, sent: 0, failed: 0, gone: 0, rounds: 1, ms: 40 }, error: null });
+      await click(one('push-test'));
+      t.same(toasts(), [{ tone: 'info', title: 'لم تُعرف نتيجة التجربة بعد. إن لم يظهر الإشعار خلال دقيقة فأعد المحاولة.', detail: null }], 'T9 عمل المُرسِل والتجربة ما زالت تنتظر ← «لم تُعرف بعد» لا «لم يعمل»');
+    });
+    await step('T10', async () => {
+      const { env, s } = await onCard();
+      s.run = () => {
+        s.last.set(env.sub.endpoint, { ...s.last.get(env.sub.endpoint), status: 'claimed' });
+        return Promise.resolve({ data: null, error: new Error('FunctionsFetchError') });
+      };
+      await click(one('push-test'));
+      t.same(toasts(), [{ tone: 'info', title: 'لم تُعرف نتيجة التجربة بعد. إن لم يظهر الإشعار خلال دقيقة فأعد المحاولة.', detail: null }], 'T10 الجواب ضاع والتجربة عند المُرسِل ← «لم تُعرف بعد»');
     });
     await step('T7', async () => {
       const { s } = await onCard();
@@ -806,6 +875,26 @@ export default async function (t) {
       t.same(names(trail), ['push_status'], 'D8 لحساب آخر ولي علامة: لا يُؤخذ إلّا بالضغط');
       t.eq(byAction('push-taken').length, 1, 'D8 والسطر');
     });
+    // اشتراك المتصفّح غاب بغير يد صاحب العلامة (إعادة ضبط التطبيق تُلغي تسجيل العامل فيُلغى اشتراكه، أو أسقطته خدمة الإشعارات): يعود عند الفتح
+    // لصاحب العلامة في منشأته والإذن ممنوح؛ و«أوقفه» والخروج يمسحان العلامة فلا يعود.
+    const lostCase = async (label, { markDay = '2026-12-09', markUser = USER, markOrg = ORG, permission = 'granted' }, expect) => {
+      await step(label, async () => {
+        const { trail, env, s } = fresh({ permission });
+        if (markDay !== null) setMark(env, markDay, markUser, markOrg);
+        await mountCard();
+        expect({ trail, env, s });
+      });
+    };
+    await lostCase('D11', {}, ({ trail, env, s }) => {
+      t.same(names(trail), ['push_status', 'browser.subscribe', 'push_subscribe'], 'D11 بلا اشتراك وعلامتي من أمس: اشتراكٌ جديد ثمّ push_subscribe');
+      t.same([calls(trail, 'push_subscribe')[0]?.p_endpoint, s.rows.get(env.sub?.endpoint)?.user, mark(env)?.day], [env.sub?.endpoint, USER, TODAY], 'D11 بالنقطة الجديدة، والعلامة صارت اليوم');
+      t.eq(byAction('push-test').length, 1, 'D11 والبطاقة مفعَّلة');
+    });
+    await lostCase('D12', { markDay: TODAY }, ({ trail }) => t.same(names(trail), ['push_status', 'browser.subscribe', 'push_subscribe'], 'D12 بلا اشتراك وعلامتي من اليوم: يعود كذلك'));
+    await lostCase('D13', { markUser: 'u-other' }, ({ trail }) => t.same(names(trail), ['push_status'], 'D13 بلا اشتراك والعلامة لغيري: لا شيء'));
+    await lostCase('D14', { markOrg: 'org-2' }, ({ trail }) => t.same(names(trail), ['push_status'], 'D14 بلا اشتراك وعلامتي لمنشأة أخرى: لا شيء'));
+    await lostCase('D15', { permission: 'default' }, ({ trail }) => t.same(names(trail), ['push_status'], 'D15 بلا اشتراك وبلا إذن: لا شيء (الإذن من الضغطة وحدها)'));
+    await lostCase('D16', { markDay: null }, ({ trail }) => t.same(names(trail), ['push_status'], 'D16 بلا اشتراك وبلا علامة: لا شيء'));
     await step('D9', async () => {
       const { trail, env, s } = fresh({ subscribed: KEY });
       s.live(env.sub.endpoint);
@@ -862,11 +951,16 @@ export default async function (t) {
       const endpoint = env.sub.endpoint;
       s.live(endpoint);
       setMark(env, TODAY);
+      env.shown = ['evening-2026-12-09', 'test'];
       await signOutDialog();
       t.eq(textOf('sign-out-push'), 'ويتوقّف إشعار المساء على هذا الجهاز.', 'X1 للجهاز اشتراك: سطر الإشعار في نافذة الخروج');
       await click(one('confirm-sign-out'));
       await settle();
-      t.same(trail, [['push_unsubscribe', { p_endpoint: endpoint }], ['browser.unsubscribe', endpoint], ['signOut']], 'X1 push_unsubscribe ثمّ إلغاء اشتراك المتصفّح ثمّ الخروج');
+      t.same(
+        trail,
+        [['browser.close', 'evening-2026-12-09'], ['browser.close', 'test'], ['browser.unsubscribe', endpoint], ['push_unsubscribe', { p_endpoint: endpoint }], ['signOut']],
+        'X1 الجهاز أوّلاً (تُغلق الإشعارات الظاهرة ويُلغى اشتراك المتصفّح) ثمّ push_unsubscribe ثمّ الخروج',
+      );
       t.same([mark(env), s.rows.has(endpoint)], [null, false], 'X1 لا علامة ولا صفّ حيّ');
     });
     await step('X2', async () => {
@@ -890,7 +984,7 @@ export default async function (t) {
       while (!trail.some(([name]) => name === 'signOut') && performance.now() - started < 6_000) await new Promise((resolve) => setTimeout(resolve, 20));
       const waited = performance.now() - started;
       t.ok(waited >= 2_400 && waited < 3_600, `X3 push_unsubscribe معلَّق: الخروج بعد مهلته (2.5 ثانية) لا أكثر من سقفه (طلع ${Math.round(waited)} م.ث)`);
-      t.same(names(trail), ['push_unsubscribe', 'browser.unsubscribe', 'signOut'], 'X3 واشتراك المتصفّح يُلغى قبل الخروج');
+      t.same(names(trail), ['browser.unsubscribe', 'push_unsubscribe', 'signOut'], 'X3 واشتراك المتصفّح أُلغي قبل انتظار الخادم');
       await settle();
     });
     await step('X4', async () => {
@@ -935,6 +1029,33 @@ export default async function (t) {
       }
     });
 
+    // مراجعة 0045 UI-1a: جلسةٌ أنهاها الخادم (تغيير كلمة السرّ، أو «الخروج من كلّ الأجهزة»، أو انتهت) تصل بالجهاز إلى صفحة الدخول بلا زرّ الخروج:
+    // صفحة الدخول تطلق الجهاز محلّيّاً (لا جلسة لنداء الخادم، ونقطته الميّتة يطويها الخادم gone)، فلا يستقبل خلاصة من خرج.
+    await step('X7', async () => {
+      const { trail, env, s } = fresh({ subscribed: KEY, session: { status: 'signed_out', expired: true } });
+      const endpoint = env.sub.endpoint;
+      s.live(endpoint);
+      setMark(env, TODAY);
+      env.shown = ['evening-2026-12-09'];
+      await render(m.h(() => {
+        m.useReleasePushSignedOut();
+        return null;
+      }));
+      await settle();
+      t.same(trail, [['browser.close', 'evening-2026-12-09'], ['browser.unsubscribe', endpoint]], 'X7 صفحة الدخول: تُغلق الإشعارات الظاهرة ويُلغى اشتراك المتصفّح، بلا نداء للخادم');
+      t.same([env.sub, mark(env)], [null, null], 'X7 لا اشتراك ولا علامة');
+    });
+    await step('X8', async () => {
+      const { trail, env } = fresh({ session: { status: 'signed_out', expired: false } });
+      setMark(env, TODAY, 'u-other');
+      await render(m.h(() => {
+        m.useReleasePushSignedOut();
+        return null;
+      }));
+      await settle();
+      t.same([trail, mark(env)], [[], null], 'X8 بلا اشتراك: لا نداء، والعلامة تُمسح (لا يعود الاشتراك لمن خرج)');
+    });
+
     // ─── N ───────────────────────────────────────────────────────────────────────────────────────────────────────────
     t.same(
       [
@@ -950,6 +1071,14 @@ export default async function (t) {
       ],
       ['/halls/day?on=2026-12-10#top', null, null, null, null, null, null, null, null],
       'N0 openPath: مسارٌ من الأصل وحده، و«//» و«/\\» و«/» ثمّ tab ثمّ «/» وعنوان آخر ونوعٌ آخر null',
+    );
+    // مراجعة 0045 UI-3: النقاط تُحلّ عند قراءة العنوان، فـ«/..//مضيف/…» مساره المقروء «//مضيف/…»؛ والموجّه يُعطى ما قُرئ، فيُفحص هو.
+    t.same(
+      ['/..//evil.example/x', '/.//evil.example/x', '/%2e%2e//evil.example/x', '/halls/..//evil.example/x', '/halls/../halls/day?on=2026-12-10'].map((url) =>
+        m.openPath({ type: 'poultry-open', url }, 'https://app.example'),
+      ),
+      [null, null, null, null, '/halls/day?on=2026-12-10'],
+      'N0 openPath: نقاطٌ يصير مسارها المقروء «//…» null، والتي تبقى في الأصل مسارها المقروء',
     );
     const Probe = () => {
       m.useNotificationOpen();

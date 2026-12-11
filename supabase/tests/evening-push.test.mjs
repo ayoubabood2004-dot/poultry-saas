@@ -7,10 +7,11 @@
 // الخطّ الزمنيّ: قبل المفتاح؛ الاشتراك ورفضه بترتيبه؛ الهاتف بين مستخدمين ومنشأتين (taken وreplaced)؛ حدّ العشرة؛ الإيقاف من أيّ حامل؛ التجربة وانتظارها
 // وحدّها اليوميّ؛ حجز التجارب ونتائجه (2xx و404/410 و403 و500 والغائب والمكرّر والمشوَّه)؛ نافذة المساء (19:59 و20:02 للتجارب ثمّ 20:05) ونصّه حرفاً لكلّ
 // منشأة؛ الإعادة بعد عشر دقائق بالنصّ نفسه وحدّ المحاولات الثلاث (والمحجوز ثلاثاً بلا نتيجة no_result)؛ الحادية عشرة؛ اليوم التالي بعضو خرج وعضو انتقل
-// وحساب محظور؛ تغيير المفتاح؛ حجزان متزامنان وتفعيلان متزامنان؛ ثمّ الدوالّ الصافية والثابت وطفراته.
+// وحساب محظور؛ تغيير المفتاح؛ حجزان متزامنان وتفعيلان متزامنان؛ ومهلة التجربة من حجزها، والاشتراك مربوط بجلسة الدخول (الخروج أو انتهاء الجلسة
+// يطويه)، والخلاصة الأبطأ من حدّ الطلب؛ ثمّ الثابت وطفراته والدوالّ الصافية (الفوج المغلق، والأسماء المكرّرة، وحدّ الحمولة بالبايت).
 // منشآت هذا الملفّ وحدها: المعرّفات d4545000 والهواتف 96477045450.
 import { createHash } from 'node:crypto';
-import { applyRequestLimits } from './db.mjs';
+import { applyRequestLimits, sessionOf } from './db.mjs';
 import { call, makeOrg, uid } from './ledger-kit.mjs';
 import { postedOpening } from './stock-kit.mjs';
 
@@ -51,7 +52,9 @@ const VISIT = 'select public.save_flock_visit($1, $2, $3, $4, $5, $6, $7, $8, $9
 const SERVICE_CLAIMS = JSON.stringify({ role: 'service_role' });
 const ROLE_KEYS = ['owner', 'manager', 'storekeeper', 'accountant', 'mill', 'hatchery', 'worker', 'viewer'];
 const CHECKS = ['push_live_endpoint_once', 'push_retired_pairs', 'push_endpoint_rows', 'push_evening_once', 'push_built_rows', 'push_sent_codes',
-  'push_no_money', 'push_key_alive', 'push_text_size'];
+  'push_no_money', 'push_key_alive', 'push_text_size', 'push_member_claimed', 'push_text_org', 'push_done_at', 'push_evening_enabled'];
+/** حدّ الحمولة بالبايت (jsonb::text، وهو ≥ JSON.stringify): Firefox على أندرويد لا يقبل فوق 2,912 بايتاً من النصّ الصريح (المراجعة FN-3). */
+const PAYLOAD_MAX = 2800;
 const ZERO = Object.fromEntries(CHECKS.map((c) => [c, 0]));
 
 const URL_TODAY = '/halls/day?on=2026-12-01';
@@ -129,6 +132,12 @@ async function scenario(t, db) {
   };
   const verify = () => service(async (q) => Object.fromEntries((await q('select check_name, violations::int as v from public.verify_push()')).rows.map((r) => [r.check_name, r.v])));
   const run = (user, sql, params) => call(db, user, sql, params);
+  /** النداء برمز جلسة بعينها (session: null رمز بلا session_id). */
+  const runIn = (user, session, sql, params) => call(db, user, sql, params, { session });
+  /** الدخول يُدرج صفّ auth.sessions والخروج يحذفه (كخدمة الدخول)؛ notAfter انتهاء الجلسة إن وُجد. */
+  const signIn = (user, session = sessionOf(user), notAfter = null) => db.admin(`insert into auth.sessions (id, user_id, created_at, updated_at, aal, not_after)
+      values ($1, $2, now(), now(), 'aal1', $3) on conflict (id) do update set not_after = excluded.not_after`, [session, user, notAfter]);
+  const signOut = (session) => db.admin('delete from auth.sessions where id = $1', [session]);
   const must = async (user, sql, params) => {
     const r = await run(user, sql, params);
     if (!r.ok) throw new Error(`${sql}: ${r.code} ${r.hint}`);
@@ -142,10 +151,10 @@ async function scenario(t, db) {
   const test = (user, endpoint) => run(user, TEST, [endpoint]);
   /** الحال بأوقات أرقاماً (اللحظة لا تتبع منطقة الجلسة). */
   const view = (s) => ({ ...s, since: ms(s.since), last: s.last ? { ...s.last, at: ms(s.last.at) } : null });
-  const subRow = async (user, endpoint) => (await db.admin(`select id, org_id, retired_reason, enabled_at, seen_at, retired_at, vapid_key
+  const subRow = async (user, endpoint) => (await db.admin(`select id, org_id, retired_reason, enabled_at, seen_at, retired_at, vapid_key, session_id
       from public.push_subscriptions where user_id = $1 and endpoint_hash = $2 order by created_at desc, id desc limit 1`, [user, hashOf(endpoint)])).rows[0] ?? null;
-  const sendRow = async (sendId) => (await db.admin(`select id, subscription_id, kind, on_date::text as on_date, status, title, body, url, tag, attempts, result_code, error,
-      claimed_at, done_at, created_at, created_by from public.push_sends where id = $1`, [sendId])).rows[0] ?? null;
+  const sendRow = async (sendId) => (await db.admin(`select id, org_id, subscription_id, kind, on_date::text as on_date, status, title, body, url, tag, attempts, result_code, error,
+      claimed_at, done_at, created_at, created_by, text_org from public.push_sends where id = $1`, [sendId])).rows[0] ?? null;
   const liveCount = async (user) => (await db.admin('select count(*)::int as v from public.push_subscriptions where user_id = $1 and retired_at is null', [user])).rows[0].v;
 
   // ── البذرة ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -217,6 +226,11 @@ async function scenario(t, db) {
   await db.setToday(day(-2), async () => {
     F.b = await place(B.users.owner, bHall, day(-2), 300);
   });
+  // كلّ مستخدم داخل بجلسته (sessionOf): رمزه يحمل session_id وصفّه في auth.sessions، كما يصنع الدخول.
+  for (const user of [...Object.values(A.users), ...Object.values(B.users), ...Object.values(C.users)]) await signIn(user);
+  // القارئ الحقيقيّ يعطي حال كلّ فوج، والنصّ يقرؤها (المراجعة DB-1: الفوج المغلق لا ينتظر جولة، وset_flock_dead يرفضه).
+  same(await db.asOwner(async (q) => (await q("select jsonb_path_query_array(public.halls_day($1), '$.sites[*].halls[*].flock.status') as v", [TODAY])).rows[0].v, U.owner),
+    ['active', 'active', 'active', 'active'], 'البذرة: halls_day يعطي حال كلّ فوج');
 
   const E = {
     owner: fcm('owner-a'), manager: moz('manager-a'), storekeeper: apple('storekeeper-a'), accountant: wns('accountant-a'), mill: fcm('mill-a'),
@@ -228,7 +242,7 @@ async function scenario(t, db) {
 
   // ── قبل المفتاح، والصلاحيات ─────────────────────────────────────────────────────────────────────────────────────
   await section('قبل المفتاح', () => atClock(clock(0, '09:00'), async () => {
-    same(view(await status(U.owner, null)), { key: null, state: 'off', since: null, last: null, test_wait: 0 }, 'قبل المفتاح: الحال بلا مفتاح');
+    same(view(await status(U.owner, null)), { key: null, state: 'off', same_user: false, since: null, last: null, test_wait: 0 }, 'قبل المفتاح: الحال بلا مفتاح');
     refused(await subscribe(U.owner, E.owner), 'push_not_ready', 'قبل المفتاح: التفعيل يُرفض');
     same(await claim(), { key: null, on: null, more: false, sends: [] }, 'قبل المفتاح: الحجز فارغ');
     const bad = await db.asOwner(async (q) => {
@@ -270,6 +284,10 @@ async function scenario(t, db) {
   // ── الاشتراك ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const T1 = clock(0, '09:10');
   await section('رفض التفعيل بترتيبه', () => atClock(T1, async () => {
+    // الجلسة أوّلاً (المراجعة UI-1b): رمز بلا session_id، أو بجلسة لا صفّ لها، أو بجلسة غيره، أو بمعرّف مشوّه — قبل المفتاح والنقطة.
+    for (const [session, label] of [[null, 'رمز بلا جلسة'], [uid(), 'جلسة لا صفّ لها'], [sessionOf(U.manager), 'جلسة مستخدم آخر'], ['not-a-uuid', 'معرّف جلسة مشوّه']]) {
+      refused(await runIn(U.owner, session, SUBSCRIBE, ['http://evil.example/x', p256('C'), secret('d'), KEY2]), 'push_no_session', `${label}: لا تفعيل`);
+    }
     refused(await subscribe(U.owner, 'http://evil.example/x', KEY2), 'push_key_changed', 'المفتاح قبل النقطة');
     refused(await subscribe(U.owner, 'http://evil.example/x', null), 'push_key_changed', 'بلا مفتاح: تغيّر المفتاح');
     for (const bad of ['http://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com', 'https://FCM.googleapis.com/x',
@@ -285,18 +303,18 @@ async function scenario(t, db) {
 
   await section('التفعيل لكلّ دور', () => atClock(T1, async () => {
     for (const key of ROLE_KEYS) {
-      same(view(await status(U[key], null)), { key: KEY1, state: 'off', since: null, last: null, test_wait: 0 }, `${key}: الحال قبل التفعيل`);
+      same(view(await status(U[key], null)), { key: KEY1, state: 'off', same_user: false, since: null, last: null, test_wait: 0 }, `${key}: الحال قبل التفعيل`);
       const r = await subscribe(U[key], E[key]);
       t.ok(r.ok && r.value.state === 'on', `${key}: فُعّل (${r.ok ? r.value.state : r.code})`);
       const off = await unsubscribe(U[key], fcm(`nobody-${key}`));
       t.ok(off.ok && off.value.state === 'off', `${key}: إيقاف نقطة لا اشتراك لها بلا أثر`);
     }
-    same(view((await subscribe(B.users.owner, E.b)).value), { key: KEY1, state: 'on', since: ms(T1), last: null, test_wait: 0 }, 'المنشأة الثانية: فُعّل');
+    same(view((await subscribe(B.users.owner, E.b)).value), { key: KEY1, state: 'on', same_user: false, since: ms(T1), last: null, test_wait: 0 }, 'المنشأة الثانية: فُعّل');
     t.ok((await subscribe(C.users.owner, E.c)).ok, 'المنشأة الثالثة: فُعّل');
-    same(view(await status(U.owner, E.owner)), { key: KEY1, state: 'on', since: ms(T1), last: null, test_wait: 0 }, 'المالك: الحال بعد التفعيل');
+    same(view(await status(U.owner, E.owner)), { key: KEY1, state: 'on', same_user: false, since: ms(T1), last: null, test_wait: 0 }, 'المالك: الحال بعد التفعيل');
     const row = await subRow(U.owner, E.owner);
-    same({ org: row.org_id, reason: row.retired_reason, key: row.vapid_key, enabled: ms(row.enabled_at), seen: ms(row.seen_at) },
-      { org: A.org, reason: null, key: KEY1, enabled: ms(T1), seen: ms(T1) }, 'صفّ الاشتراك');
+    same({ org: row.org_id, reason: row.retired_reason, key: row.vapid_key, enabled: ms(row.enabled_at), seen: ms(row.seen_at), session: row.session_id },
+      { org: A.org, reason: null, key: KEY1, enabled: ms(T1), seen: ms(T1), session: sessionOf(U.owner) }, 'صفّ الاشتراك بجلسة الدخول التي فعّلته');
     same((await db.admin('select endpoint, p256dh, auth_secret from private.push_endpoints where subscription_id = $1', [row.id])).rows,
       [{ endpoint: E.owner, p256dh: p256('C'), auth_secret: secret('d') }], 'النقطة ومفتاحاها في الجدول الخاصّ');
     t.eq(await must(U.owner, 'select count(*)::int as v from public.push_subscriptions'), 1, 'المالك يرى اشتراكه وحده');
@@ -308,7 +326,7 @@ async function scenario(t, db) {
   await section('إعادة التفعيل بلا أثر', () => atClock(T2, async () => {
     const before = await subRow(U.owner, E.owner);
     const r = await subscribe(U.owner, E.owner, KEY1, ['E', 'f']);
-    same(view(r.value), { key: KEY1, state: 'on', since: ms(T1), last: null, test_wait: 0 }, 'التفعيل مرّة ثانية: on منذ الأولى');
+    same(view(r.value), { key: KEY1, state: 'on', same_user: false, since: ms(T1), last: null, test_wait: 0 }, 'التفعيل مرّة ثانية: on منذ الأولى');
     const after = await subRow(U.owner, E.owner);
     same([after.id, ms(after.enabled_at), ms(after.seen_at)], [before.id, ms(T1), ms(T2)], 'الصفّ نفسه، والتفعيل كما كان، والرؤية الآن');
     same((await db.admin('select p256dh, auth_secret from private.push_endpoints where subscription_id = $1', [after.id])).rows,
@@ -318,7 +336,7 @@ async function scenario(t, db) {
 
   await section('الهاتف بين مستخدمين ومنشأتين', async () => {
     await atClock(T2, async () => {
-      same(view(await status(U.manager, E.owner)), { key: KEY1, state: 'taken', since: null, last: null, test_wait: 0 }, 'هاتف غيره: taken بلا تفاصيل');
+      same(view(await status(U.manager, E.owner)), { key: KEY1, state: 'taken', same_user: false, since: null, last: null, test_wait: 0 }, 'هاتف غيره: taken بلا تفاصيل');
       t.ok((await subscribe(U.accountant, E.shared)).ok, 'المحاسب فعّل الهاتف المشترك');
       t.ok((await subscribe(U.viewer, E.shared)).ok, 'ثمّ المشاهد على الهاتف نفسه');
       t.eq((await subRow(U.accountant, E.shared)).retired_reason, 'replaced', 'صفّ المحاسب طُوي replaced');
@@ -358,7 +376,7 @@ async function scenario(t, db) {
   await section('الإيقاف', async () => {
     await atClock(clock(0, '09:30'), async () => {
       const r = await unsubscribe(U.manager, E.viewer);
-      same(r.ok && view(r.value), { key: KEY1, state: 'off', since: null, last: null, test_wait: 0 }, 'حامل الهاتف يوقفه أيّاً كان صاحبه');
+      same(r.ok && view(r.value), { key: KEY1, state: 'off', same_user: false, since: null, last: null, test_wait: 0 }, 'حامل الهاتف يوقفه أيّاً كان صاحبه');
       t.eq((await subRow(U.viewer, E.viewer)).retired_reason, 'unsubscribed', 'صفّ المشاهد unsubscribed');
       const again = await unsubscribe(U.manager, E.viewer);
       t.ok(again.ok && again.value.state === 'off', 'الإيقاف مرّة ثانية بلا أثر');
@@ -460,9 +478,9 @@ async function scenario(t, db) {
     same([(await subRow(U.manager, E.manager)).retired_reason, (await subRow(U.storekeeper, E.storekeeper)).retired_reason,
       (await subRow(C.users.owner, E.c)).retired_reason, (await subRow(U.accountant, E.accountant)).retired_reason],
     ['gone', 'gone', null, null], '404/410 يطويان الاشتراك، و403 و500 لا');
-    same(view(await status(U.owner, E.owner)), { key: KEY1, state: 'on', since: ms(T1), last: { kind: 'test', on: TODAY, status: 'sent', at: ms(T6), code: 201, error: null },
+    same(view(await status(U.owner, E.owner)), { key: KEY1, state: 'on', same_user: false, since: ms(T1), last: { kind: 'test', on: TODAY, status: 'sent', at: ms(T6), code: 201, error: null },
       test_wait: 60 }, 'الحال بعد التجربة: آخر إشعار والانتظار');
-    same(view(await status(U.manager, E.owner)), { key: KEY1, state: 'taken', since: null, last: null, test_wait: 60 }, 'هاتف غيره بعد الإرسال: لا آخر إشعار له');
+    same(view(await status(U.manager, E.owner)), { key: KEY1, state: 'taken', same_user: false, since: null, last: null, test_wait: 60 }, 'هاتف غيره بعد الإرسال: لا آخر إشعار له');
     t.eq(await must(U.owner, 'select count(*)::int as v from public.push_sends'), 2, 'المالك يقرأ إشعارات اشتراكه وحده');
     t.eq(await must(U.manager, 'select count(*)::int as v from public.push_sends'), 1, 'والمدير إشعاره وحده');
   }));
@@ -624,6 +642,10 @@ async function scenario(t, db) {
       const moved = await must(B.users.owner, 'select public.add_member($1, $2, $3, $4::uuid[]) as v', [`0${phone(6).slice(3)}`, 'viewer', 'منقول', []]);
       await db.acceptInvite(B.users.owner, U.hatchery, moved);
       await db.admin("update auth.users set banned_until = 'infinity' where id = $1", [U.worker]);
+      // المراجعة UI-5: الهاتف حيّ لحسابه هو في منشأته القديمة: taken بعلم same_user (فتقول البطاقة ذلك ولا تقول «لحسابٍ آخر»).
+      same(view(await status(U.hatchery, E.hatchery)), { key: KEY1, state: 'taken', same_user: true, since: null, last: null, test_wait: 0 },
+        'المنقول: هاتفه حيّ لحسابه في منشأة أخرى (same_user)');
+      t.eq((await status(U.owner, E.hatchery)).same_user, false, 'ولغيره taken بلا same_user');
     });
     const T19 = clock(1, '20:05');
     let sends = [];
@@ -809,11 +831,156 @@ async function scenario(t, db) {
     });
   });
 
+  // ── مهلة التجربة، والجلسة، والخلاصة الأبطأ من حدّ الطلب (اليوم الخامس) ───────────────────────────────────────────────
+  await section('مهلة التجربة من حجزها', async () => {
+    // المراجعة DB-3: تجربة حُجزت في دقيقتها العاشرة ما زالت عند المُرسِل؛ تُنهى بعد عشر دقائق من حجزها لا من إنشائها، وإلّا سقطت نتيجتها.
+    let first;
+    await atClock(clock(4, '10:00'), async () => {
+      const r = await test(B.users.owner, E.race);
+      t.ok(r.ok, 'تجربة');
+      first = r.value?.id;
+    });
+    await atClock(clock(4, '10:09:30'), async () => {
+      same((await claim(50, true)).sends.map((s) => s.id), [first], 'تُحجز في دقيقتها العاشرة');
+    });
+    await atClock(clock(4, '10:10:01'), async () => {
+      same((await claim(50, true)).sends, [], 'بعد عشر دقائق من إنشائها: لا شيء يُحجز');
+      const row = await sendRow(first);
+      same([row?.status, row?.error], ['claimed', null], 'وهي ما زالت محجوزة (لم تمضِ عشر دقائق على حجزها)');
+      same(await done([{ id: first, ok: true, code: 201 }]), { sent: 1, failed: 0, gone: 0, ignored: 0 }, 'فتُكتب نتيجتها');
+    });
+    let second;
+    await atClock(clock(4, '10:11'), async () => {
+      const r = await test(B.users.owner, E.race);
+      t.ok(r.ok, 'تجربة ثانية');
+      second = r.value?.id;
+      same((await claim(50, true)).sends.map((s) => s.id), [second], 'تُحجز');
+    });
+    await atClock(clock(4, '10:21:01'), async () => {
+      same((await claim(50, true)).sends, [], 'بعد عشر دقائق من حجزها: لا تُعاد');
+      const row = await sendRow(second);
+      same([row?.status, row?.error, ms(row?.done_at)], ['failed', 'expired', ms(clock(4, '10:21:01'))], 'وتُنهى failed/expired');
+    });
+  });
+
+  await section('الجلسة', async () => {
+    // المراجعة UI-1b: الاشتراك مربوط بجلسة الدخول التي فعّلته (أو جرّبته آخر مرّة)؛ الخروج من الحساب من أيّ مكان أو انتهاء الجلسة يطويه عند أوّل
+    // حجز (session_ended)، فلا يصل الهاتفَ إشعارٌ بعد الخروج ولو لم يُشغَّل الإيقاف على الهاتف نفسه.
+    const user = C.users.owner;
+    const [C1, C2, C3] = [sessionOf(user), uid(), uid()];
+    const subNow = () => subRow(user, E.c);
+    await atClock(clock(4, '11:00'), async () => {
+      t.ok((await subscribe(user, E.c, KEY2)).ok, 'فُعّل بجلسته');
+      const row = await subNow();
+      same([row.retired_reason, row.session_id], [null, C1], 'حيّ ومربوط بجلسته');
+      refused(await runIn(user, null, TEST, [E.c]), 'push_no_session', 'تجربة برمز بلا جلسة');
+      await signIn(user, C2);
+      const r = await runIn(user, C2, TEST, [E.c]);
+      t.ok(r.ok, 'تجربة من جلسة ثانية');
+      t.eq((await subNow()).session_id, C2, 'والربط انتقل إلى الجلسة التي جرّبت');
+      await signOut(C1);
+      same((await claim(50, true)).sends.map((s) => s.id), [r.value?.id], 'خروج الجلسة الأولى لا يمسّه');
+      same(await done([{ id: r.value?.id, ok: true, code: 201 }]), { sent: 1, failed: 0, gone: 0, ignored: 0 }, 'وأُرسلت');
+    });
+    await atClock(clock(4, '11:10'), async () => {
+      const r = await runIn(user, C2, TEST, [E.c]);
+      t.ok(r.ok, 'تجربة أخرى');
+      await signOut(C2);
+      same((await claim(50, true)).sends, [], 'خرج من جلسته: لا إرسال');
+      const row = await sendRow(r.value?.id);
+      same([row?.status, row?.error], ['skipped', 'session_ended'], 'التجربة skipped/session_ended');
+      t.eq((await subNow()).retired_reason, 'session_ended', 'والاشتراك طُوي session_ended');
+      same(view(await status(user, E.c)), { key: KEY2, state: 'off', same_user: false, since: null,
+        last: { kind: 'test', on: day(4), status: 'skipped', at: ms(clock(4, '11:10')), code: null, error: 'session_ended' }, test_wait: 60 }, 'الحال off بسببه');
+      await signIn(user, C3);
+      const back = await runIn(user, C3, SUBSCRIBE, [E.c, p256('C'), secret('d'), KEY2]);
+      t.ok(back.ok && back.value.state === 'on', 'دخل من جديد وفعّله');
+      const again = await subNow();
+      same([again.retired_reason, again.session_id, ms(again.enabled_at)], [null, C3, ms(clock(4, '11:10'))], 'الصفّ نفسه حيّ بالجلسة الجديدة وتفعيله الآن');
+    });
+    await atClock(clock(4, '11:20'), async () => {
+      t.ok((await runIn(user, C3, TEST, [E.c])).ok, 'تجربة');
+      await signIn(user, C3, clock(4, '11:20:30'));
+    });
+    await atClock(clock(4, '11:21'), async () => {
+      refused(await runIn(user, C3, TEST, [E.c]), 'push_no_session', 'انتهت الجلسة (not_after): لا تجربة');
+      same((await claim(50, true)).sends, [], 'ولا إرسال لما قبلها');
+      t.eq((await subNow()).retired_reason, 'session_ended', 'والاشتراك طُوي');
+    });
+  });
+
+  await section('المساء بلا جلسة وخلاصة تتأخّر', async () => {
+    // المالك خرج من حسابه: هواتفه السبعة لا يصلها المساء. وخلاصة «منشأة ثانية» أبطأ من حدّ الطلب (المراجعة FN-2): الحجز لا يسقط كلّه بـ57014
+    // فيُعاد على الخلاصة نفسها كلّ دورة، بل يُنهي صفّها failed/digest_timeout ويرجع more، ويُعاد بعد عشر دقائق كأيّ فاشل.
+    await signOut(sessionOf(U.owner));
+    const original = (await db.admin("select pg_get_functiondef('private.push_digest(date)'::regprocedure) as d")).rows[0].d;
+    const slow = original.replace('\nbegin\n', () => `\nbegin\n  if auth.uid() = '${B.users.owner}'::uuid then perform pg_sleep(3); end if;\n`);
+    if (slow === original) throw new Error('push_digest: لا begin في التعريف');
+    let bRow;
+    try {
+      await owner(slow);
+      await atClock(clock(4, '20:05'), async () => {
+        const got = await service(async (q) => {
+          await q("set local statement_timeout = '2s'");
+          return (await q('select public.push_claim(50, false) as v')).rows[0].v;
+        });
+        same([got.sends, got.more], [[], true], 'الخلاصة البطيئة: لا إرسال، وmore');
+        bRow = (await eveningRows(day(4))).find((r) => r.user_id === B.users.owner);
+        const row = await sendRow(bRow?.id);
+        same([row?.status, row?.error, row?.attempts, row?.title], ['failed', 'digest_timeout', 1, null], 'صفّ «منشأة ثانية» failed/digest_timeout بلا نصّ');
+        const next = await claim();
+        same([next.sends, next.more], [[], false], 'الحجز التالي يُكمل الباقي');
+        same((await eveningRows(day(4))).filter((r) => r.user_id === U.owner).map((r) => [r.status, r.error]),
+          Array.from({ length: 7 }, () => ['skipped', 'session_ended']), 'هواتف المالك السبعة skipped/session_ended');
+        t.eq(await liveCount(U.owner), 0, 'واشتراكاته طُويت كلّها');
+      });
+    } finally {
+      await owner(original);
+    }
+    await atClock(clock(4, '20:16'), async () => {
+      const got = await claim();
+      same(got.sends.map((s) => [s.id, s.payload.title]), [[bRow?.id, 'منشأة ثانية · خلاصة يوم 05/12/2026']], 'بعد عشر دقائق: تُبنى وتُحجز');
+      const row = await sendRow(bRow?.id);
+      same([row?.status, row?.attempts, row?.text_org], ['claimed', 2, B.org], 'بالمحاولة الثانية وبنصّ منشأتها');
+      same(await done([{ id: bRow?.id, ok: true, code: 201 }]), { sent: 1, failed: 0, gone: 0, ignored: 0 }, 'وأُرسلت');
+    });
+  });
+
+  await section('خلاصة لمنشأة أخرى', () => atClock(clock(5, '20:00'), async () => {
+    // سباق انتقال: مرّ فحص العضوية ثمّ بُنيت الخلاصة بمنشأة غير منشأة الاشتراك (انتقل المستلم بينهما): لا تُرسل، ويُطوى الاشتراك org_changed.
+    // بمعاملة ترجع، فلا يتغيّر ما بعدها.
+    const original = (await db.admin("select pg_get_functiondef('private.push_digest(date)'::regprocedure) as d")).rows[0].d;
+    const swapped = original.replace("jsonb_build_object('org', v_org)",
+      () => `jsonb_build_object('org', case when auth.uid() = '${B.users.owner}'::uuid then '${A.org}'::uuid else v_org end)`);
+    if (swapped === original) throw new Error('push_digest: لا org في التعريف');
+    const sub = (await subRow(B.users.owner, E.race)).id;
+    await db.admin('begin');
+    try {
+      await db.admin('set local role postgres');
+      await db.admin(swapped);
+      await db.admin("select set_config('request.jwt.claims', $1, true)", [SERVICE_CLAIMS]);
+      await applyRequestLimits((text, params) => db.admin(text, params), 'service_role');
+      await db.admin('set local role service_role');
+      const got = (await db.admin('select public.push_claim(50, false) as v')).rows[0].v;
+      await db.admin('reset role');
+      const row = (await db.admin(`select e.id, e.status, e.error, e.title, e.text_org, s.retired_reason from public.push_sends e
+        join public.push_subscriptions s on s.org_id = e.org_id and s.id = e.subscription_id
+        where e.subscription_id = $1 and e.kind = 'evening' and e.on_date = $2`, [sub, day(5)])).rows[0];
+      same([row?.status, row?.error, row?.title, row?.text_org, row?.retired_reason], ['skipped', 'org_changed', null, null, 'org_changed'],
+        'خلاصة بُنيت لمنشأة أخرى: skipped/org_changed بلا نصّ، والاشتراك طُوي');
+      t.eq(got.sends.some((x) => x.id === row?.id), false, 'ولا تُرسل');
+      same((await db.admin('select check_name, violations::int as v from public.verify_push() where violations > 0')).rows, [], 'والثوابت صفر');
+    } finally {
+      await db.admin('rollback');
+    }
+    t.eq((await subRow(B.users.owner, E.race)).retired_reason, null, 'المعاملة رجعت: الاشتراك حيّ كما كان');
+  }));
+
   await db.admin('update auth.users set banned_until = null where id = $1', [U.worker]);
 
   // ── الثابت وطفراته ─────────────────────────────────────────────────────────────────────────────────────────────
   await section('الثابت', async () => {
-    same(await verify(), ZERO, 'الثابت التسعة صفر بعد كلّ ما سبق');
+    same(await verify(), ZERO, 'الثوابت الثلاثة عشر صفر بعد كلّ ما سبق');
     const sent = (await db.admin("select id from public.push_sends where status = 'sent' and kind = 'evening' order by id limit 1")).rows[0].id;
     const evening1 = (await db.admin("select subscription_id, on_date::text as on_date, org_id from public.push_sends where id = $1", [sent])).rows[0];
     const raceRetired = (await subRow(U.viewer, E.race)).id;
@@ -838,14 +1005,45 @@ async function scenario(t, db) {
     await mutate('push_sent_codes', [], 'update public.push_sends set result_code = 500 where id = $1', [sent]);
     await mutate('push_key_alive', [], 'update public.push_subscriptions set vapid_key = $1 where id = $2', [KEY1, raceLive]);
     await mutate('push_text_size', ['alter table public.push_sends drop constraint push_sends_text_check'], "update public.push_sends set body = repeat('ب', 1600) where id = $1", [sent]);
+    // يوم التقرير في العنوان غير يوم الإشعار (العنوان بشكله الصحيح، فيمرّ القيد ويمسكه الثابت).
+    await mutate('push_built_rows', [], 'update public.push_sends set url = $1 where id = $2', ['/halls/day?on=2026-11-30', sent]);
+    // عضو أُرشف قبل الحجز بساعة وأُرسل إليه (الهامش خمس دقائق لسباق معاملتين).
+    const workerSent = (await db.admin(`select e.claimed_at from public.push_sends e join public.push_subscriptions s on s.org_id = e.org_id and s.id = e.subscription_id
+      where s.user_id = $1 and e.status = 'sent' order by e.id limit 1`, [U.worker])).rows[0];
+    await mutate('push_member_claimed', [], 'update public.members set archived_at = $1 where org_id = $2 and user_id = $3',
+      [new Date(ms(workerSent.claimed_at) - 3600000).toISOString(), A.org, U.worker]);
+    // منشأةٌ غير منشأة الصفّ أيّاً كانت (الصفّ المختار بترتيب معرّفٍ عشوائيّ قد يكون من أيّ منشأة).
+    await mutate('push_text_org', [], 'update public.push_sends set text_org = case when org_id = $1 then $2 else $1 end where id = $3', [A.org, B.org, sent]);
+    await mutate('push_done_at', ['alter table public.push_sends drop constraint push_sends_done_check'], 'update public.push_sends set done_at = null where id = $1', [sent]);
+    // اشتراك فُعّل بعد الثامنة من يوم مسائه (ولم يُحيَ بعد صفّه).
+    // لحظة إنشاء الصفّ نفسها (الحجز يُنشئ المساء بين الثامنة والحادية عشرة)، فلا يتعلّق بأيّ صفّ اختير.
+    await mutate('push_evening_enabled', [], `update public.push_subscriptions s set enabled_at = e.created_at from public.push_sends e
+      where e.id = $1 and s.org_id = e.org_id and s.id = e.subscription_id`, [sent]);
+    const urlCode = (url) => db.asOwner(async (q) => {
+      try {
+        await q('update public.push_sends set url = $1 where id = $2', [url, sent]);
+        return 'ok';
+      } catch (error) {
+        return error.code;
+      }
+    });
+    same([await urlCode('/..//evil.example/x'), await urlCode('//evil.example/x'), await urlCode(`/halls/day?on=${evening1.on_date}&x=1`),
+      await urlCode(`/halls/day?on=${evening1.on_date}`)], ['23514', '23514', '23514', 'ok'], 'عنوان الإشعار صفحة التقرير اليوميّ بيومه وحدها');
     const money = async (text) => db.asOwner(async (q) => {
       await q('update public.push_sends set body = $1 where id = $2', [text, sent]);
       return (await q("select violations::int as v from public.verify_push() where check_name = 'push_no_money'")).rows[0].v;
     });
-    same([await money('المبلغ 5,000 دينار'), await money('اثنا عشر: 12 ديناراً'), await money('٣ فلوس'), await money('بقي 7 د.ع'), await money('رصيد 40 IQD')],
-      [1, 1, 1, 1, 1], 'push_no_money يمسك المبلغ بعملته');
-    same([await money('قاعة الدينار'), await money('3 فلسطين'), await money('الطيور الحيّة: 4,395'), await money('5 فلسفات')], [0, 0, 0, 0],
-      'ولا يمسك الكلمة بلا مبلغ ولا كلمة تبدأ بها');
+    // اتّصال واحد: واحداً بعد واحد.
+    const moneyAll = async (texts) => {
+      const out = [];
+      for (const text of texts) out.push(await money(text));
+      return out;
+    };
+    const caught = ['المبلغ 5,000 دينار', 'اثنا عشر: 12 ديناراً', '٣ فلوس', 'بقي 7 د.ع', 'رصيد 40 IQD', '500 ألف دينار', '3 مليون دينار', '٢ مليار دينار',
+      '1,200 دولار', '$1,200', '250 iqd', '40 USD', '10 دولارات'];
+    same(await moneyAll(caught), caught.map(() => 1), 'push_no_money يمسك المبلغ بعملته (والألف والمليون، والدولار)');
+    const passed = ['قاعة الدينار', '3 فلسطين', 'الطيور الحيّة: 4,395', '5 فلسفات', 'قاعة الدولار', '2 دولة'];
+    same(await moneyAll(passed), passed.map(() => 0), 'ولا يمسك الكلمة بلا مبلغ ولا كلمة تبدأ بها');
     same(await verify(), ZERO, 'الطفرات رجعت كلّها');
   });
 
@@ -873,8 +1071,10 @@ async function scenario(t, db) {
     const wait = (last) => pure('select private.push_test_wait($1::timestamptz, $2::timestamptz) as v', [last, now]);
     same([await wait(null), await wait('2026-12-01T06:59:30Z'), await wait('2026-12-01T06:59:00.500Z'), await wait('2026-12-01T06:59:00Z'), await wait('2026-12-01T07:00:10Z')],
       [0, 30, 1, 0, 60], 'push_test_wait بالثواني');
-    const good = [E.owner, E.manager, E.storekeeper, E.accountant, fcm('x'.repeat(988))];
-    const bad = ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com', 'https://evil.example/fcm.googleapis.com/x', fcm('x'.repeat(989)), fcm('ب'), fcm('a b'), null];
+    // المراجعة FN-1: نقاط Chrome القديمة (jmt17.google.com) ونطاقات Apple كلّها (*.push.apple.com، كما توصي Apple) — لا غيرها.
+    const good = [E.owner, E.manager, E.storekeeper, E.accountant, fcm('x'.repeat(988)), 'https://jmt17.google.com/fcm/send/x', 'https://api.push.apple.com/3/device/x'];
+    const bad = ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com', 'https://evil.example/fcm.googleapis.com/x', fcm('x'.repeat(989)), fcm('ب'), fcm('a b'), null,
+      'https://jmt17.google.com.evil.example/x', 'https://a.b.push.apple.com/x', 'https://push.apple.com/x', 'https://jmt18.google.com/x'];
     same(await each([...good, ...bad], (e) => pure('select private.push_endpoint_ok($1) as v', [e])), [...good.map(() => true), ...bad.map(() => false)],
       'push_endpoint_ok: الخدمات المعروفة وحدها وطولها ≤ 1024');
     t.eq(await pure('select private.push_hash($1) as v', [E.owner]), hashOf(E.owner), 'push_hash = sha256 بالنصّ');
@@ -887,6 +1087,17 @@ async function scenario(t, db) {
       'كلّ القاعات سُجّلت');
     same((await text({ sites: [{ id: 's', name: 'حقل', halls: hallsOf(2, { expects_round: false }) }], totals: { live_end: 0, dead: 0 } }, { items: [] }, [])).body,
       'الهلاكات: 0 · الطيور الحيّة: 0', 'لا جولة تنتظر: لا سطر قاعات، والهلاكات صفراً تُكتب');
+    // المراجعة DB-1: فوج أُغلق اليوم يبقى في التقرير اليوميّ بطيوره، لكنّ set_flock_dead يرفضه (flock_closed)، فلا يُطلب تسجيل هلاكاته.
+    same((await text({ sites: [{ id: 's', name: 'حقل', halls: [...hallsOf(1),
+      { hall_id: 'h2', hall_name: 'قاعة 2', flock: { id: 'f2', kind: 'broiler', expects_round: true, status: 'closed', closed_on: TODAY } }] }], totals: { live_end: 10 } },
+    { items: [] }, ['f1'])).body, 'الطيور الحيّة: 10\nسُجّلت هلاكات اليوم في كلّ القاعات.', 'الفوج المغلق اليوم لا ينتظر جولة');
+    // المراجعة DB-2: اسم القاعة وحده إن لم يتكرّر، وباسم حقلها إن تكرّر، وبرقمها بين أخواتها بترتيب التقرير إن تكرّر الاسمان معاً.
+    const hallIn = (n, name) => ({ hall_id: `h${n}`, hall_name: name, flock: { id: `f${n}`, kind: 'broiler', expects_round: true } });
+    const twins = await text({ sites: [{ id: 's1', name: 'حقل', halls: [hallIn(1, 'قاعة 1'), hallIn(2, 'قاعة 2'), hallIn(3, 'قاعة 2')] },
+      { id: 's2', name: 'حقل', halls: [hallIn(4, 'قاعة 1')] }, { id: 's3', name: 'حقل آخر', halls: [hallIn(5, 'قاعة 3')] }], totals: { live_end: 5 } },
+    { items: [{ hall_id: 'h4', hall_name: 'قاعة 1', vaccine_id: 'v', name: 'لقاح', when: 'tomorrow' }] }, []);
+    same(twins.body, ['الطيور الحيّة: 5', 'لم تُسجَّل هلاكات اليوم في: قاعة 1 (حقل، 1)، قاعة 2 (حقل، 1)، قاعة 2 (حقل، 2)، قاعة 1 (حقل، 2)، قاعة 3',
+      'لقاحات الغد: لقاح في قاعة 1 (حقل، 2)'].join('\n'), 'قاعتان بالاسم نفسه في حقل واحد أو في حقلين بالاسم نفسه: لكلٍّ اسمٌ لا يلتبس');
     same((await text({ sites: [], totals: { live_end: 5, feed_given_kg: '0', feed_given_unweighed: 2 } }, { items: [] }, [])).body,
       'الطيور الحيّة: 5\nالعلف المرسل: 0 كغم · سطور بلا وزن: 2', 'علف بلا وزن وحده');
     same((await text({ sites: [{ id: 's', name: 'حقل', halls: [{ hall_id: 'h', hall_name: 'بيّاض', flock: { id: 'f', kind: 'layer', expects_round: false, eggs_total: 0 } },
@@ -904,9 +1115,25 @@ async function scenario(t, db) {
     t.eq(bigLines[1], nfc('لم تُسجَّل هلاكات اليوم في: قاعة 1، قاعة 2، قاعة 3 (+57)'), 'القوائم بثلاث حين تزيد الستّ على 900');
     const cut = await text({ sites: [{ id: 's', name: 'حقل', halls: hallsOf(60) }], totals: { live_end: 60000 } }, vaccines(30, 'لقاح طويل الاسم للتجربة رقم'), []);
     same([cut.body.length, cut.body.endsWith('…')], [1000, true], 'ثلاثون لقاحاً: القصّ عند 1,000 حرف بـ«…»');
-    for (const sample of [big, cut]) {
-      const bytes = Buffer.byteLength(JSON.stringify({ v: 1, title: sample.title, body: sample.body, url: sample.url, tag: sample.tag, on: TODAY }), 'utf8');
-      t.ok(bytes <= 3000, `الحمولة دون 3,000 بايت (${bytes})`);
+    // المراجعة DB-5/FN-3: الحدّ بالبايت لا بالحرف. حروف بأربعة بايتات (أسماء قاعات ولقاحات ومنشأة من رموز تعبيرية) تجعل 1,000 حرف قرابة
+    // 4,000 بايت؛ والحمولة كما يرسلها الحجز (jsonb نصّاً، وهي ≥ JSON.stringify) ≤ 2,800 بايت للمساء وللتجربة («تجربة: » ووسمها)، والقصّ أطول ما يسعه.
+    const emojiHalls = Array.from({ length: 60 }, (_, i) => ({ hall_id: `e${i + 1}`, hall_name: String.fromCodePoint(0x1F400 + i).repeat(8),
+      flock: { id: `ef${i + 1}`, kind: 'broiler', expects_round: true } }));
+    const emojiVaccines = { items: Array.from({ length: 30 }, (_, k) => emojiHalls.map((h) => ({ hall_id: h.hall_id, hall_name: h.hall_name, vaccine_id: `ev${k}`,
+      name: String.fromCodePoint(0x1F300 + k).repeat(8), when: 'tomorrow' }))).flat() };
+    const emoji = await text({ sites: [{ id: 's', name: 'حقل', halls: emojiHalls }], totals: { live_end: 60000 } }, emojiVaccines, [], String.fromCodePoint(0x1F414).repeat(40));
+    const payloadBytes = (sample, variant) => pure(`select octet_length(jsonb_build_object('v', 1, 'title', $1::text, 'body', $2::text, 'url', $3::text,
+      'tag', $4::text, 'on', $5::text)::text) as v`, [variant === 'test' ? `تجربة: ${sample.title}` : sample.title, sample.body, sample.url,
+      variant === 'test' ? 'evening-test' : sample.tag, TODAY]);
+    const emojiBytes = [await payloadBytes(emoji, 'evening'), await payloadBytes(emoji, 'test')];
+    t.ok(emojiBytes.every((b) => b <= PAYLOAD_MAX) && Math.max(...emojiBytes) > PAYLOAD_MAX - 20,
+      `رموز تعبيرية: الحمولة ≤ ${PAYLOAD_MAX} بايت وقريبة منه (${emojiBytes.join('، ')})`);
+    t.ok([...emoji.body].length <= 1000 && emoji.body.endsWith('…'), `والجسم ≤ 1,000 حرف مقصوص بـ«…» (${[...emoji.body].length})`);
+    for (const sample of [big, cut, emoji]) {
+      for (const variant of ['evening', 'test']) {
+        const bytes = await payloadBytes(sample, variant);
+        t.ok(bytes <= PAYLOAD_MAX, `الحمولة (${variant}) ≤ ${PAYLOAD_MAX} بايت (${bytes})`);
+      }
     }
     const longOrg = await text({ sites: [], totals: { live_end: 1 } }, { items: [] }, [], 'مزرعة الأمل الكبرى للدواجن والأعلاف في الجنوب');
     t.eq(longOrg.title, `${'مزرعة الأمل الكبرى للدواجن والأعلاف في الجنوب'.slice(0, 29)}… · خلاصة يوم 01/12/2026`, 'عنوان باسم طويل مقصوص');

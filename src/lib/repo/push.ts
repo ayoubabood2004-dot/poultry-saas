@@ -29,6 +29,8 @@ export interface PushStatus {
   key: string | null;
   /** on: حيّ لي في منشأتي؛ taken: حيّ لمستخدم آخر (بلا اسمه)؛ off: لا هذا ولا ذاك. */
   state: PushState;
+  /** taken وصاحبه حسابي نفسه في منشأة أخرى (لا «حساب آخر»). */
+  sameUser: boolean;
   /** أوّل تفعيل للصفّ الحيّ (ملّي ثانية)، أو null. */
   since: number | null;
   last: PushLast | null;
@@ -80,6 +82,7 @@ export function parsePushStatus(value: unknown): PushStatus {
   return {
     key: typeof value.key === 'string' && value.key !== '' ? value.key : null,
     state: value.state === 'on' || value.state === 'taken' ? value.state : 'off',
+    sameUser: value.state === 'taken' && value.same_user === true,
     since: momentOf(value.since),
     last: lastOf(value.last),
     testWait: typeof wait === 'number' && Number.isFinite(wait) && wait > 0 ? Math.min(3_600, Math.ceil(wait)) : 0, // number-ok: ثوانٍ قبل التجربة التالية، لا مال ولا كمية
@@ -98,7 +101,7 @@ export async function pushStatus(endpoint: string | null): Promise<PushStatus> {
   return parsePushStatus(await call<unknown>('push_status', { p_endpoint: endpoint }));
 }
 
-/** تفعيل هذا الهاتف للمنادي بمفتاح الخادم الذي اشترك به المتصفّح (رفضٌ: push_not_ready، push_key_changed، push_bad_endpoint، push_bad_keys). */
+/** تفعيل هذا الهاتف للمنادي بمفتاح الخادم الذي اشترك به المتصفّح (رفضٌ: push_no_session، push_not_ready، push_key_changed، push_bad_endpoint، push_bad_keys). */
 export async function pushSubscribe(device: DeviceKeys, key: string): Promise<PushStatus> {
   return parsePushStatus(await call<unknown>('push_subscribe', { p_endpoint: device.endpoint, p_p256dh: device.p256dh, p_auth: device.auth, p_key: key }));
 }
@@ -108,7 +111,7 @@ export async function pushUnsubscribe(endpoint: string): Promise<PushStatus> {
   return parsePushStatus(await call<unknown>('push_unsubscribe', { p_endpoint: endpoint }));
 }
 
-/** صفّ تجربة لهذا الهاتف بنصّه الآن (رفضٌ: push_not_on، push_test_wait، push_test_limit). */
+/** صفّ تجربة لهذا الهاتف بنصّه الآن (رفضٌ: push_no_session، push_not_on، push_test_wait، push_test_limit). */
 export async function pushTest(endpoint: string): Promise<{ id: string }> {
   const value = await call<unknown>('push_test', { p_endpoint: endpoint });
   if (!isJson(value) || typeof value.id !== 'string' || value.id === '') throw new PushShapeError('push_test');

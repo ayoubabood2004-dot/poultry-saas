@@ -45,7 +45,7 @@ export const RFC8292 = {
 };
 
 /** نمط قيد endpoint في العقد، بشرطةٍ مائلة واحدة (String.raw): تمثيلٌ مستقلّ عن السلسلة المضاعفة في webpush.ts. */
-export const CONTRACT_PATTERN = String.raw`^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)/[!-~]*$`;
+export const CONTRACT_PATTERN = String.raw`^https://(fcm\.googleapis\.com|jmt17\.google\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)/[!-~]*$`;
 
 const subtle = globalThis.crypto.subtle;
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
@@ -180,15 +180,15 @@ async function rfcVector(t, wp) {
 // ------------------------------------------------------------------ ٢. ذهاباً وإياباً، والحدود
 
 async function roundTrip(t, wp) {
-  t.eq(wp.MAX_PLAINTEXT, 3800, 'حدّ الحمولة 3,800 بايت');
+  t.eq(wp.MAX_PLAINTEXT, 2800, 'حدّ الحمولة 2,800 بايت (دون 2,912 لـFirefox على أندرويد)');
   t.eq(wp.RECORD_SIZE, 4096, 'rs = 4096');
 
   const receiver = await newReceiver();
   const line = 'قاعة البيّاض (2): الهلاكات 12 · الطيور الحيّة 4,980 · العلف المرسل 1,250 كغم · لقاحات الغد: نيوكاسل. ';
   let arabic = '';
-  while (Buffer.byteLength(arabic + line) <= 2900) arabic += line;
+  while (Buffer.byteLength(arabic + line) <= 2800) arabic += line;
   const plain = new TextEncoder().encode(arabic);
-  t.ok(plain.length > 2800 && plain.length <= 2900, `حمولة عربيّة ~2,900 بايت (${plain.length})`);
+  t.ok(plain.length > 2600 && plain.length <= 2800, `حمولة عربيّة قرب الحدّ (${plain.length})`);
   const body = await wp.encryptPayload(plain, receiver.p256dh, receiver.authB64);
   const opened = await openPush(body, receiver);
   t.eq(asText(opened.plaintext), arabic, 'الفاكّ المستقلّ يعيد الحمولة العربيّة حرفاً');
@@ -204,12 +204,12 @@ async function roundTrip(t, wp) {
   t.ok(b64e(reopened.asPublic) !== b64e(opened.asPublic), 'مفتاح مؤقّت جديد لكلّ رسالة');
   t.eq(asText(reopened.plaintext), arabic, 'الرسالة الثانية تُفكّ كذلك');
 
-  const edge = new Uint8Array(3800).fill(0x61);
+  const edge = new Uint8Array(2800).fill(0x61);
   const edgeOpened = await openPush(await wp.encryptPayload(edge, receiver.p256dh, receiver.authB64), receiver);
-  t.eq(edgeOpened.plaintext.length, 3800, '3,800 بايت تُقبل وتُفكّ');
-  const tooLarge = await failure(wp.encryptPayload(new Uint8Array(3801), receiver.p256dh, receiver.authB64));
-  t.eq(tooLarge?.name, 'WebPushError', '3,801 بايت: خطأٌ مسمّى');
-  t.eq(tooLarge?.code, 'too_large', '3,801 بايت: too_large');
+  t.eq(edgeOpened.plaintext.length, 2800, '2,800 بايت تُقبل وتُفكّ');
+  const tooLarge = await failure(wp.encryptPayload(new Uint8Array(2801), receiver.p256dh, receiver.authB64));
+  t.eq(tooLarge?.name, 'WebPushError', '2,801 بايت: خطأٌ مسمّى');
+  t.eq(tooLarge?.code, 'too_large', '2,801 بايت: too_large');
 
   const badKeys = [
     ['p256dh 64 بايتاً', b64e(receiver.publicRaw.subarray(1)), receiver.authB64],
@@ -415,6 +415,9 @@ function endpoints(t, wp) {
     MOZ('gAAAAABk'),
     APPLE('QGx9xYz'),
     WNS('BQYAAA%3d%3d'),
+    'https://jmt17.google.com/fcm/send/abc',
+    'https://api.push.apple.com/3/device/x',
+    'https://sandbox.push.apple.com/x',
     'https://fcm.googleapis.com/',
     FCM('x'.repeat(1024 - FCM('').length)),
   ];
@@ -428,6 +431,13 @@ function endpoints(t, wp) {
     'https://FCM.googleapis.com/x',
     'https://fcmXgoogleapis.com/x',
     'https://webXpushXapple.com/x',
+    'https://webxpush.apple.com/x',
+    'https://push.apple.com/x',
+    'https://a.b.push.apple.com/x',
+    'https://web.push.apple.com.evil/x',
+    'https://jmt17.google.com.evil.example/x',
+    'https://jmt17xgoogle.com/x',
+    'https://jmt18.google.com/x',
     'https://a.b.notify.windows.com/x',
     'https://notify.windows.com/x',
     'https://user@fcm.googleapis.com/x',
@@ -486,10 +496,13 @@ const hangingBody = (init, status) =>
 
 async function runs(t, fn) {
   t.same(
-    [fn.CLAIM_LIMIT, fn.PUSH_CONCURRENCY, fn.PUSH_TIMEOUT_MS, fn.RPC_TIMEOUT_MS, fn.RUN_DEADLINE_MS, fn.DONE_BATCH, fn.ERROR_MAX, fn.RESPONSE_TEXT_MAX],
-    [20, 8, 10_000, 30_000, 100_000, 500, 300, 200],
-    'الثوابت: 20 و8 و10 ث و30 ث و100 ث و500 و300 و200',
+    [fn.CLAIM_LIMIT, fn.PUSH_CONCURRENCY, fn.PUSH_TIMEOUT_MS, fn.RPC_TIMEOUT_MS, fn.ROUND_WORST_MS, fn.RUN_BUDGET_MS, fn.DONE_BATCH, fn.ERROR_MAX, fn.RESPONSE_TEXT_MAX],
+    [20, 8, 10_000, 15_000, 60_000, 110_000, 500, 300, 200],
+    'الثوابت: 20 و8 و10 ث و15 ث و60 ث و110 ث و500 و300 و200',
   );
+  // أسوأ دورة = نداءا القاعدة + موجات الإرسال، وآخر دورة تنتهي في الميزانيّة دون حدّ الوظيفة (150 ثانية) بهامش.
+  t.eq(fn.ROUND_WORST_MS, 2 * fn.RPC_TIMEOUT_MS + fn.PUSH_TIMEOUT_MS * Math.ceil(fn.CLAIM_LIMIT / fn.PUSH_CONCURRENCY), 'أسوأ دورة من مهلها');
+  t.ok(fn.RUN_BUDGET_MS + 30_000 <= 150_000, 'الميزانيّة دون حدّ الوظيفة بثلاثين ثانية على الأقلّ');
   const VAPID = await newVapid();
   const CONFIG = { supabaseUrl: SUPA, serviceKey: NEW_KEY, vapidPublic: VAPID.publicKey, vapidPrivate: VAPID.privateKey, vapidSubject: SUBJECT };
   const receivers = new Map();
@@ -615,16 +628,16 @@ async function runs(t, fn) {
   t.same([twice.calls.claim.length, ...twice.calls.done.map((call) => call.body.p_results.length)], [2, 1, 2], 'more ثمّ لا: حجزان وبلاغان');
   t.same(counts(twice.summary), { ok: true, claimed: 3, sent: 3, failed: 0, gone: 0, ignored: 0, rounds: 2, more: false }, 'more: الملخّص');
 
-  // ٥.٥ المهلة الكلّيّة: لا دورة بعد مئة ثانية (الساعة محقونة، كلّ حجزٍ 25 ثانية؛ والحدّ نفسه يوقف).
+  // ٥.٥ الميزانيّة: لا تبدأ دورة لا تتّسع لأسوأ حالاتها (الساعة محقونة، كلّ حجزٍ 25 ثانية؛ والحدّ نفسه يُقبل: 50 + 60 = 110).
   let clock = 5_000_000;
   const endless = () => {
     clock += 25_000;
     return json(200, { key: VAPID.publicKey, more: true, sends: [{ id: `d${clock}`, endpoint: 'https://evil.example/', p256dh: 'x', auth: 'y', ttl: 1, topic: null, payload: {} }] });
   };
   const deadline = await runCase({ claims: Array.from({ length: 12 }, () => endless), deps: { now: () => clock } });
-  t.eq(deadline.calls.claim.length, 4, 'المهلة الكلّيّة: أربع دورات (0 و25 و50 و75 ثانية) ولا خامسة عند 100');
-  t.same(counts(deadline.summary), { ok: true, claimed: 4, sent: 0, failed: 4, gone: 0, ignored: 0, rounds: 4, more: true }, 'المهلة الكلّيّة: more صادق');
-  t.eq(deadline.summary.ms, 100_000, 'المهلة الكلّيّة: ms من الساعة المحقونة');
+  t.eq(deadline.calls.claim.length, 3, 'الميزانيّة: ثلاث دورات (0 و25 و50 ثانية) ولا رابعة عند 75 (75 + 60 > 110)');
+  t.same(counts(deadline.summary), { ok: true, claimed: 3, sent: 0, failed: 3, gone: 0, ignored: 0, rounds: 3, more: true }, 'الميزانيّة: more صادق');
+  t.eq(deadline.summary.ms, 75_000, 'الميزانيّة: ms من الساعة المحقونة');
 
   // ٥.٦ رؤوس القاعدة: المفتاح القديم JWT في الرأسين، والجديد في apikey وحده.
   for (const [label, serviceKey, bearer, url] of [
@@ -715,7 +728,7 @@ async function runs(t, fn) {
     ['payload-array', { payload: [] }, 'bad_send'],
     ['bad-point', { p256dh: b64e(bytesOf([4], new Uint8Array(64).fill(1))) }, 'bad_keys'],
     ['short-auth', { auth: b64e(new Uint8Array(15)) }, 'bad_keys'],
-    ['too-large', { payload: { ...base.payload, body: 'x'.repeat(3800) } }, 'too_large'],
+    ['too-large', { payload: { ...base.payload, body: 'x'.repeat(2801 - JSON.stringify({ ...base.payload, body: '' }).length) } }, 'too_large'],
     ['no-endpoint', { endpoint: undefined }, 'bad_endpoint'],
   ];
   const shaped = await runCase({
@@ -732,7 +745,7 @@ async function runs(t, fn) {
   t.same(shapedResults.at(-1), { id: 'topic-32', ok: true, code: 201, error: null }, 'Topic بـ32 حرفاً يُرسل');
   t.same(shaped.calls.push.map((call) => [call.url, lower(call.init.headers).topic]), [[FCM('topic-32'), 'A'.repeat(32)]], 'الطلب الوحيد لصفّ Topic السليم');
 
-  // ٥.١٢ المهلتان الافتراضيّتان هما المؤقّتان فعلاً (10 ثوانٍ للإشعار و30 للقاعدة).
+  // ٥.١٢ المهلتان الافتراضيّتان هما المؤقّتان فعلاً (10 ثوانٍ للإشعار و15 للقاعدة).
   const delays = [];
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (callback, ms, ...rest) => {
@@ -746,7 +759,7 @@ async function runs(t, fn) {
   } finally {
     globalThis.setTimeout = realSetTimeout;
   }
-  t.same([delays.filter((ms) => ms === 10_000).length, delays.filter((ms) => ms === 30_000).length], [1, 2], 'المؤقّتات: 10,000 للإشعار و30,000 لكلٍّ من الحجز والبلاغ');
+  t.same([delays.filter((ms) => ms === 10_000).length, delays.filter((ms) => ms === 15_000).length], [1, 2], 'المؤقّتات: 10,000 للإشعار و15,000 لكلٍّ من الحجز والبلاغ');
 }
 
 // ------------------------------------------------------------------ ٦. handle() (ما يمرّره index.ts من Deno.serve)

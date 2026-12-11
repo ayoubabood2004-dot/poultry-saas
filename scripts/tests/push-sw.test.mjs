@@ -5,7 +5,8 @@
 // C الضغط: يُغلق الإشعار؛ ونافذة التطبيق (المركَّزة ثمّ الظاهرة ثمّ أيّها) تُركَّز وتُرسل إليها {type:'poultry-open', url} ولا تُفتح نافذة؛ وبلا نافذة
 //   openWindow(url)؛ وتعذّر التركيز لا يمنع الرسالة.
 // O الأصل: مسارٌ من الأصل نفسه وحده (بالاستعلام والقطعة)، وما سواه «/»: عنوانٌ لأصل آخر، و«//…» ولو للأصل نفسه، و«/\…»، و«/» ثمّ مسافة تحذفها
-//   قراءة العنوان (tab) قبل «/…»، وjavascript:، وعنوانٌ مطلق للأصل نفسه، وغير النصّ.
+//   قراءة العنوان (tab) قبل «/…»، وjavascript:، وعنوانٌ مطلق للأصل نفسه، وغير النصّ؛ والنقاط («/..//…» و«/.//…» و«/%2e%2e//…» و«/halls/..//…»)
+//   التي يصير مسارها بعد قراءته «//…» فيفتحه openWindow لأصلٍ آخر (مراجعة 0045 UI-3)، بالنافذة وبلا نافذة.
 // G العامل لا يترك اسماً في النطاق العامّ (يصطدم بأسماء sw.js)، ويسجّل مستمعَين اثنين وحدهما.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -232,4 +233,19 @@ export default async function (t) {
     const { w } = await clickWith('https://evil.example/', []);
     t.same(w.log.at(-1), ['openWindow', '/'], 'O14 بلا نافذة: الأصل الغريب يفتح «/» لا عنوانه');
   }
+  // UI-3: مسارٌ يبدأ بـ«/» ثمّ حرف، وقراءته عنواناً تحلّ النقاط فيصير «//مضيف/…»: يُفحص المسار المقروء نفسه لا النصّ قبل قراءته.
+  const dots = [
+    ['O15 «/..//»', '/..//evil.example/x'],
+    ['O16 «/.//»', '/.//evil.example/x'],
+    ['O17 «/%2e%2e//»', '/%2e%2e//evil.example/x'],
+    ['O18 «/halls/..//»', '/halls/..//evil.example/x'],
+  ];
+  for (const [label, url] of dots) {
+    t.eq(await openedAt(url), '/', `${label} بنافذة: «/» لا «//evil.example/x»`);
+    const { w } = await clickWith(url, []);
+    const opened = w.log.at(-1);
+    t.same(opened, ['openWindow', '/'], `${label} بلا نافذة: openWindow(«/»)`);
+    t.eq(new URL(opened[1], `${ORIGIN}/sw.js`).origin, ORIGIN, `${label} بلا نافذة: ما يفتحه المتصفّح من الأصل نفسه`);
+  }
+  t.eq(await openedAt('/halls/../halls/day?on=2026-12-10'), '/halls/day?on=2026-12-10', 'O19 نقاطٌ تبقى في الأصل: المسار المقروء');
 }

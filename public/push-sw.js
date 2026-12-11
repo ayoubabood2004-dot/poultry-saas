@@ -31,12 +31,18 @@
     return { title, body: text(data.body, 2000) || '', url: text(data.url, 1000) || HOME, tag: text(data.tag, 100) || GENERIC.tag };
   }
 
-  /** مسارٌ من الأصل نفسه وحده: يبدأ بـ«/» لا «//» ولا «/\»، وأصله بعد الحلّ أصل العامل؛ وكلّ ما سواه «/». */
+  const LOCAL = /^\/(?![/\\])/;
+
+  /**
+   * مسارٌ من الأصل نفسه وحده: يبدأ بـ«/» لا «//» ولا «/\»، وأصله بعد الحلّ أصل العامل، ومساره المقروء كذلك (النقاط تُحلّ: «/..//مضيف/…» يُقرأ
+   * «//مضيف/…» فيفتحه openWindow لأصلٍ آخر، مراجعة 0045 UI-3)؛ وكلّ ما سواه «/».
+   */
   function samePath(url) {
-    if (typeof url !== 'string' || !/^\/(?![/\\])/.test(url)) return '/';
+    if (typeof url !== 'string' || !LOCAL.test(url)) return '/';
     try {
       const target = new URL(url, self.location.origin);
-      return target.origin === self.location.origin ? target.pathname + target.search + target.hash : '/';
+      const path = target.pathname + target.search + target.hash;
+      return target.origin === self.location.origin && LOCAL.test(path) ? path : '/';
     } catch {
       return '/';
     }

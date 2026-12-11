@@ -62,6 +62,38 @@ alter table auth.users owner to supabase_auth_admin;
 grant select on auth.users to postgres with grant option;
 grant insert, update, delete, truncate, references, trigger, maintain on auth.users to postgres;
 
+-- auth.sessions (مقيس 2026-12-11 لـ0045: «إشعار المساء» يُربط بجلسة الدخول): أعمدة الإنتاج وقيوده وفهارسه حرفياً إلّا مفتاح oauth_client_id
+-- الأجنبيّ (auth.oauth_clients ليس هنا). ملك supabase_auth_admin برقابة صفوف بلا سياسة، ولـpostgres كلّ الامتيازات فيقرؤه بتجاوزه الرقابة
+-- (bypassrls، كالإنتاج: دوالّ definer كلّها ملك postgres)، ولا يقرؤه anon ولا authenticated ولا service_role. الدخول يُدرج صفّاً والخروج يحذفه.
+create type auth.aal_level as enum ('aal1', 'aal2', 'aal3');
+create table auth.sessions (
+  id uuid not null,
+  user_id uuid not null,
+  created_at timestamptz,
+  updated_at timestamptz,
+  factor_id uuid,
+  aal auth.aal_level,
+  not_after timestamptz,
+  refreshed_at timestamp,
+  user_agent text,
+  ip inet,
+  tag text,
+  oauth_client_id uuid,
+  refresh_token_hmac_key text,
+  refresh_token_counter bigint,
+  scopes text,
+  constraint sessions_pkey primary key (id),
+  constraint sessions_scopes_length check (char_length(scopes) <= 4096),
+  constraint sessions_user_id_fkey foreign key (user_id) references auth.users (id) on delete cascade
+);
+create index user_id_created_at_idx on auth.sessions (user_id, created_at);
+create index sessions_user_id_idx on auth.sessions (user_id);
+create index sessions_not_after_idx on auth.sessions (not_after desc);
+create index sessions_oauth_client_id_idx on auth.sessions (oauth_client_id);
+alter table auth.sessions owner to supabase_auth_admin;
+alter table auth.sessions enable row level security;
+grant select, insert, update, delete, truncate, references, trigger on auth.sessions to postgres;
+
 -- نفس تعريفات الإنتاج حرفياً.
 create or replace function auth.uid() returns uuid language sql stable as $$
   select

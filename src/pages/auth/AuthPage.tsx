@@ -9,6 +9,7 @@ import { normalizePhone, realEmail } from '../../domain/phone';
 import { describeError } from '../../lib/errors';
 import { t, Trans } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
+import { useReleasePushSignedOut } from '../../lib/pwa/signedOut';
 import { session, useSession } from '../../lib/session';
 import { useStore } from '../../lib/store';
 
@@ -48,6 +49,8 @@ export default function AuthPage() {
   const [created, setCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const expired = state.status === 'signed_out' && state.expired;
+  // جهازٌ بلا جلسة لا يستقبل «إشعار المساء» لأحد (0045، مراجعة UI-1): يُطلق محلّيّاً ولو وصل إلى هنا بغير زرّ الخروج.
+  useReleasePushSignedOut();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

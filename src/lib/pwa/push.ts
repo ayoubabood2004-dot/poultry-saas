@@ -152,21 +152,47 @@ export async function hasPushHere(): Promise<boolean> {
   }
 }
 
+/** إشعارات التطبيق الظاهرة في الشريط تُغلق: خلاصة من خرج لا تبقى فيه بعده (مراجعة 0045 UI-2). لا يرمي. */
+async function closeShown(registration: ServiceWorkerRegistration): Promise<void> {
+  try {
+    const shown = await Promise.race([registration.getNotifications(), later<Notification[]>(LOCAL_MS, [])]);
+    for (const note of shown) note.close();
+  } catch { // swallow-ok: متصفّح بلا getNotifications أو رماه: الإشعار الظاهر يبقى حتى يُزاح، والاشتراك يُلغى بعده بكلّ حال
+    // لا شيء
+  }
+}
+
 /**
- * قبل الخروج: push_unsubscribe بمهلة RELEASE_MS ثمّ subscription.unsubscribe()، فهاتفٌ مشترك لا يحمل خلاصة من خرج. يُلغى اشتراك المتصفّح ولو تعذّر
- * الخادم (بلا نت): نقطته ميّتة بعده، فيطويها الخادم gone عند أوّل إرسال. لا يرمي، وبلا اشتراك يرجع none بلا نداء.
+ * إطلاق هذا الجهاز: تُمسح العلامة (فلا يعود الاشتراك تلقائيّاً)، وتُغلق إشعاراته الظاهرة، ويُلغى اشتراك المتصفّح (نقطته ميّتة بعده، فيطويها الخادم
+ * gone عند أوّل إرسال)، ثمّ push_unsubscribe بمهلة RELEASE_MS حين server. الجهاز أوّلاً: لا يحتاج الشبكة، فيتمّ ولو انقطعت أو قطع سقفُ الزرّ انتظارَ
+ * الخادم، ولا يصل الهاتفَ إرسالٌ حجزه المُرسِل قبل أن يطوي الخادم الصفّ. لا يرمي، وبلا اشتراك يرجع none بلا نداء.
  */
-export async function releasePushHere(): Promise<'released' | 'none'> {
+async function release(server: boolean): Promise<'released' | 'none'> {
+  clearMark();
   try {
     if (pushSupport() !== 'ok') return 'none';
     const registration = await Promise.race([navigator.serviceWorker.getRegistration(), later(LOCAL_MS, undefined)]);
-    const subscription = registration ? await Promise.race([currentSubscription(registration), later(LOCAL_MS, null)]) : null;
+    if (!registration) return 'none';
+    const [subscription] = await Promise.all([Promise.race([currentSubscription(registration), later(LOCAL_MS, null)]), closeShown(registration)]);
     if (!subscription) return 'none';
-    await Promise.race([pushUnsubscribe(subscription.endpoint).catch(() => null), later(RELEASE_MS, null)]); // swallow-ok: الخروج لا ينتظر الخادم، ونقطة المتصفّح تُلغى بعده فيطويها الخادم gone
+    const endpoint = subscription.endpoint;
     await Promise.race([subscription.unsubscribe().catch(() => false), later(LOCAL_MS, false)]);
-    clearMark();
+    if (server) await Promise.race([pushUnsubscribe(endpoint).catch(() => null), later(RELEASE_MS, null)]); // swallow-ok: الخروج لا ينتظر الخادم، ونقطة المتصفّح أُلغيت قبله فيطويها الخادم gone
     return 'released';
   } catch {
     return 'none';
   }
+}
+
+/** قبل الخروج بالزرّ (والجلسة قائمة): الجهاز ثمّ push_unsubscribe، فهاتفٌ مشترك لا يحمل خلاصة من خرج. */
+export function releasePushHere(): Promise<'released' | 'none'> {
+  return release(true);
+}
+
+/**
+ * الجهاز بلا جلسة وصل إليها بغير زرّ الخروج (أنهى الخادم الجلسة، أو انتهت، مراجعة 0045 UI-1): الجهاز وحده، فلا جلسة لنداء الخادم، ونقطته
+ * الميّتة يطويها الخادم gone (أو session_ended) عند أوّل إرسال.
+ */
+export function releasePushLocally(): Promise<'released' | 'none'> {
+  return release(false);
 }

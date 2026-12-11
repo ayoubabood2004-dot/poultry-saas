@@ -11,7 +11,7 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyRequestLimits } from './db.mjs';
+import { applyRequestLimits, sessionOf } from './db.mjs';
 import { call, makeOrg, uid } from './ledger-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -312,13 +312,16 @@ async function scenario(t, db) {
       'https://db5p.notify.windows.com/w/?token=AwYAAAD%2b', 'https://a.b.notify.windows.com/x', 'https://-.notify.windows.com/x',
       'https://x.notify.windows.com.evil/x', `${base}a b`, `${base}a\nb`, `${base}x\n`, `${base}\u{e9}`, `${base}${'x'.repeat(997)}`,
       `${base}${'x'.repeat(998)}`, '',
+      // المراجعة FN-1: نقاط Chrome القديمة ونطاقات Apple كلّها، لا ما يشبهها.
+      'https://jmt17.google.com/fcm/send/abc', 'https://jmt17.google.com.evil.example/x', 'https://jmt18.google.com/x', 'https://api.push.apple.com/3/device/x',
+      'https://a.b.push.apple.com/x', 'https://push.apple.com/x', 'https://web.push.apple.com.evil/x',
     ];
     t.eq(corpus[19].length, 1024, 'ضابط: نقطة بطول الحدّ');
     const sql = Object.fromEntries((await db.admin('select e, private.push_endpoint_ok(e) as ok from unnest($1::text[]) as e', [corpus])).rows.map((r) => [r.e, r.ok]));
     const differ = corpus.filter((e) => sql[e] !== sender.endpointAllowed(e)).map((e) => JSON.stringify(e.slice(0, 60)));
     t.same(differ, [], `القاعدة والوظيفة تحكمان سواءً على ${corpus.length} نقطة`);
     t.same([corpus.filter((e) => sql[e]).length, (await db.admin('select private.push_endpoint_ok(null) as ok')).rows[0].ok, sender.endpointAllowed(null)],
-      [7, false, false], 'ضابط: سبع مقبولة، والفارغ مرفوض في الطرفين');
+      [9, false, false], 'ضابط: تسع مقبولة، والفارغ مرفوض في الطرفين');
   });
 
   // ── البذرة ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -329,6 +332,10 @@ async function scenario(t, db) {
     roles: [['owner', 'owner'], ['worker', 'hall_worker', ['broiler']], ['accountant', 'accountant']],
   });
   const U = A.users;
+  // كلّ مستخدم داخل بجلسته (رمزه يحمل session_id، و«إشعار المساء» مربوط بها).
+  for (const user of Object.values(U)) {
+    await db.admin("insert into auth.sessions (id, user_id, created_at, updated_at, aal) values ($1, $2, now(), now(), 'aal1')", [sessionOf(user), user]);
+  }
   const site = await must(U.owner, "insert into public.sites (division_id, name, kind) values ($1, 'حقل الإرسال', 'farm') returning id", [A.divisions.broiler]);
   const hall = await must(U.owner, "insert into public.halls (site_id, name) values ($1, 'قاعة 1') returning id", [site]);
   const flock = await db.setToday(day(-5), async () => (await must(U.owner, 'select public.open_flock($1, $2, 500, 0, null, $3) as v', [hall, day(-5), uid()])).flock_id);
@@ -348,7 +355,7 @@ async function scenario(t, db) {
     for (const who of ['owner', 'worker', 'accountant']) {
       const r = await must(U[who], 'select public.push_subscribe($1, $2, $3, $4) as v', [E[who], P[who].p256dh, P[who].auth, vapid.public]);
       t.eq(r.state, 'on', `${who}: مفعَّل بمفاتيح هاتف حقيقية`);
-      same(screens.parsePushStatus(r), { key: vapid.public, state: 'on', since: Date.parse(clock(0, '09:00')), last: null, testWait: 0 },
+      same(screens.parsePushStatus(r), { key: vapid.public, state: 'on', sameUser: false, since: Date.parse(clock(0, '09:00')), last: null, testWait: 0 },
         `${who}: جواب التفعيل بمحلّل الشاشة (المفتاح، وon، ومنذ التاسعة، وبلا إشعار بعد)`);
     }
   });
@@ -373,6 +380,7 @@ async function scenario(t, db) {
     same(state, {
       key: vapid.public,
       state: 'on',
+      sameUser: false,
       since: Date.parse(clock(0, '09:00')),
       last: { kind: 'test', on: TODAY, status: 'sent', at: Date.parse(clock(0, '10:00')), code: 201, error: null },
       testWait: 60,
@@ -468,6 +476,7 @@ async function scenario(t, db) {
     same(state, {
       key: null,
       state: 'off',
+      sameUser: false,
       since: null,
       last: { kind: 'evening', on: day(1), status: 'sent', at: Date.parse(clock(1, '20:30')), code: 201, error: null },
       testWait: 0,

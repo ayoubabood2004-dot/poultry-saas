@@ -9,10 +9,15 @@ export const CLAIM_LIMIT = 20;
 export const PUSH_CONCURRENCY = 8;
 /** مهلة كلّ إشعار، والقراءة من ردّه داخلها. */
 export const PUSH_TIMEOUT_MS = 10_000;
-/** مهلة نداء القاعدة. */
-export const RPC_TIMEOUT_MS = 30_000;
-/** لا دورة جديدة بعد مئة ثانية من البدء؛ والباقي للموعد الثاني (20:30). */
-export const RUN_DEADLINE_MS = 100_000;
+/** مهلة نداء القاعدة (حدّ الطلب في القاعدة ثماني ثوانٍ، والباقي للشبكة). */
+export const RPC_TIMEOUT_MS = 15_000;
+/** أسوأ دورة: نداءا القاعدة (الحجز والنتيجة) وإرسال الحجز كلّه موجاتٍ بالتوازي، كلٌّ بمهلته. */
+export const ROUND_WORST_MS = 2 * RPC_TIMEOUT_MS + PUSH_TIMEOUT_MS * Math.ceil(CLAIM_LIMIT / PUSH_CONCURRENCY);
+/**
+ * ميزانيّة التشغيل: لا تبدأ دورةٌ لا تنتهي أسوأُ حالاتها داخلها، فلا يُقطع التشغيل (حدّ الوظيفة 150 ثانية) بين الإرسال والإبلاغ فتبقى صفوفٌ
+ * محجوزة أُرسلت بلا نتيجة؛ والباقي للموعد الثاني (20:30).
+ */
+export const RUN_BUDGET_MS = 110_000;
 /** حدّ push_done للنداء الواحد. */
 export const DONE_BATCH = 500;
 /** حدّ عمود error في push_sends (بنقاط الترميز كـchar_length). */
@@ -303,7 +308,7 @@ async function deliver(send: Send, authorize: (endpoint: string) => Promise<stri
 // ------------------------------------------------------------------ التشغيل
 
 /**
- * حلقة: push_claim(20) ← إرسالٌ بتوازٍ 8 ← push_done، حتى تقول القاعدة لا مزيد أو تمضي مئة ثانية. مفتاح القاعدة غير VAPID_PUBLIC_KEY:
+ * حلقة: push_claim(20) ← إرسالٌ بتوازٍ 8 ← push_done، حتى تقول القاعدة لا مزيد أو لا تتّسع الميزانيّة لدورةٍ بأسوأ حالاتها. مفتاح القاعدة غير VAPID_PUBLIC_KEY:
  * كلّ المحجوز key_mismatch بلا إرسال ويقف. لا يرمي: كلّ خطأ في الملخّص برمزه.
  */
 export async function run(config: RunConfig, deps: RunDeps, opts: RunOptions): Promise<RunSummary> {
@@ -348,7 +353,7 @@ export async function run(config: RunConfig, deps: RunDeps, opts: RunOptions): P
       deps.log?.(`evening-push round ${counts()}`);
       if (mismatch) return finish('key_mismatch');
       if (!claim.more) return finish();
-      if (deps.now() - started >= RUN_DEADLINE_MS) {
+      if (deps.now() - started + ROUND_WORST_MS > RUN_BUDGET_MS) {
         summary.more = true;
         return finish();
       }

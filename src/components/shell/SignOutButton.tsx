@@ -4,6 +4,7 @@ import { countForm } from '../../lib/format';
 import { t, Trans } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
 import { openOutbox, summarize, type Stamp } from '../../lib/outbox';
+import { quietly } from '../../lib/pwa/recovery';
 import { session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { Button } from '../ui/Button';
@@ -11,15 +12,16 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 // الخروج بجهاز مشترك (FOUNDATION ٢٢٨): يسأل أوّلاً ويكول شنو يبقى. الجولات اللي ما انرفعت ما تنمسح: تبقى
 // مختومة باسم صاحبها وترتفع لمّا يدخل. وبلا نت ينبّه إن الدخول من جديد يحتاج اتصالاً.
-// و«إشعار المساء» (0045): هاتفٌ مشترك لا يحمل خلاصة من خرج. قبل الخروج releasePushHere (push_unsubscribe بمهلة 2.5 ثانية ثمّ إلغاء اشتراك
-// المتصفّح)، باستيراد كسول وبسقف RELEASE_CAP_MS فلا يتأخّر الخروج ولا يفشل بسببه؛ والنافذة تقول ذلك حين يكون للجهاز اشتراك.
+// و«إشعار المساء» (0045): هاتفٌ مشترك لا يحمل خلاصة من خرج. قبل الخروج releasePushHere (الجهاز أوّلاً: الإشعارات الظاهرة واشتراك المتصفّح، ثمّ
+// push_unsubscribe بمهلة 2.5 ثانية)، باستيراد كسول هادئ (فشل حزمته لا يبدأ التعافي فيعيد التحميل أثناء الخروج) وبسقف RELEASE_CAP_MS فلا يتأخّر
+// الخروج ولا يفشل بسببه؛ والنافذة تقول ذلك حين يكون للجهاز اشتراك.
 
 /** أقصى ما ينتظره الخروج لإطلاق الإشعار (مهلة الخادم 2.5 ثانية، وتحميل الحزمة ونداءات المتصفّح فوقها). */
 const RELEASE_CAP_MS = 3_500;
 
 /** يطلق إشعار هذا الجهاز ثمّ يخرج: الإطلاق محاولةٌ بسقف، وفشله أو بطؤه لا يمنع الخروج. */
 async function releaseThenSignOut(): Promise<void> {
-  const release = import('../../lib/pwa/push').then(
+  const release = quietly(() => import('../../lib/pwa/push')).then(
     (push) => push.releasePushHere(),
     () => 'none',
   );
@@ -68,7 +70,7 @@ export function SignOutButton({ stamp }: { stamp: Stamp | null }) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    import('../../lib/pwa/push')
+    quietly(() => import('../../lib/pwa/push'))
       .then((push) => push.hasPushHere())
       .then(
         (has) => {
