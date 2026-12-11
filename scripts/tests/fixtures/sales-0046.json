@@ -2,7 +2,7 @@
   "_note": "عيّنات القاعدة الحقيقية (supabase/tests/sale-returns.test.mjs بـSALES_RETURNS_SAMPLES_OUT=1، اليوم المثبَّت 2026-12-11)؛ المحلّلات الحقيقية تقرؤها في فحوص الشاشات.",
   "record_sale_return": {
     "named_partial": {
-      "id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+      "id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
       "cost": {
         "money": {
           "cost": "30000.05",
@@ -11,7 +11,7 @@
       },
       "lines": [
         {
-          "id": "47fd961f-e523-41f0-be64-9630d9adade4",
+          "id": "fcef3dcd-999d-49dc-b433-fbede50a1fb4",
           "cost": {
             "money": {
               "cost": "30000.05",
@@ -19,7 +19,7 @@
             }
           },
           "amount": "34349",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "line_no": 1,
           "qty_base": "50.000",
           "unit_qty": "1.000",
@@ -27,26 +27,26 @@
           "item_name": "علف بادئ",
           "unit_label": "كيس 50 كغم",
           "unit_factor": "50",
-          "sale_line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b"
+          "sale_line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e"
         }
       ],
       "total": "34349",
       "doc_no": "SR-2026-0001",
       "status": "posted",
       "refunds": [],
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "walk_in": false,
       "credited": "34349",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "0",
       "party_name": "أبو علي",
       "returned_on": "2026-12-09",
       "sale_doc_no": "FD-2026-0001",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "warehouse_name": "رصيد العلف"
     },
     "named_two_boxes": {
-      "id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+      "id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
       "cost": {
         "money": {
           "cost": "61650.11",
@@ -55,7 +55,7 @@
       },
       "lines": [
         {
-          "id": "5fd38244-596a-4c3f-a2e3-b51e02925fad",
+          "id": "8275067d-946b-41b4-8373-17d246c8db40",
           "cost": {
             "money": {
               "cost": "60000.10",
@@ -63,7 +63,7 @@
             }
           },
           "amount": "68698",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "line_no": 1,
           "qty_base": "100.000",
           "unit_qty": "2.000",
@@ -71,10 +71,10 @@
           "item_name": "علف بادئ",
           "unit_label": "كيس 50 كغم",
           "unit_factor": "50",
-          "sale_line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b"
+          "sale_line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e"
         },
         {
-          "id": "9f6195e6-bfb4-4257-9034-bc8a706cad2a",
+          "id": "01052292-0246-4678-a8ff-50fa27314408",
           "cost": {
             "money": {
               "cost": "1650.01",
@@ -82,7 +82,7 @@
             }
           },
           "amount": "2179",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 2,
           "qty_base": "3.000",
           "unit_qty": "3.000",
@@ -90,7 +90,7 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "8e06387e-e456-45fe-b96f-3a6293455c0b"
+          "sale_line_id": "e631f9d0-79b1-4966-9a67-ad7768e0a2fe"
         }
       ],
       "total": "70877",
@@ -98,33 +98,35 @@
       "status": "posted",
       "refunds": [
         {
-          "id": "c0503c29-2407-4604-9ee6-65abcf63066c",
+          "id": "b7f56fed-c402-43a3-84d6-1dbc82b34d00",
           "amount": "10000",
           "leg_no": 1,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "reversed": false,
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "cash_account_name": "الصندوق"
         },
         {
-          "id": "9ded9e36-0fbd-45d8-8b33-bc46f0ca12bf",
+          "id": "88b7789c-b80e-4182-984f-a82d592bb126",
           "amount": "5000",
           "leg_no": 2,
-          "cash_account_id": "a15be14f-b0b8-4f45-92ba-b4946ecca5d5",
+          "reversed": false,
+          "cash_account_id": "e09aa726-23cb-41c4-afc4-3b19d9f3f3d6",
           "cash_account_name": "المصرف"
         }
       ],
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "walk_in": false,
       "credited": "55877",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "15000",
       "party_name": "أبو علي",
       "returned_on": "2026-12-11",
       "sale_doc_no": "FD-2026-0001",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "warehouse_name": "رصيد العلف"
     },
     "named_rest": {
-      "id": "d95620aa-ed57-47f2-b7e7-a2e29d7eaabe",
+      "id": "5125c230-2ea0-49b6-b21a-b99002acd480",
       "cost": {
         "money": {
           "cost": "2200.01",
@@ -133,7 +135,7 @@
       },
       "lines": [
         {
-          "id": "a481801a-6cf9-4b74-87d1-da16cbf64e25",
+          "id": "c4ec24eb-dff3-4411-af81-abffeaa7da98",
           "cost": {
             "money": {
               "cost": "2200.01",
@@ -141,7 +143,7 @@
             }
           },
           "amount": "2905",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 1,
           "qty_base": "4.000",
           "unit_qty": "4.000",
@@ -149,26 +151,26 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "8e06387e-e456-45fe-b96f-3a6293455c0b"
+          "sale_line_id": "e631f9d0-79b1-4966-9a67-ad7768e0a2fe"
         }
       ],
       "total": "2905",
       "doc_no": "SR-2026-0004",
       "status": "posted",
       "refunds": [],
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "walk_in": false,
       "credited": "2905",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "0",
       "party_name": "أبو علي",
       "returned_on": "2026-12-11",
       "sale_doc_no": "FD-2026-0001",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "warehouse_name": "رصيد العلف"
     },
     "spread": {
-      "id": "77161743-dc3d-4f2e-948b-cc77eef9b0b1",
+      "id": "4f47db76-a18e-475f-b889-86d01d05dcd6",
       "cost": {
         "money": {
           "cost": "5500.03",
@@ -177,7 +179,7 @@
       },
       "lines": [
         {
-          "id": "b2376416-dafc-4748-abf2-6ebf02a3a727",
+          "id": "b05b9cb7-b7aa-4e5d-875d-24fbc73b5ad7",
           "cost": {
             "money": {
               "cost": "5500.03",
@@ -185,7 +187,7 @@
             }
           },
           "amount": "6000",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 1,
           "qty_base": "10.000",
           "unit_qty": "10.000",
@@ -193,26 +195,26 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "f3e3739f-2ce3-4cf2-abd0-b931a1cd2d3f"
+          "sale_line_id": "6fe19255-0529-42b4-9bac-c02fcc956457"
         }
       ],
       "total": "6000",
       "doc_no": "SR-2026-0006",
       "status": "posted",
       "refunds": [],
-      "sale_id": "c5a713ab-fe07-4de1-b721-23904c7a563c",
+      "sale_id": "099063a7-d501-48bc-ad39-e23aaa8d4f3c",
       "walk_in": false,
       "credited": "6000",
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "refunded": "0",
       "party_name": "مزرعة النور",
       "returned_on": "2026-12-11",
       "sale_doc_no": "FD-2026-0003",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "warehouse_name": "رصيد العلف"
     },
     "surplus": {
-      "id": "fe1a48c7-d4a5-4d51-aeaf-be49b7babbfc",
+      "id": "b8bbef28-f743-487c-892f-1a3c1d68aafa",
       "cost": {
         "money": {
           "cost": "2750.02",
@@ -221,7 +223,7 @@
       },
       "lines": [
         {
-          "id": "3c4a9817-9ee3-45c9-9531-06d1fdac32f4",
+          "id": "a97d1b06-cd20-4f1a-9d57-5c84c280ecff",
           "cost": {
             "money": {
               "cost": "2750.02",
@@ -229,7 +231,7 @@
             }
           },
           "amount": "3000",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 1,
           "qty_base": "5.000",
           "unit_qty": "5.000",
@@ -237,26 +239,26 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "c83b8e96-d7a9-4f3e-8d1a-d253e1aa4846"
+          "sale_line_id": "ca7a5aa0-f2ff-40c6-a897-81c00e6b2a45"
         }
       ],
       "total": "3000",
       "doc_no": "SR-2026-0007",
       "status": "posted",
       "refunds": [],
-      "sale_id": "6a1f52b2-bc9c-40b7-b6cb-9a03fb47fcab",
+      "sale_id": "5f3d7b4c-c4ff-4110-b794-046dd6918228",
       "walk_in": false,
       "credited": "3000",
-      "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+      "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
       "refunded": "0",
       "party_name": "سالم",
       "returned_on": "2026-12-09",
       "sale_doc_no": "FD-2026-0004",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "warehouse_name": "رصيد العلف"
     },
     "walk_in": {
-      "id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+      "id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
       "cost": {
         "money": {
           "cost": "4000.00",
@@ -265,7 +267,7 @@
       },
       "lines": [
         {
-          "id": "11cc51ed-de06-400c-99ce-7fe32956a40c",
+          "id": "5117ce12-9411-46f0-80a0-90ec482e2e1c",
           "cost": {
             "money": {
               "cost": "4000.00",
@@ -273,7 +275,7 @@
             }
           },
           "amount": "4500",
-          "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
+          "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
           "line_no": 1,
           "qty_base": "0.500",
           "unit_qty": "1.000",
@@ -281,7 +283,7 @@
           "item_name": "مضاد حيوي",
           "unit_label": "قنينة نصف لتر",
           "unit_factor": "0.5",
-          "sale_line_id": "6dab196f-e514-4b0a-9f26-692f1d967fd2"
+          "sale_line_id": "9d68b838-3bef-4030-996e-30ebff2f2fab"
         }
       ],
       "total": "4500",
@@ -289,26 +291,27 @@
       "status": "posted",
       "refunds": [
         {
-          "id": "d6826994-d869-4c44-9fce-6f2cddca6bc5",
+          "id": "be2c4091-e88a-441c-9962-b178f1de05ea",
           "amount": "4500",
           "leg_no": 1,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "reversed": false,
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "cash_account_name": "الصندوق"
         }
       ],
-      "sale_id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+      "sale_id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
       "walk_in": true,
       "credited": "0",
-      "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+      "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
       "refunded": "4500",
       "party_name": "زبون نقديّ",
       "returned_on": "2026-12-11",
       "sale_doc_no": "MD-2026-0001",
-      "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+      "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
       "warehouse_name": "مخزن الأدوية"
     },
     "pieces": {
-      "id": "193f8058-dab5-47ef-99bb-be586c3588a0",
+      "id": "9a12b32c-b219-47b9-8507-24ed33ec8523",
       "cost": {
         "money": {
           "cost": "5066.67",
@@ -317,7 +320,7 @@
       },
       "lines": [
         {
-          "id": "a16de7ff-73a3-41cf-8634-02cbcef250d6",
+          "id": "78ecd6cb-18fb-41ad-8292-3c69fa758012",
           "cost": {
             "money": {
               "cost": "5066.67",
@@ -325,7 +328,7 @@
             }
           },
           "amount": "6000",
-          "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
+          "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
           "line_no": 1,
           "qty_base": "10.000",
           "unit_qty": "1.000",
@@ -333,40 +336,40 @@
           "item_name": "لقاح نيوكاسل",
           "unit_label": "علبة 10",
           "unit_factor": "10",
-          "sale_line_id": "889289b5-cb6d-477b-9787-9ecd9882b57b"
+          "sale_line_id": "d9fa69b9-c7fe-41d2-a415-77fd4fb3fe95"
         }
       ],
       "total": "6000",
       "doc_no": "SR-2026-0009",
       "status": "posted",
       "refunds": [],
-      "sale_id": "e37396c4-0e96-4930-932d-046e85f2b114",
+      "sale_id": "e1c85d13-d1dd-4696-9914-56dd4f925205",
       "walk_in": false,
       "credited": "6000",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "0",
       "party_name": "أبو علي",
       "returned_on": "2026-12-11",
       "sale_doc_no": "MD-2026-0002",
-      "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+      "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
       "warehouse_name": "مخزن الأدوية"
     }
   },
   "void_sale_return": {
     "named": {
-      "id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+      "id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
       "doc_no": "SR-2026-0001",
       "status": "void",
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "voided_on": "2026-12-11",
       "refund_back": "0",
       "refund_kept": "0"
     },
     "walk_in": {
-      "id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+      "id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
       "doc_no": "SR-2026-0008",
       "status": "void",
-      "sale_id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+      "sale_id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
       "voided_on": "2026-12-11",
       "refund_back": "4500",
       "refund_kept": "0"
@@ -374,7 +377,7 @@
   },
   "sale_return_detail": {
     "two_boxes": {
-      "id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+      "id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
       "cost": {
         "money": {
           "cost": "61650.11",
@@ -384,7 +387,7 @@
       "note": null,
       "lines": [
         {
-          "id": "5fd38244-596a-4c3f-a2e3-b51e02925fad",
+          "id": "8275067d-946b-41b4-8373-17d246c8db40",
           "cost": {
             "money": {
               "cost": "60000.10",
@@ -392,7 +395,7 @@
             }
           },
           "amount": "68698",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "line_no": 1,
           "qty_base": "100.000",
           "unit_qty": "2.000",
@@ -400,10 +403,10 @@
           "item_name": "علف بادئ",
           "unit_label": "كيس 50 كغم",
           "unit_factor": "50",
-          "sale_line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b"
+          "sale_line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e"
         },
         {
-          "id": "9f6195e6-bfb4-4257-9034-bc8a706cad2a",
+          "id": "01052292-0246-4678-a8ff-50fa27314408",
           "cost": {
             "money": {
               "cost": "1650.01",
@@ -411,7 +414,7 @@
             }
           },
           "amount": "2179",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 2,
           "qty_base": "3.000",
           "unit_qty": "3.000",
@@ -419,7 +422,7 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "8e06387e-e456-45fe-b96f-3a6293455c0b"
+          "sale_line_id": "e631f9d0-79b1-4966-9a67-ad7768e0a2fe"
         }
       ],
       "total": "70877",
@@ -429,7 +432,7 @@
         {
           "kind": "invoice",
           "amount": "55877",
-          "doc_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "doc_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "doc_no": "FD-2026-0001",
           "on_date": "2026-12-08",
           "doc_kind": "sale"
@@ -437,41 +440,43 @@
       ],
       "refunds": [
         {
-          "id": "c0503c29-2407-4604-9ee6-65abcf63066c",
+          "id": "b7f56fed-c402-43a3-84d6-1dbc82b34d00",
           "amount": "10000",
           "leg_no": 1,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "reversed": false,
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "cash_account_name": "الصندوق"
         },
         {
-          "id": "9ded9e36-0fbd-45d8-8b33-bc46f0ca12bf",
+          "id": "88b7789c-b80e-4182-984f-a82d592bb126",
           "amount": "5000",
           "leg_no": 2,
-          "cash_account_id": "a15be14f-b0b8-4f45-92ba-b4946ecca5d5",
+          "reversed": false,
+          "cash_account_id": "e09aa726-23cb-41c4-afc4-3b19d9f3f3d6",
           "cash_account_name": "المصرف"
         }
       ],
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "walk_in": false,
-      "can_void": false,
+      "can_void": true,
       "credited": "55877",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "15000",
-      "posted_at": "2026-12-11T18:27:28.470835+00:00",
+      "posted_at": "2026-12-11T19:50:05.033294+00:00",
       "voided_at": null,
       "party_name": "أبو علي",
-      "void_block": "lot_consumed",
+      "void_block": null,
       "left_credit": "0",
       "returned_on": "2026-12-11",
       "sale_doc_no": "FD-2026-0001",
       "void_reason": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "storekeeper",
       "voided_by_name": null,
       "warehouse_name": "رصيد العلف"
     },
     "voided": {
-      "id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+      "id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
       "cost": {
         "money": {
           "cost": "30000.05",
@@ -481,7 +486,7 @@
       "note": "كيس ممزّق",
       "lines": [
         {
-          "id": "47fd961f-e523-41f0-be64-9630d9adade4",
+          "id": "fcef3dcd-999d-49dc-b433-fbede50a1fb4",
           "cost": {
             "money": {
               "cost": "30000.05",
@@ -489,7 +494,7 @@
             }
           },
           "amount": "34349",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "line_no": 1,
           "qty_base": "50.000",
           "unit_qty": "1.000",
@@ -497,7 +502,7 @@
           "item_name": "علف بادئ",
           "unit_label": "كيس 50 كغم",
           "unit_factor": "50",
-          "sale_line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b"
+          "sale_line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e"
         }
       ],
       "total": "34349",
@@ -505,27 +510,27 @@
       "status": "void",
       "applied": [],
       "refunds": [],
-      "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "walk_in": false,
       "can_void": false,
       "credited": "34349",
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "refunded": "0",
-      "posted_at": "2026-12-11T18:27:28.390766+00:00",
-      "voided_at": "2026-12-11T18:27:28.429828+00:00",
+      "posted_at": "2026-12-11T19:50:04.936016+00:00",
+      "voided_at": "2026-12-11T19:50:04.985999+00:00",
       "party_name": "أبو علي",
       "void_block": "already_void",
       "left_credit": "0",
       "returned_on": "2026-12-09",
       "sale_doc_no": "FD-2026-0001",
       "void_reason": "كيس لم يرجع",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "storekeeper",
       "voided_by_name": "manager",
       "warehouse_name": "رصيد العلف"
     },
     "spread": {
-      "id": "77161743-dc3d-4f2e-948b-cc77eef9b0b1",
+      "id": "4f47db76-a18e-475f-b889-86d01d05dcd6",
       "cost": {
         "money": {
           "cost": "5500.03",
@@ -535,7 +540,7 @@
       "note": null,
       "lines": [
         {
-          "id": "b2376416-dafc-4748-abf2-6ebf02a3a727",
+          "id": "b05b9cb7-b7aa-4e5d-875d-24fbc73b5ad7",
           "cost": {
             "money": {
               "cost": "5500.03",
@@ -543,7 +548,7 @@
             }
           },
           "amount": "6000",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 1,
           "qty_base": "10.000",
           "unit_qty": "10.000",
@@ -551,7 +556,7 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "f3e3739f-2ce3-4cf2-abd0-b931a1cd2d3f"
+          "sale_line_id": "6fe19255-0529-42b4-9bac-c02fcc956457"
         }
       ],
       "total": "6000",
@@ -561,7 +566,7 @@
         {
           "kind": "invoice",
           "amount": "4000",
-          "doc_id": "60eac08a-9387-4d85-b4e8-ffa36ffbe94e",
+          "doc_id": "ac9fb685-6b34-4e50-aa9a-afa2342a19ca",
           "doc_no": "FD-2026-0002",
           "on_date": "2026-12-08",
           "doc_kind": "sale"
@@ -569,20 +574,20 @@
         {
           "kind": "invoice",
           "amount": "2000",
-          "doc_id": "c5a713ab-fe07-4de1-b721-23904c7a563c",
+          "doc_id": "099063a7-d501-48bc-ad39-e23aaa8d4f3c",
           "doc_no": "FD-2026-0003",
           "on_date": "2026-12-10",
           "doc_kind": "sale"
         }
       ],
       "refunds": [],
-      "sale_id": "c5a713ab-fe07-4de1-b721-23904c7a563c",
+      "sale_id": "099063a7-d501-48bc-ad39-e23aaa8d4f3c",
       "walk_in": false,
       "can_void": true,
       "credited": "6000",
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "refunded": "0",
-      "posted_at": "2026-12-11T18:27:28.627216+00:00",
+      "posted_at": "2026-12-11T19:50:05.215535+00:00",
       "voided_at": null,
       "party_name": "مزرعة النور",
       "void_block": null,
@@ -590,13 +595,13 @@
       "returned_on": "2026-12-11",
       "sale_doc_no": "FD-2026-0003",
       "void_reason": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "storekeeper",
       "voided_by_name": null,
       "warehouse_name": "رصيد العلف"
     },
     "surplus": {
-      "id": "fe1a48c7-d4a5-4d51-aeaf-be49b7babbfc",
+      "id": "b8bbef28-f743-487c-892f-1a3c1d68aafa",
       "cost": {
         "money": {
           "cost": "2750.02",
@@ -606,7 +611,7 @@
       "note": null,
       "lines": [
         {
-          "id": "3c4a9817-9ee3-45c9-9531-06d1fdac32f4",
+          "id": "a97d1b06-cd20-4f1a-9d57-5c84c280ecff",
           "cost": {
             "money": {
               "cost": "2750.02",
@@ -614,7 +619,7 @@
             }
           },
           "amount": "3000",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 1,
           "qty_base": "5.000",
           "unit_qty": "5.000",
@@ -622,7 +627,7 @@
           "item_name": "علف نامي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "c83b8e96-d7a9-4f3e-8d1a-d253e1aa4846"
+          "sale_line_id": "ca7a5aa0-f2ff-40c6-a897-81c00e6b2a45"
         }
       ],
       "total": "3000",
@@ -630,13 +635,13 @@
       "status": "posted",
       "applied": [],
       "refunds": [],
-      "sale_id": "6a1f52b2-bc9c-40b7-b6cb-9a03fb47fcab",
+      "sale_id": "5f3d7b4c-c4ff-4110-b794-046dd6918228",
       "walk_in": false,
       "can_void": true,
       "credited": "3000",
-      "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+      "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
       "refunded": "0",
-      "posted_at": "2026-12-11T18:27:28.695809+00:00",
+      "posted_at": "2026-12-11T19:50:05.293108+00:00",
       "voided_at": null,
       "party_name": "سالم",
       "void_block": null,
@@ -644,13 +649,13 @@
       "returned_on": "2026-12-09",
       "sale_doc_no": "FD-2026-0004",
       "void_reason": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "المالك",
       "voided_by_name": null,
       "warehouse_name": "رصيد العلف"
     },
     "lot_consumed": {
-      "id": "07e77dc1-b591-4f20-a92e-667cdcfdd5ab",
+      "id": "e0d208cc-9ea5-4fbb-8aca-1a8d915ef2ad",
       "cost": {
         "money": {
           "cost": "20000.00",
@@ -660,7 +665,7 @@
       "note": null,
       "lines": [
         {
-          "id": "af98133d-aae3-441b-8fdc-162caa64e73f",
+          "id": "ac0e7ebd-9572-4c1c-b8fb-63ca7da2f916",
           "cost": {
             "money": {
               "cost": "20000.00",
@@ -668,7 +673,7 @@
             }
           },
           "amount": "28000",
-          "item_id": "269d9d45-26de-4245-91ef-cb00ec7380ee",
+          "item_id": "2eea3178-70f1-4e8c-9f27-2369a11f7859",
           "line_no": 1,
           "qty_base": "40.000",
           "unit_qty": "40.000",
@@ -676,7 +681,7 @@
           "item_name": "علف ناهي",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "1b03905c-b938-41f1-8e77-80698d593e42"
+          "sale_line_id": "26ade8b9-15d0-4ce0-91bd-5f4034588f9c"
         }
       ],
       "total": "28000",
@@ -686,20 +691,20 @@
         {
           "kind": "invoice",
           "amount": "28000",
-          "doc_id": "47ba7fb7-5756-49d0-86e1-dcb162c386d5",
+          "doc_id": "662698e5-ed42-4707-bca5-fd24f15970c9",
           "doc_no": "FD-2026-0005",
           "on_date": "2026-12-09",
           "doc_kind": "sale"
         }
       ],
       "refunds": [],
-      "sale_id": "47ba7fb7-5756-49d0-86e1-dcb162c386d5",
+      "sale_id": "662698e5-ed42-4707-bca5-fd24f15970c9",
       "walk_in": false,
       "can_void": false,
       "credited": "28000",
-      "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+      "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
       "refunded": "0",
-      "posted_at": "2026-12-11T18:27:28.828764+00:00",
+      "posted_at": "2026-12-11T19:50:05.443595+00:00",
       "voided_at": null,
       "party_name": "زبون التزامن",
       "void_block": "lot_consumed",
@@ -707,13 +712,13 @@
       "returned_on": "2026-12-10",
       "sale_doc_no": "FD-2026-0005",
       "void_reason": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "المالك",
       "voided_by_name": null,
       "warehouse_name": "رصيد العلف"
     },
     "count_superseded": {
-      "id": "fd28df7e-49cb-4e44-bcae-96c24ed5a369",
+      "id": "26a37551-476c-4a28-bb63-713d6d5d4547",
       "cost": {
         "money": {
           "cost": "1500.00",
@@ -723,7 +728,7 @@
       "note": null,
       "lines": [
         {
-          "id": "f123f9fa-66eb-4174-b54e-fd64aa3a541d",
+          "id": "47aa2307-7d6d-4eb3-b7e1-c76f3eba4c38",
           "cost": {
             "money": {
               "cost": "1500.00",
@@ -731,7 +736,7 @@
             }
           },
           "amount": "2000",
-          "item_id": "027ee760-660e-4147-95fe-8930faef8efe",
+          "item_id": "dd939579-cf35-450e-a0ce-24bb1e344f85",
           "line_no": 1,
           "qty_base": "5.000",
           "unit_qty": "5.000",
@@ -739,7 +744,7 @@
           "item_name": "علف الجرد",
           "unit_label": "kg",
           "unit_factor": "1",
-          "sale_line_id": "d97f767d-e7f6-4735-9961-bf98bb3fb6ba"
+          "sale_line_id": "3aa37834-f3c4-4d4f-85a7-7918d4931265"
         }
       ],
       "total": "2000",
@@ -749,20 +754,20 @@
         {
           "kind": "invoice",
           "amount": "2000",
-          "doc_id": "7bf3c91f-17ab-4433-8a2b-d14ac064bf6a",
+          "doc_id": "07ef4088-3ab7-4f79-ae26-630fa8f685f8",
           "doc_no": "FD-2026-0007",
           "on_date": "2026-12-09",
           "doc_kind": "sale"
         }
       ],
       "refunds": [],
-      "sale_id": "7bf3c91f-17ab-4433-8a2b-d14ac064bf6a",
+      "sale_id": "07ef4088-3ab7-4f79-ae26-630fa8f685f8",
       "walk_in": false,
       "can_void": false,
       "credited": "2000",
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "refunded": "0",
-      "posted_at": "2026-12-11T18:27:28.915029+00:00",
+      "posted_at": "2026-12-11T19:50:05.547091+00:00",
       "voided_at": null,
       "party_name": "مزرعة النور",
       "void_block": "count_superseded",
@@ -770,13 +775,13 @@
       "returned_on": "2026-12-10",
       "sale_doc_no": "FD-2026-0007",
       "void_reason": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "posted_by_name": "المالك",
       "voided_by_name": null,
       "warehouse_name": "رصيد العلف"
     },
     "walk_in_voided": {
-      "id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+      "id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
       "cost": {
         "money": {
           "cost": "4000.00",
@@ -786,7 +791,7 @@
       "note": null,
       "lines": [
         {
-          "id": "11cc51ed-de06-400c-99ce-7fe32956a40c",
+          "id": "5117ce12-9411-46f0-80a0-90ec482e2e1c",
           "cost": {
             "money": {
               "cost": "4000.00",
@@ -794,7 +799,7 @@
             }
           },
           "amount": "4500",
-          "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
+          "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
           "line_no": 1,
           "qty_base": "0.500",
           "unit_qty": "1.000",
@@ -802,7 +807,7 @@
           "item_name": "مضاد حيوي",
           "unit_label": "قنينة نصف لتر",
           "unit_factor": "0.5",
-          "sale_line_id": "6dab196f-e514-4b0a-9f26-692f1d967fd2"
+          "sale_line_id": "9d68b838-3bef-4030-996e-30ebff2f2fab"
         }
       ],
       "total": "4500",
@@ -811,28 +816,29 @@
       "applied": [],
       "refunds": [
         {
-          "id": "d6826994-d869-4c44-9fce-6f2cddca6bc5",
+          "id": "be2c4091-e88a-441c-9962-b178f1de05ea",
           "amount": "4500",
           "leg_no": 1,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "reversed": true,
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "cash_account_name": "الصندوق"
         }
       ],
-      "sale_id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+      "sale_id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
       "walk_in": true,
       "can_void": false,
       "credited": "0",
-      "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+      "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
       "refunded": "4500",
-      "posted_at": "2026-12-11T18:27:28.747366+00:00",
-      "voided_at": "2026-12-11T18:27:28.76109+00:00",
+      "posted_at": "2026-12-11T19:50:05.351463+00:00",
+      "voided_at": "2026-12-11T19:50:05.367305+00:00",
       "party_name": "زبون نقديّ",
       "void_block": "already_void",
       "left_credit": "0",
       "returned_on": "2026-12-11",
       "sale_doc_no": "MD-2026-0001",
       "void_reason": "رجعت القنينة إلى الزبون",
-      "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+      "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
       "posted_by_name": "manager",
       "voided_by_name": "manager",
       "warehouse_name": "مخزن الأدوية"
@@ -840,7 +846,7 @@
   },
   "sale_detail": {
     "fully_returned": {
-      "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+      "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
       "qty": "150.000",
       "cost": {
         "money": {
@@ -861,8 +867,8 @@
               "value": "90000.15"
             }
           },
-          "lot_id": "a287e034-5c75-4327-855c-c21a81b15757",
-          "line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b",
+          "lot_id": "18c66af3-a8ef-4ed0-b35d-1e0cd4e7655e",
+          "line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e",
           "expiry_on": null,
           "received_on": "2026-12-06"
         },
@@ -873,8 +879,8 @@
               "value": "3850.02"
             }
           },
-          "lot_id": "673d9d2b-ad54-46d5-940c-762df480eb96",
-          "line_id": "8e06387e-e456-45fe-b96f-3a6293455c0b",
+          "lot_id": "01fc2938-0400-4009-95ef-32ed42880946",
+          "line_id": "e631f9d0-79b1-4966-9a67-ad7768e0a2fe",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -897,10 +903,10 @@
             "qty_base": "0.000",
             "unit_qty": "0.000"
           },
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-          "line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+          "line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e",
           "line_no": 1,
-          "unit_id": "55ca5528-b3a1-4216-9add-573eeea2c486",
+          "unit_id": "57ecb2db-3fac-4b74-8cab-d500bd37759a",
           "qty_base": "150.000",
           "unit_qty": "3.000",
           "base_unit": "kg",
@@ -936,8 +942,8 @@
             "qty_base": "0.000",
             "unit_qty": "0.000"
           },
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-          "line_id": "8e06387e-e456-45fe-b96f-3a6293455c0b",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+          "line_id": "e631f9d0-79b1-4966-9a67-ad7768e0a2fe",
           "line_no": 2,
           "unit_id": null,
           "qty_base": "7.000",
@@ -967,7 +973,7 @@
       "total": "108132",
       "doc_no": "FD-2026-0001",
       "status": "posted",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -976,12 +982,12 @@
           }
         }
       },
-      "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-      "line_id": "2e41c3f8-ca24-420f-8500-b9127d337e9b",
+      "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+      "line_id": "0fe01ee7-d18a-41f2-867f-0b7e511cef5e",
       "payment": "credit",
       "returns": [
         {
-          "id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+          "id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
           "total": "34349",
           "doc_no": "SR-2026-0001",
           "status": "void",
@@ -989,7 +995,7 @@
           "returned_on": "2026-12-09"
         },
         {
-          "id": "5b1598ce-baf3-465f-b1be-6fda71ad422e",
+          "id": "f0573096-02fc-4cee-a169-4ad42aa06bad",
           "total": "34350",
           "doc_no": "SR-2026-0002",
           "status": "posted",
@@ -997,7 +1003,7 @@
           "returned_on": "2026-12-09"
         },
         {
-          "id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+          "id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
           "total": "70877",
           "doc_no": "SR-2026-0003",
           "status": "posted",
@@ -1005,7 +1011,7 @@
           "returned_on": "2026-12-11"
         },
         {
-          "id": "d95620aa-ed57-47f2-b7e7-a2e29d7eaabe",
+          "id": "5125c230-2ea0-49b6-b21a-b99002acd480",
           "total": "2905",
           "doc_no": "SR-2026-0004",
           "status": "posted",
@@ -1017,11 +1023,11 @@
       "walk_in": false,
       "can_void": false,
       "corrects": null,
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "payments": [],
       "base_unit": "kg",
       "item_name": "علف بادئ",
-      "posted_at": "2026-12-11T18:27:28.369108+00:00",
+      "posted_at": "2026-12-11T19:50:04.911467+00:00",
       "voided_at": null,
       "can_return": false,
       "party_name": "أبو علي",
@@ -1033,20 +1039,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": "nothing_left",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "1999",
       "posted_by_name": "المالك",
       "returned_total": "108132",
       "warehouse_name": "رصيد العلف",
       "cash_account_id": null,
       "invoice_discount": "999",
-      "invoice_entry_id": "677b1a36-68b2-4b27-8ec1-2205e8e1ef33",
+      "invoice_entry_id": "e29f7c10-e5b5-45a7-bd45-01db7cc03157",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "partial": {
-      "id": "60eac08a-9387-4d85-b4e8-ffa36ffbe94e",
+      "id": "ac9fb685-6b34-4e50-aa9a-afa2342a19ca",
       "qty": "20.000",
       "cost": {
         "money": {
@@ -1067,8 +1073,8 @@
               "value": "11000.06"
             }
           },
-          "lot_id": "673d9d2b-ad54-46d5-940c-762df480eb96",
-          "line_id": "f152a03f-6218-40cf-8133-0bdfbcea713e",
+          "lot_id": "01fc2938-0400-4009-95ef-32ed42880946",
+          "line_id": "8924c38b-12bf-4ddd-8463-f282d000e6ea",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -1091,8 +1097,8 @@
             "qty_base": "10.000",
             "unit_qty": "10.000"
           },
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-          "line_id": "f152a03f-6218-40cf-8133-0bdfbcea713e",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+          "line_id": "8924c38b-12bf-4ddd-8463-f282d000e6ea",
           "line_no": 1,
           "unit_id": null,
           "qty_base": "20.000",
@@ -1122,7 +1128,7 @@
       "total": "12000",
       "doc_no": "FD-2026-0002",
       "status": "posted",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1131,12 +1137,12 @@
           }
         }
       },
-      "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-      "line_id": "f152a03f-6218-40cf-8133-0bdfbcea713e",
+      "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+      "line_id": "8924c38b-12bf-4ddd-8463-f282d000e6ea",
       "payment": "credit",
       "returns": [
         {
-          "id": "d776e8ce-bcb9-4105-b3bc-4ed52d988558",
+          "id": "8eaa0bc6-0bd8-4ed9-9854-8addb8221782",
           "total": "6000",
           "doc_no": "SR-2026-0005",
           "status": "posted",
@@ -1148,21 +1154,21 @@
       "walk_in": false,
       "can_void": false,
       "corrects": null,
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "payments": [
         {
           "amount": "5000",
-          "leg_id": "01abc24c-ad5c-443f-9da6-6c0478312d39",
+          "leg_id": "e4933a07-3d34-4ad3-8c85-8fb8996313ab",
           "leg_no": 1,
           "refunded": false,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
-          "payment_entry_id": "570f52b2-9545-41fe-a1bc-9c0a54c8aa7b",
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
+          "payment_entry_id": "56ad82c0-e0be-447f-8a61-a566fcdc50a8",
           "cash_account_name": "الصندوق"
         }
       ],
       "base_unit": "kg",
       "item_name": "علف نامي",
-      "posted_at": "2026-12-11T18:27:28.555975+00:00",
+      "posted_at": "2026-12-11T19:50:05.135791+00:00",
       "voided_at": null,
       "can_return": true,
       "party_name": "مزرعة النور",
@@ -1170,24 +1176,24 @@
       "can_collect": true,
       "lines_count": 1,
       "void_reason": null,
-      "cash_move_id": "1b3e9819-1884-4e59-8252-2425094c14e1",
+      "cash_move_id": "61681610-8a69-45d7-9e0a-b3c3360bd4ad",
       "corrected_by": null,
       "paid_at_sale": "5000",
       "return_block": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "6000",
       "warehouse_name": "رصيد العلف",
-      "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+      "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
       "invoice_discount": "0",
-      "invoice_entry_id": "f23ac3bf-9d48-4189-800e-8361728ca73e",
-      "payment_entry_id": "570f52b2-9545-41fe-a1bc-9c0a54c8aa7b",
+      "invoice_entry_id": "d4eae7ea-7075-468b-ae11-3ecc8ef77a8b",
+      "payment_entry_id": "56ad82c0-e0be-447f-8a61-a566fcdc50a8",
       "payment_refunded": false,
       "payment_reversed": false
     },
     "fresh": {
-      "id": "d828085a-7ba3-4b99-ae87-459fff646c4b",
+      "id": "fc53e8dd-503f-409a-bcc3-3b68b3d62ba3",
       "qty": "10.000",
       "cost": {
         "money": {
@@ -1202,40 +1208,16 @@
       "paid": "0",
       "draws": [
         {
-          "qty": "4.000",
+          "qty": "10.000",
           "cost": {
             "money": {
-              "value": "2200.01"
+              "value": "5500.03"
             }
           },
-          "lot_id": "036f3b79-8457-4bcb-a84a-8c424288ee45",
-          "line_id": "2e0d2030-efee-4c8c-86a5-2d3a1a9f3437",
+          "lot_id": "01fc2938-0400-4009-95ef-32ed42880946",
+          "line_id": "ce029d6d-1928-4a57-8796-4b62ef6da738",
           "expiry_on": null,
-          "received_on": "2026-12-11"
-        },
-        {
-          "qty": "5.000",
-          "cost": {
-            "money": {
-              "value": "2750.02"
-            }
-          },
-          "lot_id": "2c2c384e-f08a-46f7-912e-55feb4c138d9",
-          "line_id": "2e0d2030-efee-4c8c-86a5-2d3a1a9f3437",
-          "expiry_on": null,
-          "received_on": "2026-12-09"
-        },
-        {
-          "qty": "1.000",
-          "cost": {
-            "money": {
-              "value": "550.00"
-            }
-          },
-          "lot_id": "6263d714-a63d-4533-ba0f-b075ad4ece45",
-          "line_id": "2e0d2030-efee-4c8c-86a5-2d3a1a9f3437",
-          "expiry_on": null,
-          "received_on": "2026-12-11"
+          "received_on": "2026-12-06"
         },
         {
           "qty": "50.000",
@@ -1244,10 +1226,10 @@
               "value": "30000.05"
             }
           },
-          "lot_id": "44d09cbd-1f3d-4b84-8de7-bff1bab43a53",
-          "line_id": "f0610223-6513-406f-9da0-b26ed3ec5176",
+          "lot_id": "18c66af3-a8ef-4ed0-b35d-1e0cd4e7655e",
+          "line_id": "7faf58bc-635d-46b4-a570-73d0c771d007",
           "expiry_on": null,
-          "received_on": "2026-12-09"
+          "received_on": "2026-12-06"
         }
       ],
       "lines": [
@@ -1268,8 +1250,8 @@
             "qty_base": "10.000",
             "unit_qty": "10.000"
           },
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-          "line_id": "2e0d2030-efee-4c8c-86a5-2d3a1a9f3437",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+          "line_id": "ce029d6d-1928-4a57-8796-4b62ef6da738",
           "line_no": 1,
           "unit_id": null,
           "qty_base": "10.000",
@@ -1307,10 +1289,10 @@
             "qty_base": "50.000",
             "unit_qty": "1.000"
           },
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-          "line_id": "f0610223-6513-406f-9da0-b26ed3ec5176",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+          "line_id": "7faf58bc-635d-46b4-a570-73d0c771d007",
           "line_no": 2,
-          "unit_id": "55ca5528-b3a1-4216-9add-573eeea2c486",
+          "unit_id": "57ecb2db-3fac-4b74-8cab-d500bd37759a",
           "qty_base": "50.000",
           "unit_qty": "1.000",
           "base_unit": "kg",
@@ -1338,7 +1320,7 @@
       "total": "41000",
       "doc_no": "FD-2026-0010",
       "status": "posted",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1347,19 +1329,19 @@
           }
         }
       },
-      "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-      "line_id": "2e0d2030-efee-4c8c-86a5-2d3a1a9f3437",
+      "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+      "line_id": "ce029d6d-1928-4a57-8796-4b62ef6da738",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-11",
       "walk_in": false,
       "can_void": true,
       "corrects": null,
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "payments": [],
       "base_unit": "kg",
       "item_name": "علف نامي",
-      "posted_at": "2026-12-11T18:27:29.085989+00:00",
+      "posted_at": "2026-12-11T19:50:05.79491+00:00",
       "voided_at": null,
       "can_return": true,
       "party_name": "مزرعة النور",
@@ -1371,20 +1353,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "رصيد العلف",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "142c74dd-26d6-4d16-90c4-675bae0813f1",
+      "invoice_entry_id": "ac4ba698-6cc1-422b-bc37-020d17573082",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "archived_item": {
-      "id": "abd9e937-3d57-405d-8b6e-1bcd6af21ffd",
+      "id": "2006c38f-d4a8-4ecd-9699-77758e803b3b",
       "qty": "10.000",
       "cost": {
         "money": {
@@ -1405,8 +1387,8 @@
               "value": "4000.00"
             }
           },
-          "lot_id": "20421ccb-11bf-403b-a42b-128265bd5e6a",
-          "line_id": "297a21ab-1211-4679-bcda-844380f3de5e",
+          "lot_id": "f2f5ab0c-e0c6-4a0d-83d9-3ab802dde36c",
+          "line_id": "e6a67880-10ca-4fdb-8ceb-3be54acaab28",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -1429,8 +1411,8 @@
             "qty_base": "10.000",
             "unit_qty": "10.000"
           },
-          "item_id": "7d2046e0-ea36-489b-aa09-8991cf7c82c6",
-          "line_id": "297a21ab-1211-4679-bcda-844380f3de5e",
+          "item_id": "0276462a-e073-4bbc-baca-abcc139aeabe",
+          "line_id": "e6a67880-10ca-4fdb-8ceb-3be54acaab28",
           "line_no": 1,
           "unit_id": null,
           "qty_base": "10.000",
@@ -1460,7 +1442,7 @@
       "total": "5000",
       "doc_no": "FD-2026-0008",
       "status": "posted",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1469,19 +1451,19 @@
           }
         }
       },
-      "item_id": "7d2046e0-ea36-489b-aa09-8991cf7c82c6",
-      "line_id": "297a21ab-1211-4679-bcda-844380f3de5e",
+      "item_id": "0276462a-e073-4bbc-baca-abcc139aeabe",
+      "line_id": "e6a67880-10ca-4fdb-8ceb-3be54acaab28",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-09",
       "walk_in": false,
       "can_void": true,
       "corrects": null,
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "payments": [],
       "base_unit": "kg",
       "item_name": "علف قديم",
-      "posted_at": "2026-12-11T18:27:28.996893+00:00",
+      "posted_at": "2026-12-11T19:50:05.668362+00:00",
       "voided_at": null,
       "can_return": false,
       "party_name": "مزرعة النور",
@@ -1493,20 +1475,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": "item_archived",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "رصيد العلف",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "08bbb2d7-a4d3-4109-9fcb-bf65b9948927",
+      "invoice_entry_id": "7a88c9ff-23ca-44a1-8ebd-5254f1367cc5",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "archived_store": {
-      "id": "5556e627-a372-4061-88fc-63a1358ea1c1",
+      "id": "4a899599-3aa6-449c-90a2-2384107ee6eb",
       "qty": "10.000",
       "cost": {
         "money": {
@@ -1527,8 +1509,8 @@
               "value": "9000.00"
             }
           },
-          "lot_id": "848ef0c7-6cac-43ee-93cf-c47ca7978c49",
-          "line_id": "f286ac46-f3e9-43f4-821e-7f6c1e1b9aa2",
+          "lot_id": "d0970fcf-e09e-4826-ad32-55709d042aa9",
+          "line_id": "ccb8bb13-2233-46a3-af57-40b1a8ec9de0",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -1551,8 +1533,8 @@
             "qty_base": "10.000",
             "unit_qty": "10.000"
           },
-          "item_id": "22a08368-5954-4ad1-9e6a-1713c3ff278e",
-          "line_id": "f286ac46-f3e9-43f4-821e-7f6c1e1b9aa2",
+          "item_id": "4da12ea8-b968-43ac-8532-43c703d85931",
+          "line_id": "ccb8bb13-2233-46a3-af57-40b1a8ec9de0",
           "line_no": 1,
           "unit_id": null,
           "qty_base": "10.000",
@@ -1582,7 +1564,7 @@
       "total": "10000",
       "doc_no": "MS-2026-0001",
       "status": "posted",
-      "book_id": "cd30c74c-dad4-41cd-bdc9-36bca15daba5",
+      "book_id": "8cf6c471-1ded-47c8-be7e-7db28188a70d",
       "invoice": {
         "cost": {
           "money": {
@@ -1591,19 +1573,19 @@
           }
         }
       },
-      "item_id": "22a08368-5954-4ad1-9e6a-1713c3ff278e",
-      "line_id": "f286ac46-f3e9-43f4-821e-7f6c1e1b9aa2",
+      "item_id": "4da12ea8-b968-43ac-8532-43c703d85931",
+      "line_id": "ccb8bb13-2233-46a3-af57-40b1a8ec9de0",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-09",
       "walk_in": false,
       "can_void": true,
       "corrects": null,
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "payments": [],
       "base_unit": "L",
       "item_name": "سولار",
-      "posted_at": "2026-12-11T18:27:29.009652+00:00",
+      "posted_at": "2026-12-11T19:50:05.686428+00:00",
       "voided_at": null,
       "can_return": false,
       "party_name": "مزرعة النور",
@@ -1615,20 +1597,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": "warehouse_archived",
-      "warehouse_id": "25b34693-7417-4ecc-be5b-aa7fd787bf51",
+      "warehouse_id": "04e0b402-dabb-4079-8afb-3f0484b5b904",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "مخزن الوقود",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "9980f8ca-2775-45fc-a6e7-87eaa4f3344c",
+      "invoice_entry_id": "446aba29-288b-425c-9037-73aa28586560",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "voided": {
-      "id": "50fdf512-af4f-4f24-8242-fd9bf1b3e038",
+      "id": "358b0aff-fd00-4f73-b301-1a9a960ea4f5",
       "qty": "1.000",
       "cost": {
         "money": {
@@ -1649,10 +1631,10 @@
               "value": "550.00"
             }
           },
-          "lot_id": "2c2c384e-f08a-46f7-912e-55feb4c138d9",
-          "line_id": "d5da8df4-e5f7-4afa-b7af-90f03ef6a1c0",
+          "lot_id": "01fc2938-0400-4009-95ef-32ed42880946",
+          "line_id": "f9c9ea42-4e3e-43bf-9c1d-631506390690",
           "expiry_on": null,
-          "received_on": "2026-12-09"
+          "received_on": "2026-12-06"
         }
       ],
       "lines": [
@@ -1673,8 +1655,8 @@
             "qty_base": "1.000",
             "unit_qty": "1.000"
           },
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-          "line_id": "d5da8df4-e5f7-4afa-b7af-90f03ef6a1c0",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+          "line_id": "f9c9ea42-4e3e-43bf-9c1d-631506390690",
           "line_no": 1,
           "unit_id": null,
           "qty_base": "1.000",
@@ -1704,7 +1686,7 @@
       "total": "600",
       "doc_no": "FD-2026-0009",
       "status": "void",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1713,20 +1695,20 @@
           }
         }
       },
-      "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-      "line_id": "d5da8df4-e5f7-4afa-b7af-90f03ef6a1c0",
+      "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+      "line_id": "f9c9ea42-4e3e-43bf-9c1d-631506390690",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-09",
       "walk_in": false,
       "can_void": false,
       "corrects": null,
-      "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+      "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
       "payments": [],
       "base_unit": "kg",
       "item_name": "علف نامي",
-      "posted_at": "2026-12-11T18:27:29.025161+00:00",
-      "voided_at": "2026-12-11T18:27:29.035408+00:00",
+      "posted_at": "2026-12-11T19:50:05.70238+00:00",
+      "voided_at": "2026-12-11T19:50:05.716906+00:00",
       "can_return": false,
       "party_name": "مزرعة النور",
       "void_block": "already_void",
@@ -1737,20 +1719,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": "already_void",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "رصيد العلف",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "bad582b0-44f5-45e5-b75e-782c3d287d5a",
+      "invoice_entry_id": "15999330-95e8-4a78-8782-c8bd5f56c7df",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "corrected_old": {
-      "id": "42f8917d-542c-4708-b00a-d24b663def0a",
+      "id": "c3431e0b-3c8a-4718-8df9-fedbb1f2d92c",
       "qty": "100.000",
       "cost": {
         "money": {
@@ -1771,8 +1753,8 @@
               "value": "60000.10"
             }
           },
-          "lot_id": "a287e034-5c75-4327-855c-c21a81b15757",
-          "line_id": "fe1f5ece-1ab9-4dc9-ad33-b98323eeef41",
+          "lot_id": "18c66af3-a8ef-4ed0-b35d-1e0cd4e7655e",
+          "line_id": "66c3fad1-4cdf-4465-84b7-22b5c2d28c8b",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -1795,10 +1777,10 @@
             "qty_base": "100.000",
             "unit_qty": "2.000"
           },
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-          "line_id": "fe1f5ece-1ab9-4dc9-ad33-b98323eeef41",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+          "line_id": "66c3fad1-4cdf-4465-84b7-22b5c2d28c8b",
           "line_no": 1,
-          "unit_id": "55ca5528-b3a1-4216-9add-573eeea2c486",
+          "unit_id": "57ecb2db-3fac-4b74-8cab-d500bd37759a",
           "qty_base": "100.000",
           "unit_qty": "2.000",
           "base_unit": "kg",
@@ -1826,7 +1808,7 @@
       "total": "70000",
       "doc_no": "FD-2026-0011",
       "status": "void",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1835,57 +1817,57 @@
           }
         }
       },
-      "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-      "line_id": "fe1f5ece-1ab9-4dc9-ad33-b98323eeef41",
+      "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+      "line_id": "66c3fad1-4cdf-4465-84b7-22b5c2d28c8b",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-10",
       "walk_in": false,
       "can_void": false,
       "corrects": null,
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "payments": [
         {
           "amount": "10000",
-          "leg_id": "b938885d-08cf-4e34-8422-bc95f6ae6c23",
+          "leg_id": "032354e4-dc92-4689-ad95-d3f166ad0231",
           "leg_no": 1,
           "refunded": false,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
-          "payment_entry_id": "375eb5c6-2ea3-4d6d-aad2-f68c85a5d15b",
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
+          "payment_entry_id": "3a937978-b50b-41bf-a64d-1de834bda660",
           "cash_account_name": "الصندوق"
         }
       ],
       "base_unit": "kg",
       "item_name": "علف بادئ",
-      "posted_at": "2026-12-11T18:27:29.561431+00:00",
-      "voided_at": "2026-12-11T18:27:29.587049+00:00",
+      "posted_at": "2026-12-11T19:50:06.371235+00:00",
+      "voided_at": "2026-12-11T19:50:06.408875+00:00",
       "can_return": false,
       "party_name": "أبو علي",
       "void_block": "already_void",
       "can_collect": false,
       "lines_count": 1,
       "void_reason": "تصحيح: السعر",
-      "cash_move_id": "6844c4b7-b356-4086-845c-b1f3b664628d",
+      "cash_move_id": "77dd26c6-7d39-4890-8edf-7df6cbff24ea",
       "corrected_by": {
-        "id": "51b22a02-12c7-417d-965e-9bd2ebb0def2",
+        "id": "01b05580-af42-41d5-be83-b797b9d311ab",
         "doc_no": "FD-2026-0013"
       },
       "paid_at_sale": "10000",
       "return_block": "already_void",
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "رصيد العلف",
-      "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+      "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
       "invoice_discount": "0",
-      "invoice_entry_id": "a0ff259f-9822-43b6-9b35-f5766ba0dd4f",
-      "payment_entry_id": "375eb5c6-2ea3-4d6d-aad2-f68c85a5d15b",
+      "invoice_entry_id": "e72f28d3-5eac-44b9-9711-ffbca866b048",
+      "payment_entry_id": "3a937978-b50b-41bf-a64d-1de834bda660",
       "payment_refunded": false,
       "payment_reversed": false
     },
     "corrected_new": {
-      "id": "51b22a02-12c7-417d-965e-9bd2ebb0def2",
+      "id": "01b05580-af42-41d5-be83-b797b9d311ab",
       "qty": "100.000",
       "cost": {
         "money": {
@@ -1906,8 +1888,8 @@
               "value": "60000.10"
             }
           },
-          "lot_id": "a287e034-5c75-4327-855c-c21a81b15757",
-          "line_id": "3a2e5052-b94c-4ea0-961a-03e28ab25e2d",
+          "lot_id": "18c66af3-a8ef-4ed0-b35d-1e0cd4e7655e",
+          "line_id": "2e95f1ad-5dd0-42f3-b602-572fba2030dc",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -1930,10 +1912,10 @@
             "qty_base": "100.000",
             "unit_qty": "2.000"
           },
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-          "line_id": "3a2e5052-b94c-4ea0-961a-03e28ab25e2d",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+          "line_id": "2e95f1ad-5dd0-42f3-b602-572fba2030dc",
           "line_no": 1,
-          "unit_id": "55ca5528-b3a1-4216-9add-573eeea2c486",
+          "unit_id": "57ecb2db-3fac-4b74-8cab-d500bd37759a",
           "qty_base": "100.000",
           "unit_qty": "2.000",
           "base_unit": "kg",
@@ -1961,7 +1943,7 @@
       "total": "68000",
       "doc_no": "FD-2026-0013",
       "status": "posted",
-      "book_id": "a51ce33b-6fb7-4c16-8992-b4f4cfb023ab",
+      "book_id": "6c503f1c-d2d2-48ce-a108-41cd6a4cf1ea",
       "invoice": {
         "cost": {
           "money": {
@@ -1970,22 +1952,22 @@
           }
         }
       },
-      "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-      "line_id": "3a2e5052-b94c-4ea0-961a-03e28ab25e2d",
+      "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+      "line_id": "2e95f1ad-5dd0-42f3-b602-572fba2030dc",
       "payment": "credit",
       "returns": [],
       "sold_on": "2026-12-10",
       "walk_in": false,
       "can_void": true,
       "corrects": {
-        "id": "42f8917d-542c-4708-b00a-d24b663def0a",
+        "id": "c3431e0b-3c8a-4718-8df9-fedbb1f2d92c",
         "doc_no": "FD-2026-0011"
       },
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "payments": [],
       "base_unit": "kg",
       "item_name": "علف بادئ",
-      "posted_at": "2026-12-11T18:27:29.587049+00:00",
+      "posted_at": "2026-12-11T19:50:06.408875+00:00",
       "voided_at": null,
       "can_return": true,
       "party_name": "أبو علي",
@@ -1997,20 +1979,20 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": null,
-      "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+      "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
       "discount_total": "0",
       "posted_by_name": "manager",
       "returned_total": "0",
       "warehouse_name": "رصيد العلف",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "1fc93d7e-59a9-490b-8c49-35ff17193ef6",
+      "invoice_entry_id": "837551ad-b057-4ddb-9188-cb355933f11c",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
     },
     "walk_in": {
-      "id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+      "id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
       "qty": "1.500",
       "cost": {
         "money": {
@@ -2031,8 +2013,8 @@
               "value": "12000.00"
             }
           },
-          "lot_id": "26ca0c48-ca82-486a-89a3-fa134ac71499",
-          "line_id": "6dab196f-e514-4b0a-9f26-692f1d967fd2",
+          "lot_id": "2116c7e3-85dc-4f13-a162-9536be605c47",
+          "line_id": "9d68b838-3bef-4030-996e-30ebff2f2fab",
           "expiry_on": null,
           "received_on": "2026-12-06"
         },
@@ -2043,8 +2025,8 @@
               "value": "8000.00"
             }
           },
-          "lot_id": "26ca0c48-ca82-486a-89a3-fa134ac71499",
-          "line_id": "18613e0e-df62-4108-be78-02656553124e",
+          "lot_id": "2116c7e3-85dc-4f13-a162-9536be605c47",
+          "line_id": "0ce3a6f5-93b3-4d46-8232-da58af76ca64",
           "expiry_on": null,
           "received_on": "2026-12-06"
         }
@@ -2067,10 +2049,10 @@
             "qty_base": "1.500",
             "unit_qty": "3.000"
           },
-          "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
-          "line_id": "6dab196f-e514-4b0a-9f26-692f1d967fd2",
+          "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
+          "line_id": "9d68b838-3bef-4030-996e-30ebff2f2fab",
           "line_no": 1,
-          "unit_id": "e8c8ebbc-6c31-46c7-8478-3dfe59eefbf6",
+          "unit_id": "173a7bf7-0553-4176-9077-f166e0e3784a",
           "qty_base": "1.500",
           "unit_qty": "3.000",
           "base_unit": "L",
@@ -2106,10 +2088,10 @@
             "qty_base": "1.000",
             "unit_qty": "4.000"
           },
-          "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
-          "line_id": "18613e0e-df62-4108-be78-02656553124e",
+          "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
+          "line_id": "0ce3a6f5-93b3-4d46-8232-da58af76ca64",
           "line_no": 2,
-          "unit_id": "65ed827a-fc81-48a0-817a-3719afc5e31e",
+          "unit_id": "7ffcade9-0f67-449f-a233-f4ded0f2093a",
           "qty_base": "1.000",
           "unit_qty": "4.000",
           "base_unit": "L",
@@ -2137,7 +2119,7 @@
       "total": "21500",
       "doc_no": "MD-2026-0001",
       "status": "posted",
-      "book_id": "4a379da3-df2e-47a1-9d18-fb6b266fcb50",
+      "book_id": "7eea2180-2eb6-4eff-97d3-0cb609dec1e5",
       "invoice": {
         "cost": {
           "money": {
@@ -2146,12 +2128,12 @@
           }
         }
       },
-      "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
-      "line_id": "6dab196f-e514-4b0a-9f26-692f1d967fd2",
+      "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
+      "line_id": "9d68b838-3bef-4030-996e-30ebff2f2fab",
       "payment": "cash",
       "returns": [
         {
-          "id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+          "id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
           "total": "4500",
           "doc_no": "SR-2026-0008",
           "status": "void",
@@ -2163,30 +2145,30 @@
       "walk_in": true,
       "can_void": true,
       "corrects": null,
-      "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+      "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
       "payments": [
         {
           "amount": "18000",
-          "leg_id": "3d126755-2760-4996-abb5-19ca4329e3f7",
+          "leg_id": "c439d1f2-0a16-4d61-8a07-c87d0452845f",
           "leg_no": 1,
           "refunded": false,
-          "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
-          "payment_entry_id": "be11a37b-26b7-4b6e-8579-ff6bf6e1f240",
+          "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
+          "payment_entry_id": "3b3fa609-9e14-48e8-9e7a-f356903d59b7",
           "cash_account_name": "الصندوق"
         },
         {
           "amount": "3500",
-          "leg_id": "6f053179-f307-4b39-b5b4-90e76799eb29",
+          "leg_id": "66387bef-ce20-4ec8-95ba-87a05fe501eb",
           "leg_no": 2,
           "refunded": false,
-          "cash_account_id": "84b1fd99-1073-4d1c-883f-fb671f7f5029",
-          "payment_entry_id": "beb717c6-9bd4-495e-ba58-31f65e605b1a",
+          "cash_account_id": "3b7665e1-7aa2-4712-90d6-f79dfd4cd3ab",
+          "payment_entry_id": "0c46e1ce-0d1c-413c-ae7f-f891ebeb7db6",
           "cash_account_name": "المحفظة"
         }
       ],
       "base_unit": "L",
       "item_name": "مضاد حيوي",
-      "posted_at": "2026-12-11T18:27:28.715562+00:00",
+      "posted_at": "2026-12-11T19:50:05.31839+00:00",
       "voided_at": null,
       "can_return": true,
       "party_name": "زبون نقديّ",
@@ -2194,24 +2176,24 @@
       "can_collect": false,
       "lines_count": 2,
       "void_reason": null,
-      "cash_move_id": "5083eac9-f230-42bd-9395-28f950b16202",
+      "cash_move_id": "d72c4a72-31ee-4c93-80c7-435dc3479f9b",
       "corrected_by": null,
       "paid_at_sale": "21500",
       "return_block": null,
-      "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+      "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "0",
       "warehouse_name": "مخزن الأدوية",
-      "cash_account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+      "cash_account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
       "invoice_discount": "0",
-      "invoice_entry_id": "fab4df8a-5ad0-4ffc-875f-22dcf4e219b5",
-      "payment_entry_id": "be11a37b-26b7-4b6e-8579-ff6bf6e1f240",
+      "invoice_entry_id": "8c5bca7f-f4f8-46a2-a617-8e13d0db99d5",
+      "payment_entry_id": "3b3fa609-9e14-48e8-9e7a-f356903d59b7",
       "payment_refunded": false,
       "payment_reversed": false
     },
     "pieces": {
-      "id": "e37396c4-0e96-4930-932d-046e85f2b114",
+      "id": "e1c85d13-d1dd-4696-9914-56dd4f925205",
       "qty": "30.000",
       "cost": {
         "money": {
@@ -2232,8 +2214,8 @@
               "value": "10000.00"
             }
           },
-          "lot_id": "6464982d-8d32-4e18-ba7f-9cc40c68aca7",
-          "line_id": "889289b5-cb6d-477b-9787-9ecd9882b57b",
+          "lot_id": "755c3829-8114-4f31-90be-b20863fe6ca5",
+          "line_id": "d9fa69b9-c7fe-41d2-a415-77fd4fb3fe95",
           "expiry_on": "2027-03-31",
           "received_on": "2026-12-06"
         },
@@ -2244,8 +2226,8 @@
               "value": "5200.00"
             }
           },
-          "lot_id": "49e332be-8c07-4537-a8e3-38a01795eee3",
-          "line_id": "889289b5-cb6d-477b-9787-9ecd9882b57b",
+          "lot_id": "0a186de3-699e-476a-a48b-1444e37212f8",
+          "line_id": "d9fa69b9-c7fe-41d2-a415-77fd4fb3fe95",
           "expiry_on": "2027-06-30",
           "received_on": "2026-12-07"
         }
@@ -2268,10 +2250,10 @@
             "qty_base": "20.000",
             "unit_qty": "2.000"
           },
-          "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
-          "line_id": "889289b5-cb6d-477b-9787-9ecd9882b57b",
+          "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
+          "line_id": "d9fa69b9-c7fe-41d2-a415-77fd4fb3fe95",
           "line_no": 1,
-          "unit_id": "4e5c8027-77fc-4e22-92c8-fc540e4921c6",
+          "unit_id": "82dc205b-57e1-438f-8dc2-7e15608f3db3",
           "qty_base": "30.000",
           "unit_qty": "3.000",
           "base_unit": "pc",
@@ -2299,7 +2281,7 @@
       "total": "18000",
       "doc_no": "MD-2026-0002",
       "status": "posted",
-      "book_id": "4a379da3-df2e-47a1-9d18-fb6b266fcb50",
+      "book_id": "7eea2180-2eb6-4eff-97d3-0cb609dec1e5",
       "invoice": {
         "cost": {
           "money": {
@@ -2308,12 +2290,12 @@
           }
         }
       },
-      "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
-      "line_id": "889289b5-cb6d-477b-9787-9ecd9882b57b",
+      "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
+      "line_id": "d9fa69b9-c7fe-41d2-a415-77fd4fb3fe95",
       "payment": "credit",
       "returns": [
         {
-          "id": "193f8058-dab5-47ef-99bb-be586c3588a0",
+          "id": "9a12b32c-b219-47b9-8507-24ed33ec8523",
           "total": "6000",
           "doc_no": "SR-2026-0009",
           "status": "posted",
@@ -2325,11 +2307,11 @@
       "walk_in": false,
       "can_void": false,
       "corrects": null,
-      "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+      "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
       "payments": [],
       "base_unit": "pc",
       "item_name": "لقاح نيوكاسل",
-      "posted_at": "2026-12-11T18:27:28.773023+00:00",
+      "posted_at": "2026-12-11T19:50:05.380027+00:00",
       "voided_at": null,
       "can_return": true,
       "party_name": "أبو علي",
@@ -2341,14 +2323,14 @@
       "corrected_by": null,
       "paid_at_sale": "0",
       "return_block": null,
-      "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+      "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
       "discount_total": "0",
       "posted_by_name": "المالك",
       "returned_total": "6000",
       "warehouse_name": "مخزن الأدوية",
       "cash_account_id": null,
       "invoice_discount": "0",
-      "invoice_entry_id": "d550c92f-7570-4409-89c2-7b6dc1d90abd",
+      "invoice_entry_id": "4dea3749-18a0-4ef0-b414-de8a1f3ce8d3",
       "payment_entry_id": null,
       "payment_refunded": false,
       "payment_reversed": false
@@ -2357,7 +2339,7 @@
   "correct_sale": {
     "named": {
       "old": {
-        "id": "42f8917d-542c-4708-b00a-d24b663def0a",
+        "id": "c3431e0b-3c8a-4718-8df9-fedbb1f2d92c",
         "doc_no": "FD-2026-0011"
       },
       "sale": {
@@ -2365,8 +2347,8 @@
         "paid": "0",
         "lines": [
           {
-            "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
-            "line_id": "3a2e5052-b94c-4ea0-961a-03e28ab25e2d",
+            "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
+            "line_id": "2e95f1ad-5dd0-42f3-b602-572fba2030dc",
             "line_no": 1,
             "qty_base": "100.000",
             "line_total": "68000"
@@ -2375,19 +2357,19 @@
         "total": "68000",
         "doc_no": "FD-2026-0013",
         "status": "posted",
-        "sale_id": "51b22a02-12c7-417d-965e-9bd2ebb0def2",
+        "sale_id": "01b05580-af42-41d5-be83-b797b9d311ab",
         "sold_on": "2026-12-10",
         "walk_in": false,
-        "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+        "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
         "party_name": "أبو علي",
-        "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+        "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
         "discount_total": "0",
         "warehouse_name": "رصيد العلف"
       }
     },
     "quantity": {
       "old": {
-        "id": "f0123815-fa25-4f31-87af-2861908b61bb",
+        "id": "7b1d2f34-8197-4da4-828b-1b99974a5a0b",
         "doc_no": "FD-2026-0014"
       },
       "sale": {
@@ -2395,8 +2377,8 @@
         "paid": "0",
         "lines": [
           {
-            "item_id": "460c1ad8-56ab-4878-96e2-7ceb23e7b2c5",
-            "line_id": "fe373451-46b5-46bf-bc71-bf197776d3f3",
+            "item_id": "846adede-478c-4b62-b49c-67570bd90a3f",
+            "line_id": "3f028310-6c3f-4555-9f54-0909c309a2df",
             "line_no": 1,
             "qty_base": "90.000",
             "line_total": "58500"
@@ -2405,19 +2387,19 @@
         "total": "58500",
         "doc_no": "FD-2026-0015",
         "status": "posted",
-        "sale_id": "7c4ca432-3f89-4b32-b7d6-1a71a664cb36",
+        "sale_id": "933d8791-6df9-4415-88fc-bc7d0aabcd59",
         "sold_on": "2026-12-10",
         "walk_in": false,
-        "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+        "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
         "party_name": "زبون التزامن",
-        "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+        "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
         "discount_total": "0",
         "warehouse_name": "رصيد العلف"
       }
     },
     "party_change": {
       "old": {
-        "id": "466d30f8-aeac-4633-ac6d-ed4e26a85c4e",
+        "id": "4ea0d1f6-fe47-40ad-83bc-d2371cbc13ec",
         "doc_no": "FD-2026-0012"
       },
       "sale": {
@@ -2425,8 +2407,8 @@
         "paid": "0",
         "lines": [
           {
-            "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
-            "line_id": "3a1e3164-5478-40b2-98c7-da57a6c19da6",
+            "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
+            "line_id": "6808714c-1fa0-4db3-b1b5-5aebb6acaa62",
             "line_no": 1,
             "qty_base": "5.000",
             "line_total": "3000"
@@ -2435,19 +2417,19 @@
         "total": "3000",
         "doc_no": "FD-2026-0016",
         "status": "posted",
-        "sale_id": "37f19c6c-3285-46cf-8a33-bb8a8a7e3cac",
+        "sale_id": "499a231a-5e1a-402e-9834-a3cd1dfd47b3",
         "sold_on": "2026-12-10",
         "walk_in": false,
-        "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+        "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
         "party_name": "سالم",
-        "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+        "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
         "discount_total": "0",
         "warehouse_name": "رصيد العلف"
       }
     },
     "walk_in": {
       "old": {
-        "id": "0147f684-1a87-4ced-aa61-c03c734992be",
+        "id": "7422ed8b-9a90-42d9-b56c-459a0b7faa49",
         "doc_no": "MD-2026-0003"
       },
       "sale": {
@@ -2455,8 +2437,8 @@
         "paid": "6000",
         "lines": [
           {
-            "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
-            "line_id": "a21ee108-df39-4ecf-bbb5-c2274c610771",
+            "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
+            "line_id": "1c821bf5-d4f0-4465-a4d3-371d8139bbf9",
             "line_no": 1,
             "qty_base": "10.000",
             "line_total": "6000"
@@ -2465,12 +2447,12 @@
         "total": "6000",
         "doc_no": "MD-2026-0004",
         "status": "posted",
-        "sale_id": "fcb37013-dd7a-4f05-b546-2e392c5bd5ca",
+        "sale_id": "e17205a2-fcca-4bd2-a056-c0846937acae",
         "sold_on": "2026-12-11",
         "walk_in": true,
-        "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+        "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
         "party_name": "زبون نقديّ",
-        "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+        "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
         "discount_total": "0",
         "warehouse_name": "مخزن الأدوية"
       }
@@ -2483,7 +2465,7 @@
       "more": false,
       "rows": [
         {
-          "id": "c92dfc9f-945e-46a1-bad8-e59e3fb1a845",
+          "id": "06f27a86-49e7-4207-834d-d424451552d5",
           "qty": "1.000",
           "cost": {
             "money": {
@@ -2502,12 +2484,12 @@
           "total": "600",
           "doc_no": "FD-2026-0021",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": true,
-          "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+          "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2515,14 +2497,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "b5f5baa1-dab3-45fa-9720-852fb51a4a17",
+          "id": "05b503f0-1e3f-414b-82b5-af599d112df4",
           "qty": "4.000",
           "cost": {
             "money": {
@@ -2541,12 +2523,12 @@
           "total": "2400",
           "doc_no": "FD-2026-0020",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": true,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2554,14 +2536,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "6d458b3a-da68-4773-9599-8a5c7172cec2",
+          "id": "045741f9-964b-405a-a627-ef51a9de6f86",
           "qty": "3.000",
           "cost": {
             "money": {
@@ -2580,12 +2562,12 @@
           "total": "1800",
           "doc_no": "FD-2026-0019",
           "status": "void",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2593,14 +2575,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "490de8b2-9076-4fea-a2b4-f3619b7ecaa3",
+          "id": "e0a26d83-99d1-42bd-88e0-c9b489b950a8",
           "qty": "2.000",
           "cost": {
             "money": {
@@ -2619,12 +2601,12 @@
           "total": "1200",
           "doc_no": "FD-2026-0018",
           "status": "void",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2632,14 +2614,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "a3cd7ff2-048a-4bbc-893f-409a1920e718",
+          "id": "52bd5838-bc87-404f-a99e-5c8e4991d64a",
           "qty": "2.000",
           "cost": {
             "money": {
@@ -2658,12 +2640,12 @@
           "total": "1200",
           "doc_no": "FD-2026-0017",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "600",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2671,14 +2653,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "fcb37013-dd7a-4f05-b546-2e392c5bd5ca",
+          "id": "e17205a2-fcca-4bd2-a056-c0846937acae",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -2697,12 +2679,12 @@
           "total": "6000",
           "doc_no": "MD-2026-0004",
           "status": "posted",
-          "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
+          "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
           "payment": "cash",
           "sold_on": "2026-12-11",
           "walk_in": true,
           "can_void": true,
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "returned": "0",
           "base_unit": "pc",
           "item_name": "لقاح نيوكاسل",
@@ -2710,14 +2692,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "discount_total": "0",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "لقاح نيوكاسل",
           "payment_refunded": false
         },
         {
-          "id": "d828085a-7ba3-4b99-ae87-459fff646c4b",
+          "id": "fc53e8dd-503f-409a-bcc3-3b68b3d62ba3",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -2736,12 +2718,12 @@
           "total": "41000",
           "doc_no": "FD-2026-0010",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": true,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2749,14 +2731,14 @@
           "has_returns": false,
           "items_count": 2,
           "lines_count": 2,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "4822dd54-c483-44d3-b44c-8f16bfd1b56b",
+          "id": "c15a2b24-aea7-4863-bcd4-e350c8020a2b",
           "qty": "50.000",
           "cost": {
             "money": {
@@ -2775,12 +2757,12 @@
           "total": "35000",
           "doc_no": "FD-2026-0006",
           "status": "void",
-          "item_id": "269d9d45-26de-4245-91ef-cb00ec7380ee",
+          "item_id": "2eea3178-70f1-4e8c-9f27-2369a11f7859",
           "payment": "credit",
           "sold_on": "2026-12-11",
           "walk_in": false,
           "can_void": false,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف ناهي",
@@ -2788,14 +2770,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف ناهي",
           "payment_refunded": false
         },
         {
-          "id": "0147f684-1a87-4ced-aa61-c03c734992be",
+          "id": "7422ed8b-9a90-42d9-b56c-459a0b7faa49",
           "qty": "20.000",
           "cost": {
             "money": {
@@ -2814,12 +2796,12 @@
           "total": "12000",
           "doc_no": "MD-2026-0003",
           "status": "void",
-          "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
+          "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": true,
           "can_void": false,
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "returned": "0",
           "base_unit": "pc",
           "item_name": "لقاح نيوكاسل",
@@ -2827,14 +2809,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "discount_total": "0",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "لقاح نيوكاسل",
           "payment_refunded": true
         },
         {
-          "id": "37f19c6c-3285-46cf-8a33-bb8a8a7e3cac",
+          "id": "499a231a-5e1a-402e-9834-a3cd1dfd47b3",
           "qty": "5.000",
           "cost": {
             "money": {
@@ -2853,12 +2835,12 @@
           "total": "3000",
           "doc_no": "FD-2026-0016",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": true,
-          "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+          "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -2866,14 +2848,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "7c4ca432-3f89-4b32-b7d6-1a71a664cb36",
+          "id": "933d8791-6df9-4415-88fc-bc7d0aabcd59",
           "qty": "90.000",
           "cost": {
             "money": {
@@ -2892,12 +2874,12 @@
           "total": "58500",
           "doc_no": "FD-2026-0015",
           "status": "posted",
-          "item_id": "460c1ad8-56ab-4878-96e2-7ceb23e7b2c5",
+          "item_id": "846adede-478c-4b62-b49c-67570bd90a3f",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "returned": "39000",
           "base_unit": "kg",
           "item_name": "علف التزامن",
@@ -2905,14 +2887,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف التزامن",
           "payment_refunded": false
         },
         {
-          "id": "f0123815-fa25-4f31-87af-2861908b61bb",
+          "id": "7b1d2f34-8197-4da4-828b-1b99974a5a0b",
           "qty": "100.000",
           "cost": {
             "money": {
@@ -2931,12 +2913,12 @@
           "total": "65000",
           "doc_no": "FD-2026-0014",
           "status": "void",
-          "item_id": "460c1ad8-56ab-4878-96e2-7ceb23e7b2c5",
+          "item_id": "846adede-478c-4b62-b49c-67570bd90a3f",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف التزامن",
@@ -2944,14 +2926,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف التزامن",
           "payment_refunded": false
         },
         {
-          "id": "51b22a02-12c7-417d-965e-9bd2ebb0def2",
+          "id": "01b05580-af42-41d5-be83-b797b9d311ab",
           "qty": "100.000",
           "cost": {
             "money": {
@@ -2970,12 +2952,12 @@
           "total": "68000",
           "doc_no": "FD-2026-0013",
           "status": "posted",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": true,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف بادئ",
@@ -2983,14 +2965,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ",
           "payment_refunded": false
         },
         {
-          "id": "466d30f8-aeac-4633-ac6d-ed4e26a85c4e",
+          "id": "4ea0d1f6-fe47-40ad-83bc-d2371cbc13ec",
           "qty": "5.000",
           "cost": {
             "money": {
@@ -3009,12 +2991,12 @@
           "total": "3000",
           "doc_no": "FD-2026-0012",
           "status": "void",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -3022,14 +3004,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "42f8917d-542c-4708-b00a-d24b663def0a",
+          "id": "c3431e0b-3c8a-4718-8df9-fedbb1f2d92c",
           "qty": "100.000",
           "cost": {
             "money": {
@@ -3048,12 +3030,12 @@
           "total": "70000",
           "doc_no": "FD-2026-0011",
           "status": "void",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف بادئ",
@@ -3061,14 +3043,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ",
           "payment_refunded": false
         },
         {
-          "id": "e37396c4-0e96-4930-932d-046e85f2b114",
+          "id": "e1c85d13-d1dd-4696-9914-56dd4f925205",
           "qty": "30.000",
           "cost": {
             "money": {
@@ -3087,12 +3069,12 @@
           "total": "18000",
           "doc_no": "MD-2026-0002",
           "status": "posted",
-          "item_id": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
+          "item_id": "e4b005e9-2a9e-4a22-b98f-969873123c69",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "returned": "6000",
           "base_unit": "pc",
           "item_name": "لقاح نيوكاسل",
@@ -3100,14 +3082,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "discount_total": "0",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "لقاح نيوكاسل",
           "payment_refunded": false
         },
         {
-          "id": "c5a713ab-fe07-4de1-b721-23904c7a563c",
+          "id": "099063a7-d501-48bc-ad39-e23aaa8d4f3c",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -3126,12 +3108,12 @@
           "total": "6000",
           "doc_no": "FD-2026-0003",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-10",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "6000",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -3139,14 +3121,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "50fdf512-af4f-4f24-8242-fd9bf1b3e038",
+          "id": "358b0aff-fd00-4f73-b301-1a9a960ea4f5",
           "qty": "1.000",
           "cost": {
             "money": {
@@ -3165,12 +3147,12 @@
           "total": "600",
           "doc_no": "FD-2026-0009",
           "status": "void",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-09",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -3178,14 +3160,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "5556e627-a372-4061-88fc-63a1358ea1c1",
+          "id": "4a899599-3aa6-449c-90a2-2384107ee6eb",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -3204,12 +3186,12 @@
           "total": "10000",
           "doc_no": "MS-2026-0001",
           "status": "posted",
-          "item_id": "22a08368-5954-4ad1-9e6a-1713c3ff278e",
+          "item_id": "4da12ea8-b968-43ac-8532-43c703d85931",
           "payment": "credit",
           "sold_on": "2026-12-09",
           "walk_in": false,
           "can_void": true,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "L",
           "item_name": "سولار",
@@ -3217,14 +3199,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "25b34693-7417-4ecc-be5b-aa7fd787bf51",
+          "warehouse_id": "04e0b402-dabb-4079-8afb-3f0484b5b904",
           "discount_total": "0",
           "warehouse_name": "مخزن الوقود",
           "first_item_name": "سولار",
           "payment_refunded": false
         },
         {
-          "id": "abd9e937-3d57-405d-8b6e-1bcd6af21ffd",
+          "id": "2006c38f-d4a8-4ecd-9699-77758e803b3b",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -3243,12 +3225,12 @@
           "total": "5000",
           "doc_no": "FD-2026-0008",
           "status": "posted",
-          "item_id": "7d2046e0-ea36-489b-aa09-8991cf7c82c6",
+          "item_id": "0276462a-e073-4bbc-baca-abcc139aeabe",
           "payment": "credit",
           "sold_on": "2026-12-09",
           "walk_in": false,
           "can_void": true,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف قديم",
@@ -3256,14 +3238,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف قديم",
           "payment_refunded": false
         },
         {
-          "id": "7bf3c91f-17ab-4433-8a2b-d14ac064bf6a",
+          "id": "07ef4088-3ab7-4f79-ae26-630fa8f685f8",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -3282,12 +3264,12 @@
           "total": "4000",
           "doc_no": "FD-2026-0007",
           "status": "posted",
-          "item_id": "027ee760-660e-4147-95fe-8930faef8efe",
+          "item_id": "dd939579-cf35-450e-a0ce-24bb1e344f85",
           "payment": "credit",
           "sold_on": "2026-12-09",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "2000",
           "base_unit": "kg",
           "item_name": "علف الجرد",
@@ -3295,14 +3277,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف الجرد",
           "payment_refunded": false
         },
         {
-          "id": "47ba7fb7-5756-49d0-86e1-dcb162c386d5",
+          "id": "662698e5-ed42-4707-bca5-fd24f15970c9",
           "qty": "100.000",
           "cost": {
             "money": {
@@ -3321,12 +3303,12 @@
           "total": "70000",
           "doc_no": "FD-2026-0005",
           "status": "posted",
-          "item_id": "269d9d45-26de-4245-91ef-cb00ec7380ee",
+          "item_id": "2eea3178-70f1-4e8c-9f27-2369a11f7859",
           "payment": "credit",
           "sold_on": "2026-12-09",
           "walk_in": false,
           "can_void": true,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "returned": "0",
           "base_unit": "kg",
           "item_name": "علف ناهي",
@@ -3334,14 +3316,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف ناهي",
           "payment_refunded": false
         },
         {
-          "id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+          "id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
           "qty": "1.500",
           "cost": {
             "money": {
@@ -3360,12 +3342,12 @@
           "total": "21500",
           "doc_no": "MD-2026-0001",
           "status": "posted",
-          "item_id": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
+          "item_id": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
           "payment": "cash",
           "sold_on": "2026-12-09",
           "walk_in": true,
           "can_void": true,
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "returned": "0",
           "base_unit": "L",
           "item_name": "مضاد حيوي",
@@ -3373,14 +3355,14 @@
           "has_returns": false,
           "items_count": 1,
           "lines_count": 2,
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "discount_total": "0",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "مضاد حيوي",
           "payment_refunded": false
         },
         {
-          "id": "6a1f52b2-bc9c-40b7-b6cb-9a03fb47fcab",
+          "id": "5f3d7b4c-c4ff-4110-b794-046dd6918228",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -3399,12 +3381,12 @@
           "total": "6000",
           "doc_no": "FD-2026-0004",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "cash",
           "sold_on": "2026-12-08",
           "walk_in": false,
           "can_void": false,
-          "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+          "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
           "returned": "3000",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -3412,14 +3394,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "60eac08a-9387-4d85-b4e8-ffa36ffbe94e",
+          "id": "ac9fb685-6b34-4e50-aa9a-afa2342a19ca",
           "qty": "20.000",
           "cost": {
             "money": {
@@ -3438,12 +3420,12 @@
           "total": "12000",
           "doc_no": "FD-2026-0002",
           "status": "posted",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "payment": "credit",
           "sold_on": "2026-12-08",
           "walk_in": false,
           "can_void": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "returned": "6000",
           "base_unit": "kg",
           "item_name": "علف نامي",
@@ -3451,14 +3433,14 @@
           "has_returns": true,
           "items_count": 1,
           "lines_count": 1,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "0",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي",
           "payment_refunded": false
         },
         {
-          "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "qty": "150.000",
           "cost": {
             "money": {
@@ -3477,12 +3459,12 @@
           "total": "108132",
           "doc_no": "FD-2026-0001",
           "status": "posted",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "payment": "credit",
           "sold_on": "2026-12-08",
           "walk_in": false,
           "can_void": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "returned": "108132",
           "base_unit": "kg",
           "item_name": "علف بادئ",
@@ -3490,7 +3472,7 @@
           "has_returns": true,
           "items_count": 2,
           "lines_count": 2,
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "discount_total": "1999",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ",
@@ -3561,7 +3543,7 @@
       },
       "returns": [
         {
-          "id": "8c65abeb-63e2-4c46-b862-552eb029fd01",
+          "id": "9765656f-4e14-4313-851a-a4b93a82d99e",
           "cost": {
             "money": {
               "cost": "550.01"
@@ -3570,20 +3552,20 @@
           "total": "600",
           "doc_no": "SR-2026-0013",
           "status": "posted",
-          "sale_id": "a3cd7ff2-048a-4bbc-893f-409a1920e718",
+          "sale_id": "52bd5838-bc87-404f-a99e-5c8e4991d64a",
           "walk_in": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "refunded": "0",
           "party_name": "مزرعة النور",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "FD-2026-0017",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي"
         },
         {
-          "id": "b1d4b75b-d7fe-47e8-8970-d33c55148155",
+          "id": "9faadc05-161b-4035-9641-75091e37431a",
           "cost": {
             "money": {
               "cost": "36000.00"
@@ -3592,20 +3574,20 @@
           "total": "39000",
           "doc_no": "SR-2026-0012",
           "status": "posted",
-          "sale_id": "7c4ca432-3f89-4b32-b7d6-1a71a664cb36",
+          "sale_id": "933d8791-6df9-4415-88fc-bc7d0aabcd59",
           "walk_in": false,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "refunded": "0",
           "party_name": "زبون التزامن",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "FD-2026-0015",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف التزامن"
         },
         {
-          "id": "193f8058-dab5-47ef-99bb-be586c3588a0",
+          "id": "9a12b32c-b219-47b9-8507-24ed33ec8523",
           "cost": {
             "money": {
               "cost": "5066.67"
@@ -3614,20 +3596,20 @@
           "total": "6000",
           "doc_no": "SR-2026-0009",
           "status": "posted",
-          "sale_id": "e37396c4-0e96-4930-932d-046e85f2b114",
+          "sale_id": "e1c85d13-d1dd-4696-9914-56dd4f925205",
           "walk_in": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "refunded": "0",
           "party_name": "أبو علي",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "MD-2026-0002",
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "لقاح نيوكاسل"
         },
         {
-          "id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+          "id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
           "cost": {
             "money": {
               "cost": "4000.00"
@@ -3636,20 +3618,20 @@
           "total": "4500",
           "doc_no": "SR-2026-0008",
           "status": "void",
-          "sale_id": "6dabb08c-5e62-4516-9d08-bcbead9594e3",
+          "sale_id": "594ebdf3-fa6c-4a18-a775-40cc399cc9d3",
           "walk_in": true,
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "refunded": "4500",
           "party_name": "زبون نقديّ",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "MD-2026-0001",
-          "warehouse_id": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "warehouse_id": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "warehouse_name": "مخزن الأدوية",
           "first_item_name": "مضاد حيوي"
         },
         {
-          "id": "77161743-dc3d-4f2e-948b-cc77eef9b0b1",
+          "id": "4f47db76-a18e-475f-b889-86d01d05dcd6",
           "cost": {
             "money": {
               "cost": "5500.03"
@@ -3658,20 +3640,20 @@
           "total": "6000",
           "doc_no": "SR-2026-0006",
           "status": "posted",
-          "sale_id": "c5a713ab-fe07-4de1-b721-23904c7a563c",
+          "sale_id": "099063a7-d501-48bc-ad39-e23aaa8d4f3c",
           "walk_in": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "refunded": "0",
           "party_name": "مزرعة النور",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "FD-2026-0003",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي"
         },
         {
-          "id": "d95620aa-ed57-47f2-b7e7-a2e29d7eaabe",
+          "id": "5125c230-2ea0-49b6-b21a-b99002acd480",
           "cost": {
             "money": {
               "cost": "2200.01"
@@ -3680,20 +3662,20 @@
           "total": "2905",
           "doc_no": "SR-2026-0004",
           "status": "posted",
-          "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "walk_in": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "refunded": "0",
           "party_name": "أبو علي",
           "lines_count": 1,
           "returned_on": "2026-12-11",
           "sale_doc_no": "FD-2026-0001",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي"
         },
         {
-          "id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+          "id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
           "cost": {
             "money": {
               "cost": "61650.11"
@@ -3702,20 +3684,20 @@
           "total": "70877",
           "doc_no": "SR-2026-0003",
           "status": "posted",
-          "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "walk_in": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "refunded": "15000",
           "party_name": "أبو علي",
           "lines_count": 2,
           "returned_on": "2026-12-11",
           "sale_doc_no": "FD-2026-0001",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ"
         },
         {
-          "id": "fd28df7e-49cb-4e44-bcae-96c24ed5a369",
+          "id": "26a37551-476c-4a28-bb63-713d6d5d4547",
           "cost": {
             "money": {
               "cost": "1500.00"
@@ -3724,20 +3706,20 @@
           "total": "2000",
           "doc_no": "SR-2026-0011",
           "status": "posted",
-          "sale_id": "7bf3c91f-17ab-4433-8a2b-d14ac064bf6a",
+          "sale_id": "07ef4088-3ab7-4f79-ae26-630fa8f685f8",
           "walk_in": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "refunded": "0",
           "party_name": "مزرعة النور",
           "lines_count": 1,
           "returned_on": "2026-12-10",
           "sale_doc_no": "FD-2026-0007",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف الجرد"
         },
         {
-          "id": "07e77dc1-b591-4f20-a92e-667cdcfdd5ab",
+          "id": "e0d208cc-9ea5-4fbb-8aca-1a8d915ef2ad",
           "cost": {
             "money": {
               "cost": "20000.00"
@@ -3746,20 +3728,20 @@
           "total": "28000",
           "doc_no": "SR-2026-0010",
           "status": "void",
-          "sale_id": "47ba7fb7-5756-49d0-86e1-dcb162c386d5",
+          "sale_id": "662698e5-ed42-4707-bca5-fd24f15970c9",
           "walk_in": false,
-          "party_id": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "party_id": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "refunded": "0",
           "party_name": "زبون التزامن",
           "lines_count": 1,
           "returned_on": "2026-12-10",
           "sale_doc_no": "FD-2026-0005",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف ناهي"
         },
         {
-          "id": "fe1a48c7-d4a5-4d51-aeaf-be49b7babbfc",
+          "id": "b8bbef28-f743-487c-892f-1a3c1d68aafa",
           "cost": {
             "money": {
               "cost": "2750.02"
@@ -3768,20 +3750,20 @@
           "total": "3000",
           "doc_no": "SR-2026-0007",
           "status": "posted",
-          "sale_id": "6a1f52b2-bc9c-40b7-b6cb-9a03fb47fcab",
+          "sale_id": "5f3d7b4c-c4ff-4110-b794-046dd6918228",
           "walk_in": false,
-          "party_id": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+          "party_id": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
           "refunded": "0",
           "party_name": "سالم",
           "lines_count": 1,
           "returned_on": "2026-12-09",
           "sale_doc_no": "FD-2026-0004",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي"
         },
         {
-          "id": "d776e8ce-bcb9-4105-b3bc-4ed52d988558",
+          "id": "8eaa0bc6-0bd8-4ed9-9854-8addb8221782",
           "cost": {
             "money": {
               "cost": "5500.03"
@@ -3790,20 +3772,20 @@
           "total": "6000",
           "doc_no": "SR-2026-0005",
           "status": "posted",
-          "sale_id": "60eac08a-9387-4d85-b4e8-ffa36ffbe94e",
+          "sale_id": "ac9fb685-6b34-4e50-aa9a-afa2342a19ca",
           "walk_in": false,
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "refunded": "3500",
           "party_name": "مزرعة النور",
           "lines_count": 1,
           "returned_on": "2026-12-09",
           "sale_doc_no": "FD-2026-0002",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف نامي"
         },
         {
-          "id": "5b1598ce-baf3-465f-b1be-6fda71ad422e",
+          "id": "f0573096-02fc-4cee-a169-4ad42aa06bad",
           "cost": {
             "money": {
               "cost": "30000.05"
@@ -3812,20 +3794,20 @@
           "total": "34350",
           "doc_no": "SR-2026-0002",
           "status": "posted",
-          "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "walk_in": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "refunded": "0",
           "party_name": "أبو علي",
           "lines_count": 1,
           "returned_on": "2026-12-09",
           "sale_doc_no": "FD-2026-0001",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ"
         },
         {
-          "id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+          "id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
           "cost": {
             "money": {
               "cost": "30000.05"
@@ -3834,15 +3816,15 @@
           "total": "34349",
           "doc_no": "SR-2026-0001",
           "status": "void",
-          "sale_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "sale_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "walk_in": false,
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "refunded": "0",
           "party_name": "أبو علي",
           "lines_count": 1,
           "returned_on": "2026-12-09",
           "sale_doc_no": "FD-2026-0001",
-          "warehouse_id": "3da3e228-6216-4115-b8ab-29c111443959",
+          "warehouse_id": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "warehouse_name": "رصيد العلف",
           "first_item_name": "علف بادئ"
         }
@@ -3858,7 +3840,7 @@
       "from": "2026-12-04",
       "rows": [
         {
-          "key": "253c9e75-af93-40cd-9d26-5c528b8fdacd",
+          "key": "55a9ae2b-c1ba-4e68-a982-1683f79a7906",
           "qty": null,
           "cost": {
             "money": {
@@ -3877,7 +3859,7 @@
           "base_unit": null
         },
         {
-          "key": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "key": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "qty": null,
           "cost": {
             "money": {
@@ -3896,7 +3878,7 @@
           "base_unit": null
         },
         {
-          "key": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "key": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "qty": null,
           "cost": {
             "money": {
@@ -3915,7 +3897,7 @@
           "base_unit": null
         },
         {
-          "key": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "key": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "qty": null,
           "cost": {
             "money": {
@@ -3934,7 +3916,7 @@
           "base_unit": null
         },
         {
-          "key": "41a60efa-2c60-45d3-bc92-b89ef3c6d178",
+          "key": "e48101e6-ed45-4a6c-9c43-3a5ead74d82a",
           "qty": null,
           "cost": {
             "money": {
@@ -3987,7 +3969,7 @@
       "from": "2026-12-04",
       "rows": [
         {
-          "key": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "key": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "qty": "150.000",
           "cost": {
             "money": {
@@ -4006,7 +3988,7 @@
           "base_unit": "kg"
         },
         {
-          "key": "269d9d45-26de-4245-91ef-cb00ec7380ee",
+          "key": "2eea3178-70f1-4e8c-9f27-2369a11f7859",
           "qty": "100.000",
           "cost": {
             "money": {
@@ -4025,7 +4007,7 @@
           "base_unit": "kg"
         },
         {
-          "key": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "key": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "qty": "36.000",
           "cost": {
             "money": {
@@ -4044,7 +4026,7 @@
           "base_unit": "kg"
         },
         {
-          "key": "b3a3790c-dbc7-4c96-a415-2983a1fbc4d2",
+          "key": "c3174321-0fe6-46a8-9aa0-d99c4b0ff69b",
           "qty": "2.500",
           "cost": {
             "money": {
@@ -4063,7 +4045,7 @@
           "base_unit": "L"
         },
         {
-          "key": "460c1ad8-56ab-4878-96e2-7ceb23e7b2c5",
+          "key": "846adede-478c-4b62-b49c-67570bd90a3f",
           "qty": "30.000",
           "cost": {
             "money": {
@@ -4082,7 +4064,7 @@
           "base_unit": "kg"
         },
         {
-          "key": "0adc5a82-d55b-4d5e-a099-a17a33fbed0a",
+          "key": "e4b005e9-2a9e-4a22-b98f-969873123c69",
           "qty": "30.000",
           "cost": {
             "money": {
@@ -4101,7 +4083,7 @@
           "base_unit": "pc"
         },
         {
-          "key": "22a08368-5954-4ad1-9e6a-1713c3ff278e",
+          "key": "4da12ea8-b968-43ac-8532-43c703d85931",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -4120,7 +4102,7 @@
           "base_unit": "L"
         },
         {
-          "key": "7d2046e0-ea36-489b-aa09-8991cf7c82c6",
+          "key": "0276462a-e073-4bbc-baca-abcc139aeabe",
           "qty": "10.000",
           "cost": {
             "money": {
@@ -4139,7 +4121,7 @@
           "base_unit": "kg"
         },
         {
-          "key": "027ee760-660e-4147-95fe-8930faef8efe",
+          "key": "dd939579-cf35-450e-a0ce-24bb1e344f85",
           "qty": "5.000",
           "cost": {
             "money": {
@@ -4412,7 +4394,7 @@
       "from": "2026-12-04",
       "rows": [
         {
-          "key": "3da3e228-6216-4115-b8ab-29c111443959",
+          "key": "272e3008-f989-4039-9fdd-2e878f6504b6",
           "qty": null,
           "cost": {
             "money": {
@@ -4431,7 +4413,7 @@
           "base_unit": null
         },
         {
-          "key": "188fc3b2-6868-4fd0-a5f1-8237062d889b",
+          "key": "8962512a-d555-4d5e-8e3d-ad163730b081",
           "qty": null,
           "cost": {
             "money": {
@@ -4450,7 +4432,7 @@
           "base_unit": null
         },
         {
-          "key": "25b34693-7417-4ecc-be5b-aa7fd787bf51",
+          "key": "04e0b402-dabb-4079-8afb-3f0484b5b904",
           "qty": null,
           "cost": {
             "money": {
@@ -4666,7 +4648,7 @@
     "sale_return": {
       "note": null,
       "sale": {
-        "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+        "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
         "doc_no": "FD-2026-0001"
       },
       "type": "sale_return",
@@ -4674,7 +4656,7 @@
         {
           "qty": "100.000",
           "amount": "68698",
-          "item_id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+          "item_id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
           "line_no": 1,
           "unit_qty": "2.000",
           "base_unit": "kg",
@@ -4684,7 +4666,7 @@
         {
           "qty": "3.000",
           "amount": "2179",
-          "item_id": "0683f036-57b9-45eb-8a33-c3305f88b7b8",
+          "item_id": "f300e6d2-f31e-40fd-9447-cf22e9577951",
           "line_no": 2,
           "unit_qty": "3.000",
           "base_unit": "kg",
@@ -4693,28 +4675,28 @@
         }
       ],
       "total": "70877",
-      "doc_id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+      "doc_id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
       "doc_no": "SR-2026-0003",
       "status": "posted",
       "walk_in": false,
       "refunded": "15000",
       "warehouse": {
-        "id": "3da3e228-6216-4115-b8ab-29c111443959",
+        "id": "272e3008-f989-4039-9fdd-2e878f6504b6",
         "name": "رصيد العلف"
       },
       "returned_on": "2026-12-11"
     },
     "sale_refund": {
       "sale": {
-        "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+        "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
         "doc_no": "FD-2026-0001"
       },
       "type": "sale_refund",
-      "doc_id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+      "doc_id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
       "doc_no": "SR-2026-0003",
       "leg_no": 2,
       "account": {
-        "id": "a15be14f-b0b8-4f45-92ba-b4946ecca5d5",
+        "id": "e09aa726-23cb-41c4-afc4-3b19d9f3f3d6",
         "name": "المصرف"
       },
       "walk_in": false
@@ -4747,21 +4729,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "d776e8ce-bcb9-4105-b3bc-4ed52d988558",
+          "doc_id": "8eaa0bc6-0bd8-4ed9-9854-8addb8221782",
           "doc_no": "SR-2026-0005",
           "inflow": "0",
           "balance": null,
-          "move_id": "23060f9f-a3e4-4b3b-b2d4-82fc2a1ca053",
+          "move_id": "fc9ca6e9-4549-4bd5-9ffc-f45e3fc3b197",
           "on_date": "2026-12-09",
           "outflow": "2000",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "c319bd8c-3bcd-41bb-9edd-bcbaec33303c",
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "entry_id": "4cdd4213-4c7d-4b88-b4ab-27b36904cfa5",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "reversed": false,
           "reverses": null,
-          "account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "party_name": "مزرعة النور",
           "voucher_id": null,
           "account_name": "الصندوق",
@@ -4772,21 +4754,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "d776e8ce-bcb9-4105-b3bc-4ed52d988558",
+          "doc_id": "8eaa0bc6-0bd8-4ed9-9854-8addb8221782",
           "doc_no": "SR-2026-0005",
           "inflow": "0",
           "balance": null,
-          "move_id": "2db4e593-fb00-48c5-b4d0-8ab6e1b0d0b1",
+          "move_id": "cef5a916-f8db-4919-8fca-97bc4b04a286",
           "on_date": "2026-12-09",
           "outflow": "1500",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "75da591d-b566-48cc-a065-47db056046fc",
-          "party_id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+          "entry_id": "3c1d1393-83e0-47d2-a29a-2013f2154726",
+          "party_id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
           "reversed": false,
           "reverses": null,
-          "account_id": "a15be14f-b0b8-4f45-92ba-b4946ecca5d5",
+          "account_id": "e09aa726-23cb-41c4-afc4-3b19d9f3f3d6",
           "party_name": "مزرعة النور",
           "voucher_id": null,
           "account_name": "المصرف",
@@ -4797,21 +4779,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+          "doc_id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
           "doc_no": "SR-2026-0003",
           "inflow": "0",
           "balance": null,
-          "move_id": "758477f7-4c44-41f4-9260-393574dbd8d5",
+          "move_id": "bb703fa7-995c-482c-9717-e48dd27b8283",
           "on_date": "2026-12-11",
           "outflow": "10000",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "25d80de1-d2e9-417f-9291-d8b2fd81134f",
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "entry_id": "1b85284f-e67d-4561-800d-230bcfe9f0b6",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "reversed": false,
           "reverses": null,
-          "account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "party_name": "أبو علي",
           "voucher_id": null,
           "account_name": "الصندوق",
@@ -4822,21 +4804,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+          "doc_id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
           "doc_no": "SR-2026-0003",
           "inflow": "0",
           "balance": null,
-          "move_id": "7a84b1bb-8c0b-49c7-be6a-091c25cacfa5",
+          "move_id": "d0ba704d-4667-44e6-97b3-17bb46f8d8b2",
           "on_date": "2026-12-11",
           "outflow": "5000",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "17a1c752-29e1-4887-91e6-956aa58a1122",
-          "party_id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+          "entry_id": "a57a3c2b-57d7-4ed7-bd56-e00397cc21a3",
+          "party_id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
           "reversed": false,
           "reverses": null,
-          "account_id": "a15be14f-b0b8-4f45-92ba-b4946ecca5d5",
+          "account_id": "e09aa726-23cb-41c4-afc4-3b19d9f3f3d6",
           "party_name": "أبو علي",
           "voucher_id": null,
           "account_name": "المصرف",
@@ -4847,21 +4829,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+          "doc_id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
           "doc_no": "SR-2026-0008",
           "inflow": "0",
           "balance": null,
-          "move_id": "a41cabe0-63f3-430e-8d39-36d0ed486302",
+          "move_id": "b2571af4-ebab-435d-9df0-69a7a394463a",
           "on_date": "2026-12-11",
           "outflow": "4500",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "2da03314-cb5f-400b-93ce-7e4b9eab891a",
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "entry_id": "8fbdcb31-79c0-4b12-99de-c8aff9fdafe0",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "reversed": true,
           "reverses": null,
-          "account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "party_name": "زبون نقديّ",
           "voucher_id": null,
           "account_name": "الصندوق",
@@ -4872,21 +4854,21 @@
           "kind": "party_payout",
           "note": null,
           "class": "sale_refund",
-          "doc_id": "2b94f8bc-68a4-4b69-9230-a314ba0ac187",
+          "doc_id": "e50dc1e7-533b-4c8e-8ffb-a2db00384fbc",
           "doc_no": "SR-2026-0008",
           "inflow": "4500",
           "balance": null,
-          "move_id": "d7ab3120-2128-46db-a5dd-8ff2abd6f465",
+          "move_id": "9f4018dd-c741-469a-9dff-735d97527065",
           "on_date": "2026-12-11",
           "outflow": "0",
           "voucher": null,
           "category": null,
           "doc_kind": "sale_return",
-          "entry_id": "95d1e96f-2020-435f-b95c-4416efa445ed",
-          "party_id": "2ef0c926-625d-4273-a6d5-1e69f82d2f45",
+          "entry_id": "61703880-e1a1-4cdb-8b1c-74019fbf7052",
+          "party_id": "4f88cf4b-2164-4061-ab48-202aa89429f5",
           "reversed": false,
-          "reverses": "a41cabe0-63f3-430e-8d39-36d0ed486302",
-          "account_id": "4537a930-b1a6-4724-b8a0-75028555ea3a",
+          "reverses": "b2571af4-ebab-435d-9df0-69a7a394463a",
+          "account_id": "c4b0a5af-6e92-4a5e-827c-69169d3eac2f",
           "party_name": "زبون نقديّ",
           "voucher_id": null,
           "account_name": "الصندوق",
@@ -4907,7 +4889,7 @@
   "item_ledger": {
     "starter": {
       "item": {
-        "id": "aa6df218-7df0-4ab1-b7d1-dea5c909433e",
+        "id": "072f2012-cd11-4f23-a2f2-609f2c78d491",
         "name": "علف بادئ",
         "base_unit": "kg"
       },
@@ -4925,7 +4907,7 @@
           "note": null,
           "party": null,
           "store": null,
-          "doc_id": "4098e7c8-5352-4650-b500-d88b00772277",
+          "doc_id": "9e34731b-b3a3-415f-8372-5e0144b1f140",
           "reason": null,
           "recipe": null,
           "voided": false,
@@ -4944,11 +4926,11 @@
           "kind": "receipt",
           "note": null,
           "party": {
-            "id": "e0369247-ea77-4d4d-adc2-d9e8b62bf5a5",
+            "id": "46f867a0-d009-45f8-a910-e0dcd46c45c8",
             "name": "مورّد العلف"
           },
           "store": null,
-          "doc_id": "064a8b49-ec09-4bb3-ad18-156e390e2dd5",
+          "doc_id": "aa6c4903-d0c6-4b20-96e8-c1e72ba6a97e",
           "reason": null,
           "recipe": null,
           "voided": false,
@@ -4967,11 +4949,11 @@
           "kind": "sale",
           "note": null,
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+          "doc_id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
           "reason": null,
           "recipe": null,
           "voided": false,
@@ -4990,17 +4972,17 @@
           "kind": "sale_return",
           "note": "كيس ممزّق",
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+          "doc_id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
           "reason": "كيس لم يرجع",
           "recipe": null,
           "voided": true,
           "balance": "1400.000",
           "of_sale": {
-            "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+            "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
             "doc_no": "FD-2026-0001"
           },
           "category": null,
@@ -5016,42 +4998,19 @@
           "kind": "sale_return",
           "note": null,
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "5b1598ce-baf3-465f-b1be-6fda71ad422e",
+          "doc_id": "f0573096-02fc-4cee-a169-4ad42aa06bad",
           "reason": null,
           "recipe": null,
           "voided": false,
           "balance": "1450.000",
           "of_sale": {
-            "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+            "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
             "doc_no": "FD-2026-0001"
           },
-          "category": null,
-          "reversal": false,
-          "other_item": null
-        },
-        {
-          "in": null,
-          "on": "2026-12-10",
-          "doc": "FD-2026-0011",
-          "out": "100.000",
-          "hall": null,
-          "kind": "sale",
-          "note": null,
-          "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
-            "name": "أبو علي"
-          },
-          "store": null,
-          "doc_id": "42f8917d-542c-4708-b00a-d24b663def0a",
-          "reason": "تصحيح: السعر",
-          "recipe": null,
-          "voided": true,
-          "balance": "1350.000",
-          "of_sale": null,
           "category": null,
           "reversal": false,
           "other_item": null
@@ -5065,15 +5024,15 @@
           "kind": "sale",
           "note": null,
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "51b22a02-12c7-417d-965e-9bd2ebb0def2",
+          "doc_id": "01b05580-af42-41d5-be83-b797b9d311ab",
           "reason": null,
           "recipe": null,
           "voided": false,
-          "balance": "1250.000",
+          "balance": "1350.000",
           "of_sale": null,
           "category": null,
           "reversal": false,
@@ -5088,17 +5047,17 @@
           "kind": "sale_return",
           "note": "كيس ممزّق",
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "4434f65a-eafb-4d79-8352-3bd9e81bf7be",
+          "doc_id": "ff34529f-17b6-493f-92d1-7c2afc07595e",
           "reason": "كيس لم يرجع",
           "recipe": null,
           "voided": false,
-          "balance": "1200.000",
+          "balance": "1300.000",
           "of_sale": {
-            "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+            "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
             "doc_no": "FD-2026-0001"
           },
           "category": null,
@@ -5114,17 +5073,17 @@
           "kind": "sale_return",
           "note": null,
           "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
+            "id": "44a17eb4-d26f-489b-8cfc-5c0d507f6fc0",
             "name": "أبو علي"
           },
           "store": null,
-          "doc_id": "b4b72b74-488e-4834-8b3b-e76f971493d3",
+          "doc_id": "27ec057b-34bf-48ff-bd7d-50ef46019aa0",
           "reason": null,
           "recipe": null,
           "voided": false,
-          "balance": "1300.000",
+          "balance": "1400.000",
           "of_sale": {
-            "id": "0de2c244-3f79-41a4-8c1d-7af5829d91d8",
+            "id": "acaa763f-079c-4b95-9d8a-58d41cdc7232",
             "doc_no": "FD-2026-0001"
           },
           "category": null,
@@ -5140,41 +5099,18 @@
           "kind": "sale",
           "note": null,
           "party": {
-            "id": "d0c91e1c-4dfe-4de0-a96c-eaff1ed260d6",
+            "id": "0d5502c7-4a17-4cb0-95d4-5d198fcf6b95",
             "name": "مزرعة النور"
           },
           "store": null,
-          "doc_id": "d828085a-7ba3-4b99-ae87-459fff646c4b",
+          "doc_id": "fc53e8dd-503f-409a-bcc3-3b68b3d62ba3",
           "reason": null,
-          "recipe": null,
-          "voided": false,
-          "balance": "1250.000",
-          "of_sale": null,
-          "category": null,
-          "reversal": false,
-          "other_item": null
-        },
-        {
-          "in": "100.000",
-          "on": "2026-12-11",
-          "doc": "FD-2026-0011",
-          "out": null,
-          "hall": null,
-          "kind": "sale",
-          "note": null,
-          "party": {
-            "id": "881e0517-155c-46be-91dc-a08f4c28b6c2",
-            "name": "أبو علي"
-          },
-          "store": null,
-          "doc_id": "42f8917d-542c-4708-b00a-d24b663def0a",
-          "reason": "تصحيح: السعر",
           "recipe": null,
           "voided": false,
           "balance": "1350.000",
           "of_sale": null,
           "category": null,
-          "reversal": true,
+          "reversal": false,
           "other_item": null
         }
       ],
@@ -5183,10 +5119,10 @@
       "voided": false,
       "closing": "1350.000",
       "opening": "0.000",
-      "in_total": "1800.000",
-      "out_total": "450.000",
+      "in_total": "1700.000",
+      "out_total": "350.000",
       "warehouse": {
-        "id": "3da3e228-6216-4115-b8ab-29c111443959",
+        "id": "272e3008-f989-4039-9fdd-2e878f6504b6",
         "name": "رصيد العلف"
       }
     }

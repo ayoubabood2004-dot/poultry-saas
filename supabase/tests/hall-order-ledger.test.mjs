@@ -671,7 +671,7 @@ async function scenario(t, db) {
 
     // طفرات الدفتر.
     const novOf = (attempt) => attempt(U.viewer, async (q) => (await q(LEDGER, [I.corn, W.raw, '2026-11-01', false])).rows[0].v);
-    const KEEP = 'select mv.* from mv where v_voided or not mv.same_day';
+    const KEEP = 'select mv.* from mv where v_voided or not (mv.same_day or mv.replaced)';
     await mutant(db, U.viewer, [[SIG.ledger, [[KEEP, 'select mv.* from mv where true']]]], async ({ attempt }) => {
       const r = await novOf(attempt);
       t.eq(r.value?.rows.length, 14, 'طفرة: بلا تصفية الملغى في يومه يظهر الشراء الملغى يوم 18/11 وعكسه بلا p_voided (14 سطراً لا 12)، فيفشل فحص نوفمبر');

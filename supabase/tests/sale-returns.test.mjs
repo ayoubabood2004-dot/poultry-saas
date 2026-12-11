@@ -50,7 +50,7 @@ const FN = {
   verify: 'public.verify_sale_returns()',
   cashClass: 'private.cash_class(text, text)',
 };
-const RETURN_ZERO = { return_shape: 0, return_limits: 0, return_moves: 0, return_entries: 0, return_orphans: 0, return_numbers: 0, sale_corrections: 0 };
+const RETURN_ZERO = { return_shape: 0, return_limits: 0, return_moves: 0, return_entries: 0, return_orphans: 0, return_numbers: 0, sale_corrections: 0, return_snapshots: 0 };
 
 /** نصّ عشري بلا أصفار زائدة («1500.000» ← «1500»)، والفارغ كما هو. */
 const norm = (value) => {
