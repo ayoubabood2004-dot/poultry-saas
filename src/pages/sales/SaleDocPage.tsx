@@ -1,26 +1,23 @@
-import { ChevronDown, Ellipsis, FileDown, HandCoins, Plus, Send, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { ChevronDown, HandCoins, PackagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from '../../components/ui/BackButton';
 import { Button } from '../../components/ui/Button';
 import { DataTable, Num, type Column, type FooterRow } from '../../components/ui/DataTable';
-import { LoadFailed } from '../../components/ui/LoadFailed';
 import { Notice } from '../../components/ui/Notice';
 import { toast } from '../../components/ui/Toast';
 import type { Fils } from '../../domain/money';
 import { can } from '../../domain/permissions';
-import { describeError, NotConnectedError } from '../../lib/errors';
 import { fmtCounted, fmtDay, fmtMoney } from '../../lib/format';
-import { t } from '../../lib/i18n';
+import { t, Trans } from '../../lib/i18n';
 import type { PartyRow } from '../../lib/repo/parties';
-import { loadSaleInvoice, type InvoiceLine, type InvoicePayment, type SaleInvoice } from '../../lib/repo/sales';
+import { loadSaleInvoice, type DocRef, type InvoiceLine, type InvoicePayment, type InvoiceReturnRef, type ReturnBlock, type SaleInvoice, type SaleReturn } from '../../lib/repo/sales';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
 import { PaymentDialog } from '../accounts/shared';
-import { downloadFile, reportImage, sendFile } from '../halls/reportImage';
-import { printAs } from './birdParts';
-import { readFlag, saleTone, StatusChip, useWide, writeFlag } from './docKit';
-import { checkoutBack, dinars, INVOICE_IMAGE_OPTIONS, INVOICE_IMAGE_WIDTH, inputMoney, invoiceImageName, invoiceTitle, InvoicePaper, lineQtyText, lineUnitLabel, newSalePath, PAPER_STYLE, priceText } from './saleParts';
+import { backed, DocGate, DocSection, Hint, joinParts, money0, MoreMenu, PaperSlot, readFlag, ReceiptTop, RetryBanner, saleTone, SEP, StatusChip, useDocImage, useKept, useWide, VoidNotice, writeFlag, type DocImageSay, type MenuItem } from './docKit';
+import { checkoutBack, dinars, inputMoney, invoiceImageName, invoiceTitle, InvoicePaper, lineQtyText, lineUnitLabel, newSalePath, PAPER_STYLE, priceText, returnPagePath } from './saleParts';
+import { readReturnPending, returnPendingKey, SaleReturnDialog, storeReturnPending } from './SaleReturnDialog';
 import { readVoidPending, SaleVoidDialog, storeVoidPending, voidPendingKey, voidTargetOf } from './SaleVoidDialog';
 
 // صفحة الفاتورة (/sales/:id، عقد 0024 F8 ثمّ عقد 0033 «ب»، ثمّ تصميم المبيعات ٥ و٦ — كلمة المالك 2026-11-18: «شكل متطور سهل الاستخدام يسهل حياة المستخدم»):
@@ -32,6 +29,9 @@ import { readVoidPending, SaleVoidDialog, storeVoidPending, voidPendingKey, void
 // والصورة تُجهَّز فور التحميل في وقت الفراغ، فاللمسة الأولى تنادي navigator.share داخل النقرة بملفّ جاهز؛ ولمسة ثانية والمشاركة مفتوحة لا تفعل شيئاً (A8).
 // والصورة الجاهزة و«أرسلها» مربوطتان بالقراءة التي صُنعتا منها: بعد إلغاء أو قبض لا تُرسل صورة قديمة، والأفعال معطّلة حتى تصل قراءة جديدة، وفشلها يُقال
 // بـ«أعد القراءة» (مراجعة A2). و«قديمة» بأرقام القراءات لا بهويّة الكائن: قراءة بدأت قبل أن تتمّ الكتابة قديمةٌ ولو وصلت بعدها (مراجعة Q3).
+// والمرتجع والتصحيح (عقد شاشات 0046 «أ»): «مرتجع» بجانب الأفعال حين can_return وإلّا جملة سببه، و«المُرجَع» في الإيصال، وقائمة «المرتجعات» بروابطها،
+// و«صحّح الفاتورة» في «⋯» قبل «ألغِ الفاتورة»، وجملة «ألغِ المرتجع أوّلاً» لفاتورة عليها مرتجعات، ورابطا «تصحيح للفاتورة …» و«صُحّحت بالفاتورة …». وما
+// قرأته الصفحة من قاعدة قبل 0046 (لا can_return ولا return_block) يُعرض كما كان: بلا «صحّح» ولا «مرتجع».
 
 /**
  * طريق الرجوع من الرابط: الرئيسية، أو مسار في الحسابات أو المبيعات أو المخزن (الفاتورة بعد حفظها من «بِع» في ملفّ المادّة، مراجعة 0033 D9) وحده (بترميز
@@ -72,12 +72,135 @@ function paymentNote(sale: SaleInvoice): string | null {
   return null;
 }
 
-/** لماذا لا تُلغى (void_block) لمن يُلغي عادةً ولا يرى «⋯» (مراجعة A11)؛ الدور والملغاة بلا جملة. */
-function voidBlockText(block: string | null): string | null {
+/** رقم مستند رابطاً إلى صفحته (الرقم لا ينكسر ولا ينقلب: <bdi dir="ltr">). */
+function docLink(to: string, docNo: string) {
+  return (
+    <Link to={to} className="sale-who-link">
+      <bdi dir="ltr">{docNo}</bdi>
+    </Link>
+  );
+}
+
+/** أرقام المرتجعات القائمة على الفاتورة مفصولةً بفاصلة عربية، كلٌّ في <bdi>. */
+function returnNumbers(returns: readonly InvoiceReturnRef[]) {
+  return returns.map((row, index) => (
+    <Fragment key={row.id}>
+      {index > 0 ? t('list.separator', '، ') : null}
+      <bdi dir="ltr">{row.docNo}</bdi>
+    </Fragment>
+  ));
+}
+
+/**
+ * لماذا لا تُلغى (void_block) لمن يُلغي عادةً ولا يرى «⋯» (مراجعة A11)؛ الدور والملغاة بلا جملة. وعليها مرتجعات قائمة (has_returns، 0046): تسمّيها، فالمرتجع
+ * يُلغى أوّلاً من صفحته. وسحبت من شراءٍ صُحّح سعره بعدها (lot_consumed) أو أقرّ جردٌ معتمد رصيد مادّتها (count_superseded، مراجعة القاعدة 2026-12-11):
+ * لا «صحّح» ولا «ألغِ» (can_void = false)، والجملة تقول ما يُلغى أوّلاً كتلميح الخادم.
+ */
+function voidBlockText(block: string | null, returns: readonly InvoiceReturnRef[]): ReactNode {
   if (block === 'out_of_scope') return t('saledoc.void_block.scope', 'لا تُلغى هذه الفاتورة من هنا الآن: مخزنها أو دفترها لا يصل إليه حسابك. حدّث الصفحة ثمّ أعد المحاولة.');
   if (block === 'period_locked') return t('saledoc.void_block.locked', 'لا تُلغى هذه الفاتورة الآن: الفترة مقفلة، فتُفتح أوّلاً.');
+  if (block === 'lot_consumed') return t('sales.doc.void_block.revalued', 'لا تُلغى هذه الفاتورة ولا تُصحَّح الآن: صُحّح بعد البيع سعر شراءٍ سُحبت منه بضاعتها. ألغِ تصحيح السعر أوّلاً.');
+  if (block === 'count_superseded') return t('sales.doc.void_block.counted', 'لا تُلغى هذه الفاتورة ولا تُصحَّح الآن: جُردت مادّةٌ منها بجردٍ معتمد في يوم البيع أو بعده. ألغِ الجرد أوّلاً، أو سجّل مرتجعاً بما رجع.');
+  if (block === 'has_returns') {
+    const live = returns.filter((row) => row.status === 'posted');
+    if (live.length > 1) return <Trans k="sales.doc.void_block.returns_many" text="لا تُلغى هذه الفاتورة ولا تُصحَّح الآن: عليها المرتجعات {list}؛ ألغِ المرتجعات أوّلاً ثمّ الفاتورة." vars={{ list: returnNumbers(live) }} />;
+    if (live.length === 1) return <Trans k="sales.doc.void_block.returns_one" text="لا تُلغى هذه الفاتورة ولا تُصحَّح الآن: عليها المرتجع {list}؛ ألغِ المرتجع أوّلاً ثمّ الفاتورة." vars={{ list: returnNumbers(live) }} />;
+    return t('sales.doc.void_block.returns', 'لا تُلغى هذه الفاتورة ولا تُصحَّح الآن: عليها مرتجع؛ ألغِ المرتجع أوّلاً ثمّ الفاتورة.');
+  }
   return null;
 }
+
+/**
+ * لماذا لا يُرجَع منها (return_block، فحوص record_sale_return بترتيبها) لمن يرى الفاتورة: الدور (forbidden) والملغاة (already_void: الشريحة تقولها) بلا
+ * جملة.
+ */
+function returnBlockText(block: ReturnBlock | null, warehouseName: string): string | null {
+  switch (block) {
+    case 'out_of_scope':
+      return t('sales.doc.return_block.scope', 'لا يُسجَّل على هذه الفاتورة مرتجع من هنا: مخزنها أو دفترها لا يصل إليه حسابك.');
+    case 'period_locked':
+      return t('sales.doc.return_block.locked', 'لا يُسجَّل على هذه الفاتورة مرتجع الآن: الفترة مقفلة، فتُفتح أوّلاً.');
+    case 'warehouse_archived':
+      return t('sales.doc.return_block.store', 'لا يُسجَّل على هذه الفاتورة مرتجع الآن: مخزنها «{store}» مؤرشف؛ أعِده من الأرشيف ليُرجَع إليه.', { store: warehouseName });
+    case 'nothing_left':
+      return t('sales.doc.return_block.nothing', 'رجع كلّ ما في هذه الفاتورة بمرتجعات سابقة، فلا يبقى منها ما يُرجَع.');
+    case 'item_archived':
+      return t('sales.doc.return_block.items', 'موادّ هذه الفاتورة التي لم ترجع مؤرشفة؛ أعِدها من الأرشيف ليُرجَع منها.');
+    default:
+      return null;
+  }
+}
+
+/** «تصحيح للفاتورة …» و«صُحّحت بالفاتورة …» (0046) برابطيهما. */
+function Correction({ corrects, correctedBy }: { corrects: DocRef | null; correctedBy: DocRef | null }) {
+  if (!corrects && !correctedBy) return null;
+  return (
+    <>
+      {corrects ? (
+        <p className="sale-hint" data-action="sale-corrects">
+          <Trans k="sales.doc.corrects" text="هذه تصحيح للفاتورة {doc}، وأُلغيت تلك بحفظ هذه." vars={{ doc: docLink(`/sales/${corrects.id}`, corrects.docNo) }} />
+        </p>
+      ) : null}
+      {correctedBy ? (
+        <p className="sale-hint" data-action="sale-corrected-by">
+          <Trans k="sales.doc.corrected_by" text="صُحّحت هذه الفاتورة بالفاتورة {doc}." vars={{ doc: docLink(`/sales/${correctedBy.id}`, correctedBy.docNo) }} />
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * مرتجعات الفاتورة (0046) جدولاً: الرقم رابطاً إلى صفحته (ورجوعه إلى هذه الفاتورة) ويومه تحته والملغى بعلامته، والمبلغ، وما رُدّ منه نقداً. self: مسار
+ * هذه الصفحة برجوعها.
+ */
+function PageReturns({ invoice, self }: { invoice: SaleInvoice; self: string }) {
+  if (invoice.returns.length === 0) return null;
+  const columns: Column<InvoiceReturnRef>[] = [
+    {
+      key: 'doc',
+      header: t('sales.doc.returns.col', 'المرتجع'),
+      wrap: true,
+      cell: (row) => (
+        <span className="sale-line">
+          <span className="sale-line-name">
+            <Link to={backed(returnPagePath(row.id), self)} className="sale-who-link" data-action="open-return">
+              <bdi dir="ltr">{row.docNo}</bdi>
+            </Link>
+            {row.status === 'void' ? (
+              <>
+                {' '}
+                <span className="sale-chip" data-tone="void" data-action="return-void-chip">
+                  {t('paper.void', 'ملغى')}
+                </span>
+              </>
+            ) : null}
+          </span>
+          <span className="sale-line-sub">
+            <Num>{fmtDay(row.returnedOn)}</Num>
+          </span>
+        </span>
+      ),
+    },
+    { key: 'amount', header: t('sales.col.amount', 'المبلغ'), kind: 'number', cell: (row) => money0(row.total) },
+    { key: 'refunded', header: t('sales.doc.returns.refunded', 'رُدّ نقداً'), kind: 'number', cell: (row) => (row.refunded > 0n ? money0(row.refunded) : null) },
+  ];
+  return (
+    <DocSection action="sale-returns" title={t('sales.doc.returns.title', 'المرتجعات')}>
+      <div className="sale-table">
+        <DataTable exportable={false} caption={t('sales.doc.returns.caption', 'مرتجعات الفاتورة {doc}', { doc: invoice.docNo })} columns={columns} rows={invoice.returns} rowKey={(row) => row.id} empty="" />
+      </div>
+    </DocSection>
+  );
+}
+
+/** صورة الفاتورة لواتساب: اسم ملفّها وعنوانها (والطباعة)، وجملتا التنزيل وتعذّر التجهيز (useDocImage). */
+const INVOICE_IMAGE: DocImageSay<SaleInvoice> = {
+  name: (sale) => invoiceImageName(sale.docNo),
+  title: (sale) => invoiceTitle(sale.docNo),
+  downloaded: (name) => t('invoice.image.downloaded', 'حُفظت صورة الفاتورة «{name}» في التنزيلات على هذا الجهاز: أرسلها من هناك إلى الزبون.', { name }),
+  failed: () => t('invoice.image.failed', 'تعذّر تجهيز صورة الفاتورة على هذا الجهاز. اطبعها أو احفظها PDF بدلاً من ذلك.'),
+};
 
 /** طرف الفاتورة لنافذة «قبضنا» (تقرأ المعرّف والاسم وحدهما). */
 const partyOf = (sale: SaleInvoice): PartyRow => ({ id: sale.partyId, name: sale.partyName, version: 0, archived: false, phone: null, isCustomer: true, isSupplier: false });
@@ -88,10 +211,6 @@ const paidSoFar = (sale: SaleInvoice): Fils => (sale.total > sale.open ? sale.to
 /** نسبة المدفوع من الصافي بالألف لعرض الشريط (لا تُعرض رقماً). */
 const paidShare = (sale: SaleInvoice): number => (sale.total > 0n ? Number((paidSoFar(sale) * 1000n) / sale.total) / 10 : 0);
 
-const money0 = (amount: Fils) => <Num>{fmtMoney(amount, 0)}</Num>;
-
-/** فاصل «·» ملتصق بما بعده (مسافة لا تنكسر)، فلا يبقى وحده آخر السطر (مراجعة Q12). */
-const SEP = ' \u{B7}\u{A0}';
 
 /** مفاتيح ما يتذكّره الجهاز لكلّ مستخدم: «الربح» مفتوحاً، وشرح «استلم دفعة» قُرئ مرّة. */
 const profitKey = (userId: string): string => `sales.profit.open:${userId}`;
@@ -219,9 +338,7 @@ function PaidBar({ invoice }: { invoice: SaleInvoice }) {
       <dl className="sale-split">
         <div data-part="paid">
           <dt>{t('saledoc.paid', 'المدفوع')}</dt>
-          <dd data-action="sale-paid-sofar">
-            <Num>{fmtMoney(paidSoFar(invoice), 0)}</Num>
-          </dd>
+          <dd data-action="sale-paid-sofar">{money0(paidSoFar(invoice))}</dd>
         </div>
         {settled ? (
           <div data-part="settled">
@@ -231,75 +348,10 @@ function PaidBar({ invoice }: { invoice: SaleInvoice }) {
         ) : (
           <div data-part="open">
             <dt>{t('saledoc.open', 'الباقي')}</dt>
-            <dd data-action="sale-open">
-              <Num>{fmtMoney(invoice.open, 0)}</Num>
-            </dd>
+            <dd data-action="sale-open">{money0(invoice.open)}</dd>
           </div>
         )}
       </dl>
-    </div>
-  );
-}
-
-/** «⋯»: قائمة صغيرة فيها «ألغِ الفاتورة» (تُغلق بالنقر خارجها وEsc، وEsc يعيد التركيز إلى «⋯»؛ ومرجع «⋯» من الصفحة لتعيد إليه التركيز بعد النافذة). */
-function MoreMenu({ onVoid, trigger }: { onVoid: () => void; trigger: RefObject<HTMLButtonElement> }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const item = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    // التركيز على أوّل بند حين تُفتح (لوحة المفاتيح وقارئ الشاشة).
-    item.current?.focus?.();
-    const away = (event: Event) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      trigger.current?.focus?.();
-    };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [open, trigger]);
-  return (
-    <div className="sale-more" ref={box}>
-      <Button
-        ref={trigger}
-        variant="secondary"
-        className="sale-btn sale-btn-icon"
-        aria-label={t('saledoc.more', 'أفعال أخرى')}
-        title={t('saledoc.more', 'أفعال أخرى')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={`${id}-menu`}
-        onClick={() => setOpen(!open)}
-        data-action="sale-more"
-      >
-        <Ellipsis aria-hidden="true" className="size-5" />
-      </Button>
-      {open ? (
-        <div id={`${id}-menu`} role="menu" className="sale-menu">
-          <button
-            ref={item}
-            type="button"
-            role="menuitem"
-            className="sale-menu-danger"
-            onClick={() => {
-              setOpen(false);
-              onVoid();
-            }}
-            data-action="void-sale"
-          >
-            <Trash2 aria-hidden="true" className="size-5" />
-            {t('saledoc.void', 'ألغِ الفاتورة')}
-          </button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -316,7 +368,16 @@ interface Read {
   n: number;
 }
 
+/**
+ * الفاتورة بمفتاح معرّفها: رابطٌ من فاتورة إلى أخرى في المسار نفسه (التصحيح والمرتجعات، 0046) يركّب الصفحة من جديد، فلا يبقى فيها ما قُرئ أو كُتب
+ * للسابقة (القراءة المحفوظة والنوافذ والطلب المعلَّق).
+ */
 export default function SaleDocPage() {
+  const { id = '' } = useParams();
+  return <SaleDocView key={id} />;
+}
+
+function SaleDocView() {
   const { id = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -326,6 +387,7 @@ export default function SaleDocPage() {
   const mayCollect = workspace ? can(workspace.role, 'payment.post') : false;
   const maySell = workspace ? can(workspace.role, 'sale.record') : false;
   const mayVoid = workspace ? can(workspace.role, 'void') : false;
+  const mayReturn = workspace ? can(workspace.role, 'sale_return.post') : false;
   const userId = workspace?.userId ?? '';
   const orgName = workspace?.orgName ?? '';
   // كلّ قراءة برقم بدئها (مراجعة Q3): بعد كتابة لا تُعرض فاتورة قراءةٍ بدأت قبل تمامها كأنّها جديدة.
@@ -337,9 +399,7 @@ export default function SaleDocPage() {
   }, [id]);
   const state = useLoad(load, id);
   // آخر قراءة ناجحة تبقى معروضة أثناء القراءة من جديد (بعد «استلم دفعة» أو الإلغاء).
-  const [kept, setKept] = useState<Read | null>(null);
-  if (state.data !== null && state.data !== kept) setKept(state.data);
-  const shown = state.data ?? (kept && kept.sale.id === id ? kept : null);
+  const shown = useKept(state.data);
   const data = shown?.sale ?? null;
   const search = new URLSearchParams(location.search);
   const backParam = search.get('back');
@@ -352,24 +412,21 @@ export default function SaleDocPage() {
   const moreTrigger = useRef<HTMLButtonElement>(null);
   // بعد إغلاق نافذة (الإلغاء أو «استلم دفعة») يعود التركيز إلى «⋯» أو العنوان: ما فتحها قد يكون زال (مراجعة Q7).
   const [refocus, setRefocus] = useState(0);
-  const [imaging, setImaging] = useState(false);
-  // مشاركة مفتوحة الآن: لمسة ثانية لا تفتح أخرى ولا تنزّل الصورة (InvalidStateError، مراجعة A8). المرجع للّمستين في الحدث نفسه، والحالة للزرّ.
-  const sharingNow = useRef(false);
-  const [sharing, setSharing] = useState(false);
-  // الصورة المجهَّزة مسبقاً و«أرسلها» لهذه القراءة نفسها (of): قراءة جديدة بعد «استلم دفعة» أو الإلغاء تغيّر الورقة فلا تُرسل القديمة.
-  const [prepared, setPrepared] = useState<{ of: SaleInvoice; file: File } | null>(null);
-  const preparedFor = useRef<SaleInvoice | null>(null);
-  const [ready, setReady] = useState<{ of: SaleInvoice; file: File; title: string } | null>(null);
   const [collecting, setCollecting] = useState(false);
   const [voiding, setVoiding] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [voided, setVoided] = useState<string | null>(null);
   const [written, setWritten] = useState<Written | null>(null);
-  const [paperOpen, setPaperOpen] = useState(false);
   const [profitOpen, setProfitOpen] = useState(() => userId !== '' && readFlag(profitKey(userId)));
   // شرح «استلم دفعة» يُعرض أوّل مرّة وحده (مراجعة D22).
   const [noteSeen] = useState(() => userId !== '' && readFlag(collectNoteKey(userId)));
   const pendingKey = workspace ? voidPendingKey(workspace.userId, workspace.orgId, id) : '';
   const pendingVoid = readVoidPending(pendingKey);
+  // مرتجع أُرسل ولم يُعرف جوابه (عقد 0046 «أ»): محفوظ بمفتاح المستخدم والمنشأة والفاتورة، و«أعد المحاولة» تعيد النافذة مجمَّدةً به.
+  const returnKey = workspace ? returnPendingKey(workspace.userId, workspace.orgId, id) : '';
+  const pendingReturn = readReturnPending(returnKey);
+  // ظهر في مرتجعات الفاتورة: حُفظ، فلا شيء يُعاد.
+  const pendingSaved = pendingReturn !== null && data !== null && data.returns.some((row) => row.id === pendingReturn.request.returnId);
 
   // لم تصل قراءة بدأت بعد الكتابة: الفاتورة المعروضة قديمة.
   const stale = shown !== null && written !== null && shown.n <= written.after;
@@ -378,37 +435,8 @@ export default function SaleDocPage() {
   const canCollect = data !== null && mayCollect && data.canCollect && !isVoid && !data.walkIn && !stale;
   const showCollectNote = canCollect && !done && !noteSeen;
 
-  // تجهيز الصورة فور التحميل في وقت فراغ المتصفّح (لا يثقل أوّل رسم): الخطوط أوّلاً، ثمّ نسخة الورقة بعرض ثابت وبالسمة الفاتحة.
-  useEffect(() => {
-    if (!data) return;
-    let cancelled = false;
-    const run = () => {
-      const paper = paperRef.current;
-      if (cancelled || !paper || preparedFor.current === data) return;
-      preparedFor.current = data;
-      const fonts = typeof document !== 'undefined' && 'fonts' in document ? document.fonts.ready : Promise.resolve();
-      fonts
-        .then(() => (cancelled ? null : reportImage(paper, invoiceImageName(data.docNo), INVOICE_IMAGE_WIDTH, INVOICE_IMAGE_OPTIONS)))
-        .then(
-          (file) => {
-            if (file && !cancelled) setPrepared({ of: data, file });
-            else if (preparedFor.current === data) preparedFor.current = null;
-          },
-          () => {
-            preparedFor.current = null;
-            // swallow-ok: التجهيز المسبق تحسين؛ تعذّره يُبقي الطريق القديم (تُجهَّز عند اللمس ويُقال إن تعذّرت).
-          },
-        );
-    };
-    // سفاري بلا requestIdleCallback: مهلة قصيرة بعد الرسم.
-    const idle = typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function';
-    const handle = idle ? window.requestIdleCallback(run, { timeout: 1200 }) : setTimeout(run, 250);
-    return () => {
-      cancelled = true;
-      if (idle) window.cancelIdleCallback(handle);
-      else clearTimeout(handle);
-    };
-  }, [data]);
+  // الصورة لواتساب و«ملفّ PDF» (useDocImage): تُجهَّز فور التحميل في وقت الفراغ، وقراءة قديمة بعد كتابة لا تُرسل ولا تُطبع (A2).
+  const image = useDocImage(data, paperRef, INVOICE_IMAGE, stale);
 
   // حالة النجاح لهذه الزيارة وحدها: «حُفظت» تُعلَن (التركيز عليها، A6)، و?done=1 يُمحى من سجلّ المتصفّح نفسه بلا انتقال (الموجّه يبقى بحالته فتبقى
   // البطاقة على الشاشة)، فلا تعود بإعادة التحميل ولا بالرجوع والتقدّم ولا برابط منسوخ (A9).
@@ -454,123 +482,54 @@ export default function SaleDocPage() {
     if (data?.status === 'void' && pendingVoid) storeVoidPending(pendingKey, null);
   }, [data, pendingVoid, pendingKey]);
 
-  if (state.error instanceof NotConnectedError && !data) {
-    const { title, detail } = describeError(state.error);
-    return (
-      <div className="flex flex-col gap-4">
-        {backButton}
-        <Notice tone="info" title={title}>
-          {detail}
-        </Notice>
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div className="flex flex-col gap-4">
-        {backButton}
-        {state.error ? (
-          <LoadFailed what={t('sale.doc.what', 'فاتورة البيع')} error={state.error} onRetry={state.retry} />
-        ) : (
-          <p role="status" className="py-6 text-center text-sm text-ink-muted">
-            {t('page.loading', 'جارٍ الفتح…')}
-          </p>
-        )}
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (pendingSaved) storeReturnPending(returnKey, null);
+  }, [pendingSaved, returnKey]);
 
-  const title = invoiceTitle(data.docNo);
+  if (!data) return <DocGate back={backButton} error={state.error} what={t('sale.doc.what', 'فاتورة البيع')} onRetry={state.retry} />;
+
   const tone = saleTone({ status: isVoid ? 'void' : data.status, total: data.total, open: data.open });
   const canVoid = data.canVoid && !isVoid && !stale;
-  const blockText = !data.canVoid && !isVoid && mayVoid ? voidBlockText(data.voidBlock) : null;
+  const blockText = !data.canVoid && !isVoid && mayVoid ? voidBlockText(data.voidBlock, data.returns) : null;
+  // جواب قاعدة 0046 (can_return أو return_block فيه): قبلها لا «صحّح» ولا «مرتجع»، فتُعرض الفاتورة كما كانت.
+  const has0046 = data.canReturn || data.returnBlock !== null;
+  const canReturnNow = data.canReturn && mayReturn && !isVoid && !stale;
+  const returnBlock = !data.canReturn && !isVoid && mayReturn ? returnBlockText(data.returnBlock, data.warehouseName) : null;
+  // هذه الصفحة برجوعها (إن قُبل): رجوع المرتجع إليها.
+  const self = backParam !== null && back === backParam ? backed(`/sales/${id}`, back) : `/sales/${id}`;
   const note = isVoid && data.status !== 'void' ? null : paymentNote(data);
   // «بيع جديد» بالمخزن نفسه لمن يبيع، ورجوعه حيث بدأ البيع إن كان طريقاً تقبله الفاتورة الجديدة.
   const nextSale = maySell ? newSalePath({ store: data.warehouseId, ...(backParam !== null && checkoutBack(backParam) === backParam ? { back: backParam } : {}) }) : null;
   // الزبون النقديّ بلا جهة اتصال يُرسل إليها: الخطوة التالية «بيع جديد» (D7).
   const nextFirst = done && data.walkIn && nextSale !== null;
 
-  const deliver = async (file: File, imageTitle: string, of: SaleInvoice) => {
-    sharingNow.current = true;
-    setSharing(true);
-    try {
-      const outcome = await sendFile(file, imageTitle);
-      setReady(outcome === 'blocked' ? { of, file, title: imageTitle } : null);
-      if (outcome === 'downloaded') {
-        toast({ tone: 'success', title: t('invoice.image.downloaded', 'حُفظت صورة الفاتورة «{name}» في التنزيلات على هذا الجهاز: أرسلها من هناك إلى الزبون.', { name: file.name }) });
-      }
-    } finally {
-      sharingNow.current = false;
-      setSharing(false);
-    }
-  };
-  const renderAndSend = async () => {
-    const paper = paperRef.current;
-    if (!paper || imaging) return;
-    const of = data;
-    preparedFor.current = of;
-    setImaging(true);
-    setReady(null);
-    let file: File;
-    try {
-      // فاتحةً ولو كان الجهاز بالسمة الداكنة: الصورة للزبون (مراجعة 0033 D2).
-      file = await reportImage(paper, invoiceImageName(of.docNo), INVOICE_IMAGE_WIDTH, INVOICE_IMAGE_OPTIONS);
-    } catch {
-      preparedFor.current = null;
-      setImaging(false);
-      toast({ tone: 'danger', title: t('invoice.image.failed', 'تعذّر تجهيز صورة الفاتورة على هذا الجهاز. اطبعها أو احفظها PDF بدلاً من ذلك.') });
-      return;
-    }
-    setImaging(false);
-    setPrepared({ of, file });
-    await deliver(file, title, of);
-  };
-  // الصورة الجاهزة تُشارك داخل النقرة نفسها (sendFile ينادي share قبل أيّ انتظار)؛ وإلّا تُجهَّز الآن. ومشاركة مفتوحة أو فاتورة قديمة: لا شيء.
-  const send = () => {
-    if (sharingNow.current || stale) return;
-    if (prepared && prepared.of === data) {
-      setReady(null);
-      void deliver(prepared.file, title, data);
-      return;
-    }
-    void renderAndSend();
-  };
-  const readyNow = ready !== null && ready.of === data && !stale ? ready : null;
   // بعد كتابة (إلغاء أو قبض): الصورة القديمة لا تُرسل، والقراءة الجديدة تُنتظر (A2). «قديمة» = كلّ قراءة بدأت حتى الآن، لا الفاتورة المعروضة
   // حين فُتحت النافذة (قراءة وصلت أثناء الطلب ليست بعده، Q3).
   const afterWrite = (kind: Written['kind']) => {
     setWritten({ after: reads.current, kind });
-    setReady(null);
-    setPrepared(null);
-    preparedFor.current = null;
+    image.reset();
     state.retry();
   };
 
-  const sendButton = (
-    <Button
-      variant={isVoid || nextFirst ? 'secondary' : 'primary'}
-      className={`sale-btn sale-send ${done && !nextFirst ? 'sale-btn-xl' : ''}`}
-      size="lg"
-      busy={imaging || sharing}
-      disabled={stale}
-      onClick={send}
-      icon={<Send aria-hidden="true" className="size-5" />}
-      data-action="send-image"
-    >
-      {imaging ? t('invoice.image.making', 'جارٍ تجهيز الصورة…') : t('saledoc.send', 'أرسل على واتساب')}
-    </Button>
-  );
-  const printButton = (
-    <Button variant="secondary" className="sale-btn" disabled={stale} onClick={() => printAs(title)} icon={<FileDown aria-hidden="true" className="size-5" />} data-action="print-sale" title={t('invoice.print', 'اطبع أو احفظ PDF')}>
-      {t('saledoc.pdf', 'ملفّ PDF')}
-    </Button>
-  );
+  const sendButton = image.sendButton(!(isVoid || nextFirst), done && !nextFirst);
+  const printButton = image.printButton;
   const collectButton = canCollect ? (
     <Button variant="secondary" className="sale-btn" onClick={() => setCollecting(true)} icon={<HandCoins aria-hidden="true" className="size-5" />} data-action="collect-sale">
       {t('saledoc.collect', 'استلم دفعة')}
     </Button>
   ) : null;
-  const moreMenu = canVoid || (pendingVoid && !isVoid) ? <MoreMenu onVoid={() => setVoiding(true)} trigger={moreTrigger} /> : null;
+  const returnButton = canReturnNow ? (
+    <Button variant="secondary" className="sale-btn" onClick={() => setReturning(true)} icon={<PackagePlus aria-hidden="true" className="size-5" />} data-action="return-sale">
+      {t('sales.doc.return', 'مرتجع')}
+    </Button>
+  ) : null;
+  const menuItems: MenuItem[] = [];
+  // «صحّح الفاتورة» (0046): فاتورة جديدة منسوخة منها تُلغيها حين تُحفظ؛ لا والإلغاء معلَّق (قد تكون أُلغيت)، و«ألغِ الفاتورة» آخر القائمة.
+  if (canVoid && maySell && has0046 && !pendingVoid) {
+    menuItems.push({ key: 'correct', label: t('sales.doc.correct', 'صحّح الفاتورة'), icon: Pencil, action: 'correct-sale', to: newSalePath({ correct: data.id, back: `/sales/${data.id}` }) });
+  }
+  if (canVoid || (pendingVoid && !isVoid)) menuItems.push({ key: 'void', label: t('saledoc.void', 'ألغِ الفاتورة'), icon: Trash2, action: 'void-sale', danger: true, onSelect: () => setVoiding(true) });
+  const moreMenu = menuItems.length > 0 ? <MoreMenu items={menuItems} trigger={moreTrigger} /> : null;
   // قراءة قديمة بشارة بنصّ كامل التباين لا بالخفوت (مراجعة Q8).
   const staleBadge = stale ? (
     <span className="sale-stale-badge" data-action="stale-badge">
@@ -614,18 +573,21 @@ export default function SaleDocPage() {
           )}
         </div>
       ) : null}
+      {pendingReturn && !pendingSaved && !returning && !isVoid ? (
+        <RetryBanner
+          action="return-pending-banner"
+          retry="return-pending-retry"
+          title={t('sales.doc.return_pending', 'لم يُعرف إن سُجّل المرتجع على هذه الفاتورة — أعد المحاولة؛ لن يُسجَّل مرّتين.')}
+          onRetry={() => setReturning(true)}
+        />
+      ) : null}
       {pendingVoid && !isVoid && !voiding ? (
-        <div className="print:hidden" data-action="void-pending-banner">
-          <Notice
-            tone="warning"
-            title={t('saledoc.void_pending', 'لم يُعرف إن أُلغيت هذه الفاتورة — أعد المحاولة؛ لن تُلغى مرّتين.')}
-            action={
-              <Button size="sm" variant="secondary" className="sale-btn" onClick={() => setVoiding(true)} data-action="void-pending-retry">
-                {t('purchase.retry', 'أعد المحاولة')}
-              </Button>
-            }
-          />
-        </div>
+        <RetryBanner
+          action="void-pending-banner"
+          retry="void-pending-retry"
+          title={t('saledoc.void_pending', 'لم يُعرف إن أُلغيت هذه الفاتورة — أعد المحاولة؛ لن تُلغى مرّتين.')}
+          onRetry={() => setVoiding(true)}
+        />
       ) : null}
       {done ? (
         <section className="card sale-done print:hidden" aria-labelledby={`${data.id}-done`} data-action="sale-done" data-stale={stale ? '' : undefined}>
@@ -646,13 +608,12 @@ export default function SaleDocPage() {
             {SEP}
             <Num>{fmtDay(data.soldOn)}</Num>
           </p>
+          <Correction corrects={data.corrects} correctedBy={data.correctedBy} />
           {staleBadge}
           <dl className="sale-done-sums" data-cells={data.open === 0n ? '2' : '3'}>
             <div>
               <dt>{t('saledoc.net', 'الصافي')}</dt>
-              <dd data-action="done-net">
-                <Num>{fmtMoney(data.total, 0)}</Num>
-              </dd>
+              <dd data-action="done-net">{money0(data.total)}</dd>
             </div>
             {data.total === 0n ? (
               <div>
@@ -668,15 +629,11 @@ export default function SaleDocPage() {
               <>
                 <div>
                   <dt>{t('saledoc.paid', 'المدفوع')}</dt>
-                  <dd data-action="done-paid">
-                    <Num>{fmtMoney(paidSoFar(data), 0)}</Num>
-                  </dd>
+                  <dd data-action="done-paid">{money0(paidSoFar(data))}</dd>
                 </div>
                 <div data-part="open">
                   <dt>{t('saledoc.open', 'الباقي')}</dt>
-                  <dd data-action="done-open">
-                    <Num>{fmtMoney(data.open, 0)}</Num>
-                  </dd>
+                  <dd data-action="done-open">{money0(data.open)}</dd>
                 </div>
               </>
             )}
@@ -697,39 +654,18 @@ export default function SaleDocPage() {
             {t('invoice.paper.title', 'فاتورة بيع')} <bdi dir="ltr">{data.docNo}</bdi>
           </h1>
           <section className="card sale-receipt print:hidden" data-action="sale-head" data-stale={stale ? '' : undefined}>
-            <div className="sale-receipt-top">
-              <div className="min-w-0">
-                <p className="sale-who" data-action="sale-party">
-                  {data.walkIn ? (
-                    t('invoice.walk_in', 'زبون نقديّ')
-                  ) : accounts ? (
-                    <Link to={`/accounts/parties/${data.partyId}`} className="sale-who-link">
-                      {data.partyName}
-                    </Link>
-                  ) : (
-                    data.partyName
-                  )}
-                </p>
-                <p className="sale-meta">
-                  <Num>{fmtDay(data.soldOn)}</Num>
-                  {/* الفاصل مع المخزن لا آخر السطر (مراجعة Q12). */}
-                  <span>
-                    <span aria-hidden="true">{'\u{B7}\u{A0}'}</span>
-                    <span data-action="sale-store">{data.warehouseName}</span>
-                  </span>
-                </p>
-              </div>
-              <StatusChip tone={tone} />
-            </div>
-            {staleBadge}
-            <p className={`sale-net ${isVoid ? 'sale-net-void' : ''}`} data-action="sale-net">
-              <Num>{fmtMoney(data.total, 0)}</Num>
-              <span className="sale-net-unit">{t('saledoc.dinar', 'دينار')}</span>
-            </p>
+            <ReceiptTop kind="sale" doc={data} day={data.soldOn} total={data.total} voided={isVoid} accounts={accounts} chip={<StatusChip tone={tone} />}>
+              {staleBadge}
+            </ReceiptTop>
             {isVoid ? null : <PaidBar invoice={data} />}
             {note ? (
               <p className="sale-note" data-action="sale-payment">
                 {note}
+              </p>
+            ) : null}
+            {data.returnedTotal > 0n && !isVoid ? (
+              <p className="sale-note" data-action="sale-returned">
+                {t('sales.doc.returned', 'المُرجَع منها: {amount}', { amount: dinars(data.returnedTotal) })}
               </p>
             ) : null}
             {data.cost && !isVoid ? (
@@ -763,87 +699,49 @@ export default function SaleDocPage() {
             ) : null}
           </section>
           {isVoid ? (
-            <div className="print:hidden">
-              <Notice tone="warning" title={t('sale.doc.void.title', 'أُلغيت هذه الفاتورة')}>
-                <span className="flex flex-col gap-1" data-action="sale-void">
-                  {data.voidReason ? <span>{t('sale.doc.void.reason', 'السبب: {reason}', { reason: data.voidReason })}</span> : null}
-                  <span>{t('saledoc.void.money', 'لا يُحتسب مبلغها ولا ربحها، ولا دين بها على الزبون.')}</span>
-                </span>
-              </Notice>
-            </div>
+            <VoidNotice action="sale-void" title={t('sale.doc.void.title', 'أُلغيت هذه الفاتورة')} reason={data.voidReason}>
+              <span>{t('saledoc.void.money', 'لا يُحتسب مبلغها ولا ربحها، ولا دين بها على الزبون.')}</span>
+            </VoidNotice>
           ) : null}
+          <div className="print:hidden">
+            <Correction corrects={data.corrects} correctedBy={data.correctedBy} />
+          </div>
           <div className="sale-actions print:hidden" data-action="sale-actions">
             {sendButton}
             {printButton}
             {collectButton}
+            {returnButton}
             {moreMenu}
           </div>
-          {blockText ? (
-            <p className="sale-hint print:hidden" data-action="void-block">
-              {blockText}
-            </p>
-          ) : null}
+          <Hint action="void-block">{blockText}</Hint>
+          <Hint action="return-block">{returnBlock}</Hint>
         </>
       )}
-      {readyNow ? (
-        <div className="print:hidden" data-action="image-ready">
-          <Notice
-            tone="info"
-            title={t('invoice.image.ready', 'الصورة جاهزة: اضغط «أرسلها» لتختار التطبيق والزبون.')}
-            action={
-              <div className="flex flex-wrap gap-2">
-                <Button className="sale-btn" busy={sharing} onClick={() => (sharingNow.current ? undefined : void deliver(readyNow.file, readyNow.title, readyNow.of))} data-action="send-ready">
-                  {t('halls.day.image.send', 'أرسلها')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="sale-btn"
-                  onClick={() => {
-                    downloadFile(readyNow.file);
-                    setReady(null);
-                    toast({ tone: 'success', title: t('invoice.image.downloaded', 'حُفظت صورة الفاتورة «{name}» في التنزيلات على هذا الجهاز: أرسلها من هناك إلى الزبون.', { name: readyNow.file.name }) });
-                  }}
-                  data-action="download-ready"
-                >
-                  {t('invoice.image.download', 'نزّلها')}
-                </Button>
-              </div>
-            }
-          />
-        </div>
-      ) : null}
+      {image.notice}
       {showCollectNote ? (
-        <p className="sale-hint print:hidden" data-action="collect-note">
+        <Hint action="collect-note">
           {t('saledoc.collect.note', '«استلم دفعة» يسجّل قبضاً على حساب «{party}» يُسدِّد أقدم ديونه أوّلاً، والمعاينة قبل الحفظ تسمّي ما يُسدَّد.', { party: data.partyName })}
-        </p>
+        </Hint>
       ) : null}
-      <section className="sale-section print:hidden" data-action="sale-lines">
-        <h2 className="sale-section-title">{t('saledoc.lines.title', 'الموادّ')}</h2>
+      <DocSection action="sale-lines" title={t('saledoc.lines.title', 'الموادّ')}>
         <PageLines invoice={data} wide={wide} voided={isVoid} />
-      </section>
+      </DocSection>
       {isVoid ? null : (
         <div className="print:hidden">
           <PageLegs invoice={data} />
         </div>
       )}
-      {data.note !== null || data.postedByName !== null ? (
-        <p className="sale-hint print:hidden" data-action="sale-by">
-          {[
-            // الملاحظة تُطبع على ورقة الزبون، فتقول ذلك هنا (مراجعة Q6).
-            data.note !== null ? t('saledoc.note_on_paper', 'ملاحظة (تظهر على الفاتورة): {note}', { note: data.note }) : null,
-            data.postedByName !== null ? t('invoice.paper.seller', 'البائع: {name}', { name: data.postedByName }) : null,
-          ]
-            .filter((part): part is string => part !== null)
-            .join(SEP)}
-        </p>
-      ) : null}
-      <button type="button" className="sale-disclosure print:hidden" aria-expanded={paperOpen} onClick={() => setPaperOpen(!paperOpen)} data-action="toggle-paper">
-        <span>{paperOpen ? t('saledoc.paper.hide', 'أخفِ الورقة') : t('saledoc.paper.show', 'الورقة كما تصل الزبون')}</span>
-        <ChevronDown aria-hidden="true" className="size-5 sale-disclosure-icon" />
-      </button>
-      <div className="sale-paper-slot" data-open={paperOpen ? '' : undefined}>
+      <PageReturns invoice={data} self={self} />
+      <Hint action="sale-by">
+        {joinParts([
+          // الملاحظة تُطبع على ورقة الزبون، فتقول ذلك هنا (مراجعة Q6).
+          data.note !== null ? t('saledoc.note_on_paper', 'ملاحظة (تظهر على الفاتورة): {note}', { note: data.note }) : null,
+          data.postedByName !== null ? t('invoice.paper.seller', 'البائع: {name}', { name: data.postedByName }) : null,
+        ])}
+      </Hint>
+      <PaperSlot>
         <InvoicePaper invoice={data} orgName={orgName} paperRef={paperRef} />
-      </div>
+      </PaperSlot>
       {collecting ? (
         <PaymentDialog
           kind="payment"
@@ -858,6 +756,24 @@ export default function SaleDocPage() {
             setCollecting(false);
             setRefocus((n) => n + 1);
             afterWrite('collect');
+          }}
+        />
+      ) : null}
+      {returning ? (
+        <SaleReturnDialog
+          invoice={data}
+          pendingKey={returnKey}
+          onCancel={(asked) => {
+            setReturning(false);
+            setRefocus((n) => n + 1);
+            // أُرسل فلم يُعرف جوابه أو رُفض: قراءة جديدة تقول ما بقي منها الآن.
+            if (asked || readReturnPending(returnKey)) state.retry();
+          }}
+          onReread={state.retry}
+          onDone={(saved: SaleReturn) => {
+            setReturning(false);
+            toast({ tone: 'success', title: t('sales.return.saved', 'سُجّل المرتجع {no}.', { no: saved.docNo }) });
+            navigate(backed(returnPagePath(saved.id), self));
           }}
         />
       ) : null}
