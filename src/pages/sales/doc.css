@@ -171,6 +171,11 @@ button.sale-btn-icon {
   background: rgb(var(--surface-1));
   box-shadow: 0 18px 48px -16px rgb(var(--shadow) / 0.28);
 }
+/* فوق «⋯» حين يغطّيها الشريط السفليّ تحته (MoreMenu يقيسها بعد الرسم، مراجعة 0046 UA2-2). */
+.sale-menu[data-up] {
+  top: auto;
+  bottom: calc(100% + 0.375rem);
+}
 /* بنود «⋯»: «صحّح الفاتورة» (sale-menu-item، رابط أو زرّ) بلون النصّ، و«ألغِ …» بلون الخطر آخر القائمة. */
 .sale-menu-item,
 .sale-menu-danger {

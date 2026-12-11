@@ -1,5 +1,5 @@
 import { ChevronDown, Ellipsis, FileDown, Send, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Num } from '../../components/ui/DataTable';
@@ -114,16 +114,47 @@ export interface MenuItem {
   onSelect?: () => void;
 }
 
+/** ما بين «⋯» وقائمته (0.375rem في .sale-menu). */
+const MENU_GAP = 6;
+/** ما بين القائمة والشريط السفليّ أو حافّة الشاشة. */
+const MENU_EDGE = 8;
+
+/** أعلى الشريط السفليّ الثابت حين يظهر (الهاتف، BottomBar بـdata-bottom-bar)، وإلّا أسفل الشاشة (كـfloorOf في جدول الحقل، 0041). */
+function menuFloor(height: number): number {
+  const bar = document.querySelector('[data-bottom-bar]')?.getBoundingClientRect?.();
+  return bar && bar.height > 0 && bar.top > 0 && bar.top < height ? bar.top : height;
+}
+
+/** القائمة فوق «⋯» حين لا تتّسع تحته حتى floor، واتّسع ما فوقه لها أو كان أوسع ممّا تحته (كـplaceMenu في جدول الحقل، 0041). */
+function menuOpensUp(button: { top: number; bottom: number }, height: number, floor: number): boolean {
+  const below = floor - MENU_EDGE - (button.bottom + MENU_GAP);
+  if (height <= below) return false;
+  const above = button.top - MENU_GAP - MENU_EDGE;
+  return height <= above || above > below;
+}
+
 /**
  * «⋯»: قائمة صغيرة لأفعال المستند النادرة (تصحيح الفاتورة وإلغاؤها، وإلغاء المرتجع): تُغلق بالنقر خارجها وEsc، وEsc يعيد التركيز إلى «⋯»؛ والتركيز على
- * أوّل بند حين تُفتح، والسهمان بين البنود. والبنود من مراجعها هي (لا بحث في الشجرة)، ومرجع «⋯» من الصفحة لتعيد إليه التركيز بعد النافذة.
+ * أوّل بند حين تُفتح، والسهمان بين البنود. والبنود من مراجعها هي (لا بحث في الشجرة)، ومرجع «⋯» من الصفحة لتعيد إليه التركيز بعد النافذة. وتنفتح فوق
+ * «⋯» (data-up) حين يغطّيها الشريط السفليّ تحته (مراجعة 0046 UA2-2: لمسةٌ تمرّر الصفحة لتظهرها تغلقها).
  */
 export function MoreMenu({ items, trigger }: { items: readonly MenuItem[]; trigger: RefObject<HTMLButtonElement> }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   // البنود المرسومة بترتيبها: مرجع كلّ بند يضعه حين يُرسم ويمحوه (null) حين يُزال.
   const nodes = useRef<(HTMLElement | null)[]>([]);
+  // الاتّجاه بقياس القائمة بعد رسمها تحت «⋯» وقبل ظهورها؛ بلا قياس (DOM بلا تخطيط) تبقى تحته. والقائمة تُرسم من جديد بكلّ فتح، فلا يبقى data-up قديم.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const node = menu.current;
+    const at = trigger.current?.getBoundingClientRect?.();
+    const size = node?.getBoundingClientRect?.();
+    const height = window.innerHeight || 0;
+    if (!node || !at || !size || height === 0) return;
+    if (menuOpensUp(at, size.height, menuFloor(height))) node.setAttribute('data-up', '');
+  }, [open, trigger]);
   useEffect(() => {
     if (!open) return;
     // التركيز على أوّل بند حين تُفتح (لوحة المفاتيح وقارئ الشاشة).
@@ -169,7 +200,7 @@ export function MoreMenu({ items, trigger }: { items: readonly MenuItem[]; trigg
         <Ellipsis aria-hidden="true" className="size-5" />
       </Button>
       {open ? (
-        <div id={`${id}-menu`} role="menu" className="sale-menu">
+        <div id={`${id}-menu`} ref={menu} role="menu" className="sale-menu">
           {items.map((item, index) => {
             const Icon = item.icon;
             const keep = (node: HTMLElement | null) => {

@@ -159,7 +159,8 @@ export function ReasonVoidDialog({
   // طلب سابق لم يُعرف جوابه (أُغلقت النافذة أو أُعيد التحميل): يعود مجمَّداً بمرجعه وسببه.
   const [restored] = useState(() => readVoidPending(pendingKey));
   const [clientRef, setClientRef] = useState(() => restored?.ref ?? crypto.randomUUID());
-  const [reason, setReason] = useState('');
+  // والسبب المستعاد في الحقل أيضاً: رفضٌ أكيد بعده يفكّ الحقل بالسبب نفسه لا فارغاً (مراجعة 0046 UA1-3).
+  const [reason, setReason] = useState(() => restored?.reason ?? '');
   // السبب المرسَل بعد نتيجة مجهولة: الإعادة به وبالمرجع نفسه، والحقل مقفول حتى يُعرف.
   const [sent, setSent] = useState<string | null>(restored?.reason ?? null);
   const [tried, setTried] = useState(false);
@@ -181,7 +182,8 @@ export function ReasonVoidDialog({
             </p>
           ) : null}
           {more}
-          <Field id={`${id}-reason`} label={t('sales.void.reason', 'سبب الإلغاء')} error={tried ? (missing ?? failed) : failed}>
+          {/* جملة الخادم قبل «اكتب السبب»: الرفض يقول لماذا لم يُلغَ، و«اكتب السبب» بعد تأكيدٍ بلا سبب يمحو الرفض. */}
+          <Field id={`${id}-reason`} label={t('sales.void.reason', 'سبب الإلغاء')} error={failed ?? (tried ? missing : null)}>
             <input id={`${id}-reason`} className="input" maxLength={500} value={sent ?? reason} disabled={busy || sent !== null} onChange={(event) => setReason(event.target.value)} data-action={`${base}-reason`} />
           </Field>
         </div>
@@ -192,7 +194,10 @@ export function ReasonVoidDialog({
       onCancel={() => onCancel(asked)}
       onConfirm={() => {
         setTried(true);
-        if (missing) return;
+        if (missing) {
+          setFailure(null);
+          return;
+        }
         const text = (sent ?? reason).trim();
         const retrying = sent !== null;
         setBusy(true);
@@ -217,6 +222,7 @@ export function ReasonVoidDialog({
             if (caught instanceof UnknownOutcomeError || (retrying && !(caught instanceof RejectedError))) {
               setSent(text);
             } else {
+              setReason(text);
               setSent(null);
               setClientRef(crypto.randomUUID());
               storeVoidPending(pendingKey, null);
