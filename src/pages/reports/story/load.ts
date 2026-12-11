@@ -13,6 +13,7 @@ import { loadSalesReport } from '../../../lib/repo/purchases';
 import { loadStoryCounts, storyCountsMissing } from '../../../lib/repo/storyCounts';
 import { monthDays, monthLabel, monthOf } from '../../halls/months';
 import { storyFacts, TRANSFER_ROWS, type StoryAnswers } from './facts';
+import { storyReturns, type StoryReturns } from './returns';
 
 // قراءة «التقرير المكتوب» من قرّاء الخادم القائمين ومن story_counts (عدد الشراء والإنتاج للمدّة، 0043): جولتان. الأولى halls_history وflock_cycles
 // وflocks_overview (ترتيب القاعات كجدول الحقل) معاً، ومنها يوم الخادم: المدّة تُحسب منه لا من ساعة الجهاز (درس 2026-11-13: «اليوم» و«هذا الشهر» يتبعان
@@ -30,7 +31,8 @@ export interface StoryQuery {
   anchor: Day | null;
 }
 
-export type StoryResult = { kind: 'story'; facts: StoryFacts } | { kind: 'future'; today: Day; from: Day };
+/** returns: مرتجع المدّة المرحَّل لجملته في قسم المبيعات (0046، returns.ts)، أو null بلاه. */
+export type StoryResult = { kind: 'story'; facts: StoryFacts; returns: StoryReturns | null } | { kind: 'future'; today: Day; from: Day };
 
 /** أوراق القاعات تُقرأ أربعاً أربعاً. */
 const SHEETS_AT_ONCE = 4;
@@ -118,5 +120,5 @@ export async function loadStory(query: StoryQuery): Promise<StoryResult> {
     owed: owed.read,
     order: order.read,
   };
-  return { kind: 'story', facts: storyFacts(answers) };
+  return { kind: 'story', facts: storyFacts(answers), returns: storyReturns(answers.sales) };
 }

@@ -17,6 +17,10 @@
 //   بالكمية بين موادّ الوحدة الواحدة، والغاز والكاز المسجَّلان صفراً «صفراً».
 // وخادمٌ قبل 0043 (B7b وF6 وF7b وL16 وP0): story_counts غائبة (PGRST202 أو 42883 بالمصنّف الحقيقيّ) فالمخزن يقول ما كان يقوله قبلها من خلاصة الشهر
 //   (46bf9ad) لا «تعذّرت»، وكلّ علّة غيرها «تعذّرت»؛ والجزء من المرّات «واحدة» و«اثنتان» كلمةً.
+// 0046 (عقد docs/plans/0046/screens-0046.md «ب» 3، src/pages/reports/story/returns.ts): R مرتجع المدّة من مجاميع sales_overview (عيّنة 0046 الحقيقية،
+//   وقبلها null، وبلا مرتجع مرحَّل أو بلا مال null)، وجملته بصيغ العدد وما رُدّ منه نقداً والصافي بعده (والصفر والسالب كلمةً)، وموضعها في قسم المبيعات
+//   بعد جملة الفواتير وباقيها وقبل أكثر الموادّ بيعاً، والتقرير بلا مرتجع كما هو؛ F12 «أكثر ما بيع» بالصافي (ما رجع كلّه خارجها)؛ L17 load.ts يعطي
+//   المرتجع من جواب المبيعات نفسه والحقائق كما هي. والملفّ يُشغَّل على الالتزام قبل returns.ts (بدائل لا تقول شيئاً، فتفشل خطوات R وحدها).
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,6 +30,7 @@ import { createHarness } from './harness.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const fixture = (name) => JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'tests', 'fixtures', name), 'utf8'));
 const REAL = path.join(ROOT, 'scripts', 'tests', 'fixtures', 'story-0043.json');
+const RETURNS = path.join(ROOT, 'src', 'pages', 'reports', 'story', 'returns.ts');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
@@ -58,21 +63,36 @@ const stubs = {
 };
 
 /**
- * الملفّات الثلاثة ومحلّلا الرصيد اليوميّ وعدد التقرير (0043) كما هي، أو بطفرة: نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً
- * ويفشل الفحص). والاسم وحده يميّز الملفّ، فلا يتكرّر اسمٌ بين الخمسة.
+ * الملفّات الأربعة ومحلّلا الرصيد اليوميّ وعدد التقرير (0043) كما هي، أو بطفرة: نصٌّ يوجد في ملفّه مرّة واحدة بالضبط يُبدَّل (وإلّا فالطفرة لا تطفر شيئاً
+ * ويفشل الفحص). والاسم وحده يميّز الملفّ، فلا يتكرّر اسمٌ بين الستّة. وطفرةٌ في ملفٍّ لم يدخل الحزمة (returns.ts قبل 0046) لا تنطبق (seen).
  */
-const mutantPlugin = (mutant) => ({
-  name: 'mutant',
-  setup(b) {
-    b.onLoad({ filter: /[\\/]src[\\/](domain[\\/]story|pages[\\/]reports[\\/]story[\\/](facts|load)|lib[\\/]repo[\\/](dayBalance|storyCounts))\.ts$/ }, (args) => {
-      const source = readFileSync(args.path, 'utf8');
-      if (path.basename(args.path) !== mutant.file) return { contents: source, loader: 'ts' };
-      const parts = source.split(mutant.from);
-      if (parts.length !== 2) throw new Error(`${mutant.id}: the text is in ${mutant.file} ${parts.length - 1} times`);
-      return { contents: parts.join(mutant.to), loader: 'ts' };
-    });
-  },
-});
+const mutantPlugin = (mutant) => {
+  // esbuild يرفض مفتاحاً غير name وsetup على الإضافة، فالعلم خارجها.
+  const state = { seen: false };
+  const plugin = {
+    name: 'mutant',
+    setup(b) {
+      b.onLoad({ filter: /[\\/]src[\\/](domain[\\/]story|pages[\\/]reports[\\/]story[\\/](facts|load|returns)|lib[\\/]repo[\\/](dayBalance|storyCounts))\.ts$/ }, (args) => {
+        const source = readFileSync(args.path, 'utf8');
+        if (path.basename(args.path) !== mutant.file) return { contents: source, loader: 'ts' };
+        const parts = source.split(mutant.from);
+        if (parts.length !== 2) throw new Error(`${mutant.id}: the text is in ${mutant.file} ${parts.length - 1} times`);
+        state.seen = true;
+        return { contents: parts.join(mutant.to), loader: 'ts' };
+      });
+    },
+  };
+  return { plugin, state };
+};
+
+/** الحزمة بطفرتها، أو رمي حين لم يدخلها ملفّ الطفرة. */
+async function mutated(contents, mutant) {
+  if (!mutant) return load(contents, [stubs]);
+  const { plugin, state } = mutantPlugin(mutant);
+  const bundled = await load(contents, [stubs, plugin]);
+  if (!state.seen) throw new Error(`${mutant.id}: ${mutant.file} is not in the bundle`);
+  return bundled;
+}
 
 async function load(contents, plugins) {
   const result = await build({
@@ -95,7 +115,7 @@ async function load(contents, plugins) {
 }
 
 const logic = (mutant = null) =>
-  load(
+  mutated(
     [
       "export { buildStory, storyTitle } from './src/domain/story.ts';",
       "export { storyFacts, placeOrder, TOP_ITEMS } from './src/pages/reports/story/facts.ts';",
@@ -103,8 +123,12 @@ const logic = (mutant = null) =>
       "export { eggsPhrase } from './src/pages/farm/eggsText.tsx';",
       // ما يرميه core (المصنّف) كما يرميه، للنداءات المعادة (L16)؛ والملفّ نفسه الذي يستورده بديل core فالصنف واحد.
       "export { NetworkError, RejectedError } from './src/lib/errors.ts';",
+      // مرتجع المدّة (0046)؛ وعلى الالتزام قبله بدائل لا تقول شيئاً، فتفشل خطوات R (وL17) وحدها لا الحزمة كلّها.
+      existsSync(RETURNS)
+        ? "export { storyReturns, returnsSentence, withReturns } from './src/pages/reports/story/returns.ts';"
+        : 'export const storyReturns = () => null; export const returnsSentence = () => null; export const withReturns = (story) => story;',
     ].join('\n'),
-    mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
+    mutant,
   );
 
 /** المصنّف الحقيقيّ (core.ts بلا بديل) مع storyCountsMissing: الدالّة الغائبة كما يرجعها PostgREST فعلاً (كفحص register-receipt P5). */
@@ -127,7 +151,7 @@ const PARSER_FILES = ['dayBalance.ts', 'storyCounts.ts'];
 
 /** المحلّلات الحقيقية، أو بطفرة في أحد PARSER_FILES. */
 const parsers = (mutant = null) =>
-  load(
+  mutated(
     [
       "export { parseHallsHistory, parseFlockCycles } from './src/lib/repo/hallReports.ts';",
       "export { parseHallSheet } from './src/lib/repo/hallSheet.ts';",
@@ -140,7 +164,7 @@ const parsers = (mutant = null) =>
       "export { parseBirdSalesSection } from './src/lib/repo/birdSales.ts';",
       "export { parseStoryCounts } from './src/lib/repo/storyCounts.ts';",
     ].join('\n'),
-    mutant ? [stubs, mutantPlugin(mutant)] : [stubs],
+    mutant,
   );
 
 // ─── B: حقائق مكتوبة هنا ──────────────────────────────────────────────────────────────────────────────────────────
@@ -1469,6 +1493,26 @@ function mapperSuite(m, p, t) {
     'F11 بالكمية: خالف المبلغ، وطابقه (فارغة)، والوحدة وحدة أوّلها بالمبلغ (اللتر وحده)، والتعادل بالمبلغ، وأربعٌ أوّلها ثلاث، وبلا كمية خارجها، ورابعةٌ بالمبلغ أولى بالكمية، ولا مبيعات، وتعذّرت',
   );
 
+  // F12 «أكثر ما بيع» بعد المرتجع (0046: المبلغ صافٍ بعده): ما رجع منه مثلُ ما بيع (صافٍ صفر) أو أكثر (سالب) لا يُذكر بالمبلغ ولا بالكمية، وما لم يرجع منه
+  // شيء كما كان (ولو بلا ثمن)، وصفٌّ من خادمٍ قبل 0046 (بلا أجزاء) كما كان؛ وعيّنة 0046 الحقيقية بصافي كلّ مادّة.
+  const partsRow = (label, sales, returns, qty) => ({ key: `k-${label}`, qty, count: 1, label, base_unit: 'kg', money: { sales, returns, revenue: String(Number(sales) - Number(returns)), discount: '0' } });
+  const afterReturns = [partsRow('أ', '500000', '0', '10.000'), partsRow('ب', '90000', '90000', '900.000'), partsRow('ج', '20000', '50000', '800.000'), partsRow('د', '100000', '40000', '20.000'), partsRow('و', '0', '0', '5.000')];
+  t.same(
+    [
+      top(afterReturns),
+      byQty(afterReturns),
+      top([reportRow('هـ', '70000'), partsRow('أ', '500000', '0', '10.000')]),
+      m.storyFacts(answers({ top: read(p.parseSalesReport(clone(fixture('sales-0046.json').sales_report.item))) })).top.value.map((r) => `${r.label}|${r.revenue}`),
+    ],
+    [
+      ['أ|50000000', 'د|6000000', 'و|0'],
+      ['د|20000|kg', 'أ|10000|kg', 'و|5000|kg'],
+      ['أ|50000000', 'هـ|7000000'],
+      ['علف بادئ|10300000', 'علف ناهي|7000000', 'علف نامي|2160000'],
+    ],
+    'F12 بعد المرتجع: ما رجع كلّه أو أكثر خارج أكثرها بيعاً وبالكمية، وبلا مرتجع كما كان ولو بلا ثمن، وصفّ ما قبل 0046 كما كان، والعيّنة الحقيقية بالصافي',
+  );
+
   // F7 الطرفان معاً: الجمل من أجوبة القرّاء.
   const story = m.buildStory(month, m.eggsPhrase);
   t.same(
@@ -1951,6 +1995,38 @@ async function loadSuite(m, t) {
     }
   }
 
+  // L17 مرتجع المدّة (0046): مجاميع sales_overview بمرتجعٍ مرحَّل تعطي returns لجملة الصفحة (returns.ts) والحقائق كما هي؛ وجواب ما قبل 0046 (العيّنات
+  // الحقيقية كلّها) أو مبيعاتٌ تعذّرت: null.
+  {
+    const overview = DAY.calls.find((c) => c.fn === 'sales_overview').value;
+    const with0046 = {
+      ...overview,
+      totals: {
+        ...overview.totals,
+        returns: { count: 1, voided: 0, money: { amount: '40000', refunded: '40000' }, cost: { money: { cost: '30000.00' } } },
+        net: { money: { revenue: '60000' }, cost: { money: { cost: '45000.00', profit: '15000.00' } } },
+      },
+      returns: [],
+      returns_more: false,
+    };
+    const run = await story(DAY.calls, DAY.query, (fn) => (fn === 'sales_overview' ? with0046 : undefined), 'L17');
+    if (run !== null) {
+      t.same([run.result.returns, said(m, run.result.facts)], [{ count: 1, amount: 4000000n, refunded: 4000000n, net: 6000000n }, DAY.expected], 'L17 مرتجعٌ مرحَّل في المدّة: عدده ومبلغه وما رُدّ والصافي، والحقائق كما هي');
+    }
+    const plain = [];
+    for (const sample of real.samples) {
+      const recorded = await story(sample.calls, sample.query, undefined, `L17 ${sample.name}`);
+      plain.push(recorded === null ? 'x' : recorded.result.returns);
+    }
+    const failed = await story(DAY.calls, DAY.query, failing('sales_overview'), 'L17 failed');
+    t.same([plain, failed === null ? 'x' : failed.result.returns], [real.samples.map(() => null), null], 'L17 أجوبة ما قبل 0046 والمبيعات تعذّرت: لا مرتجع');
+    t.same(
+      [...plain.map((value) => value === undefined), failed?.result.returns === undefined],
+      [...plain.map(() => false), false],
+      'L17 والجواب يحمل returns دائماً (null لا غائباً)',
+    );
+  }
+
   // L11 دورةٌ أُغلقت قبل المدّة لا تُطلب ورقتها (ولو طُلبت لتعذّرت: لم تُسجَّل).
   {
     const cycles = DAY.calls.find((c) => c.fn === 'flock_cycles').value;
@@ -1960,6 +2036,128 @@ async function loadSuite(m, t) {
       t.same([said(m, run.result.facts), run.made.includes(callKey('hall_sheet', { p_flock: 'closed-before' }))], [DAY.expected, false], 'L11 الدورة المغلقة قبل اليوم خارج الأوراق');
     }
   }
+}
+
+// ─── R: مرتجع المدّة (0046، src/pages/reports/story/returns.ts) ──────────────────────────────────────────────────────────
+
+function returnsSuite(m, p, t) {
+  const S46 = fixture('sales-0046.json');
+  const salesOf = (raw) => ({ ...p.parseSalesOverview(raw), birds: p.parseBirdSalesSection(raw.birds) });
+  /** sales_overview الحقيقيّ (0046) بمجاميع مرتجعٍ وصافٍ بشكل الخادم، محلَّلاً. */
+  const raw46 = (returns, net) => {
+    const raw = clone(S46.sales_overview.owner);
+    return read(salesOf({ ...raw, totals: { ...raw.totals, returns, net } }));
+  };
+  /** والمحلَّل نفسه بمجاميع مكتوبة بالنوع (كلّ حارس وحده، وإن لم يرسل الخادم مبلغاً دون ما رُدّ). */
+  const with46 = (returns, net) => {
+    const value = salesOf(clone(S46.sales_overview.owner));
+    return read({ ...value, totals: { ...value.totals, returns, net } });
+  };
+
+  // R1 من جواب المبيعات: عيّنة 0046 الحقيقية (10 مرتجعات بـ170,732 رُدّ منها 18,500، والصافي 270,600)، والكسر والسالب؛ وnull قبل 0046 (عيّنة 0033)،
+  // وبلا مرتجع مرحَّل (الملغى وحده)، وبلا مال، وكلّ حارسٍ وحده، والمبيعات تعذّرت.
+  t.same(
+    [
+      m.storyReturns(read(salesOf(clone(S46.sales_overview.owner)))),
+      m.storyReturns(raw46({ count: 1, voided: 0, money: { amount: '90000.50', refunded: '90000.50' } }, { money: { revenue: '-90000.50' } })),
+    ],
+    [
+      { count: 10, amount: 17073200n, refunded: 1850000n, net: 27060000n },
+      { count: 1, amount: 9000050n, refunded: 9000050n, net: -9000050n },
+    ],
+    'R1 مرتجع المدّة من مجاميع sales_overview: عيّنة 0046 الحقيقية، والكسر والصافي السالب',
+  );
+  const quiet = { count: 2, voided: 0, amount: 500n, refunded: 0n, cost: null };
+  t.same(
+    [
+      m.storyReturns(read(salesOf(clone(fixture('sales-0033.json').sales_overview.owner)))),
+      m.storyReturns(raw46({ count: 0, voided: 3, money: { amount: '0', refunded: '0' } }, { money: { revenue: '441332' } })),
+      m.storyReturns(raw46({ count: 2, voided: 0 }, {})),
+      m.storyReturns(with46({ ...quiet, amount: null }, { revenue: 5n, cost: null })),
+      m.storyReturns(with46({ ...quiet, refunded: null }, { revenue: 5n, cost: null })),
+      m.storyReturns(with46(quiet, null)),
+      m.storyReturns(with46(quiet, { revenue: null, cost: null })),
+      m.storyReturns(FAIL),
+    ],
+    [null, null, null, null, null, null, null, null],
+    'R1 لا مرتجع: خادمٌ قبل 0046، والملغى وحده، وبلا مال، وبلا مبلغ أو ما رُدّ، وبلا صافٍ أو بلا مبلغه، والمبيعات تعذّرت',
+  );
+
+  // R2 الجملة: العدد بصيغه (واحد، مرتجعان، 3–10، 11–99، المئات، والآلاف بفاصلتها)، وما رُدّ نقداً (لا شيء، كلّه، بعضه)، والصافي (موجب، صفر كلمةً،
+  // سالب كلمةً)، والكسر بمرتبتين.
+  const sentence = (count, amount, refunded, net) => m.returnsSentence({ count, amount, refunded, net });
+  t.same(
+    [
+      sentence(1, 6000000n, 0n, 4000000n),
+      sentence(2, 6000000n, 6000000n, 4000000n),
+      sentence(3, 6000000n, 15050n, 0n),
+      sentence(11, 75050n, 0n, -75050n),
+      sentence(100, 100n, 100n, 1n),
+      sentence(1002, 10000000n, 2500000n, -100n),
+    ],
+    [
+      'وسُجّل مرتجع واحد بمبلغ 60,000 دينار، لم يُردّ منه شيء نقداً؛ فصافي فواتير البيع بعد المرتجع 40,000 دينار.',
+      'وسُجّل مرتجعان بمبلغ 60,000 دينار، رُدّ كلّه نقداً؛ فصافي فواتير البيع بعد المرتجع 40,000 دينار.',
+      'وسُجّل 3 مرتجعات بمبلغ 60,000 دينار، رُدّ منه نقداً 150.50 دينار؛ فلم يبقَ من مبلغ فواتير البيع شيء بعد المرتجع.',
+      'وسُجّل 11 مرتجعاً بمبلغ 750.50 دينار، لم يُردّ منه شيء نقداً؛ فزاد المرتجع على مبلغ فواتير البيع 750.50 دينار.',
+      'وسُجّل 100 مرتجع بمبلغ 1 دينار، رُدّ كلّه نقداً؛ فصافي فواتير البيع بعد المرتجع 0.01 دينار.',
+      'وسُجّل 1,002 مرتجع بمبلغ 100,000 دينار، رُدّ منه نقداً 25,000 دينار؛ فزاد المرتجع على مبلغ فواتير البيع 1 دينار.',
+    ],
+    'R2 جملة المرتجع بصيغ العدد وما رُدّ نقداً والصافي (والصفر والسالب كلمةً، والكسر بمرتبتين)',
+  );
+
+  // R3 موضعها في قسم المبيعات: بعد جملة فواتير الموادّ، وبعد جملة باقيها حين تُقال (دينٌ يُعرف باقيه: الباقي الآن أو «سُدّد»)، وقبل أكثر الموادّ بيعاً
+  // والملغى؛ وبلا فاتورة موادّ بعد «لم تُسجَّل مبيعات…» أو جملة الطيور؛ وبلا مرتجع أو مبيعاتٍ تعذّرت التقرير نفسه، والأقسام الأخرى كما هي.
+  const RET = { count: 1, amount: 4000000n, refunded: 4000000n, net: 6000000n };
+  const RET_TEXT = 'وسُجّل مرتجع واحد بمبلغ 40,000 دينار، رُدّ كلّه نقداً؛ فصافي فواتير البيع بعد المرتجع 60,000 دينار.';
+  const TOP = read([{ label: 'ذرة', qty: 100000n, unit: 'kg', revenue: 10000000n }]);
+  const salesFacts = (items, birds = NO_SALES.birds) => facts({ sales: read({ items, birds }), top: TOP });
+  const items = (count, voided, money) => ({ count, voided, money });
+  const salesOfStory = (story) => story.sections.find((section) => section.key === 'sales')?.sentences ?? null;
+  const placed = (f) => {
+    const base = salesOfStory(m.buildStory(f, m.eggsPhrase));
+    const shown = salesOfStory(m.withReturns(m.buildStory(f, m.eggsPhrase), f, RET));
+    const at = shown === null ? -1 : shown.indexOf(RET_TEXT);
+    // ما قبل الجملة وما بعدها هما جمل البنّاء نفسها بترتيبها.
+    const kept = at < 0 ? null : JSON.stringify([...shown.slice(0, at), ...shown.slice(at + 1)]) === JSON.stringify(base);
+    return [at, kept, at > 0 ? shown[at - 1] : null];
+  };
+  const cases = [
+    placed(salesFacts(items(1, 0, { revenue: 10000000n, cash: 10000000n, credit: 0n, open: 0n }))),
+    placed(salesFacts(items(2, 1, { revenue: 30000000n, cash: 10000000n, credit: 20000000n, open: 15000000n }))),
+    placed(salesFacts(items(2, 0, { revenue: 30000000n, cash: 10000000n, credit: 20000000n, open: null }))),
+    placed(salesFacts(items(1, 0, { revenue: 20000000n, cash: 0n, credit: 20000000n, open: 0n }))),
+    placed(facts()),
+    placed(salesFacts(items(0, 0, { revenue: 0n, cash: 0n, credit: 0n, open: 0n }), { count: 1, voided: 0, birds: 100, netKg: 250000n, money: { revenue: 5000000n, paidNow: 5000000n, credit: 0n } })),
+    placed(salesFacts(items(1, 0, null))),
+  ];
+  t.same(
+    cases,
+    [
+      [1, true, 'سُجّلت فاتورة بيع واحدة بمبلغ 100,000 دينار، قُبض كلّه عند البيع.'],
+      [2, true, 'والباقي منهما على الزبائن الآن 150,000 دينار.'],
+      [1, true, 'سُجّلت فاتورتا بيع بمبلغ 300,000 دينار: قُبض منه عند البيع 100,000 دينار، و200,000 دينار بالدين.'],
+      [2, true, 'وقد سُدّد دينها كلّه.'],
+      [1, true, 'لم تُسجَّل مبيعات في هذا اليوم.'],
+      [1, true, 'سُجّلت فاتورة طيور واحدة: 100 طير بوزن صافٍ 250 كغم، بمبلغ 50,000 دينار، قُبض كلّه عند البيع.'],
+      [1, true, 'سُجّلت فاتورة بيع واحدة.'],
+    ],
+    'R3 الجملة بعد الفواتير وباقيها (نقداً، وبباقٍ وملغاة، والباقي لا يُعرف، وسُدّد)، وبعد «لم تُسجَّل مبيعات» وجملة الطيور، وبلا مال؛ وما سواها جمل البنّاء بترتيبها',
+  );
+  const plain = salesFacts(items(1, 0, { revenue: 10000000n, cash: 10000000n, credit: 0n, open: 0n }));
+  const story = m.buildStory(plain, m.eggsPhrase);
+  const failed = facts({ sales: FAIL });
+  const failedStory = m.buildStory(failed, m.eggsPhrase);
+  t.same(
+    [
+      m.withReturns(story, plain, null) === story,
+      m.withReturns(failedStory, failed, RET) === failedStory,
+      JSON.stringify(m.withReturns(story, plain, RET).sections.filter((section) => section.key !== 'sales')) === JSON.stringify(story.sections.filter((section) => section.key !== 'sales')),
+      [m.withReturns(story, plain, RET).title, m.withReturns(story, plain, RET).sections.map((section) => section.key)],
+    ],
+    [true, true, true, [story.title, story.sections.map((section) => section.key)]],
+    'R3 بلا مرتجع أو والمبيعات تعذّرت: التقرير نفسه؛ والأقسام الأخرى والعنوان كما هي',
+  );
 }
 
 // ─── الطفرات ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -2185,6 +2383,42 @@ const MUTANTS = [
   { id: 'P8', file: 'storyCounts.ts', from: "error.code === 'PGRST202' || error.code === '42883'", to: "error.code === 'PGRST202'", why: '42883 «تعذّرت»' },
   { id: 'P9', file: 'storyCounts.ts', from: "(error.code === 'PGRST202' || error.code === '42883')", to: "error.code === '42883'", why: 'PGRST202 «تعذّرت»' },
   { id: 'P10', file: 'storyCounts.ts', from: 'error instanceof RejectedError && ', to: "error !== null && typeof error === 'object' && 'code' in error && ", why: 'ما لم يصنّفه core رفضاً غيابٌ' },
+  // 0046: «أكثر ما بيع» بعد المرتجع (F12)، والمرتجع من load.ts (L17)، وreturns.ts (R1–R3).
+  { id: 'F60', file: 'facts.ts', from: 'row.parts === null || row.parts.returns === 0n || row.parts.sales > row.parts.returns', to: 'true', why: 'ما رجع كلّه في «أكثر ما بيع»' },
+  { id: 'F61', file: 'facts.ts', from: 'row.parts.returns === 0n || ', to: '', why: 'ما بيع بلا ثمن ولا مرتجع يسقط' },
+  { id: 'F62', file: 'facts.ts', from: 'row.parts.sales > row.parts.returns', to: 'row.parts.sales >= row.parts.returns', why: 'ما رجع كلّه بصافٍ صفر يُذكر' },
+  { id: 'F63', file: 'facts.ts', from: 'row.parts === null || ', to: '', why: 'صفّ ما قبل 0046 يرمي' },
+  { id: 'F64', file: 'facts.ts', from: 'return byAmount(report.rows.filter(sold)).slice(0, TOP_ITEMS)', to: 'return byAmount(report.rows).slice(0, TOP_ITEMS)', why: 'أكثرها بيعاً بما رجع كلّه' },
+  { id: 'F65', file: 'facts.ts', from: 'const amount = byAmount(report.rows.filter(sold))', to: 'const amount = byAmount(report.rows)', why: 'بالكمية بما رجع كلّه' },
+  { id: 'L32', file: 'load.ts', from: 'returns: storyReturns(answers.sales) }', to: 'returns: null }', why: 'المرتجع لا يصل الصفحة' },
+  { id: 'R1', file: 'returns.ts', from: '  if (!sales.ok) return null;\n', to: '', why: 'المبيعات تعذّرت فترمي' },
+  { id: 'R2', file: 'returns.ts', from: 'if (returns === null || returns.count === 0 ||', to: 'if (returns.count === 0 ||', why: 'خادمٌ قبل 0046 يرمي' },
+  { id: 'R3', file: 'returns.ts', from: 'returns.count === 0 || ', to: '', why: 'الملغى وحده «سُجّل 0 مرتجع»' },
+  { id: 'R4', file: 'returns.ts', from: 'returns.amount === null || ', to: '', why: 'بلا مبلغ' },
+  { id: 'R5', file: 'returns.ts', from: ' || returns.refunded === null) return null;', to: ') return null;', why: 'بلا ما رُدّ' },
+  { id: 'R6', file: 'returns.ts', from: 'if (net === null || net.revenue === null) return null;', to: 'if (net.revenue === null) return null;', why: 'بلا صافٍ يرمي' },
+  { id: 'R7', file: 'returns.ts', from: 'if (net === null || net.revenue === null) return null;', to: 'if (net === null) return null;', why: 'صافٍ بلا مبلغه' },
+  { id: 'R8', file: 'returns.ts', from: 'amount: returns.amount, refunded: returns.refunded', to: 'amount: returns.refunded, refunded: returns.amount', why: 'المبلغ وما رُدّ مقلوبان' },
+  { id: 'R9', file: 'returns.ts', from: "if (n === 1) return t('story.n.return.one'", to: "if (n === 0) return t('story.n.return.one'", why: '«1 مرتجع»' },
+  { id: 'R10', file: 'returns.ts', from: "if (n === 2) return t('story.n.return.two'", to: "if (n === 0) return t('story.n.return.two'", why: '«2 مرتجع»' },
+  { id: 'R11', file: 'returns.ts', from: "if (form === 'few')", to: 'if (false)', why: '«3 مرتجع»' },
+  { id: 'R12', file: 'returns.ts', from: "if (form === 'many')", to: 'if (false)', why: '«11 مرتجع»' },
+  { id: 'R13', file: 'returns.ts', from: 'amount % FILS_PER_DINAR === 0n ? 0 : 2', to: '2', why: 'الدينار الصحيح بمرتبتين' },
+  { id: 'R14', file: 'returns.ts', from: 'amount % FILS_PER_DINAR === 0n ? 0 : 2', to: '0', why: 'الكسر يرمي' },
+  { id: 'R15', file: 'returns.ts', from: 'if (net > 0n)', to: 'if (net >= 0n)', why: '«الصافي 0 دينار»' },
+  { id: 'R16', file: 'returns.ts', from: 'if (net === 0n)', to: 'if (false)', why: '«زاد المرتجع 0 دينار»' },
+  { id: 'R17', file: 'returns.ts', from: '{ over: dinar(-net) }', to: '{ over: dinar(net) }', why: 'السالب بإشارة' },
+  { id: 'R18', file: 'returns.ts', from: 'if (r.refunded === 0n)', to: 'if (false)', why: '«رُدّ منه نقداً 0 دينار»' },
+  { id: 'R19', file: 'returns.ts', from: 'if (r.refunded === r.amount)', to: 'if (false)', why: '«رُدّ منه نقداً» كلّه' },
+  { id: 'R20', file: 'returns.ts', from: 'refunded: dinar(r.refunded)', to: 'refunded: dinar(r.amount)', why: 'ما رُدّ = المبلغ' },
+  { id: 'R21', file: 'returns.ts', from: 'return money !== null && money.open !== null && money.credit > 0n ? 2 : 1;', to: 'return 1;', why: 'قبل جملة الباقي' },
+  { id: 'R22', file: 'returns.ts', from: 'money.open !== null && ', to: '', why: 'بعد جملة باقٍ لا تُقال' },
+  { id: 'R23', file: 'returns.ts', from: 'money.credit > 0n ? 2 : 1', to: 'money.credit >= 0n ? 2 : 1', why: 'نقداً كلّه بعد أكثرها بيعاً' },
+  { id: 'R24', file: 'returns.ts', from: 'money !== null && money.open', to: 'money.open', why: 'بلا مال يرمي' },
+  { id: 'R25', file: 'returns.ts', from: 'if (returns === null || !facts.sales.ok) return story;', to: 'if (returns === null) return story;', why: 'المبيعات تعذّرت فيرمي' },
+  { id: 'R26', file: 'returns.ts', from: 'if (returns === null || !facts.sales.ok) return story;', to: 'if (!facts.sales.ok) return story;', why: 'بلا مرتجع يرمي' },
+  { id: 'R27', file: 'returns.ts', from: "if (section.key !== 'sales') return section;", to: 'if (false) return section;', why: 'الجملة في كلّ قسم' },
+  { id: 'R28', file: 'returns.ts', from: 'sentences.splice(at, 0, returnsSentence(returns));', to: 'sentences.push(returnsSentence(returns));', why: 'آخر القسم بعد الملغى' },
 ];
 
 export default async function (t) {
@@ -2221,6 +2455,7 @@ export default async function (t) {
     mapperSuite(m, pm, h);
     await realSuite(m, h);
     await loadSuite(m, h);
+    returnsSuite(m, pm, h);
   };
   await suite(await logic(), p, t);
   let caught = 0;

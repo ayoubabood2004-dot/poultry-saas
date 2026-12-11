@@ -9,26 +9,29 @@ import { Notice } from '../../components/ui/Notice';
 import { Segmented } from '../../components/ui/Segmented';
 import { StatStrip, type Stat } from '../../components/ui/StatStrip';
 import { addDays, isDay, localDay, type Day } from '../../domain/dates';
-import type { Fils } from '../../domain/money';
+import { FILS_PER_DINAR, type Fils } from '../../domain/money';
 import { searchable, toWesternDigits } from '../../domain/normalize';
 import { can } from '../../domain/permissions';
+import { ITEM_KINDS, type ItemKind } from '../../domain/stores';
 import { parseDayText } from '../../lib/dayText';
 import { columnDecimals, countForm, fmtDay, fmtInt, fmtMoney, fmtQtyCell } from '../../lib/format';
-import { t } from '../../lib/i18n';
+import { t, Trans } from '../../lib/i18n';
 import { SaleIcon } from '../../lib/nav';
 import * as birdSales from '../../lib/repo/birdSales';
 import type { AwaitingTicket, BirdGroupRow, BirdSaleRow, BirdSalesGroups, BirdSalesSection, SalesReportWithBirds, SalesWithBirds } from '../../lib/repo/birdSales';
-import type { SaleCost, SaleRow, SalesGroup, SalesOverview, SalesReport, SalesReportRow } from '../../lib/repo/purchases';
+import { SALES_GROUPS, type SaleCost, type SaleReturnRow, type SaleRow, type SalesGroup, type SalesOverview, type SalesParts, type SalesReport, type SalesReportRow } from '../../lib/repo/purchases';
 import { readSalePending, salePendingKey } from '../../lib/repo/sales';
 import { useSession } from '../../lib/session';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { useLoad, type LoadState } from '../../lib/useLoad';
+import { ledgerMonthLabel } from '../inventory/ItemLedger';
 import { baseQty } from '../inventory/simple-shared';
 import { birdSalePath, dinarsText, kgDecimals, kgText, newBirdSalePath, paidLabel, ticketPagePath } from './birdParts';
 import { rowTone, StatusChip, useWide } from './docKit';
 import { sentText } from './SaleCheckout';
 import { readSaleDraftSummary, type SaleDraftSummary } from './saleDraft';
-import { linesText, newSalePath } from './saleParts';
+import { linesText, moneyText, newSalePath, returnPagePath } from './saleParts';
+import { kindChipLabel } from './sellKit';
 
 // صفحة المبيعات (0021، كلمة المالك 2026-11-08: «ماكو زر يوديني للمبيعات حتى ابيع… واكدر اسجل مبيعاتي لمنو وتطلعلي هاي السوالف بالتقارير»)، ثمّ تصميم
 // المبيعات ٧ (كلمة المالك 2026-11-18: «شكل متطور سهل الاستخدام»؛ التدقيق: الجدول 1,107 بكسل في 358 فالمال خارج الشاشة، وأوّل شاشة كلّها حقول وأرقام):
@@ -40,11 +43,18 @@ import { linesText, newSalePath } from './saleParts';
 // وفواتير الطيور BR (0028، العقد §6 و§10 الوكيل ب): مفتاح birds من النداءين نفسيهما (sales_overview وsales_report، repo/birdSales) — «تذاكر وزن بانتظار
 // الفاتورة» بـ«أصدر الفاتورة» لمن يصدرها، وجدول فواتير الطيور بمجاميع المرحَّل من الخادم، وفي التقرير مجموعات الطيور بالتجميع نفسه (بالمادّة: «دجاج لحم
 // حيّ»). بلا كلفة ولا ربح للطيور (الربح للفوج في تقرير الدورة)، وخادم قبل 0028 بلا المفتاح فلا قسم.
+// والمرتجع (0046، عقد docs/plans/0046/screens-0046.md «ب» 2): «المرتجعات» عرضٌ بجانب الفواتير من النداء نفسه (sales_overview: returns)، والصفّ كلّه
+// يفتح المرتجع؛ وفي الشريط «المرتجع» (العدد والمبلغ وما رُدّ نقداً) و«الصافي بعد المرتجع» (والكلفة والربح بعده لمن يراهما). والتقارير سبعة: الثلاثة
+// القديمة، و«تقارير أخرى» (البائع والمخزن والنوع والشهر) حين تقول القاعدة إنّها بعد 0046 (totals.returns في القائمة، أو parts في التقرير)؛ وأعمدتها
+// المبيعات (بعد الخصم) | الخصم | المرتجع | الصافي (وقد يكون سالباً ليوم مرتجعه أكبر من بيعه)، وبلا parts كما كانت. والكلفة بفلوسها: مراتب العمود من
+// قيمه (fmtMoney بلا مراتب يرمي على الكسر، والكلفة من الوجبات بفلوس).
 
-type View = 'list' | SalesGroup;
+type View = 'list' | 'returns' | SalesGroup;
 type Period = 'today' | 'week' | 'month' | 'range';
 type Show = 'all' | 'open' | 'void';
-const VIEWS: readonly View[] = ['list', 'party', 'item', 'day'];
+const VIEWS: readonly View[] = ['list', 'returns', ...SALES_GROUPS];
+/** التجميعات الأربعة من 0046: أزرارها حين تقول القاعدة إنّها فيها. */
+const NEW_GROUPS: readonly SalesGroup[] = ['seller', 'warehouse', 'kind', 'month'];
 const PERIODS: readonly Period[] = ['today', 'week', 'month', 'range'];
 const SHOWS: readonly Show[] = ['all', 'open', 'void'];
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T => (value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback);
@@ -68,6 +78,22 @@ function useKept<T>(state: LoadState<T | null>): T | null {
 
 const money0 = (amount: Fils) => <Num>{fmtMoney(amount, 0)}</Num>;
 
+/** مراتب عمود مال: صفر إذا كلّ قيمه دنانير صحيحة، وإلّا مرتبتان، فالآحاد تصطفّ ولا يُرمى على كلفة بفلوس. */
+const moneyDecimals = (values: readonly Fils[]): 0 | 2 => (values.some((value) => value % FILS_PER_DINAR !== 0n) ? 2 : 0);
+const moneyCell = (amount: Fils, decimals: 0 | 2) => <Num>{fmtMoney(amount, decimals)}</Num>;
+/** مبلغ وحده بمراتبه (أرقام الشريط). */
+const moneyOne = (amount: Fils) => <Num>{moneyText(amount)}</Num>;
+
+/** «مرتجع واحد»، «مرتجعان»، «3 مرتجعات»، «11 مرتجعاً»، «100 مرتجع». */
+export function returnsText(n: number): string {
+  if (n === 1) return t('saleslist.returns.count.one', 'مرتجع واحد');
+  if (n === 2) return t('saleslist.returns.count.two', 'مرتجعان');
+  const form = countForm(n);
+  if (form === 'few') return t('saleslist.returns.count.few', '{n} مرتجعات', { n: fmtInt(n) });
+  if (form === 'many') return t('saleslist.returns.count.many', '{n} مرتجعاً', { n: fmtInt(n) });
+  return t('saleslist.returns.count.hundreds', '{n} مرتجع', { n: fmtInt(n) });
+}
+
 /** «فاتورة واحدة»، «فاتورتان»، «3 فواتير»، «11 فاتورةً»، «100 فاتورة». */
 export function invoicesText(n: number): string {
   if (n === 1) return t('saleslist.count.one', 'فاتورة واحدة');
@@ -78,12 +104,49 @@ export function invoicesText(n: number): string {
   return t('saleslist.count.hundreds', '{n} فاتورة', { n: fmtInt(n) });
 }
 
-function costColumns<R>(costs: boolean, of: (row: R) => SaleCost | null, total: SaleCost | null): Column<R>[] {
+/** عمودا الكلفة والربح لأدوار الكلفة، بمراتب كلّ عمود من قيمه والمجموع (كلفة الوجبات بفلوس). */
+function costColumns<R>(costs: boolean, rows: readonly R[], of: (row: R) => SaleCost | null, total: SaleCost | null): Column<R>[] {
   if (!costs) return [];
+  const all = [...rows.flatMap((row) => { const c = of(row); return c ? [c] : []; }), ...(total ? [total] : [])];
+  const costDecimals = moneyDecimals(all.map((c) => c.cost));
+  const profitDecimals = moneyDecimals(all.map((c) => c.profit));
   return [
-    { key: 'cost', header: t('sales.col.cost', 'الكلفة'), kind: 'number', cell: (row) => { const c = of(row); return c ? money0(c.cost) : null; }, ...(total ? { total: money0(total.cost) } : {}) },
-    { key: 'profit', header: t('sales.col.profit', 'الربح'), kind: 'number', cell: (row) => { const c = of(row); return c ? money0(c.profit) : null; }, ...(total ? { total: money0(total.profit) } : {}) },
+    { key: 'cost', header: t('sales.col.cost', 'الكلفة'), kind: 'number', cell: (row) => { const c = of(row); return c ? moneyCell(c.cost, costDecimals) : null; }, ...(total ? { total: moneyCell(total.cost, costDecimals) } : {}) },
+    { key: 'profit', header: t('sales.col.profit', 'الربح'), kind: 'number', cell: (row) => { const c = of(row); return c ? moneyCell(c.profit, profitDecimals) : null; }, ...(total ? { total: moneyCell(total.profit, profitDecimals) } : {}) },
   ];
+}
+
+/** رأس عمود التجميع (واسمه في عنوان الجدول). */
+function groupLabel(group: SalesGroup): string {
+  switch (group) {
+    case 'party':
+      return t('saleslist.col.customer', 'الزبون');
+    case 'item':
+      return t('sales.col.item', 'المادّة');
+    case 'seller':
+      return t('saleslist.col.seller', 'البائع');
+    case 'warehouse':
+      return t('saleslist.col.warehouse', 'المخزن');
+    case 'kind':
+      return t('saleslist.col.kind', 'النوع');
+    case 'month':
+      return t('saleslist.col.month', 'الشهر');
+    default:
+      return t('ledger.date', 'التاريخ');
+  }
+}
+
+const MONTH_KEY = /^\d{4}-(?:0[1-9]|1[0-2])$/u;
+const isItemKind = (value: string): value is ItemKind => (ITEM_KINDS as readonly string[]).includes(value);
+
+/**
+ * اسم صفّ التقرير: النوع بالعربية من تسميات الموادّ القائمة (الخادم يرسل رمزه: feed ← «علف»، medicine ← «أدوية»)، والشهر باسمه («كانون الأول 2026»
+ * من 2026-12)، والباقي كما أرسله الخادم (البائع باسمه، واليوم مكتوباً، وصفّ الطيور «دجاج لحم حيّ»).
+ */
+export function groupRowLabel(group: SalesGroup, row: { key: string; label: string }): string {
+  if (group === 'kind' && isItemKind(row.key)) return kindChipLabel(row.key);
+  if (group === 'month' && MONTH_KEY.test(row.key)) return ledgerMonthLabel(row.key);
+  return row.label;
 }
 
 /** عمودا الكمية والوحدة (نمط 0019): الكمية بمراتب العمود كلّه، والوحدة بعمودها لأنّ المواد بوحدات مختلفة. */
@@ -208,10 +271,125 @@ function SalesList({
   );
 }
 
+const returnsMoreText = () => t('saleslist.returns.more', 'تُعرض آخر 1,000 مرتجع؛ والمجاميع للمدّة كلّها.');
+
+/** حالة المرتجع شريحةً بنصّ (المرحَّل بلون الرابط، والملغى رماديّ)؛ و«inline» تحت الزبون حين يضيق الجدول فيختفي عمودها (doc.css). */
+function ReturnChip({ row, inline = false }: { row: SaleReturnRow; inline?: boolean }) {
+  return (
+    <span className={inline ? 'sale-chip sale-row-chip' : 'sale-chip'} data-tone={row.status === 'void' ? 'void' : undefined} data-action={inline ? 'return-status-inline' : 'return-status'}>
+      {row.status === 'void' ? t('saleslist.returns.void', 'ملغى') : t('saleslist.returns.posted', 'مرحَّل')}
+    </span>
+  );
+}
+
+/**
+ * مرتجعات المدّة (0046) بيوم رجوعها، الأحدث أوّلاً. في الشاشة العريضة: اليوم | الرقم | الزبون | الفاتورة | المبلغ | ما رُدّ | الحالة؛ وبالهاتف كقائمة
+ * الفواتير: المرتجع (الزبون، وتحته الحالة والرقم واليوم وفاتورته) | المبلغ | ما رُدّ | الحالة، فالمال في الشاشة بلا تمرير جانبيّ. الصفّ كلّه يفتح المرتجع
+ * (والرقم أو الاسم رابطه للوحة المفاتيح)؛ والملغى خارج المجموع كالفواتير، فمبلغاه «—» وحالته تقول إنّه ملغى، والمجموع للمرحَّل من الخادم.
+ */
+function ReturnsList({ data, wide, stale }: { data: SalesOverview; wide: boolean; stale: boolean }) {
+  const navigate = useNavigate();
+  const totals = data.totals.returns;
+  const money = totals && totals.amount !== null && totals.refunded !== null ? { amount: totals.amount, refunded: totals.refunded } : null;
+  const live = data.returns.filter((row) => row.status !== 'void');
+  const amountDecimals = moneyDecimals([...live.map((row) => row.total), ...(money ? [money.amount] : [])]);
+  const refundedDecimals = moneyDecimals([...live.map((row) => row.refunded), ...(money ? [money.refunded] : [])]);
+  const dash = <Num>{t('file.none', '—')}</Num>;
+  const party = (row: SaleReturnRow) => (row.walkIn ? <span data-action="return-walk-in">{t('invoice.walk_in', 'زبون نقديّ')}</span> : row.partyName);
+  const columns: Column<SaleReturnRow>[] = wide
+    ? [
+        { key: 'day', header: t('saleslist.col.day', 'اليوم'), cell: (row) => <Num>{fmtDay(row.returnedOn)}</Num> },
+        {
+          key: 'no',
+          header: t('sales.col.no', 'الرقم'),
+          cell: (row) => (
+            <Link to={returnPagePath(row.id)} className="sale-row-name" data-action="open-return">
+              <bdi dir="ltr">{row.docNo}</bdi>
+            </Link>
+          ),
+        },
+        { key: 'party', header: t('saleslist.col.customer', 'الزبون'), wrap: true, cell: party },
+        { key: 'sale', header: t('saleslist.col.invoice', 'الفاتورة'), cell: (row) => <bdi dir="ltr">{row.saleDocNo}</bdi> },
+      ]
+    : [
+        {
+          key: 'return',
+          header: t('saleslist.col.return', 'المرتجع'),
+          wrap: true,
+          cell: (row) => (
+            <span className="sale-row">
+              <Link to={returnPagePath(row.id)} className="sale-row-name" data-action="open-return">
+                {party(row)}
+              </Link>
+              <span className="sale-row-sub">
+                <ReturnChip row={row} inline />
+                <bdi dir="ltr">{row.docNo}</bdi>
+                <Num>{fmtDay(row.returnedOn)}</Num>
+                <span data-action="return-sale">
+                  <Trans k="saleslist.returns.of" text="من {sale}" vars={{ sale: <bdi dir="ltr">{row.saleDocNo}</bdi> }} />
+                </span>
+              </span>
+            </span>
+          ),
+        },
+      ];
+  if (money) {
+    columns.push(
+      {
+        key: 'amount',
+        header: t('sales.col.amount', 'المبلغ'),
+        kind: 'number',
+        cell: (row) => (row.status === 'void' ? dash : moneyCell(row.total, amountDecimals)),
+        total: moneyCell(money.amount, amountDecimals),
+      },
+      {
+        key: 'refunded',
+        header: t('saleslist.col.refunded', 'ما رُدّ'),
+        kind: 'number',
+        cell: (row) => (row.status === 'void' ? dash : moneyCell(row.refunded, refundedDecimals)),
+        total: moneyCell(money.refunded, refundedDecimals),
+      },
+    );
+  }
+  columns.push({ key: 'status', header: t('sales.col.status', 'الحالة'), cell: (row) => <ReturnChip row={row} /> });
+  return (
+    <div className="sale-table sale-list" data-action="returns-table" data-stale={stale ? '' : undefined} aria-busy={stale || undefined}>
+      <DataTable
+        caption={t('saleslist.returns.caption', 'مرتجعات البيع من {from} إلى {to}، الأحدث أوّلاً', { from: fmtDay(data.from), to: fmtDay(data.to) })}
+        columns={columns}
+        rows={data.returns}
+        rowKey={(row) => row.id}
+        empty={t('saleslist.returns.empty', 'لا مرتجع في هذه المدّة.')}
+        onRowClick={(row) => navigate(returnPagePath(row.id))}
+        {...(money && data.returns.length ? { totalLabel: t('saleslist.returns.total', 'مجموع المرحَّل') } : {})}
+        exportScope={data.returnsMore ? returnsMoreText() : undefined}
+      />
+    </div>
+  );
+}
+
+/**
+ * أعمدة المال من parts (0046): المبيعات (بعد الخصم) | الخصم | المرتجع | الصافي (= المبيعات − المرتجع، وقد يكون سالباً)، بمراتب كلّ عمود من قيمه
+ * والمجموع.
+ */
+function partsColumns(rows: readonly SalesReportRow[], parts: SalesParts, revenue: Fils): Column<SalesReportRow>[] {
+  const column = (key: string, header: string, of: (row: SalesReportRow) => Fils | null, total: Fils): Column<SalesReportRow> => {
+    const decimals = moneyDecimals([...rows.flatMap((row) => { const value = of(row); return value === null ? [] : [value]; }), total]);
+    return { key, header, kind: 'number', cell: (row) => { const value = of(row); return value === null ? null : moneyCell(value, decimals); }, total: moneyCell(total, decimals) };
+  };
+  return [
+    column('sales', t('saleslist.col.sales', 'المبيعات'), (row) => row.parts?.sales ?? null, parts.sales),
+    column('discount', t('saleslist.col.discount', 'الخصم'), (row) => row.parts?.discount ?? null, parts.discount),
+    column('returns', t('saleslist.col.returns', 'المرتجع'), (row) => row.parts?.returns ?? null, parts.returns),
+    column('revenue', t('saleslist.col.net', 'الصافي'), (row) => row.revenue, revenue),
+  ];
+}
+
 /** تقرير المبيعات بالتجميع؛ «حسب الزبون» و«حسب اليوم» صفّهما يفتح فواتيره (onOpen). */
 function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; costs: boolean; onOpen: ((row: SalesReportRow) => void) | null; exportScope?: string }) {
-  const label = data.group === 'party' ? t('saleslist.col.customer', 'الزبون') : data.group === 'item' ? t('sales.col.item', 'المادّة') : t('ledger.date', 'التاريخ');
+  const label = groupLabel(data.group);
   const money = data.totals.revenue !== null;
+  const name = (row: SalesReportRow) => groupRowLabel(data.group, row);
   const columns: Column<SalesReportRow>[] = [
     {
       key: 'label',
@@ -221,19 +399,21 @@ function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; 
       cell: (row) =>
         onOpen ? (
           <button type="button" className="sale-report-open" onClick={() => onOpen(row)} data-action="report-open">
-            {row.label}
+            {name(row)}
           </button>
         ) : (
-          row.label
+          name(row)
         ),
     },
     { key: 'count', header: t('sales.col.count', 'عدد الفواتير'), kind: 'number', cell: (row) => <Num>{fmtInt(row.count)}</Num>, total: <Num>{fmtInt(data.totals.count)}</Num> },
   ];
   if (data.group === 'item') columns.push(...qtyColumns(data.rows, (row) => (row.qty !== null && row.baseUnit !== null ? { qty: row.qty, unit: row.baseUnit } : null)));
-  if (money) {
+  if (money && data.totals.parts !== null && data.totals.revenue !== null) {
+    columns.push(...partsColumns(data.rows, data.totals.parts, data.totals.revenue));
+  } else if (money) {
     columns.push({ key: 'revenue', header: t('sales.col.amount', 'المبلغ'), kind: 'number', cell: (row) => (row.revenue !== null ? money0(row.revenue) : null), ...(data.totals.revenue !== null ? { total: money0(data.totals.revenue) } : {}) });
   }
-  columns.push(...costColumns<SalesReportRow>(costs && data.totals.cost !== null, (row) => row.cost, data.totals.cost));
+  columns.push(...costColumns<SalesReportRow>(costs && data.totals.cost !== null, data.rows, (row) => row.cost, data.totals.cost));
   return (
     <div className="sale-table" data-action="sales-report">
       <DataTable
@@ -415,10 +595,11 @@ function BirdsSection({ data, from, to }: { data: BirdSalesSection; from: string
 /** فواتير الطيور المرحَّلة مجمَّعة بالتجميع نفسه (بالمادّة: صفّ واحد «دجاج لحم حيّ»). */
 function BirdGroupsTable({ data, group, exportScope }: { data: BirdSalesGroups; group: SalesGroup; exportScope?: string }) {
   if (!data.rows.length) return null;
-  const label = group === 'party' ? t('saleslist.col.customer', 'الزبون') : group === 'item' ? t('sales.col.item', 'المادّة') : t('ledger.date', 'التاريخ');
+  // فواتير الطيور «حسب المخزن» بحقلها (0046: الطيور تُباع من الحقل لا من مخزن).
+  const label = group === 'warehouse' ? t('birds.col.site', 'الحقل') : groupLabel(group);
   const kg = kgDecimals([...data.rows.map((row) => row.netKg), data.totals.netKg]);
   const columns: Column<BirdGroupRow>[] = [
-    { key: 'label', header: label, sticky: true, wrap: true, cell: (row) => row.label },
+    { key: 'label', header: label, sticky: true, wrap: true, cell: (row) => groupRowLabel(group, row) },
     { key: 'count', header: t('sales.col.count', 'عدد الفواتير'), kind: 'number', cell: (row) => <Num>{fmtInt(row.count)}</Num>, total: <Num>{fmtInt(data.totals.count)}</Num> },
     { key: 'birds', header: t('birds.col.birds', 'الطيور'), kind: 'number', cell: (row) => <Num>{fmtInt(row.birds)}</Num>, total: <Num>{fmtInt(data.totals.birds)}</Num> },
     { key: 'net', header: t('birds.col.net', 'الصافي (كغم)'), kind: 'number', cell: (row) => <Num>{fmtQtyCell(row.netKg, kg)}</Num>, total: <Num>{fmtQtyCell(data.totals.netKg, kg)}</Num> },
@@ -475,7 +656,11 @@ export function stripCount(totals: SalesOverview['totals']) {
 function SalesStrip({ data, stale, wide }: { data: SalesOverview; stale: boolean; wide: boolean }) {
   const [more, setMore] = useState(false);
   const money = data.totals.money;
-  const cost = data.totals.cost;
+  // المرتجع المرحَّل في المدّة (0046): سطرٌ ظاهر دائماً تحت البيع، فالبيع لا يُقرأ وحده؛ والكلفة والربح في التفاصيل بعده لمن يراهما.
+  const returns = data.totals.returns;
+  const returned = money && returns && returns.count > 0 && returns.amount !== null ? { count: returns.count, amount: returns.amount, refunded: returns.refunded ?? 0n } : null;
+  const net = data.totals.net;
+  const cost = returned && net?.cost ? net.cost : data.totals.cost;
   const detail = wide || more;
   return (
     <section className="card sale-strip" data-action="sales-strip" data-stale={stale ? '' : undefined} aria-busy={stale || undefined}>
@@ -507,6 +692,24 @@ function SalesStrip({ data, stale, wide }: { data: SalesOverview; stale: boolean
           </button>
         ) : null}
       </div>
+      {returned ? (
+        <dl className="sale-strip-detail" data-action="strip-returns">
+          <div>
+            <dt data-action="strip-returns-count">{t('saleslist.stat.returns', 'المرتجع ({count})', { count: returnsText(returned.count) })}</dt>
+            <dd data-action="strip-returned">{moneyOne(returned.amount)}</dd>
+          </div>
+          <div>
+            <dt>{t('saleslist.stat.refunded', 'رُدّ منه نقداً')}</dt>
+            <dd data-action="strip-refunded">{moneyOne(returned.refunded)}</dd>
+          </div>
+          {net && net.revenue !== null ? (
+            <div>
+              <dt>{t('saleslist.stat.net', 'الصافي بعد المرتجع')}</dt>
+              <dd data-action="strip-net">{moneyOne(net.revenue)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
       {money && detail ? (
         <dl className="sale-strip-detail" data-action="strip-detail">
           <div>
@@ -516,12 +719,12 @@ function SalesStrip({ data, stale, wide }: { data: SalesOverview; stale: boolean
           {cost ? (
             <>
               <div>
-                <dt>{t('sales.stat.cost', 'كلفة المبيع')}</dt>
-                <dd>{money0(cost.cost)}</dd>
+                <dt>{returned ? t('saleslist.stat.net_cost', 'الكلفة بعد المرتجع') : t('sales.stat.cost', 'كلفة المبيع')}</dt>
+                <dd data-action="strip-cost">{moneyOne(cost.cost)}</dd>
               </div>
               <div>
-                <dt>{t('sales.stat.profit', 'الربح')}</dt>
-                <dd>{money0(cost.profit)}</dd>
+                <dt>{returned ? t('saleslist.stat.net_profit', 'الربح بعد المرتجع') : t('sales.stat.profit', 'الربح')}</dt>
+                <dd data-action="strip-profit">{moneyOne(cost.profit)}</dd>
               </div>
             </>
           ) : null}
@@ -569,7 +772,15 @@ export default function SalesPage() {
   const today = serverToday ?? localDay();
   // الأمين يبيع ويسأل «كم اليوم؟»، وأدوار الكلفة تقرأ الشهر (مراجعة D14).
   const defaultPeriod: Period = workspace && !workspace.canSeeCost ? 'today' : 'month';
-  const view = pick<View>(search.get('view'), VIEWS, 'list');
+  // القاعدة بعد 0046؟ من آخر جواب (يُحفظ لأنّ العرض يُحسب قبل القراءة): القائمة تقولها بـtotals.returns، والتقرير يقول «نعم» وحده (parts، أو تجميعٌ
+  // جديد أجاب به) لأنّ parts يغيب أيضاً لمن لا يرى المال. null قبل أوّل جواب.
+  const [known46, setKnown46] = useState<boolean | null>(null);
+  const has46 = known46 === true;
+  const requested = pick<View>(search.get('view'), VIEWS, 'list');
+  // خادمٌ قبل 0046 بلا مرتجعات ولا تجميعات جديدة: رابطها يعرض الفواتير.
+  const view: View = known46 === false && (requested === 'returns' || NEW_GROUPS.includes(requested as SalesGroup)) ? 'list' : requested;
+  // الفواتير والمرتجعات من القراءة نفسها (sales_overview): التنقّل بينهما لا يقرأ من جديد.
+  const listView = view === 'list' || view === 'returns';
   const period = pick<Period>(search.get('p'), PERIODS, defaultPeriod);
   const show = pick<Show>(search.get('f'), SHOWS, 'all');
   // البحث يُكتب في حالة الصفحة (فورياً، فلا يتأخّر الحرف خلف انتقال الموجّه) ويُنسخ إلى الرابط لـ«رجوع» من الفاتورة.
@@ -606,24 +817,27 @@ export default function SalesPage() {
   const from = fixed ? fixed.from : periodError ? null : typedFrom;
   const to = fixed ? fixed.to : periodError ? null : typedTo;
   const ready = from !== null && to !== null;
-  const loadList = useCallback((): Promise<SalesWithBirds | null> => (ready && view === 'list' ? birdSales.loadSales(from, to) : Promise.resolve(null)), [ready, view, from, to]);
-  const list = useLoad(loadList, `${from}|${to}|${view}`);
+  const loadList = useCallback((): Promise<SalesWithBirds | null> => (ready && listView ? birdSales.loadSales(from, to) : Promise.resolve(null)), [ready, listView, from, to]);
+  const list = useLoad(loadList, `${from}|${to}|${listView ? 'list' : 'report'}`);
   // التقرير يحمل مدّته (لا يرسلها الخادم): المعروض أثناء قراءة مدّة أخرى يُصدَّر بمدّته هو.
   const loadReport = useCallback(
-    (): Promise<(SalesReportWithBirds & { from: Day; to: Day }) | null> => (ready && view !== 'list' ? birdSales.loadSalesReport(from, to, view).then((data) => ({ ...data, from, to })) : Promise.resolve(null)),
+    (): Promise<(SalesReportWithBirds & { from: Day; to: Day }) | null> =>
+      ready && view !== 'list' && view !== 'returns' ? birdSales.loadSalesReport(from, to, view).then((data) => ({ ...data, from, to })) : Promise.resolve(null),
     [ready, view, from, to],
   );
   const report = useLoad(loadReport, `${from}|${to}|${view}`);
   const shownList = useKept(list);
   const shownReport = useKept(report);
+  const answered46 = shownList ? shownList.totals.returns !== null : shownReport && (shownReport.totals.parts !== null || NEW_GROUPS.includes(shownReport.group)) ? true : null;
+  if (answered46 !== null && answered46 !== known46) setKnown46(answered46);
   // يوم الخادم يتقدّم ولا يرجع (مراجعة Q1): صفحة مفتوحة عبر منتصف ليل الخادم تحفظ قائمةً بيوم أمس وتقريراً بيوم اليوم، فأخذ كلّ منهما حين يختلف
   // يقلب اليوم بينهما بلا نهاية (React #301). الأحدث من الجوابين وممّا عُرف قبلهما.
   const newestDay = [shownList?.today ?? null, shownReport?.today ?? null].reduce<string | null>((known, day) => (day !== null && (known === null || day > known) ? day : known), serverToday);
   if (newestDay !== serverToday) setServerToday(newestDay);
   const costs = Boolean(workspace?.canSeeCost);
   const canSell = workspace ? can(workspace.role, 'sale.record') : false;
-  const failure = view === 'list' ? list.error : report.error;
-  const retry = view === 'list' ? list.retry : report.retry;
+  const failure = listView ? list.error : report.error;
+  const retry = listView ? list.retry : report.retry;
   // «بِع» من رابط قديم (?new=1، الرئيسية قبل 0033) يفتح الفاتورة الجديدة. بالانتقال لا بـ<Navigate>: ذاك يُدخل مكوّناً من react-router حزمة الإقلاع
   // لصفحة كسولة (+330 بايتاً مقيسة، درس DayBalanceView).
   const legacyNew = canSell && search.get('new') === '1';
@@ -738,11 +952,12 @@ export default function SalesPage() {
           </Notice>
         </div>
       ) : null}
-      <div className="sale-view">
+      <div className="sale-view flex flex-col gap-2">
         <Segmented<View>
           label={t('sales.view', 'العرض')}
           options={[
             { value: 'list', label: t('sales.view.list', 'الفواتير') },
+            ...(has46 ? [{ value: 'returns' as const, label: t('saleslist.view.returns', 'المرتجعات') }] : []),
             { value: 'party', label: t('saleslist.view.party', 'حسب الزبون') },
             { value: 'item', label: t('sales.view.item', 'حسب المادّة') },
             { value: 'day', label: t('sales.view.day', 'حسب اليوم') },
@@ -750,6 +965,21 @@ export default function SalesPage() {
           value={view}
           onChange={(next) => patch({ view: next === 'list' ? null : next })}
         />
+        {/* التقارير الأربعة من 0046 شرائح تحت العرض (لا تتّسع لها أزرار العرض في الهاتف)، والمختار منها مضغوط ولا زرّ عرضٍ مختار. */}
+        {has46 ? (
+          <Pills<View>
+            label={t('saleslist.view.more', 'تقارير أخرى')}
+            action="sales-reports"
+            options={[
+              { value: 'seller', label: t('saleslist.view.seller', 'حسب البائع') },
+              { value: 'warehouse', label: t('saleslist.view.warehouse', 'حسب المخزن') },
+              { value: 'kind', label: t('saleslist.view.kind', 'حسب النوع') },
+              { value: 'month', label: t('saleslist.view.month', 'حسب الشهر') },
+            ]}
+            value={view}
+            onChange={(next) => patch({ view: next })}
+          />
+        ) : null}
       </div>
       {/* المدّة والتصفية شرائح تلتفّ ولا تُخفى (مراجعة D14 ثمّ Q12): صفّ واحد حين يتّسع، وصفّان قصيران في الهاتف. */}
       <div className="sale-chips" data-action="sales-chips">
@@ -785,8 +1015,18 @@ export default function SalesPage() {
           <DayField id={`${id}-to`} label={t('sales.to', 'إلى')} value={toText} onChange={(text) => typeRange('to', text)} error={typedFrom && periodError ? periodError : null} />
         </div>
       ) : null}
-      {failure ? <LoadFailed what={view === 'list' ? t('sales.what', 'المبيعات') : t('sales.report.what', 'تقرير المبيعات')} error={failure} onRetry={retry} /> : null}
-      {!ready ? null : view === 'list' ? (
+      {failure ? <LoadFailed what={listView ? t('sales.what', 'المبيعات') : t('sales.report.what', 'تقرير المبيعات')} error={failure} onRetry={retry} /> : null}
+      {!ready ? null : view === 'returns' && shownList ? (
+        <>
+          <SalesStrip data={shownList} stale={listStale} wide={wide} />
+          <ReturnsList data={shownList} wide={wide} stale={listStale} />
+          {shownList.returnsMore ? (
+            <p className="text-sm text-ink-muted" data-action="returns-more">
+              {returnsMoreText()}
+            </p>
+          ) : null}
+        </>
+      ) : view === 'list' || view === 'returns' ? (
         shownList ? (
           <>
             <SalesStrip data={shownList} stale={listStale} wide={wide} />
@@ -850,6 +1090,11 @@ export default function SalesPage() {
           {view === 'party' || view === 'day' ? (
             <p className="sale-hint" data-action="report-hint">
               {view === 'party' ? t('saleslist.report.party_hint', 'اضغط الزبون لترى فواتيره.') : t('saleslist.report.day_hint', 'اضغط اليوم لترى فواتيره.')}
+            </p>
+          ) : null}
+          {shownReport.totals.parts !== null ? (
+            <p className="sale-hint" data-action="report-parts-hint">
+              {t('saleslist.report.parts_hint', 'المبيعات بعد الخصم، والمرتجع في يوم رجوعه، والصافي = المبيعات − المرتجع.')}
             </p>
           ) : null}
           <ReportTable data={shownReport} costs={costs} onOpen={view === 'party' || view === 'day' ? openReportRow : null} exportScope={reportScope} />

@@ -517,6 +517,30 @@
   font-weight: 500;
 }
 
+/* التصحيح (عقد 0046 «ب»): الفاتورة التي تُلغى بهذه وسببها، وما لا يُصحَّح بسببه ورابطه. */
+.sl-correct {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--sl-warn-line));
+  border-radius: var(--sl-r-xl);
+  background: rgb(var(--sl-warn-soft));
+  color: rgb(var(--sl-warn-ink));
+}
+
+.sl-correct-title {
+  font-weight: 600;
+}
+
+.sl-correct .sl-hint {
+  color: inherit;
+}
+
+.sl-correct .sl-link {
+  align-self: flex-start;
+}
+
 /* ─── اختيار المخزن ───────────────────────────────────────────────────────────────────────────────────────────── */
 
 .sl-pick-store {
@@ -1720,6 +1744,12 @@
 
 .sl-pay-card[aria-checked='true'] .sl-pay-sub {
   color: inherit;
+}
+
+/* «دين كلّه» لزبون نقديّ مقفول في التصحيح (paid_party_change): لا يُختار. */
+.sl-pay-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .sl-row-wrap {
