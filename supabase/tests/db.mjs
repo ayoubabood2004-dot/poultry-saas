@@ -7,9 +7,24 @@
 // - setToday(يوم، fn): app_today() يرجّع يوماً ثابتاً بنطاق يثبت (جلسات ومستخدمين يشوفونه)، ويرجع لتعريف الهجرة بـfinally.
 //   (درس 2026-10-26: الكائن المزيّف يرجع كما كان بـfinally، وإلا يكسر الفحوص بعده.)
 
+import { createHash } from 'node:crypto';
+
 export const ROLES = ['owner', 'manager', 'storekeeper', 'mill_operator', 'hatchery_operator', 'hall_worker', 'accountant', 'viewer'];
 
-const userClaims = (userId) => ({ sub: userId, role: 'authenticated' });
+/**
+ * جلسة الدخول الافتراضيّة لكلّ مستخدم في الحزمة: رمز Supabase يحمل session_id دائماً (صفّ auth.sessions الذي يُنشئه الدخول)، و«إشعار المساء»
+ * (0045) يُربط بها. md5 ثابت من المعرّف، فلا تتصادم جلسات ملفّين ولو تشابهت أرقام مستخدميهما. الصفّ نفسه يُدرجه الفحص الذي يحتاجه.
+ */
+export function sessionOf(userId) {
+  const h = createHash('md5').update(`session:${userId}`, 'utf8').digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** المطالبات كرمز Supabase: session = undefined جلسته الافتراضيّة، وnull بلا session_id (رمز لا جلسة فيه)، وغيره تلك الجلسة. */
+const userClaims = (userId, session) => {
+  const id = session === undefined ? sessionOf(userId) : session;
+  return id === null ? { sub: userId, role: 'authenticated' } : { sub: userId, role: 'authenticated', session_id: id };
+};
 
 // طريق الطلب مثل PostgREST: authenticator يدخل بحدوده (lock_timeout وstatement_timeout 8s)، وبعد set role تنطبق حدود
 // الدور (statement_timeout: anon 3s وauthenticated 8s). من pg_db_role_setting، المنسوخ من الإنتاج بـbootstrap.sql، ويُقرأ
@@ -102,7 +117,7 @@ export function makeDb(client, connect) {
    * جلسة مستقلّة بمعاملة مفتوحة كمستخدم داخل، تبقى لحد commit أو rollback. run(sql) يرجّع وعداً ما ينتظر،
    * وsettle(وعد) يستنّى لحد ما ينتهي الاستعلام أو ينحبس على قفل (pg_stat_activity)، ويكول أيّهما.
    */
-  async function session(userId, { role = 'authenticated' } = {}) {
+  async function session(userId, { role = 'authenticated', session: sessionId } = {}) {
     // role: authenticated (الطريق الحقيقي)، أو postgres (صاحب الجداول، بهويّة المستخدم) لجلسة بديلة تقفل صفّاً مباشرةً بفحص ترتيب
     // الأقفال (stock_balances بلا update لـauthenticated، فـfor update منها لصاحبها بس).
     if (!['authenticated', 'postgres'].includes(role)) throw new Error(`session: دور غير معروف «${role}»`);
@@ -111,7 +126,7 @@ export function makeDb(client, connect) {
     const caller = role === 'authenticated' ? await memberRole((text, params) => other.query(text, params), userId) : null;
     const pid = (await other.query('select pg_backend_pid() as pid')).rows[0].pid;
     await other.query('begin');
-    await other.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(userClaims(userId))]);
+    await other.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(userClaims(userId, sessionId))]);
     await applyRequestLimits((text, params) => other.query(text, params), role);
     await other.query(`set local role ${role}`);
     let open = true;
@@ -190,8 +205,8 @@ export function makeDb(client, connect) {
   return {
     /** استعلام بالهويّة الإدارية (supabase_admin) للتجهيز: يبقى أثره لحد نهاية الحزمة. */
     admin: (text, params) => client.query(text, params),
-    /** كمستخدم داخل: sub = userId والدور authenticated. يرجع إلا ويّا { commit: true }. */
-    asUser: (userId, fn, options) => inRole('authenticated', userClaims(userId), fn, options),
+    /** كمستخدم داخل: sub = userId والدور authenticated وجلسته (options.session، sessionOf افتراضاً). يرجع إلا ويّا { commit: true }. */
+    asUser: (userId, fn, options) => inRole('authenticated', userClaims(userId, options?.session), fn, options),
     /** بلا دخول: مفتاح anon. */
     asAnon: (fn) => inRole('anon', { role: 'anon' }, fn),
     /** صاحب الهجرات (postgres، مو خارق)، ويّا مطالبات مستخدم إذا انطى (لدوالّ private بهويّته). يرجع إلا ويّا { commit: true }. */

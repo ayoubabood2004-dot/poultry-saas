@@ -5,6 +5,7 @@ import { t } from '../../lib/i18n';
 import { visibleNav, type NavItem } from '../../lib/nav';
 import { useSession, type SessionState } from '../../lib/session';
 import { sound } from '../../lib/sound';
+import { useNotificationOpen } from './notificationOpen';
 
 // شريط سفلي بالهاتف (كلمة المالك 2026-11-02، «الاستخدام اليومي»): التنقّل اليومي بلمسة، بدل كل شي خلف زرّ القائمة. أربعة أو
 // خمسة بنود: الرئيسية، ثم الموجود من نطاق المستخدم (الجولة ← المخزن ← الحسابات، بحدّ أقصى ثلاثة)، وآخر بند «القائمة» يفتح
@@ -43,6 +44,8 @@ export function bottomItems(session: SessionState): NavItem[] {
 
 export default function BottomBar({ onMenu }: { onMenu: () => void }) {
   const session = useSession();
+  // الضغط على «إشعار المساء» يوجّه النافذة القائمة (0045): هنا لأنّ الشريط حزمة كسولة ترسمها القشرة دائماً، وخطافه قبل أيّ رجوع (away).
+  useNotificationOpen();
   // شاشة البيع (/sales/new) ترسم شريطها الثابت بالمجموع و«التالي: الدفع» مكان هذا الشريط (تصميم المبيعات ١)، فلا يُرسم فوقه ولا تضيع فاتورة بلمسة عليه.
   // وحالة النجاح بعد الحفظ (?done=1، D7): أزرارها الخطوة التالية، فلا يغطّيها الشريط بالخطّ الكبير.
   const { pathname, search } = useLocation();

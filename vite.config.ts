@@ -145,6 +145,9 @@ export default defineConfig({
         // pwa-guard (EXCLUDED_BY_NAME)، وكلّ ملفّ في dist غيرها وغير الخدمة العاملة لازم في sw.js (فملفٌّ يسقط لكبره ينمسك).
         globPatterns: ['**/*.{js,wasm,css,html,woff2}'],
         globIgnores: [],
+        // «إشعار المساء» (0045): مستمعا push وnotificationclick في public/push-sw.js، يحمّلهما sw.js المولَّد في رأسه؛ والملفّ نفسه في التثبيت
+        // المسبق كبقيّة *.js، وتغيّره يغيّر بصمته في sw.js فيُحدَّث العامل.
+        importScripts: ['push-sw.js'],
         // صريحاً: vite-plugin-pwa يفعّله بس ويّا autoUpdate، وبلاه الصفحة اللي ثبّتت الخدمة العاملة ما تنمسك.
         clientsClaim: true,
         skipWaiting: false,

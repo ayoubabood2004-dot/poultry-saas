@@ -370,6 +370,13 @@ export default async function (t) {
       );
       const back = byAction('back')[0];
       t.same([back?.textContent, href(back)], ['رجوع إلى التقارير', '/reports'], 'D1 الرجوع الافتراضيّ إلى «التقارير»');
+      // 0045: بطاقة «إشعار المساء» (حزمة كسولة وحدها) في منطقة الأفعال المخفيّة عن الصورة والطباعة، مرّةً واحدة؛ وهنا بلا عامل خدمة فـ«لا يستقبل».
+      const controls = byAction('day-controls')[0];
+      t.same(
+        [byAction('evening-push').length, within(controls, 'evening-push').length, (controls?.getAttribute('class') ?? '').split(' ').includes('print:hidden'), textOf('push-text')],
+        [1, 1, true, 'هذا المتصفّح لا يستقبل الإشعارات.'],
+        'D1 بطاقة «إشعار المساء» مرّة واحدة داخل منطقة الأفعال print:hidden (لا تدخل الصورة ولا الطباعة)',
+      );
     });
 
     // D2 (0035، طلب المالك 2026-11-21: «تقارير مبسّطة بجداول أرقام مثل ورقته»): جدول واحد لكلّ القاعات بأعمدة الورقة، والمجموع من الخادم؛ والفارغ فارغ.

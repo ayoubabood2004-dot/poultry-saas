@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSrc } from '../../scripts/tests/load-src.mjs';
-import { ROLES } from './db.mjs';
+import { ROLES, sessionOf } from './db.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ALLOWLIST = JSON.parse(readFileSync(path.join(DIR, 'allowlist.json'), 'utf8'));
@@ -563,6 +563,19 @@ export default async function (t, db) {
     },
     { commit: true },
   );
+
+  // 0045 («إشعار المساء»): مفتاح الخادم وهاتف مفعَّل لكلّ دور (ثابت)، فكلّ خانة تقرأ حال هاتفها وتعيد تفعيله وتجرّبه وتوقفه بمعاملتها؛ والمفتاح يُفرَّغ
+  // بعد المصفوفة كما بعد الهجرة.
+  const PUSH_KEY = `B${'M'.repeat(86)}`;
+  const pushEndpoint = (role) => `https://fcm.googleapis.com/fcm/send/matrix-${role}`;
+  const pushArgs = (role) => [pushEndpoint(role), `B${'N'.repeat(86)}`, 'P'.repeat(22), PUSH_KEY];
+  await db.admin('select private.set_push_key($1)', [PUSH_KEY]);
+  for (const role of ROLES) {
+    // كلّ دور دخل فله جلسة قائمة (0045 يربط الاشتراك بجلسة الرمز، وبلاها push_no_session)، كما في الإنتاج.
+    await db.admin("insert into auth.sessions (id, user_id, created_at, updated_at, aal) values ($1, $2, now(), now(), 'aal1') on conflict (id) do nothing",
+      [sessionOf(USERS[role]), USERS[role]]);
+    await db.asUser(USERS[role], (q) => q('select public.push_subscribe($1, $2, $3, $4)', pushArgs(role)), { commit: true });
+  }
 
   const ROWS = {
     accept_invite_code: { sql: (role) => ["select public.accept_invite_code($1, '000000')", [member[role]]], expect: all('invite_not_found') },
@@ -1232,6 +1245,11 @@ export default async function (t, db) {
     },
     // 0043 («التقرير المكتوب»: كلّ شراءٍ في مدّة تاريخه، و«لم يُنتج المعمل») تحت 0034: كلّ عضو فعّال كالمالك، والأرقام نفسها لكلّ دور: معمل المنشأة (وحدة
     // feed_mill) بدفعة البذرة اليوم (كـmill_report)، وبسعر + بلا سعر = العدد.
+    // 0045 («إشعار المساء») تحت 0034: كلّ عضو فعّال (read) يقرأ حال هاتفه ويفعّله ويجرّبه ويوقفه؛ والهاتف لصاحبه وحده.
+    push_status: { sql: (role) => ["select public.push_status($1) ->> 'state' as v", [pushEndpoint(role)]], value: true, expect: all('ok:on') },
+    push_subscribe: { sql: (role) => ["select public.push_subscribe($1, $2, $3, $4) ->> 'state' as v", pushArgs(role)], value: true, expect: all('ok:on') },
+    push_test: { sql: (role) => ["select public.push_test($1) ? 'id' as v", [pushEndpoint(role)]], value: true, expect: all('ok:true') },
+    push_unsubscribe: { sql: (role) => ["select public.push_unsubscribe($1) ->> 'state' as v", [pushEndpoint(role)]], value: true, expect: all('ok:off') },
     story_counts: {
       sql: () => [
         "select (r -> 'mill' ->> 'exists') || ':' || (r -> 'mill' ->> 'batches') || ':' || ((r -> 'purchases' ->> 'priced')::int + (r -> 'purchases' ->> 'unpriced')::int = (r -> 'purchases' ->> 'count')::int)::text as v from public.story_counts(public.app_today(), public.app_today()) as r",
@@ -1261,6 +1279,7 @@ export default async function (t, db) {
     t.same(got, row.expect, `${fn}: كل دور بنتيجته`);
   }
   t.eq(cells, allowlisted.length * ROLES.length, `خانات المصفوفة: ${allowlisted.length} دالّة × ${ROLES.length} أدوار`);
+  await db.admin('update private.push_config set public_key = null, updated_at = null where id');
   // §2.12: delete_draft_line وdiscard_draft بفعل مسوّدة كل نوع، فالنوع الثاني (الافتتاح: opening.post للمالك والمدير) صفوفه لحالها،
   // ومسوّدته بالمخزن العامّ اللي الأمين بنطاقه (فلو فرع الافتتاح صار transfer.post ينجح الأمين وينمسك)، والنسخة القديمة stale_draft.
   const KIND_ROWS = {
@@ -1584,6 +1603,9 @@ export default async function (t, db) {
     // 0044: أقسام الحسابات وسطر الحساب.
     account_sections: ['select public.account_sections() is not null as v', []],
     record_account_line: ["select public.record_account_line(gen_random_uuid(), gen_random_uuid(), $1, 'chicks', 1, public.app_today(), 10, 'chick', 750, null, null, null, false, null, null, null, null, null, 'IQD') as v", [p44.party]],
+    // 0045: حال الهاتف وتفعيله.
+    push_status: ["select public.push_status(null) ->> 'state' as v", []],
+    push_subscribe: ["select public.push_subscribe($1, $2, $3, $4) ->> 'state' as v", pushArgs('owner')],
   };
   const outsiders = { guest: SPARE.guest, pending: SPARE.pending, archived: archivedUser };
   const seen = {};
@@ -1599,7 +1621,7 @@ export default async function (t, db) {
   }
   const NOTHING = {
     identity: 'ok:false', tables: 'ok:0', stock_on_hand: 'out_of_scope', money_overview: 'forbidden', flocks_overview: 'forbidden', set_period_lock: 'forbidden', record_party_payment: 'forbidden',
-    account_sections: 'forbidden', record_account_line: 'forbidden',
+    account_sections: 'forbidden', record_account_line: 'forbidden', push_status: 'forbidden', push_subscribe: 'forbidden',
   };
   t.same(seen, { guest: NOTHING, pending: NOTHING, archived: NOTHING }, 'بلا منشأة ومدعوّ لم يقبل وعضو مؤرشَف: لا هويّة ولا صفوف ولا قارئ ولا كاتب');
   const hintOf = async (user, sql, params) => db.asUser(user, (q) => q(sql, params)).then(() => 'ما رمى', (error) => `${error.message}: ${error.hint}`);

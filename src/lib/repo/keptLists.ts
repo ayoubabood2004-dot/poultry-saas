@@ -89,4 +89,5 @@ export const NOT_KEPT: Readonly<Record<string, string>> = {
   find_party_twins: 'Duplicate check before a write.',
   delete_hall_preview: 'Preview of a write (delete the hall).',
   item_mark: 'Read by the colour dialog right before its conditional write.',
+  push_status: 'State of this phone and its browser subscription, read live: a kept copy would show the push as on or off after it changed, and enabling, testing and stopping all need the server.',
 };

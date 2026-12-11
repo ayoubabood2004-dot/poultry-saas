@@ -53,6 +53,22 @@ export const HALLS_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   // 0041: ترتيب قاعات الحقل (يكتبه set_hall_order وحده، فالقيد لا ينخرق من شاشة؛ وجملتاه هنا مع «رتّب القاعات» في حزمة القاعات).
   hall_orders_halls_check: () => t('constraint.hall_orders_halls_check', 'ترتيب القاعات بلا قاعة مكرّرة ولا فارغة، و1,000 قاعة على الأكثر.'),
   hall_orders_version_check: () => t('constraint.hall_orders_version_check', 'نسخة ترتيب القاعات يكتبها الخادم.'),
+  // 0045: «إشعار المساء» (بطاقته في التقرير اليوميّ من حزمة القاعات). كلّ كاتب يفحص قبل الكتابة (push_bad_endpoint وpush_bad_keys وpush_key_changed)،
+  // فالقيود لا تنخرق من شاشة.
+  push_config_id_check: () => t('constraint.push_config_id_check', 'إعداد الإشعارات صفّ واحد.'),
+  push_config_key_check: () => t('constraint.push_config_key_check', 'المفتاح العامّ للإشعارات نقطة P-256 بترميز base64url.'),
+  push_subscriptions_hash_check: () => t('constraint.push_subscriptions_hash_check', 'بصمة عنوان الاشتراك يكتبها الخادم.'),
+  push_subscriptions_key_check: () => t('constraint.push_subscriptions_key_check', 'الاشتراك بمفتاح الخادم العامّ وحده.'),
+  push_subscriptions_retired_check: () => t('constraint.push_subscriptions_retired_check', 'الاشتراك الموقوف له وقت إيقافه وسببه معاً.'),
+  push_endpoints_endpoint_check: () => t('constraint.push_endpoints_endpoint_check', 'عنوان الاشتراك من خدمات الإشعارات المعروفة وحدها، ولا يزيد على 1,024 حرفاً.'),
+  push_endpoints_keys_check: () => t('constraint.push_endpoints_keys_check', 'مفاتيح الاشتراك ليست بالشكل المتوقَّع؛ أوقف الإشعار ثمّ فعّله من جديد.'),
+  push_sends_kind_check: () => t('constraint.push_sends_kind_check', 'الإشعار إمّا خلاصة المساء أو تجربة.'),
+  push_sends_status_check: () => t('constraint.push_sends_status_check', 'حالة الإشعار غير معروفة.'),
+  push_sends_on_date_check: () => t('constraint.push_sends_on_date_check', 'يوم الإشعار يوم من التقويم.'),
+  push_sends_text_check: () => t('constraint.push_sends_text_check', 'نصّ الإشعار يكتبه الخادم بحدوده قبل إرساله.'),
+  push_sends_attempts_check: () => t('constraint.push_sends_attempts_check', 'محاولات الإرسال من صفر إلى 9.'),
+  push_sends_result_check: () => t('constraint.push_sends_result_check', 'نتيجة الإرسال رمز من 0 إلى 999 وسبب لا يزيد على 300 حرف.'),
+  push_sends_done_check: () => t('constraint.push_sends_done_check', 'وقت انتهاء الإشعار يكتبه الخادم حين ينتهي وحده.'),
 };
 
 registerConstraintHints(HALLS_CONSTRAINT_HINTS);
