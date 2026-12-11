@@ -17,6 +17,7 @@ import { eggsPhrase } from '../../farm/eggsText';
 import { monthDays, monthLabel, monthOf, shiftMonth } from '../../halls/months';
 import { downloadFile, IMAGE_WIDTH, PDF_MAX_PAGES, PDF_TOO_LONG, reportPdf, sendFile } from '../../halls/reportImage';
 import { loadStory, type StoryQuery, type StoryResult } from './load';
+import { withReturns } from './returns';
 import './story.css';
 
 // «التقرير المكتوب» (/reports/story، كلمة المالك «ملف تقرير يسولف كل شيء» وجوابه «تقرير واحد لليوم أو الشهر»): ورقة رسمية واحدة (قطع التقرير الرسميّ
@@ -120,7 +121,8 @@ export default function StoryPage() {
   // الملفّ الجاهز لما يُعرض وحده: لا يبقى لمدّة أخرى ولا بعد قراءة جديدة.
   if (ready !== null && ready.result !== result) setReady(null);
   const facts = result?.kind === 'story' ? result.facts : null;
-  const story = facts === null ? null : buildStory(facts, eggsPhrase);
+  // ومرتجع المدّة جملةٌ في قسم المبيعات (0046، returns.ts)، وبلاه التقرير كما يبنيه domain/story.
+  const story = result?.kind === 'story' ? withReturns(buildStory(result.facts, eggsPhrase), result.facts, result.returns) : null;
 
   // المدّة المعروضة (أو المطلوبة) للأسهم: اليوم أو أوّل الشهر.
   const shownDay: Day | null = anchor ?? (today === null ? null : mode === 'day' ? today : `${monthOf(today)}-01`);

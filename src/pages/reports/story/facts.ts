@@ -230,8 +230,14 @@ const byAmount = (rows: readonly SalesReportRow[]): SalesReportRow[] =>
 
 const topItem = (row: SalesReportRow): TopItem => ({ label: row.label, qty: row.qty, unit: row.baseUnit, revenue: row.revenue });
 
+/**
+ * ما بيع فعلاً (0046: الصافي بعد المرتجع): صفٌّ رجع منه في المدّة شيءٌ يبقى ما دام صافيه موجباً، فمادّةٌ رجع منها أكثر ممّا بيع (أو مثله) لا تُذكر في
+ * «أكثر ما بيع» بمبلغ سالب؛ وصفٌّ بلا مرتجع (أو من خادمٍ قبل 0046) كما كان.
+ */
+const sold = (row: SalesReportRow): boolean => row.parts === null || row.parts.returns === 0n || (row.revenue !== null && row.revenue > 0n);
+
 function topItems(report: SalesReport): TopItem[] {
-  return byAmount(report.rows).slice(0, TOP_ITEMS).map(topItem);
+  return byAmount(report.rows.filter(sold)).slice(0, TOP_ITEMS).map(topItem);
 }
 
 /**
@@ -239,7 +245,7 @@ function topItems(report: SalesReport): TopItem[] {
  * تُجمع موادّ بوحدات مختلفة في رقم واحد»). وفارغة حين تطابق أوّلَ ثلاث من الموادّ نفسها بالمبلغ: لا جملة تعيد الترتيب نفسه.
  */
 function topByQty(report: SalesReport): TopItem[] {
-  const amount = byAmount(report.rows).filter((row) => row.qty !== null && row.baseUnit !== null);
+  const amount = byAmount(report.rows.filter(sold)).filter((row) => row.qty !== null && row.baseUnit !== null);
   const unit = amount[0]?.baseUnit;
   const same = amount.filter((row) => row.baseUnit === unit);
   const qty = [...same].sort((x, y) => (x.qty === y.qty ? 0 : (x.qty as Milli) > (y.qty as Milli) ? -1 : 1)).slice(0, TOP_ITEMS);

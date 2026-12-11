@@ -4,10 +4,10 @@ import { MILLI_PER_UNIT, type Fils, type Milli } from '../../domain/money';
 import { normalizeCode } from '../../domain/normalize';
 import { BASE_FACTOR, baseQtyOf, unitPriceOf } from '../../domain/saleInvoice';
 import { parseQty } from '../../domain/units';
-import { fmtQty, type CountedForms } from '../../lib/format';
+import { fmtDay, fmtQty, type CountedForms } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import type { PartyPick } from '../../lib/repo/purchasing';
-import type { CatalogItem, CatalogUnit, PendingSale, SaleCatalog } from '../../lib/repo/sales';
+import type { CatalogItem, CatalogUnit, PendingSale, SaleCatalog, SaleInvoice } from '../../lib/repo/sales';
 import { baseUnitLabel } from '../../lib/storeLabels';
 import { baseQty } from '../inventory/simple-shared';
 import { inputMoney } from './saleParts';
@@ -336,3 +336,67 @@ export function restoreBody(body: unknown): { draft: Draft; ids: Ids } | null {
 
 /** عدد الموادّ في الفاتورة (المادّة بسطرين واحدة). */
 export const itemCount = (lines: readonly Pick<CartLine, 'itemId'>[]): number => new Set(lines.map((line) => line.itemId)).size;
+
+// ─── التصحيح (عقد 0046 «ب» §١) ────────────────────────────────────────────────────────────────────────────────────
+
+/** سبب التصحيح: الخادم يكتب «تصحيح: …» سبباً لإلغاء القديمة، والسبب كلّه حتى 500 حرف (check_reason)، فالمكتوب حتى 400. */
+export const REASON_MAX = 400;
+
+/**
+ * لماذا لا تُصحَّح الفاتورة، أو null حين تُصحَّح: «corrected» صُحّحت من قبل، و«already_void» ملغاة، وإلّا void_block (فحوص void_sale نفسها بترتيبها:
+ * correct_sale يلغيها أوّلاً)، و«forbidden» حين لا تُلغى بلا سبب مسمّى.
+ */
+export function correctBlockOf(invoice: Pick<SaleInvoice, 'status' | 'voidBlock' | 'canVoid' | 'correctedBy'>): string | null {
+  if (invoice.correctedBy !== null) return 'corrected';
+  if (invoice.status === 'void') return 'already_void';
+  if (invoice.voidBlock !== null) return invoice.voidBlock;
+  return invoice.canVoid ? null : 'forbidden';
+}
+
+/**
+ * سلّة التصحيح من الفاتورة القديمة: المخزن والزبون، وكلّ سطر بوحدته (null = الأساس) وكميته بها وسعره كما بيع وخصمه، وخصم الفاتورة والملاحظة،
+ * ويومها (والأيّام السبعة تحكم بعد قراءة يوم الخادم). والدفع بقول المالك كالبيع: النقديّ نقداً كلّه (من صندوقه الأوّل)، والزبون باسمه بالدين كلّه.
+ * السعر مكتوب لا مقترح (suggestedFrom null)، فتغيّر سعر البيع بعده لا يُسأل عنه؛ وحجم الوحدة كما بيعت (factor) فتغيّره يُسأل عنه.
+ */
+export function draftFromInvoice(invoice: SaleInvoice): Draft {
+  const walkIn = invoice.walkIn;
+  return {
+    warehouseId: invoice.warehouseId,
+    lines: invoice.lines.map((line) => ({
+      lineId: crypto.randomUUID(),
+      itemId: line.itemId,
+      name: line.itemName,
+      unitId: line.unitId,
+      qty: qtyText(line.unitQty),
+      price: inputMoney(line.unitPrice),
+      suggestedFrom: null,
+      discount: line.lineDiscount > 0n ? inputMoney(line.lineDiscount) : '',
+      factor: String(line.factor),
+    })),
+    invoiceDiscount: invoice.invoiceDiscount > 0n ? inputMoney(invoice.invoiceDiscount) : '',
+    mode: walkIn ? 'walk_in' : 'party',
+    party: walkIn ? null : { id: invoice.partyId, name: invoice.partyName },
+    pay: 'auto',
+    cashLegId: crypto.randomUUID(),
+    cashBox: walkIn ? (invoice.payments.find((leg) => !leg.refunded)?.cashAccountId ?? '') : '',
+    legs: [],
+    note: invoice.note ?? '',
+    day: fmtDay(invoice.soldOn),
+  };
+}
+
+/** ما أخذته الفاتورة القديمة من مخزنها بوحدة الأساس لكلّ مادّة: يعود إليه حين تُلغى، فهو متاح لسلّة التصحيح من المخزن نفسه. */
+export function oldQtyOf(invoice: Pick<SaleInvoice, 'lines'>): Map<string, Milli> {
+  const back = new Map<string, Milli>();
+  for (const line of invoice.lines) back.set(line.itemId, (back.get(line.itemId) ?? 0n) + line.qty - line.returnedQtyBase);
+  return back;
+}
+
+/**
+ * موادّ المخزن كما تراها سلّة التصحيح: المتاح وما أخذته الفاتورة القديمة منه (correct_sale يلغيها أوّلاً فتعود بضاعتها إلى أرصدتها ثمّ يبيع بمعاملة
+ * واحدة، والخادم يحكم بالمتاح بعد الإلغاء). المادّة الغائبة من الموادّ (أُرشفت أو لم يعد المخزن يقبلها) تبقى غائبة.
+ */
+export function withOldQty(catalog: SaleCatalog, back: ReadonlyMap<string, Milli>): SaleCatalog {
+  if (back.size === 0) return catalog;
+  return { ...catalog, items: catalog.items.map((item) => (back.has(item.id) ? { ...item, available: item.available + (back.get(item.id) ?? 0n) } : item)) };
+}

@@ -612,6 +612,8 @@ export interface PaySheetProps {
   onSave: (byKeyboard: boolean) => void;
   isCode: (text: string) => boolean;
   onScan: (code: string) => void;
+  /** التصحيح (عقد 0046 «ب» §١): ما يصير إليه دفع الفاتورة القديمة حين تُلغى بهذه، جملةً تحت النتيجة؛ وغيابه للبيع. */
+  correctNote?: string | null;
 }
 
 /** مبالغ سريعة لساق «جزء الآن» باسمها (D13): الباقي كلّه (أو المطلوب كلّه في أوّل صندوق)، ونصفه، ومبلغ مدوّر تحته. */
@@ -854,7 +856,7 @@ function BoxChoice({ boxes, value, open, onToggle, onPick, action }: { boxes: re
 
 export function PaySheet(props: PaySheetProps) {
   const { level, math, draft, walkIn, payKind, legErrors, boxes, boxesFailed, onBoxesRetry, cashBox, paid, debt, shown, recent, canCreateParty, partyText, onPartyText, padTarget, padFresh, focusRequest } = props;
-  const { busy, online, saveText, blockedText, fixLabel, failure, lines, onClose, onSet, onPay, onAddLeg, onRemoveLeg, onPad, onFix, onSave, isCode, onScan } = props;
+  const { busy, online, saveText, blockedText, fixLabel, failure, lines, onClose, onSet, onPay, onAddLeg, onRemoveLeg, onPad, onFix, onSave, isCode, onScan, correctNote } = props;
   const padRef = useRef<HTMLSpanElement>(null);
   // ما فتح اللوحة (المبلغ أو الخصم أو «استلمتُ» أو «جزء الآن»): إليه يعود التركيز بعد «تم» فلا يسقط إلى الصفحة (V4).
   const padOpener = useRef<HTMLElement | null>(null);
@@ -1212,6 +1214,11 @@ export function PaySheet(props: PaySheetProps) {
         <p className="sl-result" data-action="sale-debt-live">
           {result}
         </p>
+        {correctNote ? (
+          <p className="sl-hint" data-action="correct-pay-note">
+            {correctNote}
+          </p>
+        ) : null}
         {payKind === 'part' ? (
           <div ref={legsRef} className="sl-legs">
             {draft.legs.map((leg, index) => {

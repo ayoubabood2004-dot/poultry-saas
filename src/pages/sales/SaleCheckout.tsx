@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown, ScanLine, Search, Store } from 'lucide-react';
-import { useCallback, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { postingDay } from '../../components/ui/DayField';
@@ -19,7 +19,7 @@ import { parseQty } from '../../domain/units';
 import { useCopiedForm } from '../../lib/copiedForm';
 import { describeError, IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { fmtDay, fmtInt, fmtMilli } from '../../lib/format';
-import { t } from '../../lib/i18n';
+import { t, Trans } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
 import { useDirtyForm } from '../../lib/pwa/dirty';
 import { freshly } from '../../lib/keptOwner';
@@ -32,14 +32,15 @@ import {
   loadSaleCatalog,
   loadSaleInvoice,
   readSalePending,
-  recordSaleV2,
   salePendingKey,
+  sendSale,
   storeSalePending,
   type CatalogItem,
   type CatalogUnit,
   type PendingSale,
   type RecordedInvoice,
   type SaleCatalog,
+  type SaleInvoice,
   type SaleRequest,
 } from '../../lib/repo/sales';
 import { useSession } from '../../lib/session';
@@ -55,8 +56,10 @@ import { canStore, postedKey, postedSnapshot, readPosted, readSaleDraftRaw, read
 import {
   blankDraft,
   codesOf,
+  correctBlockOf,
   defaultUnitOf,
   draftBody,
+  draftFromInvoice,
   draftOf,
   exactCodeItem,
   isBlank,
@@ -66,10 +69,12 @@ import {
   MAX_LINES,
   newLine,
   NOTE_MAX,
+  oldQtyOf,
   parseLines,
   payKindOf,
   qtyInUnit,
   qtyText,
+  REASON_MAX,
   restoreBody,
   shortUnit,
   steppedQty,
@@ -77,6 +82,7 @@ import {
   unitChipsOf,
   unitsOf,
   usedBase,
+  withOldQty,
   type CartLine,
   type Draft,
   type Ids,
@@ -157,14 +163,29 @@ function failureText(problem: unknown): string {
   return `${title} ${detail}`;
 }
 
-/** «المرسَل: …» لطلب لم يُعرف جوابه: المخزن والزبون والسطور والصافي والمدفوع والدين كما رآها البائع. */
+/** «المرسَل: …» لطلب لم يُعرف جوابه: المخزن والزبون والسطور والصافي والمدفوع والدين كما رآها البائع (والتصحيح يسمّي الفاتورة التي تُلغى به). */
 export function sentText(pending: PendingSale): string {
   const { summary } = pending;
   const items = summary.lines.map((line) => t('invoice.sent.line', '{name} {qty}', { name: line.name, qty: line.qty })).join(t('list.separator', '، '));
   const vars = { store: summary.warehouseName, party: summary.partyName ?? '', items, total: dinars(summary.total), paid: dinars(summary.paid), debt: dinars(summary.total - summary.paid) };
-  if (summary.partyName === null) return t('invoice.sent.walk_in', 'فاتورة من «{store}» لزبون نقديّ: {items} — الصافي {total} مدفوع كلّه.', vars);
-  if (summary.paid === 0n) return t('invoice.sent.credit', 'فاتورة من «{store}» لـ«{party}»: {items} — الصافي {total} بالدين كلّه.', vars);
-  return t('invoice.sent.partial', 'فاتورة من «{store}» لـ«{party}»: {items} — الصافي {total}، المدفوع الآن {paid}، والباقي دين {debt}.', vars);
+  const sale =
+    summary.partyName === null
+      ? t('invoice.sent.walk_in', 'فاتورة من «{store}» لزبون نقديّ: {items} — الصافي {total} مدفوع كلّه.', vars)
+      : summary.paid === 0n
+        ? t('invoice.sent.credit', 'فاتورة من «{store}» لـ«{party}»: {items} — الصافي {total} بالدين كلّه.', vars)
+        : t('invoice.sent.partial', 'فاتورة من «{store}» لـ«{party}»: {items} — الصافي {total}، المدفوع الآن {paid}، والباقي دين {debt}.', vars);
+  const correct = pending.request.correct;
+  return correct === undefined ? sale : t('sales.correct.sent', 'تصحيح الفاتورة {old} (تُلغى حين تُحفظ هذه): {sale}', { old: correct.oldDocNo, sale });
+}
+
+/** جملة النجاح فوق الفاتورة الجديدة بعد التصحيح (عقد 0046 «ب» §١). */
+export function correctedText(oldDocNo: string): string {
+  return t('sales.correct.done', 'صُحّحت الفاتورة {old} بهذه.', { old: oldDocNo });
+}
+
+/** حُفظ التصحيح والشاشة غادرت: الجملة تسمّي الفاتورتين ونتيجة الجديدة. */
+function correctedAwayText(oldDocNo: string, saved: RecordedInvoice): string {
+  return t('sales.correct.done_away', 'صُحّحت الفاتورة {old} بالفاتورة {doc}. {result}', { old: oldDocNo, doc: saved.docNo, result: doneText(saved) });
 }
 
 /** جملة «حُفظت الفاتورة» من جواب الخادم نفسه (التنبيه حين حُفظت بعد مغادرة الشاشة). */
@@ -401,10 +422,41 @@ interface CheckoutProps {
   back: string;
   itemParam: string | null;
   storeParam: string | null;
+  /** تصحيح فاتورة (/sales/new?correct=، عقد 0046 «ب» §١)، أو undefined للبيع. */
+  correction?: Correction;
+}
+
+/** الفاتورة التي تُصحَّح كما تحتاجها الشاشة. */
+interface Correction {
+  oldSaleId: string;
+  oldDocNo: string;
+  /** القديمة كما قُرئت من الخادم، أو null (الشاشة عادت مجمَّدة بطلب تصحيح قبل أن تُقرأ). */
+  invoice: SaleInvoice | null;
+  /** رفضٌ أكيد يقول إنّ القديمة لم تعد تُصحَّح (أُلغيت، أو سُجّل عليها مرتجع، أو غابت): تُقرأ من جديد وتقول الصفحة لماذا، بجملة الخادم. */
+  onGone: (said: string) => void;
+}
+
+/** رفوض التصحيح التي تعني أنّ الفاتورة القديمة لم تعد تُصحَّح (رموز void_sale داخل correct_sale بنصوصها). */
+const CORRECTION_GONE = new Set(['already_void', 'has_returns', 'doc_not_found']);
+
+/**
+ * ما يصير إليه دفع الفاتورة القديمة حين تُلغى بالتصحيح (void_sale داخل correct_sale)، جملةً في ورقة الدفع: الزبون النقديّ يُردّ له ما قبضته من صناديقها
+ * فيدفع هذه كلّها، والزبون باسمه يبقى ما دفعه رصيداً له يُسدِّد أقدم ديونه أوّلاً.
+ */
+function correctPayNote(oldDocNo: string, invoice: SaleInvoice | null): string {
+  const voided = t('sales.correct.pay.void', 'حين تُحفظ هذه تُلغى الفاتورة {old}.', { old: oldDocNo });
+  if (invoice === null || invoice.paid <= 0n) return voided;
+  const after = invoice.walkIn
+    ? t('sales.correct.pay.refund', 'وما قُبض فيها ({amount}) يُردّ من صناديقه، فيدفع الزبون النقديّ هذه كلّها.', { amount: dinars(invoice.paid) })
+    : t('sales.correct.pay.credit', 'وما دُفع للقديمة ({amount}) يبقى لـ«{party}» ويُسدِّد أقدم ديونه أوّلاً.', { amount: dinars(invoice.paid), party: invoice.partyName });
+  return `${voided} ${after}`;
 }
 
 /** معرّفا فاتورة جديدة: مرجع الطلب ومعرّف الفاتورة. */
 const newIds = (): Ids => ({ ref: crypto.randomUUID(), saleId: crypto.randomUUID() });
+
+/** شكل السلّة نصّاً (بلا معرّفيها) للمقارنة بما نُسخ. */
+const shapeOf = (draft: Draft): string => JSON.stringify(draftBody(draft, { ref: '', saleId: '' }));
 
 /** المكتوب من لصق (لا من ماسح يكتب حرفاً حرفاً): الرمز الكامل يُضاف فوراً. */
 const pastedInto = (event: ChangeEvent<HTMLInputElement>): boolean => (event.nativeEvent as { inputType?: string } | undefined)?.inputType === 'insertFromPaste';
@@ -429,7 +481,9 @@ function fixLabelOf(where: Where): string {
   }
 }
 
-function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, storeParam }: CheckoutProps) {
+function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, storeParam, correction }: CheckoutProps) {
+  // التصحيح: السلّة من الفاتورة القديمة، ولا تقرأ «الفاتورة المفتوحة» على الجهاز ولا تكتب فوقها (مسوّدة البيع العاديّ)؛ وطلبها المعلَّق بمفتاحه.
+  const fixing = correction !== undefined;
   const navigate = useNavigate();
   const location = useLocation();
   const online = useStore(onlineStore);
@@ -445,6 +499,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   };
   // الفاتورة المفتوحة على الجهاز (تعود كما تُركت، بمعرّفيها، ومعها طلبها إن خرج ولم يُعرف جوابه). ومرجعها حُفظ من نافذة أخرى: لا تعود (S2).
   const [initial] = useState(() => {
+    if (fixing) return null;
     const raw = readSaleDraftRaw(userId, orgId) as { v?: unknown; body?: unknown; pending?: unknown } | null;
     const body = raw && raw.v === 1 ? restoreBody(raw.body) : null;
     if (!raw || !body) return null;
@@ -454,8 +509,15 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   });
   const kept = initial !== null && !initial.sold ? initial : null;
   const [storageWorks] = useState(canStore);
-  const [draft, setDraft] = useState<Draft>(() => kept?.draft ?? blankDraft());
+  // سلّة التصحيح كما نُسخت (يُقارن بها «ما لم يُحفظ»: لا شيء منها على الجهاز، فتعديلها وحده يُفقد بالمغادرة).
+  const [seedDraft] = useState<Draft | null>(() => (correction?.invoice ? draftFromInvoice(correction.invoice) : null));
+  const [draft, setDraft] = useState<Draft>(() => seedDraft ?? kept?.draft ?? blankDraft());
   const [ids, setIds] = useState<Ids>(() => kept?.ids ?? newIds());
+  // سبب التصحيح (اختياريّ): «تصحيح: …» سبب إلغاء القديمة؛ ومن طلب معلَّق كما أُرسل (فالرفض الأكيد يعيده إلى خانته).
+  const [reason, setReason] = useState(() => (fixing ? (readSalePending(pendingKey)?.request.correct?.reason ?? '') : ''));
+  const reasonId = useId();
+  // سلّة التصحيح كما نُسخت (وبيومها بعد حكم الأيّام السبعة): ما خالفها تعديلٌ لم يُحفظ.
+  const [baseline, setBaseline] = useState<string | null>(() => (seedDraft === null ? null : shapeOf(seedDraft)));
   const [restored, setRestored] = useState(() => (kept?.draft.lines.length ?? 0) > 0 && kept?.pending === null);
   // ورقة محفوظة في التاريخ وفاتورة فارغة (التقدّم «إلى الأمام» إلى الشاشة بعد حفظ فاتورة، S9): لا تعود ورقة الدفع على فاتورة لا شيء فيها.
   const [staleKey] = useState(() => ((kept?.draft.lines.length ?? 0) === 0 && navOf(location.state).stack.some((name) => name !== 'store' && name !== 'scan') ? location.key : null));
@@ -567,17 +629,40 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   // فاتورة محفوظة من مخزن لم يعد في النطاق (S3): لا تبقى عالقة عليه بلا شريحة ولا قائمة ولا موادّ؛ يُختار مخزن، وتُقرأ سطورها على موادّه.
   if (stores.data && !frozen && draft.warehouseId !== '' && !storeRows.some((row) => row.id === draft.warehouseId)) {
     setDraft((current) => ({ ...current, warehouseId: '' }));
-    if (draft.lines.length > 0) setNotice(t('sell.store.lost', 'المخزن الذي بدأت منه هذه الفاتورة لم يعد متاحاً؛ اختر مخزناً وراجع السطور عليه.'));
+    // التصحيح من مخزن أُرشف أو خرج من النطاق: تُلغى القديمة وتعود بضاعتها إليه، والجديدة من مخزن يُباع منه.
+    if (draft.lines.length > 0) {
+      setNotice(
+        correction?.invoice && correction.invoice.warehouseId === draft.warehouseId
+          ? t('sales.correct.store_lost', 'المخزن «{store}» الذي بيعت منه الفاتورة {old} لا يُباع منه الآن؛ اختر مخزناً وراجع السطور عليه.', { store: correction.invoice.warehouseName, old: correction.oldDocNo })
+          : t('sell.store.lost', 'المخزن الذي بدأت منه هذه الفاتورة لم يعد متاحاً؛ اختر مخزناً وراجع السطور عليه.'),
+      );
+    }
   }
   const warehouseId = draft.warehouseId || defaultStore(storeRows, storeParam, memory.store);
   const store = storeRows.find((row) => row.id === warehouseId) ?? null;
   const storeName = store?.name ?? '';
   const today: Day = copied.pick(stores.data)?.today ?? localDay();
+  // يوم التصحيح: يوم القديمة إن قبلته الأيّام السبعة بيوم الخادم، وإلّا اليوم (ويُقال لماذا). مرّةً حين يُعرف يوم الخادم.
+  const [dayChecked, setDayChecked] = useState(seedDraft === null);
+  if (!dayChecked && stores.data && !frozen) {
+    setDayChecked(true);
+    const at = draft.day === null ? null : postingDay(draft.day, today, true);
+    if (at !== null && (at.error !== null || at.day === today)) {
+      setDraft((current) => ({ ...current, day: null }));
+      setBaseline(shapeOf({ ...draft, day: null }));
+      if (at.error !== null && draft.day !== null) setNotice(t('sales.correct.day_today', 'بيعت الفاتورة القديمة يوم {day}، وهو خارج الأيّام السبعة؛ تاريخ التصحيح اليوم.', { day: draft.day }));
+    }
+  }
 
-  // موادّ المخزن؛ وما قُرئ قبل الحفظ يحلّ محلّها حتى قراءة أحدث.
+  // موادّ المخزن؛ وما قُرئ قبل الحفظ يحلّ محلّها حتى قراءة أحدث. وفي التصحيح من مخزن القديمة: المتاح وما أخذته القديمة منه (يعود حين تُلغى).
   const catalogState = useCatalog(warehouseId);
   const [override, setOverride] = useState<{ warehouseId: string; catalog: SaleCatalog } | null>(null);
-  const catalog = override && override.warehouseId === warehouseId ? override.catalog : catalogState.data;
+  const oldInvoice = correction?.invoice ?? null;
+  const backQty = useMemo(() => (oldInvoice === null ? null : oldQtyOf(oldInvoice)), [oldInvoice]);
+  // في التصحيح من مخزن القديمة: المتاح وما أخذته القديمة منه (correct_sale يلغيها ثمّ يبيع بمعاملة واحدة).
+  const addsBack = oldInvoice !== null && oldInvoice.warehouseId === warehouseId ? backQty : null;
+  const rawCatalog = override && override.warehouseId === warehouseId ? override.catalog : catalogState.data;
+  const catalog = useMemo(() => (rawCatalog === null || addsBack === null ? rawCatalog : withOldQty(rawCatalog, addsBack)), [rawCatalog, addsBack]);
   const rereadCatalog = () => {
     setOverride(null);
     catalogState.retry();
@@ -729,15 +814,17 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
 
   const items = itemCount(draft.lines);
   const summaryTotal = math.nets !== null && math.total > 0n ? math.total : 0n;
-  const dirty = !isBlank(draft);
-  useDirtyForm(busy || frozen !== null || (dirty && !storageWorks));
+  // سلّة التصحيح لا تُحفظ على الجهاز: تعديلها (أو سببٌ كُتب) وحده يُفقد بالمغادرة، وما نُسخ يُنسخ من جديد.
+  const dirty = fixing ? reason.trim() !== '' || shapeOf(draft) !== baseline : !isBlank(draft);
+  useDirtyForm(busy || frozen !== null || (dirty && (fixing || !storageWorks)));
 
   // الفاتورة المفتوحة تُحفظ في الجهاز بعد كلّ تغيير (وتُمحى فارغةً)؛ لا أثناء الإرسال ولا مجمَّدةً (الطلب معها هناك حتى يُعرف جوابه)، ولا بمرجع حُفظ.
+  // والتصحيح لا يمسّها.
   useEffect(() => {
-    if (frozen || busy) return;
+    if (fixing || frozen || busy) return;
     if (isBlank(draft)) clearSaleDraft(userId, orgId);
     else if (!readPosted(postedName).includes(ids.ref)) writeSaleDraft(userId, orgId, { lines: itemCount(draft.lines), total: summaryTotal, storeId: draft.warehouseId || warehouseId }, draftBody(draft, ids));
-  }, [draft, ids, frozen, busy, summaryTotal, warehouseId, userId, orgId, postedName]);
+  }, [fixing, draft, ids, frozen, busy, summaryTotal, warehouseId, userId, orgId, postedName]);
 
   // «تراجع» يختفي بعد ستّ ثوانٍ.
   useEffect(() => {
@@ -825,7 +912,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   };
   useEffect(() => {
     otherTab.current = (event: StorageEvent) => {
-      if ((event.key !== saleDraftKey(userId, orgId) && event.key !== postedName) || sending.current) return;
+      // التصحيح لا يكتب في «الفاتورة المفتوحة» ولا يقرؤها، فما يصير إليها في نافذة أخرى لا يعنيه.
+      if (fixing || (event.key !== saleDraftKey(userId, orgId) && event.key !== postedName) || sending.current) return;
       if (frozen !== null && frozenOther) {
         const { request } = frozen;
         if (readPosted(postedName).includes(request.clientRef)) {
@@ -866,6 +954,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
    * مجمَّدةً بالطلب نفسه حرفاً (ويومه)، فلا تعود سلّةً تُعدَّل وتُرسل بمرجعها (S1).
    */
   const keepPending = (pending: PendingSale) => {
+    // التصحيح: طلبه في sessionStorage بمفتاحه وحده؛ والفاتورة القديمة نفسها تقول بعد إغلاق التبويب إن صُحّحت (correctedBy).
+    if (fixing) return;
     const { request } = pending;
     const base = latest.current.lines.length > 0 ? latest.current : draftOf(pending, fmtDay(request.soldOn));
     writeSaleDraft(userId, orgId, { lines: itemCount(request.lines), total: pending.summary.total, storeId: request.warehouseId }, draftBody(base, { ref: request.clientRef, saleId: request.saleId }), encodePending(pending));
@@ -886,7 +976,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     const { request } = pending;
     storeSalePending(pendingKey, null);
     rememberPosted(postedName, request.clientRef);
-    clearSaleDraft(userId, orgId);
+    // التصحيح لم يكتب «الفاتورة المفتوحة» على الجهاز، فلا يمحوها (بيعٌ عاديّ مفتوح يبقى كما هو).
+    if (!fixing) clearSaleDraft(userId, orgId);
     remember({
       store: request.warehouseId,
       box: request.payments[0]?.cashAccountId,
@@ -899,22 +990,25 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
       if (!found) toast({ tone: 'success', title: savedText });
       return;
     }
+    // «صُحّحت الفاتورة … بهذه» فوق الجديدة (صفحتها بـ?done=1 تعرض نجاحها، والجملة تسمّي القديمة التي أُلغيت بها).
+    if (request.correct !== undefined) toast({ tone: 'success', title: correctedText(request.correct.oldDocNo) });
     sound.success();
     setFrozen(null);
     setDraft(blankDraft(request.warehouseId));
     setIds(newIds());
     setPartyText('');
     setTouched(new Set());
-    // الفاتورة مكان الشاشة بحالة النجاح (?done=1)، ورجوعها إلى ما فُتحت منه الفاتورة الجديدة (مراجعة 0033 D9).
+    // الفاتورة مكان الشاشة بحالة النجاح (?done=1)، ورجوعها إلى ما فُتحت منه الفاتورة الجديدة (مراجعة 0033 D9)؛ لا إلى القديمة وقد أُلغيت بالتصحيح.
     const query = new URLSearchParams(posted ? { done: '1' } : {});
-    if (back !== '/sales') query.set('back', back);
+    if (back !== '/sales' && !(request.correct !== undefined && back === `/sales/${request.correct.oldSaleId}`)) query.set('back', back);
     const text = query.toString();
     leaveTo(`/sales/${saleId}${text ? `?${text}` : ''}`);
   };
 
-  /** نداء record_sale_v2 بطلب محفوظ: الأوّل من الحفظ، والإعادة بعد نتيجة مجهولة بالطلب نفسه حرفاً. */
+  /** نداء record_sale_v2 (أو correct_sale للتصحيح) بطلب محفوظ: الأوّل من الحفظ، والإعادة بعد نتيجة مجهولة بالطلب نفسه حرفاً. */
   const send = async (pending: PendingSale, retrying: boolean) => {
     if (sending.current) return;
+    const correct = pending.request.correct;
     sending.current = true;
     setBusy(true);
     setFrozenOther(false);
@@ -925,8 +1019,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     storeSalePending(pendingKey, pending);
     keepPending(pending);
     try {
-      const saved = await recordSaleV2(pending.request);
-      finish(pending, saved.saleId, doneText(saved), true, false);
+      const saved = await sendSale(pending.request);
+      finish(pending, saved.saleId, correct === undefined ? doneText(saved) : correctedAwayText(correct.oldDocNo, saved), true, false);
     } catch (thrown) {
       let problem: unknown = thrown;
       let unknown = !surelyUnsaved(thrown) || (retrying && !(thrown instanceof RejectedError));
@@ -953,20 +1047,44 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
         // لا نعرف إن حُفظت: الشاشة تتجمّد بطلبها، والإعادة وحدها ممكنة.
         setFrozen(pending);
         setUnreached(retrying && surelyUnsaved(problem));
-        if (!live.current) toast({ tone: 'warning', title: t('invoice.unknown_away', 'لا نعرف إن حُفظت الفاتورة: افتح «فاتورة بيع جديدة» وأعد المحاولة؛ لن تُسجَّل مرّتين.') });
+        if (!live.current) {
+          toast({
+            tone: 'warning',
+            title:
+              correct === undefined
+                ? t('invoice.unknown_away', 'لا نعرف إن حُفظت الفاتورة: افتح «فاتورة بيع جديدة» وأعد المحاولة؛ لن تُسجَّل مرّتين.')
+                : t('sales.correct.unknown_away', 'لا نعرف إن حُفظ تصحيح الفاتورة {old}: افتح «صحّح الفاتورة» منها وأعد المحاولة؛ لن يُسجَّل مرّتين.', { old: correct.oldDocNo }),
+          });
+        }
         return;
       }
       // جواب أكيد بلا فاتورة: ما أُرسل يعود إلى الخانات، والإرسال التالي بمرجع جديد (ومعرّفات جديدة بعد id_conflict).
       storeSalePending(pendingKey, null);
+      // التصحيح والقديمة لم تعد تُصحَّح (أُلغيت أو صُحّحت من نافذة أخرى، أو سُجّل عليها مرتجع، أو غابت): لا سلّة تُعاد، بل تُقرأ القديمة وتقول
+      // الصفحة لماذا بجملة الخادم.
+      if (correct !== undefined && problem instanceof RejectedError && CORRECTION_GONE.has(problem.code)) {
+        if (live.current) {
+          sound.warn();
+          correction?.onGone(failureText(problem));
+        } else toast({ tone: 'danger', title: t('sales.correct.refused_away', 'لم يُحفظ تصحيح الفاتورة {old}.', { old: correct.oldDocNo }), detail: failureText(problem) });
+        return;
+      }
       const conflict = voided || (problem instanceof RejectedError && problem.code === 'id_conflict');
       const rotate = (base: Draft): Draft =>
         conflict ? { ...base, cashLegId: crypto.randomUUID(), lines: base.lines.map((line) => ({ ...line, lineId: crypto.randomUUID() })), legs: base.legs.map((leg) => ({ ...leg, legId: crypto.randomUUID() })) } : base;
       const nextIds: Ids = { ref: crypto.randomUUID(), saleId: conflict ? crypto.randomUUID() : pending.request.saleId };
       if (!live.current) {
-        // الشاشة غادرت: الفاتورة المحفوظة على الجهاز بلا طلبها وبمرجعها الجديد، فتعود سلّةً تُصحَّح لا طلباً مجمَّداً.
-        const base = rotate(latest.current.lines.length > 0 ? latest.current : draftOf(pending, fmtDay(pending.request.soldOn)));
-        writeSaleDraft(userId, orgId, { lines: itemCount(base.lines), total: pending.summary.total, storeId: pending.request.warehouseId }, draftBody(base, nextIds));
-        toast({ tone: 'danger', title: t('invoice.refused_away', 'لم تُحفظ الفاتورة.'), detail: failureText(problem) });
+        // الشاشة غادرت: الفاتورة المحفوظة على الجهاز بلا طلبها وبمرجعها الجديد، فتعود سلّةً تُصحَّح لا طلباً مجمَّداً. والتصحيح لا يكتبها (تُفتح
+        // «صحّح الفاتورة» من القديمة من جديد).
+        if (correct === undefined) {
+          const base = rotate(latest.current.lines.length > 0 ? latest.current : draftOf(pending, fmtDay(pending.request.soldOn)));
+          writeSaleDraft(userId, orgId, { lines: itemCount(base.lines), total: pending.summary.total, storeId: pending.request.warehouseId }, draftBody(base, nextIds));
+        }
+        toast({
+          tone: 'danger',
+          title: correct === undefined ? t('invoice.refused_away', 'لم تُحفظ الفاتورة.') : t('sales.correct.refused_away', 'لم يُحفظ تصحيح الفاتورة {old}.', { old: correct.oldDocNo }),
+          detail: failureText(problem),
+        });
         return;
       }
       setFrozen(null);
@@ -1004,6 +1122,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
       invoiceDiscount,
       payments: legs.flatMap(({ leg, amount }) => (amount !== null ? [{ legId: leg.legId, cashAccountId: leg.boxId, amount }] : [])),
       note: draft.note.trim() || null,
+      ...(correction ? { correct: { oldSaleId: correction.oldSaleId, oldDocNo: correction.oldDocNo, reason: reason.trim() || null } } : {}),
     };
     return {
       request,
@@ -1115,7 +1234,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     }
     const freshById = new Map(fresh.items.map((item) => [item.id, item]));
     // المتاح الجديد أو مادّة غابت: يُقال بجانب الزرّ ويُفتح السطر على خطئه (C4)، ولا يُرسل شيء.
-    const freshRows = parseLines(draft.lines, fresh, storeName);
+    const freshRows = parseLines(draft.lines, addsBack === null ? fresh : withOldQty(fresh, addsBack), storeName);
     const freshProblem = freshRows.flatMap(lineWhere)[0];
     if (freshProblem) {
       sound.warn();
@@ -1528,7 +1647,8 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
       closeSheet();
       return;
     }
-    if (draft.lines.length > 0) {
+    // التصحيح ومخزن القديمة لا يُباع منه (draft.warehouseId فارغ، store_lost): المختار أوّل مخزن للسلّة لا تغييرٌ لها، فسطورها تبقى وتُراجَع عليه.
+    if (draft.lines.length > 0 && !(fixing && draft.warehouseId === '')) {
       setSwitchTo({ store: next, fromLink: false });
       return;
     }
@@ -1555,9 +1675,11 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
     });
   };
 
-  // «رجوع» بيضاويّ بكلمته كصفحة الفاتورة (D21)، بارتفاع لمس 44 لا 40، واسمه لقارئ الشاشة يقول إلى أين.
+  // «رجوع» بيضاويّ بكلمته كصفحة الفاتورة (D21)، بارتفاع لمس 44 لا 40، واسمه لقارئ الشاشة يقول إلى أين (وفي التصحيح من الفاتورة: إليها).
+  const backLabel = correction && back === `/sales/${correction.oldSaleId}` ? t('sales.correct.back', 'رجوع إلى الفاتورة {old}', { old: correction.oldDocNo }) : checkoutBackLabel(back);
+  const title = fixing ? t('sales.correct.title', 'تصحيح فاتورة') : t('sell.title', 'بيع');
   const backButton = (
-    <Link to={back} className="sl-back" data-action="back" aria-label={checkoutBackLabel(back)}>
+    <Link to={back} className="sl-back" data-action="back" aria-label={backLabel}>
       <ArrowRight aria-hidden="true" className="sl-icon-sm" />
       {t('sale.doc.back', 'رجوع')}
     </Link>
@@ -1570,7 +1692,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
         <div className="sl-head">
           <div className="sl-head-row">
             {backButton}
-            <h1 className="sl-title">{t('sell.title', 'بيع')}</h1>
+            <h1 className="sl-title">{title}</h1>
           </div>
         </div>
         <div className="sl-frozen">
@@ -1635,6 +1757,16 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   const lineIndex = nav.line !== null ? parsed.findIndex((row) => row.line.lineId === nav.line) : -1;
   const lineRow = lineIndex >= 0 ? parsed[lineIndex] : undefined;
   const supportsCamera = typeof window !== 'undefined' && 'BarcodeDetector' in window;
+  // التصحيح: سطور نُسخت ولا تُباع الآن كما بيعت (مادّة أُرشفت أو خرجت من المخزن، أو وحدة غابت) تُقال هنا ولا تسقط بصمت؛ والحفظ ممنوع حتى تُراجَع.
+  const copiedProblems = fixing && catalog
+    ? parsed.flatMap((row) =>
+        row.errors.item
+          ? [{ key: row.line.lineId, text: row.errors.item }]
+          : row.errors.unit
+            ? [{ key: row.line.lineId, text: t('sales.correct.unit_gone', '«{name}»: الوحدة التي بيعت بها لم تعد من وحداتها؛ اختر وحدةً وراجع السعر.', { name: row.item?.name ?? row.line.name }) }]
+            : [],
+      )
+    : [];
 
   return (
     <div ref={screenRef} tabIndex={-1} className="sl-screen" data-action="sale-checkout">
@@ -1642,7 +1774,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
       <header className="sl-head">
         <div className="sl-head-row">
           {backButton}
-          <h1 className="sl-title">{t('sell.title', 'بيع')}</h1>
+          <h1 className="sl-title">{title}</h1>
           {store && storeRows.length > 1 ? (
             <button type="button" className="sl-chip sl-store" disabled={busy} onClick={() => openSheet('store')} data-action="sale-store" aria-label={t('sell.store.change', 'من «{store}» — غيّر المخزن', { store: store.name })}>
               <Store aria-hidden="true" className="sl-icon-sm" />
@@ -1707,6 +1839,39 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
         </div>
       ) : null}
 
+      {correction ? (
+        <section className="sl-correct" data-action="correct-banner">
+          <p className="sl-correct-title">
+            <Trans k="sales.correct.banner" text="تصحيح الفاتورة {doc}: تُلغى حين تُحفظ هذه." vars={{ doc: <bdi dir="ltr">{correction.oldDocNo}</bdi> }} />
+          </p>
+          {addsBack !== null ? <p className="sl-hint">{t('sales.correct.stock', 'المتاح هنا يشمل ما أخذته القديمة من المخزن: يعود إليه حين تُلغى.')}</p> : null}
+          <div className="sl-field">
+            <label htmlFor={reasonId} className="sl-label">
+              {t('sales.correct.reason', 'سبب التصحيح (اختياريّ)')}
+            </label>
+            <input id={reasonId} className="sl-input" maxLength={REASON_MAX} autoComplete="off" readOnly={busy} value={reason} onChange={(event) => setReason(event.target.value)} data-action="correct-reason" />
+          </div>
+        </section>
+      ) : null}
+      {copiedProblems.length > 0 ? (
+        <div data-action="correct-lines-problem">
+          <Notice
+            tone="warning"
+            title={t('sales.correct.lines_problem', 'في سطور التصحيح ما لا يُباع الآن كما هو؛ راجعه قبل الحفظ:')}
+            action={
+              <button type="button" className="sl-link" disabled={busy} onClick={() => openSheet('cart')} data-action="correct-open-cart">
+                {t('sell.fix.cart', 'افتح الفاتورة')}
+              </button>
+            }
+          >
+            <ul>
+              {copiedProblems.map((problem) => (
+                <li key={problem.key}>{problem.text}</li>
+              ))}
+            </ul>
+          </Notice>
+        </div>
+      ) : null}
       {restored && draft.lines.length > 0 ? (
         <div className="sl-restored" role="status" data-action="sale-restored">
           <span>{t('sell.restored', 'فاتورة محفوظة على الجهاز، كما تركتها.')}</span>
@@ -1916,6 +2081,7 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
           onSave={(focusValue) => void save(focusValue)}
           isCode={isStoreCode}
           onScan={scanFromValue}
+          correctNote={correction ? correctPayNote(correction.oldDocNo, correction.invoice) : null}
         />
       ) : null}
       {nav.stack.includes('line') && lineRow ? (
@@ -2091,6 +2257,127 @@ function Checkout({ pendingKey, userId, orgId, canCreateParty, back, itemParam, 
   );
 }
 
+// ─── التصحيح: القديمة أوّلاً ─────────────────────────────────────────────────────────────────────────────────────
+
+/** لماذا لا تُصحَّح الفاتورة، جملةً بسببها (correctBlockOf) ورابطها: الفاتورة نفسها، أو الجديدة التي صُحّحت بها. */
+function CorrectBlocked({ invoice, block }: { invoice: SaleInvoice; block: string }) {
+  const old = <bdi dir="ltr">{invoice.docNo}</bdi>;
+  const posted = invoice.returns.filter((row) => row.status === 'posted');
+  const returns = posted.map((row, index) => (
+    <Fragment key={row.id}>
+      {index > 0 ? t('list.separator', '، ') : null}
+      <bdi dir="ltr">{row.docNo}</bdi>
+    </Fragment>
+  ));
+  const next = block === 'corrected' ? invoice.correctedBy : null;
+  let sentence: ReactNode;
+  if (next !== null) {
+    sentence = <Trans k="sales.correct.blocked.corrected" text="صُحّحت الفاتورة {old} من قبل بالفاتورة {new}، فلا تُصحَّح ثانيةً؛ صحّح الجديدة إن لزم." vars={{ old, new: <bdi dir="ltr">{next.docNo}</bdi> }} />;
+  } else if (block === 'already_void') {
+    sentence = <Trans k="sales.correct.blocked.void" text="الفاتورة {old} ملغاة، فلا تُصحَّح." vars={{ old }} />;
+  } else if (block === 'has_returns' && posted.length === 1) {
+    sentence = <Trans k="sales.correct.blocked.return" text="على الفاتورة {old} المرتجع {returns}؛ ألغِه أوّلاً ثمّ صحّح الفاتورة." vars={{ old, returns }} />;
+  } else if (block === 'has_returns') {
+    sentence = <Trans k="sales.correct.blocked.returns" text="على الفاتورة {old} مرتجعات ({returns})؛ ألغِها أوّلاً ثمّ صحّح الفاتورة." vars={{ old, returns }} />;
+  } else if (block === 'period_locked') {
+    sentence = <Trans k="sales.correct.blocked.locked" text="الفاتورة {old} في فترة مقفلة، فلا تُصحَّح." vars={{ old }} />;
+  } else if (block === 'out_of_scope') {
+    sentence = <Trans k="sales.correct.blocked.scope" text="الفاتورة {old} خارج نطاق حسابك، فلا تُصحَّح منه." vars={{ old }} />;
+  } else if (block === 'forbidden') {
+    sentence = <Trans k="sales.correct.blocked.forbidden" text="التصحيح يُلغي الفاتورة {old}، وحسابك لا يُلغي الفواتير." vars={{ old }} />;
+  } else {
+    sentence = <Trans k="sales.correct.blocked.other" text="لا تُصحَّح الفاتورة {old} الآن." vars={{ old }} />;
+  }
+  const target = next ?? { id: invoice.id, docNo: invoice.docNo };
+  return (
+    <div className="sl-correct" role="alert" data-action="correct-blocked" data-block={block}>
+      <p className="sl-correct-title">{sentence}</p>
+      <Link to={`/sales/${target.id}`} className="sl-link" data-action="correct-blocked-link">
+        <Trans k="sales.correct.blocked.open" text="افتح الفاتورة {doc}" vars={{ doc: <bdi dir="ltr">{target.docNo}</bdi> }} />
+      </Link>
+    </div>
+  );
+}
+
+interface GateProps {
+  pendingKey: string;
+  oldId: string;
+  userId: string;
+  orgId: string;
+  canCreateParty: boolean;
+  back: string;
+}
+
+/**
+ * «صحّح الفاتورة» (/sales/new?correct=، عقد 0046 «ب» §١): القديمة تُقرأ من الخادم وحده (يُبنى عليها حكم كتابة)، وما لا يُصحَّح جملةٌ بسببه ورابطه بلا
+ * سلّة؛ وإلّا شاشة البيع نفسها بسلّة منسوخة منها. وطلب تصحيح خرج ولم يُعرف جوابه (رجوع أو إعادة تحميل) يعيد الشاشة مجمَّدة به قبل أيّ قراءة، بمفتاحه
+ * (المستخدم والمنشأة والقديمة) لا بمفتاح البيع العاديّ.
+ */
+function CorrectionGate({ pendingKey, oldId, userId, orgId, canCreateParty, back }: GateProps) {
+  const [held, setHeld] = useState<PendingSale | null>(() => readSalePending(pendingKey));
+  // جملة الخادم حين رفض التصحيح لأنّ القديمة لم تعد تُصحَّح (تُقرأ من جديد ويقول سببها).
+  const [said, setSaid] = useState<string | null>(null);
+  const load = useCallback(() => loadSaleInvoice(oldId), [oldId]);
+  const old = useLoad(load, oldId, true);
+  const { retry } = old;
+  const onGone = useCallback(
+    (text: string) => {
+      setHeld(null);
+      setSaid(text);
+      retry();
+    },
+    [retry],
+  );
+  const backLabel = back === `/sales/${oldId}` ? t('sales.correct.back_plain', 'رجوع إلى الفاتورة') : checkoutBackLabel(back);
+  const frame = (body: ReactNode) => (
+    <div className="sl-screen" data-action="sale-correct-gate">
+      <style>{SELL_STYLE}</style>
+      <div className="sl-head">
+        <div className="sl-head-row">
+          <Link to={back} className="sl-back" data-action="back" aria-label={backLabel}>
+            <ArrowRight aria-hidden="true" className="sl-icon-sm" />
+            {t('sale.doc.back', 'رجوع')}
+          </Link>
+          <h1 className="sl-title">{t('sales.correct.title', 'تصحيح فاتورة')}</h1>
+        </div>
+      </div>
+      <div className="sl-frozen">
+        {said ? (
+          <div data-action="correct-said">
+            <Notice tone="danger" title={said} />
+          </div>
+        ) : null}
+        {body}
+      </div>
+    </div>
+  );
+  if (held === null) {
+    if (old.error) return frame(<LoadFailed what={t('sales.correct.what', 'الفاتورة التي تُصحَّح')} error={old.error} onRetry={retry} />);
+    if (!old.data) {
+      return frame(
+        <p role="status" className="sl-muted">
+          {t('page.loading', 'جارٍ الفتح…')}
+        </p>,
+      );
+    }
+    const block = correctBlockOf(old.data);
+    if (block !== null) return frame(<CorrectBlocked invoice={old.data} block={block} />);
+  }
+  return (
+    <Checkout
+      key={pendingKey}
+      pendingKey={pendingKey}
+      userId={userId}
+      orgId={orgId}
+      canCreateParty={canCreateParty}
+      back={back}
+      itemParam={null}
+      storeParam={null}
+      correction={{ oldSaleId: oldId, oldDocNo: held?.request.correct?.oldDocNo ?? old.data?.docNo ?? '', invoice: old.data, onGone }}
+    />
+  );
+}
+
 export default function SaleCheckoutPage() {
   const [params] = useSearchParams();
   const session = useSession();
@@ -2115,6 +2402,22 @@ export default function SaleCheckoutPage() {
     );
   }
   const pendingKey = salePendingKey(workspace.userId, workspace.orgId);
+  const correctId = params.get('correct');
+  if (correctId) {
+    // التصحيح بطلبه المعلَّق بمفتاحه: لا يأخذ طلب البيع العاديّ ولا يكتب فوقه.
+    const correctKey = `${pendingKey}:correct:${correctId}`;
+    return (
+      <CorrectionGate
+        key={correctKey}
+        pendingKey={correctKey}
+        oldId={correctId}
+        userId={workspace.userId}
+        orgId={workspace.orgId}
+        canCreateParty={can(workspace.role, 'party.create')}
+        back={back}
+      />
+    );
+  }
   return (
     <Checkout
       key={pendingKey}
