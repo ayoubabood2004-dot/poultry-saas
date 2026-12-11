@@ -63,12 +63,10 @@ export function returnsSentence(r: StoryReturns): string {
 
 /**
  * موضع الجملة في قسم المبيعات (مرآة salesSection في domain/story): بعد جملة فواتير الموادّ، وبعد جملة باقيها حين تُقال (فيها دين ويُعرف الباقي)؛ وبلا
- * فاتورة موادّ بعد أوّل جملة («لم تُسجَّل مبيعات…» أو فواتير الطيور)، فلا يبدأ القسم بـ«و».
+ * فاتورة موادّ (فلا دين) بعد أوّل جملة («لم تُسجَّل مبيعات…» أو فواتير الطيور)، فلا يبدأ القسم بـ«و». وفي القسم جملةٌ قبل الموضع دائماً.
  */
 function returnsAt(sales: SalesFacts): number {
-  const { items } = sales;
-  if (items.count === 0) return 1;
-  const money = items.money;
+  const money = sales.items.money;
   return money !== null && money.open !== null && money.credit > 0n ? 2 : 1;
 }
 
@@ -81,7 +79,7 @@ export function withReturns(story: Story, facts: StoryFacts, returns: StoryRetur
     sections: story.sections.map((section) => {
       if (section.key !== 'sales') return section;
       const sentences = [...section.sentences];
-      sentences.splice(Math.min(at, sentences.length), 0, returnsSentence(returns));
+      sentences.splice(at, 0, returnsSentence(returns));
       return { ...section, sentences };
     }),
   };

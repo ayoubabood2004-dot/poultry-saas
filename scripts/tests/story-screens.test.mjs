@@ -11,6 +11,8 @@
 // D «أرسل PDF»: نسخة الصفحة فاتحة بورق أبيض بعرض 720، وملفّ PDF حقيقيّ باسمه يُشارك بعنوان التقرير، أو يُنزَّل برسالة، والإلغاء، والملفّ الجاهز
 //   بضغطة جديدة («أرسله» بلا تصوير ثانٍ و«نزّله») ويزول بتغيّر المعروض، والفشل برسالة، والزرّ مشغول أثناء التجهيز.
 // H «التقارير»: بطاقة المدخل تفتح الصفحة (حزمة كسولة داخل /reports/*)، ومسار مجهول تحت /reports جملة؛ والتوصيل خارج التثبيت المسبق بالاسم.
+// R مرتجع المدّة (0046، عقد docs/plans/0046/screens-0046.md «ب» 3): sales_overview بمجاميع 0046 فوق الأجوبة الحقيقية: جملة المرتجع في قسم المبيعات يوماً
+//   نقداً وشهراً بباقٍ وشهراً بلا مبيعات بصافٍ سالب، والنداءات نفسها؛ وبلا مرتجع مرحَّل التقرير كما تثبته القاعدة.
 // M طفرات في StoryPage.tsx (نصٌّ يوجد فيه مرّة واحدة بالضبط): كلّ طفرة يمسكها هذا الفحص نفسه.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -507,6 +509,63 @@ async function suite(m, t, env) {
     );
   });
 
+  // ── R: مرتجع المدّة (0046) ───────────────────────────────────────────────────────────────────────────────────────
+  // sales_overview بمجاميع 0046 (شكل عيّنة sales-0046.json) فوق جواب المدّة الحقيقيّ: جملة المرتجع في قسم المبيعات بعد جملة الفواتير وباقيها، والنداءات
+  // نفسها؛ وبلا مرتجع مرحَّل التقرير كما تثبته القاعدة.
+  const with0046 = (returns, revenue) => (fn, args) => {
+    if (fn !== 'sales_overview') return undefined;
+    const value = clone(answerFor(fn, args));
+    return {
+      ...value,
+      totals: { ...value.totals, returns: { ...returns, cost: { money: { cost: '0.00' } } }, net: { money: { revenue }, cost: { money: { cost: '0.00', profit: revenue } } } },
+      returns: [],
+      returns_more: false,
+    };
+  };
+  const withSales = (expected, at, sentence) => expected.map(([k, s]) => [k, k === 'sales' ? [...s.slice(0, at), sentence, ...s.slice(at)] : s]);
+  const returnsCases = [
+    [
+      'R1 يومٌ نقداً',
+      DAY,
+      { count: 1, voided: 0, money: { amount: '40000', refunded: '40000' } },
+      '60000',
+      1,
+      'وسُجّل مرتجع واحد بمبلغ 40,000 دينار، رُدّ كلّه نقداً؛ فصافي فواتير البيع بعد المرتجع 60,000 دينار.',
+    ],
+    [
+      'R2 شهرٌ بباقٍ على الزبائن',
+      MONTH,
+      { count: 2, voided: 1, money: { amount: '120000', refunded: '20000' } },
+      '180000',
+      2,
+      'وسُجّل مرتجعان بمبلغ 120,000 دينار، رُدّ منه نقداً 20,000 دينار؛ فصافي فواتير البيع بعد المرتجع 180,000 دينار.',
+    ],
+    [
+      'R3 شهرٌ بلا مبيعات',
+      PAST,
+      { count: 3, voided: 0, money: { amount: '750.50', refunded: '0' } },
+      '-750.50',
+      1,
+      'وسُجّل 3 مرتجعات بمبلغ 750.50 دينار، لم يُردّ منه شيء نقداً؛ فزاد المرتجع على مبلغ فواتير البيع 750.50 دينار.',
+    ],
+  ];
+  for (const [label, sample, returns, revenue, at, sentence] of returnsCases) {
+    await step(label, async () => {
+      const { rpcLog } = fresh({ alter: with0046(returns, revenue) });
+      await mount(urlOf(sample.query));
+      t.same(
+        [sectionsShown(), [...rpcLog].sort()],
+        [expectedShown(withSales(sample.expected, at, sentence)), sample.calls.map((c) => key(c.fn, c.args)).sort()],
+        `${label}: جملة المرتجع في قسم المبيعات بعد الفواتير وباقيها، والنداءات هي المسجّلة`,
+      );
+    });
+  }
+  await step('R4 بلا مرتجع مرحَّل', async () => {
+    fresh({ alter: with0046({ count: 0, voided: 2, money: { amount: '0', refunded: '0' } }, '100000') });
+    await mount(urlOf(DAY.query));
+    t.same(sectionsShown(), expectedShown(DAY.expected), 'R4 مجاميع 0046 والمرتجع ملغى كلّه: التقرير كما تثبته القاعدة');
+  });
+
   // ── P: الطباعة ───────────────────────────────────────────────────────────────────────────────────────────────────
   await step('P1 اطبع', async () => {
     fresh({ hold: deferred() });
@@ -737,6 +796,7 @@ const MUTANTS = [
   { id: 'P28', from: 'downloadFile(ready.file);', to: '', why: '«نزّله» لا ينزّل' },
   { id: 'P29', from: 'onClick={() => void deliver(ready.file, ready.title, ready.result)}', to: 'onClick={() => void sendPdf()}', why: '«أرسله» يصوّر من جديد' },
   { id: 'P30', from: 'const here = storySearch({ mode, anchor }).toString();', to: "const here = '';", why: 'الورقة القديمة أثناء القراءة' },
+  { id: 'P33', from: 'withReturns(buildStory(result.facts, eggsPhrase), result.facts, result.returns)', to: 'buildStory(result.facts, eggsPhrase)', why: 'المرتجع لا يُقال (0046)' },
 ];
 
 export default async function (t) {

@@ -231,10 +231,10 @@ const byAmount = (rows: readonly SalesReportRow[]): SalesReportRow[] =>
 const topItem = (row: SalesReportRow): TopItem => ({ label: row.label, qty: row.qty, unit: row.baseUnit, revenue: row.revenue });
 
 /**
- * ما بيع فعلاً (0046: الصافي بعد المرتجع): صفٌّ رجع منه في المدّة شيءٌ يبقى ما دام صافيه موجباً، فمادّةٌ رجع منها أكثر ممّا بيع (أو مثله) لا تُذكر في
+ * ما بيع فعلاً (0046: الصافي بعد المرتجع): صفٌّ رجع منه في المدّة شيءٌ يبقى ما دام ما بيع منه أكثر ممّا رجع (صافيه موجب)، فمادّةٌ رجع منها أكثر ممّا بيع (أو مثله) لا تُذكر في
  * «أكثر ما بيع» بمبلغ سالب؛ وصفٌّ بلا مرتجع (أو من خادمٍ قبل 0046) كما كان.
  */
-const sold = (row: SalesReportRow): boolean => row.parts === null || row.parts.returns === 0n || (row.revenue !== null && row.revenue > 0n);
+const sold = (row: SalesReportRow): boolean => row.parts === null || row.parts.returns === 0n || row.parts.sales > row.parts.returns;
 
 function topItems(report: SalesReport): TopItem[] {
   return byAmount(report.rows.filter(sold)).slice(0, TOP_ITEMS).map(topItem);
