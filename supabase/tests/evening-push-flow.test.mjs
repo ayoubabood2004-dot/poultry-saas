@@ -1,7 +1,9 @@
 // «إشعار المساء» (0045، العقد docs/plans/0045/contract-0045.md) طرفاً لطرف: القاعدة الحقيقية (push_subscribe وpush_test وpush_claim وpush_done)
 // والمُرسِل الحقيقيّ (run من supabase/functions/evening-push/run.ts محزوماً بـesbuild: المصدر لا نسخة منه) بمفاتيح VAPID حقيقية، وPostgREST مزيّف
 // ينادي دالّتي الخادم بمفتاح الخادم (service_role بحدوده) ويثبت كطلب الوظيفة، وخدمة إشعارات مزيّفة تفكّ كلّ إشعار بمفتاح الهاتف (RFC 8291)
-// وتتحقّق من توقيع VAPID (RFC 8292) ومطالباته. ومعه: نمط النقطة في القاعدة = نمط الوظيفة حرفاً وسلوكاً.
+// وتتحقّق من توقيع VAPID (RFC 8292) ومطالباته. ومعه: نمط النقطة في القاعدة = نمط الوظيفة حرفاً وسلوكاً؛ وجواب القاعدة الحقيقيّ (push_subscribe
+// وpush_status وpush_unsubscribe) وجواب الوظيفة الحقيقيّ (handle) يمرّان بمحلّلات الشاشات الحقيقية (parsePushStatus وparsePushRun) وبسطر البطاقة
+// (lastLine)، محزومةً من src بـesbuild كفحص story-0043، فاسمُ حقلٍ أو شكلُ وقتٍ أو رمزُ خطأٍ يختلف بين الطرفين يُمسك هنا.
 // الخطّ الزمنيّ: ثلاثة هواتف حقيقية المفاتيح (المالك FCM، والعامل Mozilla يردّ 410، والمحاسب Apple يردّ 429 ثمّ يقبل)؛ تجربة المالك بـ{tests: true}؛
 // المساء 20:05 ثمّ موعد الإعادة 20:30؛ اليوم التالي بمفتاح وظيفة لا يطابق القاعدة ثمّ بالصحيح؛ وبلا مفتاح.
 // منشآت هذا الملفّ وحدها: المعرّفات d4546000 والهواتف 96477045460. ويترك المفتاح فارغاً وكلّ صفّ إرسال منتهياً.
@@ -49,7 +51,7 @@ async function loadSender() {
   const result = await build({
     stdin: {
       contents: [
-        "export { run } from './supabase/functions/evening-push/run.ts';",
+        "export { run, handle } from './supabase/functions/evening-push/run.ts';",
         "export { ENDPOINT_PATTERN, ENDPOINT_MAX, endpointAllowed } from './supabase/functions/evening-push/webpush.ts';",
       ].join('\n'),
       resolveDir: ROOT,
@@ -61,6 +63,50 @@ async function loadSender() {
     platform: 'node',
     target: 'node20',
     logLevel: 'silent',
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+// محلّلات الشاشات وسطر البطاقة من المصدر الحقيقيّ، وcore والجلسة والإشعار المنبثق بدائل (لا نداء ولا رسم هنا).
+const ERRORS = JSON.stringify(path.join(ROOT, 'src', 'lib', 'errors.ts'));
+const SCREEN_CORE = `import { RejectedError } from ${ERRORS};
+export const call = async () => { throw new RejectedError('flow_no_calls', null); };
+export const authed = async () => { throw new RejectedError('flow_no_session', null); };`;
+const SCREEN_STUBS = {
+  session: 'export const useSession = () => ({ status: "loading" }); export const sessionStore = { get: () => ({ status: "loading" }) };',
+  Toast: 'export const toast = () => {}; export function Toaster() { return null; }',
+};
+
+async function loadScreens() {
+  const result = await build({
+    stdin: {
+      contents: [
+        "export { parsePushStatus, parsePushRun } from './src/lib/repo/push.ts';",
+        "export { lastLine } from './src/pages/halls/EveningPushCard.tsx';",
+      ].join('\n'),
+      resolveDir: ROOT,
+      loader: 'tsx',
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    loader: { '.css': 'empty' },
+    define: { 'import.meta.env.DEV': 'false', __APP_VERSION__: '"test"', 'process.env.NODE_ENV': '"production"' },
+    plugins: [
+      {
+        name: 'flow-screens',
+        setup(b) {
+          b.onResolve({ filter: /\/lib\/session$|\/Toast$/ }, (args) => ({ path: args.path.split('/').at(-1), namespace: 'flow-stub' }));
+          b.onLoad({ filter: /.*/, namespace: 'flow-stub' }, (args) => ({ contents: SCREEN_STUBS[args.path], resolveDir: ROOT, loader: 'js' }));
+          b.onResolve({ filter: /^\.\/core$/ }, (args) => (args.importer.replace(/\\/g, '/').includes('src/lib/repo/') ? { path: 'core', namespace: 'flow-core' } : undefined));
+          b.onLoad({ filter: /.*/, namespace: 'flow-core' }, () => ({ contents: SCREEN_CORE, resolveDir: ROOT, loader: 'js' }));
+        },
+      },
+    ],
   });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
@@ -136,6 +182,7 @@ async function scenario(t, db) {
     }
   };
   const sender = await loadSender();
+  const screens = await loadScreens();
 
   // ── الأدوات ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const owner = (sql, params) => db.asOwner((q) => q(sql, params), null, { commit: true });
@@ -232,8 +279,24 @@ async function scenario(t, db) {
     );
     const { ms, ...rest } = summary;
     t.ok(Number.isInteger(ms) && ms >= 0, 'المدّة رقم');
-    return { summary: rest, pushes: net.pushes, rpcs: net.rpcs };
+    return { summary: rest, full: summary, pushes: net.pushes, rpcs: net.rpcs };
   };
+  /** الطلب كما يصل الوظيفة من «أرسل تجربة» (Deno.serve ← handle): البيئة بأسماء أسرارها، والجواب HTTP بجسمه JSON. */
+  const sendRequest = async (vapid, phones, answer, body) => {
+    const net = network(vapid.public, phones, answer);
+    const env = {
+      SUPABASE_URL: SUPABASE,
+      SUPABASE_SECRET_KEYS: JSON.stringify({ default: SERVICE_KEY }),
+      VAPID_PUBLIC_KEY: vapid.public,
+      VAPID_PRIVATE_KEY: vapid.private,
+      VAPID_SUBJECT: SUBJECT,
+    };
+    const request = new Request(`${SUPABASE}/functions/v1/evening-push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await sender.handle(request, (name) => env[name], { fetch: net.fetch, now: () => Date.now(), log: (line) => logs.push(line) });
+    return { status: response.status, json: await response.json(), pushes: net.pushes, rpcs: net.rpcs };
+  };
+  /** حال الهاتف كما تقرؤها البطاقة: جواب push_status الحقيقيّ بمحلّل الشاشة. */
+  const screenStatus = async (user, endpoint) => screens.parsePushStatus(await must(user, 'select public.push_status($1) as v', [endpoint]));
 
   // ── نمط النقطة: القاعدة = الوظيفة حرفاً وسلوكاً ─────────────────────────────────────────────────────────────────
   await section('نمط النقطة', async () => {
@@ -285,14 +348,20 @@ async function scenario(t, db) {
     for (const who of ['owner', 'worker', 'accountant']) {
       const r = await must(U[who], 'select public.push_subscribe($1, $2, $3, $4) as v', [E[who], P[who].p256dh, P[who].auth, vapid.public]);
       t.eq(r.state, 'on', `${who}: مفعَّل بمفاتيح هاتف حقيقية`);
+      same(screens.parsePushStatus(r), { key: vapid.public, state: 'on', since: Date.parse(clock(0, '09:00')), last: null, testWait: 0 },
+        `${who}: جواب التفعيل بمحلّل الشاشة (المفتاح، وon، ومنذ التاسعة، وبلا إشعار بعد)`);
     }
   });
 
   // ── التجربة بـ{tests: true} ──────────────────────────────────────────────────────────────────────────────────────
   await section('التجربة', () => atClock(clock(0, '10:00'), async () => {
     await must(U.owner, 'select public.push_test($1) as v', [E.owner]);
-    const { summary, pushes, rpcs } = await send(vapid, phones, () => [201, null], true);
+    // كما تناديها البطاقة: طلب POST بـ{tests: true} إلى handle، وجوابه HTTP.
+    const { status, json, pushes, rpcs } = await sendRequest(vapid, phones, () => [201, null], { tests: true });
+    const { ms, ...summary } = json;
+    t.eq(status, 200, 'الوظيفة ردّت 200');
     same(summary, { ok: true, claimed: 1, sent: 1, failed: 0, gone: 0, ignored: 0, rounds: 1, more: false }, 'تجربة واحدة أُرسلت');
+    same(screens.parsePushRun(json), { ok: true, claimed: 1, sent: 1, failed: 0, gone: 0, rounds: 1, ms, error: null }, 'وجواب الوظيفة بمحلّل الشاشة');
     same(rpcs, ['push_claim', 'push_done'], 'حجز ثمّ نتيجة');
     const [row] = await rowsOf(E.owner);
     same([row.kind, row.status, row.result_code, row.attempts, row.tag], ['test', 'sent', 201, 1, 'evening-test'], 'صفّ التجربة sent بـ201');
@@ -300,6 +369,16 @@ async function scenario(t, db) {
       [[E.owner, 'ok', '600', null, 'aes128gcm', 'manual', 4096, 65]], 'طلب واحد: VAPID صحيح وTTL عشر دقائق بلا Topic وaes128gcm بلا تحويل');
     same(pushes[0].payload, payloadOf(row), 'والهاتف فكّ الحمولة كما حفظتها القاعدة حرفاً');
     t.ok(row.title.startsWith('تجربة: مزرعة الإرسال · '), `بعنوان التجربة (${row.title})`);
+    const state = await screenStatus(U.owner, E.owner);
+    same(state, {
+      key: vapid.public,
+      state: 'on',
+      since: Date.parse(clock(0, '09:00')),
+      last: { kind: 'test', on: TODAY, status: 'sent', at: Date.parse(clock(0, '10:00')), code: 201, error: null },
+      testWait: 60,
+    }, 'حال الهاتف بعد التجربة بمحلّل الشاشة: آخر إشعار تجربة sent بـ201، والتالية بعد دقيقة');
+    const line = screens.lastLine(state.last);
+    t.ok(line.startsWith('آخر إشعار: تجربة ') && line.endsWith('، وصل إلى خدمة الإشعارات.'), `وسطر البطاقة (${line})`);
   }));
 
   // ── المساء 20:05 ثمّ الإعادة 20:30 ──────────────────────────────────────────────────────────────────────────────
@@ -322,6 +401,25 @@ async function scenario(t, db) {
       'العنوان والرابط إلى التقرير اليوميّ والوسم');
     t.ok(rows.owner.body.includes('الهلاكات: 2'), `والنصّ بهلاكات اليوم (${rows.owner.body.split('\n')[0]})`);
     evening = rows;
+    // ما تعرضه البطاقة على كلّ هاتف بعد المساء: جواب push_status الحقيقيّ بمحلّل الشاشة وسطرها.
+    const at = Date.parse(clock(0, '20:05'));
+    const seen = {
+      owner: await screenStatus(U.owner, E.owner),
+      worker: await screenStatus(U.worker, E.worker),
+      accountant: await screenStatus(U.accountant, E.accountant),
+    };
+    same(Object.values(seen).map((s) => [s.state, s.since, s.testWait]),
+      [['on', Date.parse(clock(0, '09:00')), 0], ['off', null, 0], ['on', Date.parse(clock(0, '09:00')), 0]], 'الحال: العامل off بعد 410، والآخران on');
+    same(Object.values(seen).map((s) => s.last), [
+      { kind: 'evening', on: TODAY, status: 'sent', at, code: 201, error: null },
+      { kind: 'evening', on: TODAY, status: 'gone', at, code: 410, error: 'http_410: push subscription has expired' },
+      { kind: 'evening', on: TODAY, status: 'failed', at, code: 429, error: 'http_429: slow down' },
+    ], 'وآخر إشعار لكلّ هاتف بمحلّل الشاشة');
+    same(Object.values(seen).map((s) => screens.lastLine(s.last)), [
+      'آخر إشعار: خلاصة يوم 15/12/2026، وصل إلى خدمة الإشعارات.',
+      'آخر إشعار: خلاصة يوم 15/12/2026، تعذّر الإرسال: انتهى الاشتراك عند خدمة الإشعارات.',
+      'آخر إشعار: خلاصة يوم 15/12/2026، تعذّر الإرسال (الرمز 429).',
+    ], 'وسطر البطاقة لكلّ هاتف');
   }));
   await section('الإعادة 20:30', () => atClock(clock(0, '20:30'), async () => {
     const { summary, pushes } = await send(vapid, phones, () => [201, null]);
@@ -335,12 +433,19 @@ async function scenario(t, db) {
   // ── مفتاح وظيفة لا يطابق القاعدة، ثمّ الصحيح ─────────────────────────────────────────────────────────────────────
   await section('مفتاح لا يطابق', async () => {
     await atClock(clock(1, '20:05'), async () => {
-      const { summary, pushes, rpcs } = await send(other, phones, () => [201, null]);
+      const { summary, full, pushes, rpcs } = await send(other, phones, () => [201, null]);
       same(summary, { ok: false, error: 'key_mismatch', claimed: 2, sent: 0, failed: 2, gone: 0, ignored: 0, rounds: 1, more: false },
         'المحجوز كلّه key_mismatch والتشغيل يقف بخطئه');
       same([pushes.length, rpcs], [0, ['push_claim', 'push_done']], 'بلا أيّ طلب إلى خدمة إشعارات');
       same([(await rowsOf(E.owner)).at(-1), (await rowsOf(E.accountant)).at(-1)].map((r) => [r.on_date, r.status, r.error, r.attempts]),
         [[day(1), 'failed', 'key_mismatch', 1], [day(1), 'failed', 'key_mismatch', 1]], 'والصفّان failed بسببه');
+      same(screens.parsePushRun(full), { ok: false, claimed: 2, sent: 0, failed: 2, gone: 0, rounds: 1, ms: full.ms, error: 'key_mismatch' },
+        'جواب الوظيفة بمحلّل الشاشة: ok خطأ ورمزه');
+      const state = await screenStatus(U.owner, E.owner);
+      same(state.last, { kind: 'evening', on: day(1), status: 'failed', at: Date.parse(clock(1, '20:05')), code: null, error: 'key_mismatch' },
+        'وآخر إشعار المالك بمحلّل الشاشة');
+      t.eq(screens.lastLine(state.last), 'آخر إشعار: خلاصة يوم 16/12/2026، تعذّر الإرسال: مفتاح الإشعارات في الخادم لا يطابق مفتاح المُرسِل.',
+        'وسطر البطاقة يسمّي السبب');
     });
     await atClock(clock(1, '20:30'), async () => {
       const { summary, pushes } = await send(vapid, phones, () => [201, null]);
@@ -355,6 +460,20 @@ async function scenario(t, db) {
     const { summary, pushes, rpcs } = await send(vapid, phones, () => [201, null]);
     same(summary, { ok: true, claimed: 0, sent: 0, failed: 0, gone: 0, ignored: 0, rounds: 1, more: false }, 'لا شيء يُحجز ولا خطأ');
     same([pushes.length, rpcs], [0, ['push_claim']], 'حجز واحد فقط');
+  }));
+
+  // ── الإيقاف كما تقرؤه البطاقة ───────────────────────────────────────────────────────────────────────────────────
+  await section('الإيقاف', () => atClock(clock(2, '21:00'), async () => {
+    const state = screens.parsePushStatus(await must(U.accountant, 'select public.push_unsubscribe($1) as v', [E.accountant]));
+    same(state, {
+      key: null,
+      state: 'off',
+      since: null,
+      last: { kind: 'evening', on: day(1), status: 'sent', at: Date.parse(clock(1, '20:30')), code: 201, error: null },
+      testWait: 0,
+    }, 'جواب الإيقاف بمحلّل الشاشة: off بلا مفتاح بالخادم، وآخر إشعار باقٍ');
+    t.eq(screens.lastLine(state.last), 'آخر إشعار: خلاصة يوم 16/12/2026، وصل إلى خدمة الإشعارات.', 'وسطر البطاقة');
+    t.eq((await subOf(E.accountant)).retired_reason, 'unsubscribed', 'والصفّ طُوي unsubscribed');
   }));
 
   // ── ما يخرج من المُرسِل، وما يبقى ─────────────────────────────────────────────────────────────────────────────────
