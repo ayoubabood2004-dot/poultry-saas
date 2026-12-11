@@ -379,8 +379,8 @@ export interface SaleInvoice {
   voidReason: string | null;
   canVoid: boolean;
   /**
-   * لماذا لا تُلغى (void_block، فحوص void_sale نفسها بترتيبها): forbidden (الدور) أو out_of_scope أو period_locked أو already_void، أو null (تُلغى أو جواب
-   * قبله).
+   * لماذا لا تُلغى (void_block، فحوص void_sale نفسها بترتيبها): forbidden (الدور) أو out_of_scope أو period_locked أو already_void أو has_returns
+   * أو lot_consumed (سحبت من شراءٍ صُحّح سعره بعدها) أو count_superseded (أقرّها جرد معتمد)، أو null (تُلغى أو جواب قبله).
    */
   voidBlock: string | null;
   /** رُدّ شيء من المقبوض (ساق واحدة على الأقلّ، لا كلّه بالضرورة: انظر payments[].refunded)؛ المردود يُقرأ بالدين. */
@@ -617,6 +617,11 @@ export interface SaleReturnLineInput {
   qty: Milli;
   /** ما رأته الشاشة (المرآة splitReturn)، بالدينار الصحيح. */
   amount: Fils;
+  /**
+   * الباقي من سطر البيع الذي رأته الشاشة بوحدته (left.unitQty): الخادم يقارنه تحت أقفاله فيرفض stale_return إن رجع منه شيء من جهاز آخر ولو بقي
+   * المبلغ نفسه (مراجعة 0046 DB-C4). اختياريّ، والشاشة ترسله دائماً.
+   */
+  left?: Milli;
 }
 
 export interface SaleRefundInput {
@@ -658,6 +663,8 @@ export interface SaleRefund {
   cashAccountId: string;
   cashAccountName: string;
   amount: Fils;
+  /** أُلغيت من كشف الزبون (void_party_payment)، فعاد مالها للصندوق ولا تُعدّ في refunded (مراجعة 0046 DB-P2). */
+  reversed: boolean;
 }
 
 /** أين ذهب ما طُرح بالمرتجع (توزيع قيده): الفاتورة أوّلاً ثمّ الأقدم. kind نوع القيد (invoice، opening، …). */
@@ -699,6 +706,7 @@ export interface SaleReturn {
   warehouseId: string;
   warehouseName: string;
   total: Fils;
+  /** ما رُدّ نقداً الآن: سيقانه غير المعكوسة (والملغى: ما رُدّ يوم رُحّل). */
   refunded: Fils;
   /** ما طُرح من دين الزبون = total − refunded. */
   credited: Fils;
@@ -748,6 +756,7 @@ export function parseSaleReturn(value: unknown): SaleReturn {
       cashAccountId: str(leg, 'cash_account_id'),
       cashAccountName: str(leg, 'cash_account_name'),
       amount: fils(leg, 'amount'),
+      reversed: flag(leg, 'reversed'),
     })),
     cost: costOf(json),
     detail: null,
@@ -785,7 +794,13 @@ export async function recordSaleReturn(request: SaleReturnRequest): Promise<Sale
       p_return_id: request.returnId,
       p_sale_id: request.saleId,
       p_returned_on: request.returnedOn,
-      p_lines: request.lines.map((line) => ({ id: line.id, sale_line_id: line.saleLineId, qty: decimalText(line.qty, 3), amount: dinarArg(line.amount) })),
+      p_lines: request.lines.map((line) => ({
+        id: line.id,
+        sale_line_id: line.saleLineId,
+        qty: decimalText(line.qty, 3),
+        amount: dinarArg(line.amount),
+        ...(line.left === undefined ? {} : { left: decimalText(line.left, 3) }),
+      })),
       p_refunds: request.refunds.map((leg) => ({ id: leg.id, cash_account_id: leg.cashAccountId, amount: dinarArg(leg.amount) })),
       p_note: request.note,
     }),

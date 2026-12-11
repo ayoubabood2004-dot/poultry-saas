@@ -103,7 +103,7 @@ export default async function (t) {
     t.eq(doc.detail, null, `record_sale_return.${name}: جواب الكاتب بلا تفصيل`);
     t.eq(doc.credited, doc.total - doc.refunded, `record_sale_return.${name}: المطروح = المبلغ − المردود`);
     t.eq(doc.lines.reduce((sum, line) => sum + line.amount, 0n), doc.total, `record_sale_return.${name}: مجموع السطور = المبلغ`);
-    t.eq(doc.refunds.reduce((sum, leg) => sum + leg.amount, 0n), doc.refunded, `record_sale_return.${name}: مجموع السيقان = المردود`);
+    t.eq(doc.refunds.filter((leg) => !leg.reversed).reduce((sum, leg) => sum + leg.amount, 0n), doc.refunded, `record_sale_return.${name}: مجموع السيقان الحيّة = المردود`);
     t.ok(/^SR-\d{4}-\d{4}$/u.test(doc.docNo), `record_sale_return.${name}: رقم SR`);
   }
   t.eq(S.parseSaleReturn(J.record_sale_return.walk_in).walkIn, true, 'walk_in: زبون نقديّ');
@@ -126,7 +126,13 @@ export default async function (t) {
     [['invoice', 'sale', 'FD-2026-0001', '2026-12-08', 55877_00n]],
     'two_boxes: ما طُرح ذهب لفاتورته',
   );
-  t.same(two.refunds.map((leg) => [leg.legNo, leg.cashAccountName, leg.amount]), [[1, 'الصندوق', 10000_00n], [2, 'المصرف', 5000_00n]], 'two_boxes: ساقان بصندوقيهما');
+  t.same(two.refunds.map((leg) => [leg.legNo, leg.cashAccountName, leg.amount, leg.reversed]), [[1, 'الصندوق', 10000_00n, false], [2, 'المصرف', 5000_00n, false]], 'two_boxes: ساقان حيّتان بصندوقيهما');
+  const walkVoided = S.parseSaleReturn(J.sale_return_detail.walk_in_voided);
+  t.same([walkVoided.status, walkVoided.refunds.length > 0 && walkVoided.refunds.every((leg) => leg.reversed), walkVoided.refunded], ['void', true, walkVoided.total],
+    'walk_in_voided: سيقان النقديّ أُعيدت بإلغائه، والمردود ما رُدّ يوم رُحّل (مراجعة 0046 DB-P2)');
+  const noFlag = clone(J.sale_return_detail.two_boxes);
+  delete noFlag.refunds[0].reversed;
+  t.throws(() => S.parseSaleReturn(noFlag), 'ساق بلا reversed خطأ شكل', /reversed/u);
   t.same(two.lines.map((line) => [line.itemName, line.unitLabel, line.unitQty, line.qtyBase, line.factor]), [['علف بادئ', 'كيس 50 كغم', 2_000n, 100_000n, 50_000_000n], ['علف نامي', null, 3_000n, 3_000n, 1_000_000n]], 'two_boxes: السطور بوحداتها (الأساس بلا اسم)');
   t.eq(S.parseSaleReturn(J.sale_return_detail.surplus).detail?.leftCredit, 3000_00n, 'surplus: الفائض رصيد للزبون');
   t.eq(S.parseSaleReturn(J.sale_return_detail.spread).detail?.applied.length, 2, 'spread: على فاتورتين');
@@ -246,15 +252,15 @@ export default async function (t) {
   try {
     await S.recordSaleReturn({
       clientRef: 'ref-1', returnId: 'ret-1', saleId: 'sale-1', returnedOn: '2026-12-11', note: 'كيس ممزّق',
-      lines: [{ id: 'l-1', saleLineId: 'sl-1', qty: 2_500n, amount: 20000_00n }],
+      lines: [{ id: 'l-1', saleLineId: 'sl-1', qty: 2_500n, amount: 20000_00n, left: 10_000n }, { id: 'l-2', saleLineId: 'sl-2', qty: 1_000n, amount: 600_00n }],
       refunds: [{ id: 'g-1', cashAccountId: 'box-1', amount: 5000_00n }],
     });
     t.same(calls.at(-1), ['record_sale_return', {
       p_client_ref: 'ref-1', p_return_id: 'ret-1', p_sale_id: 'sale-1', p_returned_on: '2026-12-11',
-      p_lines: [{ id: 'l-1', sale_line_id: 'sl-1', qty: '2.500', amount: '20000' }],
+      p_lines: [{ id: 'l-1', sale_line_id: 'sl-1', qty: '2.500', amount: '20000', left: '10.000' }, { id: 'l-2', sale_line_id: 'sl-2', qty: '1.000', amount: '600' }],
       p_refunds: [{ id: 'g-1', cash_account_id: 'box-1', amount: '5000' }],
       p_note: 'كيس ممزّق',
-    }], 'record_sale_return: الوسائط بأسماء العقد');
+    }], 'record_sale_return: الوسائط بأسماء العقد، والباقي المرئيّ left حين تعرفه الشاشة (مراجعة 0046 DB-C4)');
     await S.voidSaleReturn('ref-2', 'ret-1', 'خطأ');
     t.same(calls.at(-1), ['void_sale_return', { p_return_id: 'ret-1', p_reason: 'خطأ', p_client_ref: 'ref-2' }], 'void_sale_return: الوسائط');
     await S.loadSaleReturn('ret-9');

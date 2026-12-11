@@ -18,7 +18,7 @@
 --     والنوع والشهر، والإيراد صافٍ ومعه المبيعات والمرتجع والخصم)، وmoney_sales (الإيراد والكلفة صافيان ومفتاح returns)، وentry_detail (sale_return
 --     وsale_refund)، وcash_class وcash_class_rank وmoney_moves (الصنف sale_refund)، وstock_doc_label وstock_doc_memo وitem_ledger (المرتجع برقمه وجهته
 --     وفاتورته). والمفاتيح القديمة بشكلها ومعناها، إلّا الإيراد صار صافياً بعد المرتجع (ولا مرتجع قبل 0046، فلا يتغيّر رقمٌ مضى).
---   • الثوابت: verify_sale_returns (سبعة فحوص، مفتاح الخادم)؛ وفي الموجود: verify_sales (قيود النقديّ من مرتجع فاتورته) وverify_ledger (party_payout بقيد
+--   • الثوابت: verify_sale_returns (ثمانية فحوص، مفتاح الخادم)؛ وفي الموجود: verify_sales (قيود النقديّ من مرتجع فاتورته) وverify_ledger (party_payout بقيد
 --     مستنده sale_return) وverify_stock (حفظ القيمة يزيد كلفة المرتجعات المرحَّلة).
 -- قرارات بلا سؤال (داخل الخطوط الحمر والعقد، وتُعرض على المالك):
 --   • ما بقي من قيد المرتجع بعد الردّ النقديّ يُخصَّص لفاتورته أوّلاً ثمّ لأقدم ديون الزبون بالقاعدة 27، والفائض رصيدٌ له؛ والردّ النقديّ يُقبل ولو بقي على
@@ -29,7 +29,11 @@
 --     بفاتورة).
 --   • التصحيح: السبب «تصحيح» أو «تصحيح: …»، والجديدة بمعرّفات جديدة (معرّف مستعمل id_conflict قبل أيّ إلغاء)، وكلّ ما يرفضه أحد النداءين يرفضه بجملته.
 --   • الإعادة بالمرجع بعد إلغاء المرتجع id_conflict («سُجّل ثمّ أُلغي»)، كـrecord_sale_v2.
--- تراجع: rollback_0046.sql — يرجّع الدوالّ السبع عشرة بآخر أجسامها حرفاً، ويُسقط الجديد ويرجّع القوائم، ويرفض بصوت إن بقي مرتجع أو تصحيح.
+--   • مراجعة 0046 (DECISIONS «مراجعة 0046»): return_snapshots (ثابت اللقطة)، والمردود الحيّ وساقٌ «أُعيدت» في كلّ قارئ (sale_return_refunded)، وvoid_block
+--     يقول lot_consumed وcount_superseded، وإعادة التصحيح بعد إلغاء الجديدة أو تصحيحها id_conflict، و«زبون نقديّ» قبل أقفال التصحيح، والباقي المرئيّ left
+--     في المرتجع، وpaid_party_change (لا يتغيّر زبون فاتورة دُفع منها عند البيع)، والفاتورة المصحَّحة وعكسها خارج day_balance وday_balance_sections
+--     وitem_ledger.
+-- تراجع: rollback_0046.sql — يرجّع الدوالّ التسع عشرة بآخر أجسامها حرفاً، ويُسقط الجديد ويرجّع القوائم، ويرفض بصوت إن بقي مرتجع أو تصحيح.
 
 set lock_timeout = '5s';
 
@@ -340,12 +344,24 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- جواب المرتجع (الكاتب وsale_return_detail)؛ المال نصوص بالدينار، والكلفة تحت cost.money (strip_cost وmask).
+-- ما رُدّ فعلاً من مرتجع (مراجعة 0046 DB-P2): المرحَّل = سيقانه التي لم تُعكس (ساق الزبون باسمه تُلغى من كشفه بـvoid_party_payment، E44، فيعود
+-- مالها للصندوق ويُطرح ما يقابلها من دينه)، والملغى = ما سُجّل له يوم رُحّل. فلا يقول قارئٌ «رُدّ» لمالٍ عاد.
+create or replace function private.sale_return_refunded(p_return uuid)
+returns numeric
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when h.status = 'void' then h.refunded else coalesce((select sum(g.amount) from public.sales_return_refunds g
+      where g.org_id = h.org_id and g.return_id = h.id
+        and not exists (select 1 from public.party_entries r where r.org_id = g.org_id and r.reverses_entry_id = g.payout_entry_id)), 0) end
+  from public.sales_returns h
+  where h.org_id = public.auth_org() and h.id = p_return
+$$;
+
 create or replace function private.sale_return_result(p_return uuid)
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object('id', h.id, 'doc_no', h.doc_no, 'returned_on', h.returned_on, 'status', h.status, 'sale_id', h.sale_id, 'sale_doc_no', s.doc_no,
     'party_id', h.party_id, 'party_name', p.name, 'walk_in', h.walk_in, 'warehouse_id', h.warehouse_id, 'warehouse_name', w.name,
-    'total', h.total::text, 'refunded', h.refunded::text, 'credited', (h.total - h.refunded)::text,
+    'total', h.total::text, 'refunded', v.refunded::text, 'credited', (h.total - v.refunded)::text,
     'lines', (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'line_no', y.line_no, 'sale_line_id', y.sale_line_id, 'item_id', l.item_id,
         'item_name', i.name, 'base_unit', l.base_unit, 'unit_label', l.unit_label, 'unit_factor', l.unit_factor::text, 'unit_qty', y.unit_qty::text,
         'qty_base', y.qty_base::text, 'amount', y.amount::text,
@@ -356,7 +372,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
       join public.items i on i.org_id = l.org_id and i.id = l.item_id
       where y.org_id = h.org_id and y.return_id = h.id),
     'refunds', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'leg_no', g.leg_no, 'cash_account_id', g.cash_account_id, 'cash_account_name', a.name,
-        'amount', g.amount::text) order by g.leg_no), '[]'::jsonb)
+        'amount', g.amount::text,
+        'reversed', exists (select 1 from public.party_entries r where r.org_id = g.org_id and r.reverses_entry_id = g.payout_entry_id))
+      order by g.leg_no), '[]'::jsonb)
       from public.sales_return_refunds g join public.cash_accounts a on a.org_id = g.org_id and a.id = g.cash_account_id
       where g.org_id = h.org_id and g.return_id = h.id),
     'cost', jsonb_build_object('money', jsonb_build_object('cost', k.cost::text, 'profit', (h.total - k.cost)::text)))
@@ -365,6 +383,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   join public.parties p on p.org_id = h.org_id and p.id = h.party_id
   join public.warehouses w on w.org_id = h.org_id and w.id = h.warehouse_id
   cross join lateral (select coalesce(sum(y.cost), 0) as cost from public.sales_return_lines y where y.org_id = h.org_id and y.return_id = h.id) as k
+  cross join lateral (select private.sale_return_refunded(h.id) as refunded) as v
   where h.org_id = public.auth_org() and h.id = p_return
 $$;
 
@@ -456,6 +475,7 @@ declare
   v_sale_lines uuid[] := '{}';
   v_qty numeric[] := '{}';
   v_seen numeric[] := '{}';
+  v_left numeric[] := '{}';
   v_items uuid[] := '{}';
   v_names text[] := '{}';
   v_base_unit text[] := '{}';
@@ -517,6 +537,14 @@ begin
     v_seen[k] := private.json_num(o, 'amount');
     if v_seen[k] is null then
       raise exception 'bad_lines' using hint = 'سطر من المرتجع وصل دون المبلغ الذي رأته الشاشة، فلا يُعرف أنّه لم يتغيّر. حدّث الشاشة وأعد المحاولة.';
+    end if;
+    -- مراجعة 0046 DB-C4: الباقي الذي رأته الشاشة بوحدة السطر (اختياريّ: الواجهة المنشورة لا ترسله)؛ يُقارن تحت الأقفال فيمسك مرتجعاً آخر ولو بقي
+    -- المبلغ نفسه (السعر لكلّ وحدة واحد في السطر، فالمبلغ وحده لا يكشف كيساً رجع من جهاز آخر).
+    if o ? 'left' and jsonb_typeof(o -> 'left') <> 'null' then
+      v_left[k] := private.json_num(o, 'left');
+      if v_left[k] is null then
+        raise exception 'bad_lines' using hint = 'سطر من المرتجع وصل بباقٍ غير مقروء. حدّث الشاشة وأعد المحاولة.';
+      end if;
     end if;
   end loop;
   if (select count(distinct y) from unnest(v_line_ids) as y) <> v_n then
@@ -626,6 +654,11 @@ begin
       raise exception 'qty_not_positive' using hint = format('اكتب كمية «%s» الراجعة أكبر من صفر، بثلاث مراتب عشرية كحدّ أقصى.', v_names[k]);
     end if;
     select * into s from private.sale_line_left(v_sale_lines[k]);
+    if v_left[k] is not null and v_left[k] <> s.unit_qty then
+      raise exception 'stale_return' using hint = format('تغيّر الباقي من «%s» في الفاتورة %s منذ قرأت الشاشة (صار %s بدل %s)، فقد سُجّل عليها مرتجع آخر. حدّث الشاشة وراجع المرتجع.',
+        v_names[k], x.doc_no, private.sale_unit_qty_text(s.unit_qty, v_label[k], v_base_unit[k], v_factor[k]),
+        private.sale_unit_qty_text(v_left[k], v_label[k], v_base_unit[k], v_factor[k]));
+    end if;
     select * into sp from private.sale_return_split(v_qty[k], v_factor[k], s.unit_qty, s.qty_base, s.net, s.cost, v_base_unit[k] = 'pc');
     if sp.reason = 'exceeds' then
       raise exception 'return_exceeds' using hint = case when s.unit_qty <= 0
@@ -840,6 +873,7 @@ declare
   v_whs uuid[];
   v_pairs_items uuid[];
   v_pairs_whs uuid[];
+  v_paid numeric;
   r record;
 begin
   set local lock_timeout = '5s';
@@ -848,6 +882,17 @@ begin
   v_cached := private.ref_claim(v_fn, p_client_ref, jsonb_build_object('old', p_old_sale, 'reason', p_reason, 'sale', p_sale_id, 'warehouse', p_warehouse,
     'party', p_party, 'on', p_sold_on, 'lines', p_lines, 'discount', p_invoice_discount, 'payments', p_payments, 'note', p_note));
   if v_cached is not null then
+    -- مراجعة 0046 DB-C2: الجديدة أُلغيت أو صُحّحت بعد أوّل جواب، فـ«حُفظ» لها يكذب (كإعادة المرتجع بعد إلغائه): الجملة تسمّي ما جرى وما بقي.
+    select * into x from public.sales_invoices y where y.org_id = v_org and y.id = p_sale_id;
+    if x.status = 'void' then
+      select n.doc_no into v_text from public.sale_corrections c join public.sales_invoices n on n.org_id = c.org_id and n.id = c.new_sale_id
+      where c.org_id = v_org and c.old_sale_id = x.id;
+      raise exception 'id_conflict' using hint = case when v_text is null
+        then format('صُحّحت الفاتورة %s من قبل بالفاتورة %s، ثمّ أُلغيت %s. افتح الفاتورة %s لترى ما سُجّل.', v_cached #>> '{old,doc_no}', x.doc_no,
+          x.doc_no, x.doc_no)
+        else format('صُحّحت الفاتورة %s من قبل بالفاتورة %s، ثمّ صُحّحت %s بالفاتورة %s. افتح الفاتورة %s.', v_cached #>> '{old,doc_no}', x.doc_no,
+          x.doc_no, v_text, v_text) end;
+    end if;
     return v_cached;
   end if;
   if p_old_sale is null or p_sale_id is null then
@@ -859,6 +904,11 @@ begin
   v_text := private.note_text(p_reason);
   v_reason := private.check_reason(case when v_text is null then 'تصحيح' else 'تصحيح: ' || v_text end);
 
+  -- مراجعة 0046 DB-C3: «زبون نقديّ» يُنشأ قبل أيّ قفل كما في record_sale_v2؛ وإلّا انتظر التصحيح وهو ممسك بالرصيد إدراجَ أوّل بيع نقديّ في المنشأة،
+  -- وذاك ينتظر الرصيد: تقافل.
+  if p_party is null then
+    perform private.walk_in_party();
+  end if;
   -- معرّف الجديدة: ما سُجّل به شيء (والإعادة بالمرجع نفسه أجابت أعلاه) تعارض، فلا تُلغى القديمة على فاتورة قائمة.
   perform pg_advisory_xact_lock(hashtextextended('sale:' || v_org::text || ':' || p_sale_id::text, 0));
   if exists (select 1 from public.sales_invoices y where y.id = p_sale_id) then
@@ -924,7 +974,19 @@ begin
     perform private.lock_cash_account(r.box, false);
   end loop;
 
+  -- مراجعة 0046 DB-M1: ما دُفع عند البيع يبقى لمن سُجّل له (void_sale يُبقي دفعة الزبون باسمه رصيداً له ويردّ سيقان النقديّ من الصندوق)، فتغيير الزبون
+  -- على فاتورة دُفع منها يصنع رصيداً لمن لم يدفع مرّتين أو ينقص الصندوق بمالٍ قُبض فعلاً. يُرفض بعد رفوض الإلغاء وقبل رفوض الجديدة؛ والدفعة تُلغى من
+  -- كشف من دفعها أوّلاً (E44) إن سُجّلت لغير صاحبها.
+  v_paid := (private.sale_paid(x.id)).paid;
   perform public.void_sale(p_old_sale, v_reason, private.derived_ref(p_client_ref, 1));
+  if v_paid > 0 and v_new_party is not null and v_new_party <> x.party_id then
+    select p.name into v_text from public.parties p where p.org_id = v_org and p.id = x.party_id;
+    raise exception 'paid_party_change' using hint = case when x.walk_in
+      then format('الفاتورة %s لزبون نقديّ وقُبض ثمنها %s دينار، فالتصحيح يُبقيها لزبون نقديّ. لتكون لزبون باسمه ألغِها وسجّل له فاتورة جديدة بما دفعه فعلاً.',
+        x.doc_no, private.money_text(v_paid))
+      else format('دُفع %s دينار من الفاتورة %s عند البيع، وهو مسجَّل لـ«%s». صحّحها لـ«%s» نفسه، أو ألغِ الدفعة من كشف «%s» أوّلاً ثمّ صحّحها لغيره.',
+        private.money_text(v_paid), x.doc_no, v_text, v_text, v_text) end;
+  end if;
   v_new := public.record_sale_v2(private.derived_ref(p_client_ref, 2), p_sale_id, p_warehouse, p_party, p_sold_on, p_lines, p_invoice_discount,
     p_payments, p_note);
   insert into public.sale_corrections (org_id, old_sale_id, old_warehouse_id, new_sale_id, new_warehouse_id, reason, client_ref)
@@ -1035,6 +1097,20 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when exists (select 1 from public.period_locks l where l.org_id = s.org_id and public.app_today() <= l.locked_through) then 'period_locked'
     when s.status = 'void' then 'already_void'
     when exists (select 1 from public.sales_returns r where r.org_id = s.org_id and r.sale_id = s.id and r.status = 'posted') then 'has_returns'
+    -- مراجعة 0046 DB-C1: أوّل حركة بيع بترتيب seq (كما يعكسها void_sale) سحبت من شراءٍ وُزّع عليه تصحيح سعر بعدها (lot_consumed)، أو أقرّها جرد
+    -- معتمد في يومها أو بعده (count_superseded).
+    else (select case when q.revalued then 'lot_consumed' else 'count_superseded' end from (
+        select m.seq,
+          exists (select 1 from public.stock_lots l join public.stock_lots o on o.org_id = l.org_id and o.id = coalesce(l.origin_lot_id, l.id)
+            join public.receipt_revaluations v on v.org_id = o.org_id and v.receipt_line_id = o.source_line_id and v.status = 'posted'
+              and (v.marks ->> m.warehouse_id::text)::bigint >= m.seq
+            where l.org_id = m.org_id and l.id = m.lot_id and o.source_kind = 'receipt' and m.qty < 0) as revalued,
+          exists (select 1 from public.stock_counts c join public.stock_count_lines x on x.org_id = c.org_id and x.doc_id = c.id and x.item_id = m.item_id
+            where c.org_id = m.org_id and c.warehouse_id = m.warehouse_id and c.status = 'approved' and c.counted_on >= m.moved_on
+              and x.snapshot_seq >= m.seq and m.qty <> 0) as counted
+        from public.stock_moves m
+        where m.org_id = s.org_id and m.doc_kind = 'sale' and m.doc_id = s.id and m.reverses_move_id is null
+      ) as q where q.revalued or q.counted order by q.seq limit 1)
   end
   from public.sales_invoices s where s.org_id = public.auth_org() and s.id = p_sale
 $$;
@@ -1069,7 +1145,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
       from public.sales_payments y join public.cash_accounts a on a.org_id = y.org_id and a.id = y.cash_account_id
       where y.org_id = s.org_id and y.sale_id = s.id),
     'returns', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'doc_no', r.doc_no, 'returned_on', r.returned_on, 'status', r.status,
-        'total', r.total::text, 'refunded', r.refunded::text) order by r.returned_on, r.posted_at, r.id), '[]'::jsonb)
+        'total', r.total::text, 'refunded', private.sale_return_refunded(r.id)::text) order by r.returned_on, r.posted_at, r.id), '[]'::jsonb)
       from public.sales_returns r where r.org_id = s.org_id and r.sale_id = s.id),
     'returned_total', (select coalesce(sum(r.total), 0) from public.sales_returns r
       where r.org_id = s.org_id and r.sale_id = s.id and r.status = 'posted')::text,
@@ -1159,7 +1235,7 @@ begin
   -- 0046: المرتجعات بيومها في المدّة (حتى 1000، والأحدث أوّلاً) ومجاميعها، والصافي = المبيعات − المرتجع؛ والمفاتيح القديمة بمعناها.
   with listed as (
     select h.id, h.doc_no, h.returned_on, h.status, h.sale_id, s.doc_no as sale_doc_no, h.party_id, p.name as party_name, h.walk_in,
-      h.warehouse_id, w.name as warehouse_name, h.total, h.refunded, h.posted_at, k.lines, k.cost, f.item_name
+      h.warehouse_id, w.name as warehouse_name, h.total, private.sale_return_refunded(h.id) as refunded, h.posted_at, k.lines, k.cost, f.item_name
     from public.sales_returns h
     join public.sales_invoices s on s.org_id = h.org_id and s.id = h.sale_id
     join public.parties p on p.org_id = h.org_id and p.id = h.party_id
@@ -1485,7 +1561,7 @@ begin
           join public.sales_lines l on l.org_id = y.org_id and l.id = y.sale_line_id
           join public.items i on i.org_id = l.org_id and i.id = l.item_id
           where y.org_id = v_org and y.return_id = h.id), '[]'::jsonb),
-        'total', h.total::text, 'refunded', h.refunded::text, 'walk_in', h.walk_in, 'note', h.note)
+        'total', h.total::text, 'refunded', private.sale_return_refunded(h.id)::text, 'walk_in', h.walk_in, 'note', h.note)
     into v_out
     from public.sales_returns h
     join public.sales_invoices s on s.org_id = h.org_id and s.id = h.sale_id
@@ -1762,6 +1838,142 @@ language sql stable security definer set search_path = public, pg_temp as $$
   end
 $$;
 
+-- public.day_balance وpublic.day_balance_sections (مراجعة 0046 DB-M2): الفاتورة المصحَّحة وعكسها خارج الرصيد، كإلغاء في يومه: التصحيح «هذه هي
+-- الفاتورة»، فلا يعدّ يومٌ بين القديمة والتصحيح البيعَ مرّتين ولا يتغيّر رصيد يومٍ مضى بتصحيح السعر. والملغى بلا تصحيح «يبقى حتى يوم الإلغاء» كما كان
+-- (DECISIONS 2026-11-09). جسماهما الأخيران من 0022_day_balance.sql و0043_story_counts.sql.
+create or replace function public.day_balance(p_category uuid, p_on date, p_warehouse uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_on date := coalesce(p_on, public.app_today());
+  c public.item_categories;
+  w public.warehouses;
+  v_members uuid[];
+  v_rows jsonb;
+begin
+  perform private.require('read');
+  if not isfinite(v_on) then
+    raise exception 'date_required' using hint = 'اختر يوماً من التقويم.';
+  end if;
+  if v_on > v_today then
+    raise exception 'day_in_future' using hint = format('يوم %s لم يأتِ بعد؛ الرصيد يُعرض حتى اليوم %s.',
+      to_char(v_on, 'DD/MM/YYYY'), to_char(v_today, 'DD/MM/YYYY'));
+  end if;
+  if p_warehouse is not null then
+    select * into w from public.warehouses x where x.org_id = v_org and x.id = p_warehouse;
+    if w.id is null or not public.in_scope_wh(w.id) then
+      raise exception 'out_of_scope' using hint = 'هذا المخزن خارج نطاقك أو غير موجود في منشأتك.';
+    end if;
+  end if;
+  if p_category is not null then
+    select * into c from public.item_categories x where x.org_id = v_org and x.id = p_category;
+    if c.id is null then
+      raise exception 'category_not_found' using hint = 'هذا التصنيف غير موجود في منشأتك. حدّث الشاشة واختر من جديد.';
+    end if;
+    if c.archived_at is not null then
+      raise exception 'category_archived' using hint = format('التصنيف «%s» مؤرشف. أعِده من «إعداد المخزن» أو اختر تصنيفاً آخر.', c.name);
+    end if;
+    v_members := private.category_members(c.id);
+  end if;
+  with stores as (
+    select y.id, y.kind from public.warehouses y
+    where y.org_id = v_org and (case when p_warehouse is null then public.in_scope_wh(y.id) else y.id = p_warehouse end)
+  ), picked as (
+    select i.id, i.name, i.name_norm, i.kind, i.base_unit, array_position(v_members, i.id) as pos
+    from public.items i
+    where i.org_id = v_org and i.archived_at is null and (p_category is null or i.id = any (v_members))
+      and exists (select 1 from stores s where private.item_admissible(s.kind, i.kind))
+  ), bal as (
+    select m.item_id, sum(m.qty) as qty from public.stock_moves m
+    where m.org_id = v_org and m.moved_on <= v_on and m.item_id in (select p.id from picked p) and m.warehouse_id in (select s.id from stores s)
+      and not exists (select 1 from public.sale_corrections k where m.doc_kind = 'sale' and k.org_id = m.org_id and k.old_sale_id = m.doc_id)
+    group by m.item_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('item_id', p.id, 'name', p.name, 'kind', p.kind, 'base_unit', p.base_unit,
+      'qty', round(coalesce(b.qty, 0), 3)::text,
+      'note', case when n.id is null then null else jsonb_build_object('text', n.note, 'version', n.version) end)
+    order by p.pos nulls last, p.name_norm collate "C", p.id), '[]'::jsonb)
+  into v_rows
+  from picked p
+  left join bal b on b.item_id = p.id
+  left join public.stock_day_notes n on n.org_id = v_org and n.item_id = p.id and n.on_date = v_on;
+  return jsonb_build_object(
+    'today', v_today,
+    'on', v_on,
+    'category', case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name, 'members', to_jsonb(v_members)) end,
+    'warehouse', case when w.id is null then null else jsonb_build_object('id', w.id, 'name', w.name) end,
+    'stores', coalesce((select jsonb_agg(jsonb_build_object('id', y.id, 'name', y.name, 'kind', y.kind) order by y.name collate "C", y.id)
+      from public.warehouses y where y.org_id = v_org and y.archived_at is null and public.in_scope_wh(y.id)), '[]'::jsonb),
+    'categories', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name,
+        'items', (select count(*) from public.items i where i.org_id = k.org_id and i.category_id = k.id and i.archived_at is null))
+        order by k.name collate "C", k.id)
+      from public.item_categories k where k.org_id = v_org and k.archived_at is null), '[]'::jsonb),
+    'can_note', public.can('stock_note.write'),
+    'can_manage', public.can('stores.manage'),
+    'rows', v_rows);
+end
+$$;
+
+
+create or replace function public.day_balance_sections(p_on date) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_on date := coalesce(p_on, public.app_today());
+  v_sections jsonb;
+begin
+  perform private.require('read');
+  if not isfinite(v_on) then
+    raise exception 'date_required' using hint = 'اختر يوماً من التقويم.';
+  end if;
+  if v_on > v_today then
+    raise exception 'day_in_future' using hint = format('يوم %s لم يأتِ بعد؛ الرصيد يُعرض حتى اليوم %s.', to_char(v_on, 'DD/MM/YYYY'), to_char(v_today, 'DD/MM/YYYY'));
+  end if;
+  with stores as (
+    select y.id, y.kind from public.warehouses y where y.org_id = v_org and public.in_scope_wh(y.id)
+  ), picked as (
+    select i.id, i.name, i.name_norm, i.kind, i.base_unit, i.category_id,
+      case when i.kind in ('raw', 'additive') then 'feed_materials' when i.kind = 'feed' then 'feed' else 'other' end as section
+    from public.items i
+    where i.org_id = v_org and i.archived_at is null and exists (select 1 from stores s where private.item_admissible(s.kind, i.kind))
+  ), bal as (
+    -- entered (0043): حركة داخلة أصلية حتى اليوم لم يُعكس منها حتى اليوم شيء. العكس بتاريخ يوم الإلغاء لا قبل أصله، وعكس الداخلة سالبٌ معكوس ولا يُعكس
+    -- العكس (محفّز الحركة)، فالداخلة الأصلية حتى اليوم أكثر من عكوسها السالبة حتى اليوم بالضبط حين بقيت منها واحدة: عدٌّ في التجميع نفسه بلا قراءة.
+    select m.item_id, sum(m.qty) as qty,
+      count(*) filter (where m.qty > 0 and m.reverses_move_id is null) > count(*) filter (where m.qty < 0 and m.reverses_move_id is not null) as entered
+    from public.stock_moves m
+    where m.org_id = v_org and m.moved_on <= v_on and m.item_id in (select p.id from picked p) and m.warehouse_id in (select s.id from stores s)
+      and not exists (select 1 from public.sale_corrections k where m.doc_kind = 'sale' and k.org_id = m.org_id and k.old_sale_id = m.doc_id)
+    group by m.item_id
+  ), ranks as (
+    select s.key, x.id, x.n from (values ('feed_materials'), ('feed'), ('other')) as s(key)
+    cross join lateral unnest(private.section_items(s.key)) with ordinality as x(id, n)
+  ), listed as (
+    select p.section, p.id, p.name_norm, c.id as category_id, c.name as category_name, array_position(c.item_order, p.id) as pos, rk.n as rank,
+      jsonb_build_object('item_id', p.id, 'name', p.name, 'kind', p.kind, 'base_unit', p.base_unit, 'qty', round(coalesce(b.qty, 0), 3)::text,
+        'note', case when n.id is null then null else jsonb_build_object('text', n.note, 'version', n.version) end,
+        'category', case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name) end,
+        'mark', private.item_mark_json(mk), 'state', private.stock_state(coalesce(b.qty, 0), mk.low_qty),
+        'entered', coalesce(b.entered, false)) as j
+    from picked p
+    left join bal b on b.item_id = p.id
+    left join ranks rk on rk.key = p.section and rk.id = p.id
+    left join public.item_marks mk on mk.org_id = v_org and mk.item_id = p.id
+    left join public.item_categories c on c.org_id = v_org and c.id = p.category_id and c.archived_at is null
+    left join public.stock_day_notes n on n.org_id = v_org and n.item_id = p.id and n.on_date = v_on
+  )
+  select jsonb_agg(jsonb_build_object('key', k.key, 'rows', coalesce((select jsonb_agg(r.j order by r.rank nulls last, r.category_id is null,
+        r.category_name collate "C", r.category_id, r.pos nulls last, r.name_norm collate "C", r.id) from listed r where r.section = k.key), '[]'::jsonb)) order by k.n)
+  into v_sections
+  from (values (1, 'feed_materials'), (2, 'feed'), (3, 'other')) as k(n, key);
+  return jsonb_build_object('today', v_today, 'on', v_on, 'can_note', public.can('stock_note.write'), 'sections', v_sections,
+    'colors', private.store_colors_json(), 'can_arrange', public.can('stores.manage'));
+end
+$$;
+
+
 -- public.item_ledger: رأس المرتجع (الجهة والملاحظة والسبب) ومفتاح of_sale بفاتورته (جسمه الأخير من 0041_hall_order_ledger.sql).
 create or replace function public.item_ledger(p_item uuid, p_warehouse uuid, p_month date, p_voided boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -1802,18 +2014,21 @@ begin
     select m.seq, m.doc_kind, m.doc_id, m.qty, m.moved_on, m.reverses_move_id is not null as reversal,
       exists (select 1 from public.stock_moves r where r.org_id = m.org_id and r.reverses_move_id = m.id) as reversed,
       exists (select 1 from public.stock_moves r where r.org_id = m.org_id and r.reverses_move_id = m.id and r.moved_on = m.moved_on)
-        or exists (select 1 from public.stock_moves o where o.org_id = m.org_id and o.id = m.reverses_move_id and o.moved_on = m.moved_on) as same_day
+        or exists (select 1 from public.stock_moves o where o.org_id = m.org_id and o.id = m.reverses_move_id and o.moved_on = m.moved_on) as same_day,
+      -- مراجعة 0046 DB-M2: فاتورة صُحّحت وعكسها يغيبان كإلغاء في يومه، وفي «الملغى» يظهران سطرين بلا أثر على الرصيد ولا المجاميع.
+      m.doc_kind = 'sale' and exists (select 1 from public.sale_corrections k where k.org_id = m.org_id and k.old_sale_id = m.doc_id) as replaced
     from public.stock_moves m
     where m.org_id = v_org and m.item_id = i.id and m.warehouse_id = w.id and m.qty <> 0 and m.moved_on <= v_end
   ), counted as materialized (
-    select mv.* from mv where v_voided or not mv.same_day
+    select mv.* from mv where v_voided or not (mv.same_day or mv.replaced)
   ), grp as materialized (
     select c.moved_on as on_date, c.doc_kind, c.doc_id, c.reversal, min(c.seq) as first_seq, bool_and(c.reversed) as voided,
-      sum(c.qty) filter (where c.qty > 0) as q_in, -sum(c.qty) filter (where c.qty < 0) as q_out, sum(c.qty) as net
+      sum(c.qty) filter (where c.qty > 0) as q_in, -sum(c.qty) filter (where c.qty < 0) as q_out,
+      coalesce(sum(c.qty) filter (where not c.replaced), 0) as net, bool_or(c.replaced) as replaced
     from counted c where c.moved_on >= v_month
     group by c.moved_on, c.doc_kind, c.doc_id, c.reversal
   ), bs as (
-    select coalesce(sum(c.qty), 0) as qty, count(*) > 0 as seen from counted c where c.moved_on < v_month
+    select coalesce(sum(c.qty) filter (where not c.replaced), 0) as qty, count(*) > 0 as seen from counted c where c.moved_on < v_month
   ), page as materialized (
     select q.* from (
       select g.*, row_number() over (order by g.on_date, g.first_seq) as n,
@@ -1892,7 +2107,8 @@ begin
       left join public.sales_returns sr on p.doc_kind = 'sale_return' and sr.org_id = v_org and sr.id = p.doc_id
       left join public.sales_invoices so on so.org_id = sr.org_id and so.id = sr.sale_id), '[]'::jsonb)
   into v_opening, v_prev, v_in, v_out, v_count, v_rows
-  from bs cross join (select sum(g.q_in) as q_in, sum(g.q_out) as q_out, count(*) as n from grp g) as t;
+  from bs cross join (select sum(g.q_in) filter (where not g.replaced) as q_in, sum(g.q_out) filter (where not g.replaced) as q_out, count(*) as n
+    from grp g) as t;
   return jsonb_build_object(
     'item', jsonb_build_object('id', i.id, 'name', i.name, 'base_unit', i.base_unit),
     'warehouse', jsonb_build_object('id', w.id, 'name', w.name),
@@ -3108,12 +3324,34 @@ language sql stable security definer set search_path = public, pg_temp as $$
   join public.sales_invoices n on n.org_id = c.org_id and n.id = c.new_sale_id
   where o.status <> 'void' or o.void_reason is distinct from c.reason or n.posted_at is distinct from o.voided_at
     or o.warehouse_id <> c.old_warehouse_id or n.warehouse_id <> c.new_warehouse_id
+  union all
+  -- ٨) لقطة الباقي (مراجعة 0046 DB-P1): لكلّ سطر مرتجع، الباقي الذي قُيِّم منه = سطر البيع ناقص سطور المرتجعات على سطر البيع نفسه التي حركتها قبل
+  --    حركته (seq المادّة والمخزن، تُكتب تحت قفل الرصيد) ولم تُعكس قبلها — ما رآه sale_line_left لحظة الكتابة، بالكمية والأساس والصافي والكلفة.
+  select 'return_snapshots', count(*) from public.sales_return_lines y
+  join public.sales_lines l on l.org_id = y.org_id and l.id = y.sale_line_id
+  left join public.sales_line_costs c on c.org_id = l.org_id and c.line_id = l.id
+  cross join lateral (
+    select min(m.seq) as seq from public.stock_moves m
+    where m.org_id = y.org_id and m.doc_kind = 'sale_return' and m.doc_line_id = y.id and m.reverses_move_id is null
+  ) as me
+  cross join lateral (
+    select coalesce(sum(z.unit_qty), 0) as uq, coalesce(sum(z.qty_base), 0) as qb, coalesce(sum(z.amount), 0) as am, coalesce(sum(z.cost), 0) as co
+    from public.sales_return_lines z
+    cross join lateral (
+      select min(m.seq) as seq, min(rv.seq) as rev_seq from public.stock_moves m
+      left join public.stock_moves rv on rv.org_id = m.org_id and rv.reverses_move_id = m.id
+      where m.org_id = z.org_id and m.doc_kind = 'sale_return' and m.doc_line_id = z.id and m.reverses_move_id is null
+    ) as mz
+    where z.org_id = y.org_id and z.sale_line_id = y.sale_line_id and z.id <> y.id and mz.seq < me.seq and (mz.rev_seq is null or mz.rev_seq > me.seq)
+  ) as r
+  where me.seq is not null and (y.left_unit_qty <> l.unit_qty - r.uq or y.left_qty_base <> l.qty - r.qb or y.left_net <> l.line_total - r.am
+    or y.left_cost is distinct from c.cost - r.co)
 $$;
 
 -- ─── ز. الصلاحيات ───────────────────────────────────────────────────────────────────────────────────────────────
 revoke all on function private.sale_line_left(uuid), private.sale_return_split(numeric, numeric, numeric, numeric, numeric, numeric, boolean),
   private.sale_unit_qty_text(numeric, text, text, numeric), private.sale_return_result(uuid), private.sale_return_block(uuid),
-  private.sale_return_void_block(uuid) from public, anon, authenticated;
+  private.sale_return_void_block(uuid), private.sale_return_refunded(uuid) from public, anon, authenticated;
 revoke all on function public.record_sale_return(uuid, uuid, uuid, date, jsonb, jsonb, text), public.void_sale_return(uuid, text, uuid),
   public.correct_sale(uuid, uuid, text, uuid, uuid, uuid, date, jsonb, numeric, jsonb, text), public.sale_return_detail(uuid) from public, anon;
 grant execute on function public.record_sale_return(uuid, uuid, uuid, date, jsonb, jsonb, text), public.void_sale_return(uuid, text, uuid),

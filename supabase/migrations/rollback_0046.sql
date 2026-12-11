@@ -1,8 +1,9 @@
 -- rollback_0046 — تراجع «المرتجع والتصحيح وتقارير المبيعات» (0046_sales_returns؛ مشغّل التراجع بالحزمة FOUNDATION ٨٢٠، ٨٧٦): يرجّع الدوالّ السبع عشرة
 --   بآخر أجسامها قبل الهجرة حرفاً بحرف (md5 نفسه بالكتالوج): void_sale وsale_void_block وsale_more وsales_overview وsales_report وentry_detail وverify_sales
 --   كما في 0033، وbird_sales_groups وmoney_sales وcash_class وstock_doc_label كما في 0029، وcash_class_rank وmoney_moves كما في 0024، وstock_doc_memo
---   وitem_ledger كما في 0041، وverify_ledger كما في 0010، وverify_stock كما في 0044؛ ثمّ يُسقط الكتّاب الثلاثة (record_sale_return وvoid_sale_return
---   وcorrect_sale) والقارئ sale_return_detail والثابت verify_sale_returns ومساعداتها الستّ، وسياسة نطاق سجلّ التدقيق audit_log_sale_return_scope، والجداول
+--   وitem_ledger كما في 0041، وverify_ledger كما في 0010، وverify_stock كما في 0044، وday_balance كما في 0022 وday_balance_sections كما في 0043؛
+--   ثمّ يُسقط الكتّاب الثلاثة (record_sale_return وvoid_sale_return وcorrect_sale) والقارئ sale_return_detail والثابت verify_sale_returns
+--   ومساعداتها السبع، وسياسة نطاق سجلّ التدقيق audit_log_sale_return_scope، والجداول
 --   الأربعة (بسياساتها ومحفّزاتها وفهارسها) من الفرع إلى الأصل؛ ويرجّع قيود القوائم الثلاثة كما كانت: stock_moves_doc_kind_check وstock_lots_source_kind_check
 --   كما في 0029 (بلا sale_return)، وdoc_counters_kind_check كما في 0044 (بلا SR).
 -- **طريق رفض (الكتلة الأولى أدناه):** ما لا يحمله النموذج القديم يوقف التراجع بصوت بلا أن يغيّر شيئاً، بفرع لكلّ حقيقة مستقلّة تُزرع وحدها:
@@ -728,6 +729,139 @@ language sql stable security definer set search_path = public, pg_temp as $$
     else p_kind
   end
 $$;
+
+-- public.day_balance كما في 0022_day_balance.sql.
+create or replace function public.day_balance(p_category uuid, p_on date, p_warehouse uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_on date := coalesce(p_on, public.app_today());
+  c public.item_categories;
+  w public.warehouses;
+  v_members uuid[];
+  v_rows jsonb;
+begin
+  perform private.require('read');
+  if not isfinite(v_on) then
+    raise exception 'date_required' using hint = 'اختر يوماً من التقويم.';
+  end if;
+  if v_on > v_today then
+    raise exception 'day_in_future' using hint = format('يوم %s لم يأتِ بعد؛ الرصيد يُعرض حتى اليوم %s.',
+      to_char(v_on, 'DD/MM/YYYY'), to_char(v_today, 'DD/MM/YYYY'));
+  end if;
+  if p_warehouse is not null then
+    select * into w from public.warehouses x where x.org_id = v_org and x.id = p_warehouse;
+    if w.id is null or not public.in_scope_wh(w.id) then
+      raise exception 'out_of_scope' using hint = 'هذا المخزن خارج نطاقك أو غير موجود في منشأتك.';
+    end if;
+  end if;
+  if p_category is not null then
+    select * into c from public.item_categories x where x.org_id = v_org and x.id = p_category;
+    if c.id is null then
+      raise exception 'category_not_found' using hint = 'هذا التصنيف غير موجود في منشأتك. حدّث الشاشة واختر من جديد.';
+    end if;
+    if c.archived_at is not null then
+      raise exception 'category_archived' using hint = format('التصنيف «%s» مؤرشف. أعِده من «إعداد المخزن» أو اختر تصنيفاً آخر.', c.name);
+    end if;
+    v_members := private.category_members(c.id);
+  end if;
+  with stores as (
+    select y.id, y.kind from public.warehouses y
+    where y.org_id = v_org and (case when p_warehouse is null then public.in_scope_wh(y.id) else y.id = p_warehouse end)
+  ), picked as (
+    select i.id, i.name, i.name_norm, i.kind, i.base_unit, array_position(v_members, i.id) as pos
+    from public.items i
+    where i.org_id = v_org and i.archived_at is null and (p_category is null or i.id = any (v_members))
+      and exists (select 1 from stores s where private.item_admissible(s.kind, i.kind))
+  ), bal as (
+    select m.item_id, sum(m.qty) as qty from public.stock_moves m
+    where m.org_id = v_org and m.moved_on <= v_on and m.item_id in (select p.id from picked p) and m.warehouse_id in (select s.id from stores s)
+    group by m.item_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('item_id', p.id, 'name', p.name, 'kind', p.kind, 'base_unit', p.base_unit,
+      'qty', round(coalesce(b.qty, 0), 3)::text,
+      'note', case when n.id is null then null else jsonb_build_object('text', n.note, 'version', n.version) end)
+    order by p.pos nulls last, p.name_norm collate "C", p.id), '[]'::jsonb)
+  into v_rows
+  from picked p
+  left join bal b on b.item_id = p.id
+  left join public.stock_day_notes n on n.org_id = v_org and n.item_id = p.id and n.on_date = v_on;
+  return jsonb_build_object(
+    'today', v_today,
+    'on', v_on,
+    'category', case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name, 'members', to_jsonb(v_members)) end,
+    'warehouse', case when w.id is null then null else jsonb_build_object('id', w.id, 'name', w.name) end,
+    'stores', coalesce((select jsonb_agg(jsonb_build_object('id', y.id, 'name', y.name, 'kind', y.kind) order by y.name collate "C", y.id)
+      from public.warehouses y where y.org_id = v_org and y.archived_at is null and public.in_scope_wh(y.id)), '[]'::jsonb),
+    'categories', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name,
+        'items', (select count(*) from public.items i where i.org_id = k.org_id and i.category_id = k.id and i.archived_at is null))
+        order by k.name collate "C", k.id)
+      from public.item_categories k where k.org_id = v_org and k.archived_at is null), '[]'::jsonb),
+    'can_note', public.can('stock_note.write'),
+    'can_manage', public.can('stores.manage'),
+    'rows', v_rows);
+end
+$$;
+
+
+-- public.day_balance_sections كما في 0043_story_counts.sql.
+create or replace function public.day_balance_sections(p_on date) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org();
+  v_today date := public.app_today();
+  v_on date := coalesce(p_on, public.app_today());
+  v_sections jsonb;
+begin
+  perform private.require('read');
+  if not isfinite(v_on) then
+    raise exception 'date_required' using hint = 'اختر يوماً من التقويم.';
+  end if;
+  if v_on > v_today then
+    raise exception 'day_in_future' using hint = format('يوم %s لم يأتِ بعد؛ الرصيد يُعرض حتى اليوم %s.', to_char(v_on, 'DD/MM/YYYY'), to_char(v_today, 'DD/MM/YYYY'));
+  end if;
+  with stores as (
+    select y.id, y.kind from public.warehouses y where y.org_id = v_org and public.in_scope_wh(y.id)
+  ), picked as (
+    select i.id, i.name, i.name_norm, i.kind, i.base_unit, i.category_id,
+      case when i.kind in ('raw', 'additive') then 'feed_materials' when i.kind = 'feed' then 'feed' else 'other' end as section
+    from public.items i
+    where i.org_id = v_org and i.archived_at is null and exists (select 1 from stores s where private.item_admissible(s.kind, i.kind))
+  ), bal as (
+    -- entered (0043): حركة داخلة أصلية حتى اليوم لم يُعكس منها حتى اليوم شيء. العكس بتاريخ يوم الإلغاء لا قبل أصله، وعكس الداخلة سالبٌ معكوس ولا يُعكس
+    -- العكس (محفّز الحركة)، فالداخلة الأصلية حتى اليوم أكثر من عكوسها السالبة حتى اليوم بالضبط حين بقيت منها واحدة: عدٌّ في التجميع نفسه بلا قراءة.
+    select m.item_id, sum(m.qty) as qty,
+      count(*) filter (where m.qty > 0 and m.reverses_move_id is null) > count(*) filter (where m.qty < 0 and m.reverses_move_id is not null) as entered
+    from public.stock_moves m
+    where m.org_id = v_org and m.moved_on <= v_on and m.item_id in (select p.id from picked p) and m.warehouse_id in (select s.id from stores s)
+    group by m.item_id
+  ), ranks as (
+    select s.key, x.id, x.n from (values ('feed_materials'), ('feed'), ('other')) as s(key)
+    cross join lateral unnest(private.section_items(s.key)) with ordinality as x(id, n)
+  ), listed as (
+    select p.section, p.id, p.name_norm, c.id as category_id, c.name as category_name, array_position(c.item_order, p.id) as pos, rk.n as rank,
+      jsonb_build_object('item_id', p.id, 'name', p.name, 'kind', p.kind, 'base_unit', p.base_unit, 'qty', round(coalesce(b.qty, 0), 3)::text,
+        'note', case when n.id is null then null else jsonb_build_object('text', n.note, 'version', n.version) end,
+        'category', case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name) end,
+        'mark', private.item_mark_json(mk), 'state', private.stock_state(coalesce(b.qty, 0), mk.low_qty),
+        'entered', coalesce(b.entered, false)) as j
+    from picked p
+    left join bal b on b.item_id = p.id
+    left join ranks rk on rk.key = p.section and rk.id = p.id
+    left join public.item_marks mk on mk.org_id = v_org and mk.item_id = p.id
+    left join public.item_categories c on c.org_id = v_org and c.id = p.category_id and c.archived_at is null
+    left join public.stock_day_notes n on n.org_id = v_org and n.item_id = p.id and n.on_date = v_on
+  )
+  select jsonb_agg(jsonb_build_object('key', k.key, 'rows', coalesce((select jsonb_agg(r.j order by r.rank nulls last, r.category_id is null,
+        r.category_name collate "C", r.category_id, r.pos nulls last, r.name_norm collate "C", r.id) from listed r where r.section = k.key), '[]'::jsonb)) order by k.n)
+  into v_sections
+  from (values (1, 'feed_materials'), (2, 'feed'), (3, 'other')) as k(n, key);
+  return jsonb_build_object('today', v_today, 'on', v_on, 'can_note', public.can('stock_note.write'), 'sections', v_sections,
+    'colors', private.store_colors_json(), 'can_arrange', public.can('stores.manage'));
+end
+$$;
+
 
 -- public.item_ledger كما في 0041_hall_order_ledger.sql.
 create or replace function public.item_ledger(p_item uuid, p_warehouse uuid, p_month date, p_voided boolean default false) returns jsonb
@@ -1879,6 +2013,7 @@ drop function if exists public.verify_sale_returns();
 drop function if exists private.sale_return_void_block(uuid);
 drop function if exists private.sale_return_block(uuid);
 drop function if exists private.sale_return_result(uuid);
+drop function if exists private.sale_return_refunded(uuid);
 drop function if exists private.sale_unit_qty_text(numeric, text, text, numeric);
 drop function if exists private.sale_return_split(numeric, numeric, numeric, numeric, numeric, numeric, boolean);
 drop function if exists private.sale_line_left(uuid);
