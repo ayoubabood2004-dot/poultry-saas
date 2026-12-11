@@ -28,7 +28,7 @@ import { useLoad, type LoadState } from '../../lib/useLoad';
 import { ledgerMonthLabel } from '../inventory/ItemLedger';
 import { baseQty } from '../inventory/simple-shared';
 import { birdSalePath, dinarsText, kgDecimals, kgText, newBirdSalePath, paidLabel, ticketPagePath } from './birdParts';
-import { rowTone, StatusChip, toneText, useWide } from './docKit';
+import { rowTone, StatusChip, useWide } from './docKit';
 import { sentText } from './SaleCheckout';
 import { readSaleDraftSummary, type SaleDraftSummary } from './saleDraft';
 import { linesText, moneyText, newSalePath, returnPagePath } from './saleParts';
@@ -231,9 +231,7 @@ function SalesList({
           </Link>
           <span className="sale-row-sub flex">
             {/* الحالة هنا حين يضيق الجدول فيختفي عمودها (doc.css)؛ ولا تُصدَّر ولا تُطبع (data-print): عمود الحالة يقولها في الملفّ والورقة. */}
-            <span className="sale-chip sale-row-chip" data-tone={rowTone(row)} data-action="sale-status-inline" data-print="hide">
-              {toneText(rowTone(row))}
-            </span>
+            <StatusChip tone={rowTone(row)} action="sale-status-inline" className="sale-row-chip" print="hide" />
             <bdi dir="ltr">{row.docNo}</bdi>
             <Num>{fmtDay(row.soldOn)}</Num>
           </span>

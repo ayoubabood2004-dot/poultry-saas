@@ -64,9 +64,9 @@ export function toneText(tone: SaleTone): string {
 }
 
 /** شريحة الحالة: النصّ يقولها دائماً، واللون مساعد (أخضر مدفوعة، كهرمانيّ باقٍ، رماديّ ملغاة). */
-export function StatusChip({ tone, action = 'sale-status', className = '' }: { tone: SaleTone; action?: string; className?: string }) {
+export function StatusChip({ tone, action = 'sale-status', className = '', print }: { tone: SaleTone; action?: string; className?: string; print?: 'hide' }) {
   return (
-    <span className={`sale-chip ${className}`} data-tone={tone} data-action={action}>
+    <span className={`sale-chip ${className}`} data-tone={tone} data-action={action} data-print={print}>
       {toneText(tone)}
     </span>
   );
