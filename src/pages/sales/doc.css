@@ -488,6 +488,13 @@ button.sale-btn-icon {
   border-radius: 9999px;
   background: rgb(var(--sd-ok-bar));
 }
+/* ما طرحه المرتجع جزءٌ ثانٍ بعد المدفوع بلون الشريحة المحايدة («سُوّيت بمرتجع»)، لا على أرضيّة «الباقي»؛ والجزءان معاً بلا تدوير بينهما (الأرضيّة تدوّر الطرفين). */
+.sale-bar > span[data-part='credited'] {
+  background: rgb(var(--sd-link-line));
+}
+.sale-bar:has(> span[data-part='credited']) > span {
+  border-radius: 0;
+}
 .sale-split {
   display: flex;
   justify-content: space-between;

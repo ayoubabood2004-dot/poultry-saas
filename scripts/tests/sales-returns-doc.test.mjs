@@ -465,6 +465,26 @@ export default async function (t) {
       }, 'D8 «المدفوع» = الصافي − الباقي − ما طرحته المرتجعات، و«طُرح بالمرتجع» جزء وحده، والحالة منهما (لا «مدفوعة» لما سوّاه المرتجع)');
     });
 
+    await step('D8b the bar: paid, then what returns took off, then the rest', async () => {
+      // الشريط أخضر للمدفوع على أرضيّة صفراء هي «الباقي»؛ وما طرحه المرتجع جزءٌ ثانٍ بلونه (صور الهاتف 0046: فاتورة سوّاها المرتجع كلّها كان شريطها أصفر كلّه
+      // كأنّها باقية كلّها، وحالتها «لا باقي عليها»). عرض كلّ جزء بأعشار النسبة نزولاً، فمجموعهما لا يزيد على الشريط.
+      const seen = {};
+      for (const [name, answer] of [['fully_returned', D.fully_returned], ['pieces', D.pieces], ['settled', D.settled_by_return], ['fresh', D.fresh]]) {
+        fresh(MANAGER, { sale_detail: () => clone(answer) });
+        await mount(`/sales/${answer.id}`);
+        const box = first('sale-paybox');
+        const bar = box ? [...box.childNodes].find((node) => node.nodeType === 1) : null;
+        seen[name] = bar ? [...bar.childNodes].filter((node) => node.nodeType === 1).map((span) => [span.getAttribute('data-part'), span.style.width]) : null;
+        await unmount();
+      }
+      t.same(seen, {
+        fully_returned: [[null, '9.2%'], ['credited', '86.1%']],
+        pieces: [[null, '0%'], ['credited', '33.3%']],
+        settled: [[null, '0%'], ['credited', '100%']],
+        fresh: [[null, '0%']],
+      }, 'D8b ما طرحه المرتجع جزءٌ في الشريط بعد المدفوع (لا أرضيّة «الباقي»)، وبلا مرتجع جزءٌ واحد كما كان');
+    });
+
     // ── R: نافذة المرتجع ────────────────────────────────────────────────────────────────────────────────────────────
     const FR = D.fresh;
     await step('R1 lines: sold, left, qty in the line unit, «الكلّ», live amount', async () => {

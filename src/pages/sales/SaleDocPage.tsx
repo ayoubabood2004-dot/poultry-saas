@@ -219,6 +219,15 @@ const settledText = (sale: SaleInvoice): string =>
 
 /** نسبة المدفوع من الصافي بالألف لعرض الشريط (لا تُعرض رقماً). */
 const paidShare = (sale: SaleInvoice): number => (sale.total > 0n ? Number((paidSoFar(sale) * 1000n) / sale.total) / 10 : 0);
+/**
+ * حصّة ما طرحه المرتجع من الشريط بعد المدفوع (بأعشار النسبة نزولاً كالمدفوع، ولا يزيد مجموعهما على الشريط): الأرضيّة الصفراء «الباقي»، فما سوّاه المرتجع
+ * لا يُترك عليها (صور الهاتف 0046: فاتورة سوّاها المرتجع كلّها كان شريطها أصفر كلّه وحالتها «لا باقي عليها»).
+ */
+const creditShare = (sale: SaleInvoice): number => {
+  if (sale.total <= 0n || sale.returnCredit <= 0n) return 0;
+  const credit = sale.returnCredit < sale.total ? sale.returnCredit : sale.total;
+  return Math.min(Number((credit * 1000n) / sale.total) / 10, 100 - paidShare(sale));
+};
 
 
 /** مفاتيح ما يتذكّره الجهاز لكلّ مستخدم: «الربح» مفتوحاً، وشرح «استلم دفعة» قُرئ مرّة. */
@@ -346,6 +355,7 @@ function PaidBar({ invoice }: { invoice: SaleInvoice }) {
     <div className="sale-paybox" data-action="sale-paybox">
       <div className="sale-bar" role="presentation">
         <span style={{ width: `${paidShare(invoice)}%` }} />
+        {invoice.returnCredit > 0n ? <span data-part="credited" style={{ width: `${creditShare(invoice)}%` }} /> : null}
       </div>
       <dl className="sale-split">
         <div data-part="paid">
