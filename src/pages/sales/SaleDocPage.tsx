@@ -81,12 +81,14 @@ function docLink(to: string, docNo: string) {
   );
 }
 
-/** أرقام المرتجعات القائمة على الفاتورة مفصولةً بفاصلة عربية، كلٌّ في <bdi>. */
+/** أرقام المرتجعات القائمة على الفاتورة مفصولةً بفاصلة عربية، كلٌّ في <bdi> لا ينكسر عند شرطته (sale-nowrap، مراجعة 0046 UA2-4). */
 function returnNumbers(returns: readonly InvoiceReturnRef[]) {
   return returns.map((row, index) => (
     <Fragment key={row.id}>
       {index > 0 ? t('list.separator', '، ') : null}
-      <bdi dir="ltr">{row.docNo}</bdi>
+      <bdi dir="ltr" className="sale-nowrap">
+        {row.docNo}
+      </bdi>
     </Fragment>
   ));
 }
@@ -725,9 +727,12 @@ function SaleDocView() {
               <span>{t('saledoc.void.money', 'لا يُحتسب مبلغها ولا ربحها، ولا دين بها على الزبون.')}</span>
             </VoidNotice>
           ) : null}
-          <div className="print:hidden">
-            <Correction corrects={data.corrects} correctedBy={data.correctedBy} />
-          </div>
+          {/* غلاف جملة التصحيح لفاتورة صُحّحت أو صحّحت أخرى وحدها: فارغاً يزيد فجوة الصفحة (gap-4) فوق الأفعال (مراجعة 0046 UA2-3). */}
+          {data.corrects || data.correctedBy ? (
+            <div className="print:hidden">
+              <Correction corrects={data.corrects} correctedBy={data.correctedBy} />
+            </div>
+          ) : null}
           <div className="sale-actions print:hidden" data-action="sale-actions">
             {sendButton}
             {printButton}
@@ -792,6 +797,7 @@ function SaleDocView() {
             if (asked || readReturnPending(returnKey)) state.retry();
           }}
           onReread={state.retry}
+          readError={state.error}
           onDone={(saved: SaleReturn) => {
             setReturning(false);
             toast({ tone: 'success', title: t('sales.return.saved', 'سُجّل المرتجع {no}.', { no: saved.docNo }) });

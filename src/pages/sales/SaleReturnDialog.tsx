@@ -14,7 +14,7 @@ import { toWesternDigits } from '../../domain/normalize';
 import { splitReturn } from '../../domain/saleReturn';
 import { parseQty } from '../../domain/units';
 import { CopyNoteView, useCopiedForm } from '../../lib/copiedForm';
-import { RejectedError, UnknownOutcomeError } from '../../lib/errors';
+import { IdentityError, NetworkError, NotConnectedError, RejectedError, RetryableError } from '../../lib/errors';
 import { fmtCounted, fmtDay, fmtMilli, fmtMoney } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { onlineStore } from '../../lib/online';
@@ -114,6 +114,14 @@ export function storeReturnPending(key: string, value: ReturnPending | null): vo
     /* swallow-ok: بلا sessionStorage، الذاكرة وحدها تحمي الإعادة في هذه النافذة */
   }
 }
+
+/**
+ * لم يُسجَّل شيء أكيداً: رفض الخادم، أو لم يخرج الطلب أو لم يصل، أو تزاحم فرجع، أو لا قاعدة ولا جلسة (كـsurelyUnsaved في SaleCheckout). وغيرها نتيجة
+ * مجهولة، ومنها جوابٌ لا يقرؤه هذا التطبيق بعد كتابة تمّت (SaleShapeError: هجرةٌ بعد نسخة الهاتف زادت نوعاً في الجواب، كما زادت 0046 نوعين، عقد 0046
+ * DB-P3): المرتجع ربّما سُجّل، فالطلب يبقى بمرجعه ولا يُرسل غيره بمعرّفات جديدة فيُسجَّل مرّتين (مراجعة 0046 UA1 الشكّ ١).
+ */
+const surelyUnsaved = (problem: unknown): boolean =>
+  problem instanceof RejectedError || problem instanceof NetworkError || problem instanceof RetryableError || problem instanceof NotConnectedError || problem instanceof IdentityError;
 
 // ─── السطور والمال ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -224,19 +232,22 @@ const formOf = (request: SaleReturnRequest): Form => ({
 
 /**
  * «مرتجع» على الفاتورة. pendingKey: مفتاح حفظ الطلب المجهول ('' بلا منشأة). onCancel(asked): أُرسل طلب قبل الإغلاق (جوابه مجهول أو رُفض)، فالصفحة تقرأ
- * الفاتورة من جديد؛ onReread: رُفض رفضاً أكيداً والنافذة باقية، فتُقرأ الفاتورة بما بقي الآن؛ onDone: سُجّل (جواب الكاتب).
+ * الفاتورة من جديد؛ onReread: رُفض رفضاً أكيداً والنافذة باقية (أو «أعد القراءة»)، فتُقرأ الفاتورة بما بقي الآن؛ readError: خطأ تلك القراءة إن فشلت
+ * (والفاتورة المعروضة آخر ما قُرئ قبلها)؛ onDone: سُجّل (جواب الكاتب).
  */
 export function SaleReturnDialog({
   invoice,
   pendingKey,
   onCancel,
   onReread,
+  readError = null,
   onDone,
 }: {
   invoice: SaleInvoice;
   pendingKey: string;
   onCancel: (asked: boolean) => void;
   onReread: () => void;
+  readError?: unknown;
   onDone: (saved: SaleReturn) => void;
 }) {
   const id = useId();
@@ -255,7 +266,14 @@ export function SaleReturnDialog({
   const [failure, setFailure] = useState<unknown>(null);
   // أُعيد الطلب المجمَّد فلم يُعرف جوابه مرّة أخرى.
   const [again, setAgain] = useState(false);
-  const [reread, setReread] = useState(false);
+  // رُفض stale_return: الفاتورة المعروضة لحظتها. جملة «قُرئت الفاتورة من جديد» و«سجّل» تنتظران فاتورة أحدث منها (قراءة onReread)، فلا تُقال عن
+  // الفاتورة القديمة ولا يُحفظ بباقيها (مراجعة 0046 UA1-2).
+  const [staleFrom, setStaleFrom] = useState<SaleInvoice | null>(null);
+  const shownInvoice = useRef(invoice);
+  useEffect(() => {
+    shownInvoice.current = invoice;
+  }, [invoice]);
+  const waiting = staleFrom !== null && staleFrom === invoice;
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -350,7 +368,7 @@ export function SaleReturnDialog({
     setBusy(true);
     setAsked(true);
     setFailure(null);
-    setReread(false);
+    setStaleFrom(null);
     // محفوظ قبل أن يخرج: إعادة تحميل والطلب في الطريق تعود به مجمَّداً، فلا يُرسل غيره بمعرّفات أخرى.
     storeReturnPending(pendingKey, pending);
     recordSaleReturn(pending.request).then(
@@ -360,7 +378,7 @@ export function SaleReturnDialog({
       },
       (caught: unknown) => {
         // نتيجة مجهولة (أو إعادة لها لم تُرفض رفضاً أكيداً): الطلب يبقى محفوظاً ويتجمّد؛ وإلّا لم يُسجَّل، فيُمحى والخانات كما كُتبت.
-        const unknown = caught instanceof UnknownOutcomeError || (retrying && !(caught instanceof RejectedError));
+        const unknown = !surelyUnsaved(caught) || (retrying && !(caught instanceof RejectedError));
         if (!unknown) storeReturnPending(pendingKey, null);
         if (!live.current) return;
         setBusy(false);
@@ -369,7 +387,7 @@ export function SaleReturnDialog({
         setAgain(unknown && retrying);
         setFrozen(unknown ? pending : null);
         if (caught instanceof RejectedError) {
-          setReread(caught.code === 'stale_return');
+          setStaleFrom(caught.code === 'stale_return' ? shownInvoice.current : null);
           onReread();
         }
       },
@@ -378,7 +396,7 @@ export function SaleReturnDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!online || busy || copied.checking) return;
+    if (!online || busy || copied.checking || waiting) return;
     if (frozen) {
       send(frozen);
       return;
@@ -430,7 +448,25 @@ export function SaleReturnDialog({
   const failureView = failure && !frozen ? (
     <div className="flex flex-col gap-2" data-action="return-failed">
       <FailureNotice failure={failure} />
-      {reread ? (
+      {waiting ? (
+        readError ? (
+          <div data-action="return-invoice-failed">
+            <Notice
+              tone="warning"
+              title={t('sales.return.reread_failed', 'تعذّرت قراءة الفاتورة بما بقي منها الآن؛ لا يُحفظ المرتجع قبل أن تُقرأ.')}
+              action={
+                <Button size="sm" variant="secondary" onClick={onReread} data-action="return-invoice-reread">
+                  {t('saledoc.stale.retry', 'أعد القراءة')}
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <p role="status" className="text-sm" data-action="return-rereading">
+            {t('sales.return.rereading', 'جارٍ قراءة الفاتورة بما بقي منها الآن…')}
+          </p>
+        )
+      ) : staleFrom !== null ? (
         <p className="text-sm" data-action="return-reread">
           {t('sales.return.reread', 'قُرئت الفاتورة من جديد بما بقي منها الآن؛ راجع الكميات ثمّ احفظ.')}
         </p>
@@ -443,14 +479,15 @@ export function SaleReturnDialog({
       onClose={close}
       title={title}
       size="wide"
-      dirty={frozen !== null || Object.values(form.qty).some((text) => text.trim() !== '') || note !== ''}
+      // ما كُتب ولم يُرسل وحده: الطلب المجمَّد محفوظ خارج النافذة وتعود به «أعد المحاولة»، فإغلاقها لا يُضيّعه ولا يُسأل عنه (مراجعة 0046 UA1-4).
+      dirty={frozen === null && (Object.values(form.qty).some((text) => text.trim() !== '') || note !== '')}
       locked={busy || copied.checking}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={close} disabled={busy || copied.checking} data-action="return-cancel">
             {frozen ? t('purchase.close', 'أغلق') : t('confirm.cancel', 'لا، تراجع')}
           </Button>
-          <Button type="submit" form={formId} busy={busy || copied.checking} disabled={!online} data-action="save-return">
+          <Button type="submit" form={formId} busy={busy || copied.checking} disabled={!online || waiting} data-action="save-return">
             {frozen ? t('purchase.retry', 'أعد المحاولة') : t('sales.return.save', 'سجّل المرتجع')}
           </Button>
         </div>

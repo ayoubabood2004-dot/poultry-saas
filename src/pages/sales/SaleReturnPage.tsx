@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { BackButton } from '../../components/ui/BackButton';
+import { Button } from '../../components/ui/Button';
 import { DataTable, Num, type Column } from '../../components/ui/DataTable';
 import { Notice } from '../../components/ui/Notice';
 import { amountInWords } from '../../domain/amountWords';
@@ -46,6 +47,15 @@ const RETURN_IMAGE: DocImageSay<SaleReturn> = {
   failed: () => t('sales.return.image.failed', 'تعذّر تجهيز صورة المرتجع على هذا الجهاز. اطبعه أو احفظه PDF بدلاً من ذلك.'),
 };
 
+/** «أعد القراءة» بعد الإلغاء كزرّ صفحة الفاتورة: قراءة المرتجع من الخادم وحده (retry). */
+function reread(onRetry: () => void): ReactNode {
+  return (
+    <Button size="sm" variant="secondary" className="sale-btn" onClick={onRetry} data-action="return-stale-reread">
+      {t('saledoc.stale.retry', 'أعد القراءة')}
+    </Button>
+  );
+}
+
 
 /** المستند الذي يمنع الإلغاء (void_doc) رابطاً إلى صفحته إن كانت له صفحة (صفحات دفتر المادّة)، وإلّا رقمه. */
 function voidDocPart(doc: NonNullable<SaleReturnExtra['voidDoc']>, back: string): ReactNode {
@@ -84,9 +94,31 @@ function voidBlockText(block: string | null, doc: SaleReturnExtra['voidDoc'], ba
   }
 }
 
-/** مستند ما طُرح إليه: فاتورة البيع وفاتورة الطيور بصفحتيهما، وغيرهما برقمه أو نوع قيده. */
+/**
+ * صفحة مستند ما طُرح إليه (كـdocHref في الحسابات): قيد الجهة المدين بمستنده — الفاتورة وفاتورة الطيور، ومرتجعٌ آخر أُلغي فبقي ردّه على الزبون (payout |
+ * sale_return)، ودفعة شراء أُلغي فبقيت على الجهة (payout | receipt)، ومرتجع المورّد (مراجعة 0046 UA2 الشكّ ١). وما سواها بلا صفحة من هنا: سند الصرف بلا
+ * مستند (صفحته بمعرّف قيده، والقارئ لا يرسله)، وسطر «الحسابات» (account_line، صفحته بقسمه)، والنقل بين حسابين والافتتاح والتسوية (لا صفحة لها).
+ */
+function appliedPage(docKind: string | null, docId: string): string | null {
+  switch (docKind) {
+    case 'sale':
+      return `/sales/${docId}`;
+    case 'bird_sale':
+      return `/sales/birds/${docId}`;
+    case 'sale_return':
+      return `/sales/returns/${docId}`;
+    case 'receipt':
+      return `/inventory/receipts/${docId}`;
+    case 'supplier_return':
+      return `/inventory/supplier-returns/${docId}`;
+    default:
+      return null;
+  }
+}
+
+/** مستند ما طُرح إليه: رابطٌ إلى صفحته إن كانت له (appliedPage)، وإلّا رقمه أو نوع قيده. */
 function appliedDoc(row: SaleReturnApplied, back: string): ReactNode {
-  const to = row.docId === null ? null : row.docKind === 'sale' ? `/sales/${row.docId}` : row.docKind === 'bird_sale' ? `/sales/birds/${row.docId}` : null;
+  const to = row.docId === null ? null : appliedPage(row.docKind, row.docId);
   if (to !== null && row.docNo !== null) {
     return (
       <Link to={backed(to, back)} className="sale-who-link" data-action="applied-doc">
@@ -318,8 +350,12 @@ function SaleReturnView() {
     if (data?.status === 'void' && pendingVoid) storeVoidPending(pendingKey, null);
   }, [data, pendingVoid, pendingKey]);
 
+  // أُلغي المرتجع والمعروض لم يُقرأ ملغى بعد (القراءة من جديد في الطريق، أو فشلت، أو جاءت بنسخة قبل الإلغاء): ورقته «مسجَّلة» بقيمتها، فلا تُرسل
+  // صورتها ولا تُطبع حتى يُقرأ ملغى (كـstale صفحة الفاتورة، مراجعة 0046 UA1-1 وUA2-1). والحكم بالحالة المعروضة لا بمصدر القراءة.
+  const stale = voided !== null && data !== null && data.status !== 'void';
+
   // الصورة لواتساب و«ملفّ PDF» كالفاتورة (useDocImage): تُجهَّز فور التحميل في وقت الفراغ، فتُشارك داخل النقرة.
-  const image = useDocImage(data, paperRef, RETURN_IMAGE, false);
+  const image = useDocImage(data, paperRef, RETURN_IMAGE, stale);
 
   if (!data) return <DocGate back={backButton} error={state.error} what={t('sales.return.what', 'مرتجع البيع')} onRetry={state.retry} />;
 
@@ -371,6 +407,17 @@ function SaleReturnView() {
       {voided ? (
         <div className="print:hidden" data-action="return-voided-note">
           <Notice tone="info" title={voided} />
+        </div>
+      ) : null}
+      {stale ? (
+        <div className="print:hidden" data-action="return-stale">
+          {state.loading ? (
+            <Notice tone="info" title={t('sales.return.stale.loading', 'جارٍ قراءة المرتجع بعد الإلغاء…')} action={reread(state.retry)} />
+          ) : (
+            <Notice tone="warning" title={t('sales.return.stale.failed', 'قد لا يكون المرتجع محدّثاً — أعد القراءة.')} action={reread(state.retry)}>
+              {t('sales.return.stale.why', 'أُلغي المرتجع ولم يُقرأ بعد الإلغاء؛ الإرسال والطباعة بعد أن يُقرأ.')}
+            </Notice>
+          )}
         </div>
       ) : null}
       {pendingVoid && !isVoid && !voiding ? (
@@ -457,7 +504,9 @@ function SaleReturnView() {
                 caption={t('sales.return.applied.caption', 'ما طُرح بالمرتجع {doc} من حساب «{party}»', { doc: data.docNo, party: data.partyName })}
                 columns={appliedColumns}
                 rows={applied}
-                rowKey={(row) => `${row.docKind ?? row.kind}:${row.docId ?? ''}:${row.onDate ?? ''}`}
+                // موضع السطر في المفتاح: قيدان بالمستند واليوم نفسيهما (سندا صرف بلا مستند في يوم، أو ساقا ردّ لمرتجع آخر أُلغي) سطران، والقارئ لا يرسل
+                // معرّف القيد (sale_return_detail.applied في 0046)؛ والسطور من جواب واحد بترتيبه، لا تُدرج ولا تُرتَّب هنا (مراجعة 0046 UA1 الشكّ ٢).
+                rowKey={(row, index) => `${index}:${row.docKind ?? row.kind}:${row.docId ?? ''}:${row.onDate ?? ''}`}
                 empty=""
               />
             </div>
