@@ -8,10 +8,10 @@
 // C1 السلّة من القديمة (المخزن والزبون والوحدة والكمية والسعر كما بيعت) والمتاح بما أخذته القديمة، والشريط والعنوان، ولا شيء لم يُحفظ ·
 // C2 الحفظ بنداء correct_sale (السبب والسعر الجديد والدين لزبون باسمه وجملة ما دُفع للقديمة)، ثمّ الجديدة مكان الشاشة و«صُحّحت الفاتورة … بهذه»،
 // والفاتورة المفتوحة على الجهاز كما هي (وتعود في البيع العاديّ) · C3 يوم القديمة خارج الأيّام السبعة: اليوم، ويُقال لماذا · C4 ما لا يُصحَّح جملةٌ
-// بسببه ورابطه بلا سلّة (صُحّحت، ملغاة، مرتجع، مرتجعات، لا تُلغى، سعر شراء صُحّح، جرد معتمد) · C5 الزبون النقديّ: نقداً كلّه من صندوقه الأوّل، وما قُبض يُردّ · C6 مادّة لم
+// بسببه ورابطه بلا سلّة (صُحّحت، ملغاة، مرتجع، مرتجعات، لا تُلغى، سعر شراء صُحّح، جرد معتمد) · C5 الزبون النقديّ: سيقانه بصناديقها ومبالغها (مراجعة UB1-1)، وما قُبض يُردّ · C6 مادّة لم
 // تعد تُباع: السطر باقٍ بجملته والحفظ ممنوع · C7 وحدة غابت: السطر بجملته والسعر يُمحى · C8 مخزن القديمة لا يُباع منه · C9 نتيجة مجهولة: مجمَّدة
 // بمفتاح التصحيح وحده، وتعود بعد إعادة التحميل قبل أيّ قراءة، والإعادة بالطلب نفسه · C10 رفض «لم تعد تُصحَّح»: جملة الخادم والقديمة من جديد ·
-// C11 رفض أكيد آخر: السلّة والسبب كما كُتبا · C12 الفاتورة القديمة لا تُعدّ «تعديلاً لم يُحفظ» ما لم تتغيّر · C13 خصم السطر والفاتورة وسطر الأساس
+// C11 رفض أكيد آخر: السلّة والسبب كما كُتبا · C12 الفاتورة القديمة لا تُعدّ «تعديلاً لم يُحفظ» ما لم تتغيّر، وتعديلها يُحفظ على الجهاز (UB1-5) · C13 خصم السطر والفاتورة وسطر الأساس
 // والملاحظة كما بيعت · C14 قديمة دُفع منها عند البيع (paid_party_change، مراجعة القاعدة DB-M1): «لمن؟» مقفول على زبونها بجملة (باسمه، ونقديّ و«دين
 // كلّه» مقفول)، ولم يُدفع منها شيء حرّ، والرفض إن وصل بجملته · C15 إعادة تصحيحٍ مجمَّد حُفظ ثمّ أُلغيت جديدته أو صُحّحت (id_conflict، DB-C2): جملة الخادم
 // ورابطا ما تسمّيه والقديمة، والطلب ممحوّ بلا سلّة ولا قراءة. CORRECT_ONLY=C1,C9 يشغّل خطوات بعينها.
@@ -363,8 +363,8 @@ export default async function (t) {
         [D.voided, 'already_void', 'الفاتورة FD-2026-0009 ملغاة، فلا تُصحَّح.', D.voided.id, 'افتح الفاتورة FD-2026-0009'],
         [D.partial, 'has_returns', 'على الفاتورة FD-2026-0002 المرتجع SR-2026-0005؛ ألغِه أوّلاً ثمّ صحّح الفاتورة.', D.partial.id, 'افتح الفاتورة FD-2026-0002'],
         [D.fully_returned, 'has_returns', 'على الفاتورة FD-2026-0001 مرتجعات (SR-2026-0002، SR-2026-0003، SR-2026-0004)؛ ألغِها أوّلاً ثمّ صحّح الفاتورة.', D.fully_returned.id, 'افتح الفاتورة FD-2026-0001'],
-        [{ ...correctable(D.fresh), can_void: false }, 'forbidden', 'التصحيح يُلغي الفاتورة FD-2026-0010، وحسابك لا يُلغي الفواتير.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
-        [{ ...correctable(D.fresh), can_void: false, void_block: 'period_locked' }, 'period_locked', 'الفاتورة FD-2026-0010 في فترة مقفلة، فلا تُصحَّح.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        [{ ...correctable(D.fresh), can_void: false }, 'forbidden', 'لا تُصحَّح الفاتورة FD-2026-0010 الآن: التصحيح يُلغيها، والإلغاء يحتاج عضويةً فعّالة في المنشأة.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        [{ ...correctable(D.fresh), can_void: false, void_block: 'period_locked' }, 'period_locked', 'الفاتورة FD-2026-0010 في فترة مقفلة، فلا تُصحَّح حتى تُفتح الفترة.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
         // «الكلّ مثل المالك» (0034): السبب الحقيقيّ بلا «نطاق» (role-copy).
         [{ ...correctable(D.fresh), can_void: false, void_block: 'out_of_scope' }, 'out_of_scope', 'لا تُصحَّح الفاتورة FD-2026-0010 من هنا الآن: مخزنها أو دفترها لا يصل إليه حسابك. حدّث الصفحة ثمّ أعد المحاولة.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
         // بعد مراجعة القاعدة (DB-C1): void_block يقول lot_consumed وcount_superseded بترتيب void_sale.
@@ -387,7 +387,7 @@ export default async function (t) {
 
     // ═══ C5–C8: الزبون النقديّ، وما لم يعد يُباع كما بيع ═══
 
-    await step('C5 a walk-in invoice is corrected cash in full from its first box', async () => {
+    await step('C5 a walk-in invoice is corrected with its legs, box by box', async () => {
       const walkIn = correctable(D.walk_in);
       const answer = { ...clone(S.correct_sale.walk_in), old: { id: walkIn.id, doc_no: walkIn.doc_no } };
       fresh(server({ invoices: { [walkIn.id]: walkIn }, correct: () => answer }));
@@ -396,18 +396,19 @@ export default async function (t) {
       await d.openCart();
       t.same(lineCount(), 2, 'C5 سطرا القديمة بوحدتيهما (القنينة والأمبولة من المادّة نفسها)');
       await d.next();
+      // مراجعة 0046 UB1-1: MD-2026-0001 قُبضت من صندوقين (18,000 و3,500)، فتُنسخ «جزء الآن» بساقيها لا المبلغ كلّه في الصندوق الأوّل.
       t.same(
-        [first('party-walk-in')?.getAttribute('aria-checked'), d.pick('pay-kind', 'data-kind', 'cash')?.getAttribute('aria-checked'), textOf('sale-debt-live')],
-        ['true', 'true', 'مدفوعة كلّها: 21,500 دينار في «الصندوق».'],
-        'C5 الزبون النقديّ يدفع هذه نقداً كلّها من صندوق القديمة الأوّل',
+        [first('party-walk-in')?.getAttribute('aria-checked'), d.pick('pay-kind', 'data-kind', 'part')?.getAttribute('aria-checked'), textOf('sale-debt-live')],
+        ['true', 'true', 'مدفوعة كلّها: 21,500 دينار.'],
+        'C5 الزبون النقديّ يدفع هذه كلّها بصندوقي القديمة ومبلغيهما',
       );
       t.eq(textOf('correct-pay-note'), 'حين تُحفظ هذه تُلغى الفاتورة MD-2026-0001. وما قُبض فيها (21,500 دينار) يُردّ من صناديقه، فيدفع الزبون النقديّ هذه كلّها.', 'C5 وما قُبض في القديمة يُردّ');
       await d.save();
       await settle(40);
       t.same(
         named('correct_sale').map((a) => ({ party: a.p_party, payments: a.p_payments.map((p) => [p.cash_account_id, p.amount]), lines: a.p_lines.map((l) => [l.unit_id, l.qty, l.unit_price]) })),
-        [{ party: null, payments: [[BOX, '21500']], lines: [[BOTTLE, '3.000', '4500.00'], [AMPOULE, '4.000', '2000.00']] }],
-        'C5 correct_sale بلا زبون، وساق واحدة بالمبلغ كلّه، والسطران كما بيعا',
+        [{ party: null, payments: [[BOX, '18000'], [WALLET, '3500']], lines: [[BOTTLE, '3.000', '4500.00'], [AMPOULE, '4.000', '2000.00']] }],
+        'C5 correct_sale بلا زبون، وساق لكلّ صندوق بمبلغها كما قُبضت، والسطران كما بيعا',
       );
       t.eq(where(), `/sales/${answer.sale.sale_id}?done=1`, 'C5 ثمّ الجديدة مكان الشاشة');
     });
@@ -531,12 +532,17 @@ export default async function (t) {
       );
     });
 
-    await step('C12 an unchanged copy is not unsaved work; a change is', async () => {
+    await step('C12 an unchanged copy is not unsaved work; a change is kept on the device', async () => {
       fresh(server({ invoices: { [OLD.id]: beforeCorrection } }));
       await mount(correctUrl(OLD.id));
       t.eq(m.isWindowDirty(), false, 'C12 السلّة كما نُسخت: لا «تعديل لم يُحفظ» (لا شيء يضيع بالمغادرة)');
       await d.plus(STARTER);
-      t.eq(m.isWindowDirty(), true, 'C12 بعد تعديلها: «تعديل لم يُحفظ» (لا تُحفظ على الجهاز، فالمغادرة تُفقده)');
+      // مراجعة 0046 UB1-5: تعديلها يُحفظ على الجهاز بمفتاح القديمة كالفاتورة المفتوحة، فالمغادرة لا تُفقده (وبلا تخزين يحرسها: sales-correct-review R5c).
+      t.same(
+        [m.isWindowDirty(), typeof local.api.getItem(`sales.invoice.correct:u-manager:org-1:${OLD.id}`)],
+        [false, 'string'],
+        'C12 بعد تعديلها: محفوظة على الجهاز، فلا «تعديل لم يُحفظ»',
+      );
     });
 
     await step('C13 discounts, a base-unit line and the note are copied as sold', async () => {
@@ -595,10 +601,11 @@ export default async function (t) {
         'C14 والجملة تقول لماذا يبقى نقديّاً',
       );
       await click(debtCard);
+      // بساقي القديمة (UB1-1): «جزء الآن» بصندوقيها.
       t.same(
-        [d.pick('pay-kind', 'data-kind', 'cash')?.getAttribute('aria-checked'), first('party-walk-in')?.getAttribute('aria-checked'), byAction('sale-party-search').length, textOf('sale-debt-live')],
-        ['true', 'true', 0, 'مدفوعة كلّها: 21,500 دينار في «الصندوق».'],
-        'C14 لمسة «دين كلّه» لا تغيّر شيئاً: نقداً كلّه لزبون نقديّ',
+        [d.pick('pay-kind', 'data-kind', 'part')?.getAttribute('aria-checked'), first('party-walk-in')?.getAttribute('aria-checked'), byAction('sale-party-search').length, textOf('sale-debt-live')],
+        ['true', 'true', 0, 'مدفوعة كلّها: 21,500 دينار.'],
+        'C14 لمسة «دين كلّه» لا تغيّر شيئاً: ساقا القديمة كما هما لزبون نقديّ',
       );
       await unmount();
 
