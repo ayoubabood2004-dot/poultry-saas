@@ -228,7 +228,18 @@ const byAmount = (rows: readonly SalesReportRow[]): SalesReportRow[] =>
     return naturalCompare(x.label, y.label);
   });
 
-const topItem = (row: SalesReportRow): TopItem => ({ label: row.label, qty: row.qty, unit: row.baseUnit, revenue: row.revenue });
+/**
+ * الكمية في الجملة صافيةٌ بعد المرتجع (0046)، و`sold` يقارن المال وحده: مادّةٌ بيعت بمبلغ أكبر ممّا رجع منها قد يرجع منها كميةٌ أكبر (مرتجع بيعٍ قبل المدّة بسعر أدنى)
+ * فصافي كميتها صفر أو سالب. تُذكر حينها بمبلغها وحده، لا «ذرة (-50 كغم…)» ولا «0 كغم» (مراجعة 0046 UB2-2).
+ */
+const positive = (row: SalesReportRow): boolean => row.qty !== null && row.qty > 0n;
+
+const topItem = (row: SalesReportRow): TopItem => ({
+  label: row.label,
+  qty: positive(row) ? row.qty : null,
+  unit: positive(row) ? row.baseUnit : null,
+  revenue: row.revenue,
+});
 
 /**
  * ما بيع فعلاً (0046: الصافي بعد المرتجع): صفٌّ رجع منه في المدّة شيءٌ يبقى ما دام ما بيع منه أكثر ممّا رجع (صافيه موجب)، فمادّةٌ رجع منها أكثر ممّا بيع (أو مثله) لا تُذكر في
@@ -242,10 +253,11 @@ function topItems(report: SalesReport): TopItem[] {
 
 /**
  * أوّل ثلاث بالكمية (الأكبر أوّلاً، والتعادل بترتيب المبلغ) بين موادّ وحدة أوّلها بالمبلغ وحدها: كمية بالكيلوغرام لا تُقارَن بكمية بالقطعة (عقد 0043 «لا
- * تُجمع موادّ بوحدات مختلفة في رقم واحد»). وفارغة حين تطابق أوّلَ ثلاث من الموادّ نفسها بالمبلغ: لا جملة تعيد الترتيب نفسه.
+ * تُجمع موادّ بوحدات مختلفة في رقم واحد»). وفارغة حين تطابق أوّلَ ثلاث من الموادّ نفسها بالمبلغ: لا جملة تعيد الترتيب نفسه. والكمية الصافية فوق الصفر وحدها
+ * (`positive`): ما صافيه صفر أو سالب ليس «أكثر ما بيع بالكمية».
  */
 function topByQty(report: SalesReport): TopItem[] {
-  const amount = byAmount(report.rows.filter(sold)).filter((row) => row.qty !== null && row.baseUnit !== null);
+  const amount = byAmount(report.rows.filter(sold)).filter((row) => positive(row) && row.baseUnit !== null);
   const unit = amount[0]?.baseUnit;
   const same = amount.filter((row) => row.baseUnit === unit);
   const qty = [...same].sort((x, y) => (x.qty === y.qty ? 0 : (x.qty as Milli) > (y.qty as Milli) ? -1 : 1)).slice(0, TOP_ITEMS);

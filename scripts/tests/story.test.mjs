@@ -1512,6 +1512,24 @@ function mapperSuite(m, p, t) {
     ],
     'F12 بعد المرتجع: ما رجع كلّه أو أكثر خارج أكثرها بيعاً وبالكمية، وبلا مرتجع كما كان ولو بلا ثمن، وصفّ ما قبل 0046 كما كان، والعيّنة الحقيقية بالصافي',
   );
+  // F12 والكمية صافيةٌ بعد المرتجع أيضاً، و«ما بيع» (sold) بالمبلغ وحده (مراجعة 0046 UB2-2): مادّةٌ صافي مبلغها موجب وصافي كميتها صفر أو سالب تُذكر بمبلغها
+  // وحده، ولا تدخل «بالكمية». يصنعها الخادم (sales_report بالمادّة: qty = كمية فواتير المدّة − كمية مرتجعاتها، والمرتجع بسعر فاتورته): بيع 100 كغم ذرة في
+  // المدّة بـ90,000 ورجع 150 كغم من فاتورة قبلها بسعر أدنى (30,000)، فالصافي 60,000 دينار و-50 كغم؛ وشعيرٌ رجع منه ما بيع (40 كغم) بربع ثمنه، فـ0 كغم.
+  const netQty = [partsRow('ذرة', '90000', '30000', '-50.000'), partsRow('شعير', '40000', '10000', '0.000'), partsRow('نخالة', '20000', '0', '100.000'), partsRow('تبن', '10000', '0', '300.000')];
+  const netFacts = m.storyFacts(answers({ top: read(p.parseSalesReport(reportRaw(netQty))) }));
+  t.same(
+    [
+      netFacts.top.value.map((r) => `${r.label}|${r.qty}|${r.unit}|${r.revenue}`),
+      byQty(netQty),
+      m.buildStory(netFacts, m.eggsPhrase).sections.find((s) => s.key === 'sales')?.sentences.filter((s) => s.startsWith('وأكثر ما بيع') || s.startsWith('وبالكمية')),
+    ],
+    [
+      ['ذرة|null|null|6000000', 'شعير|null|null|3000000', 'نخالة|100000|kg|2000000'],
+      ['تبن|300000|kg', 'نخالة|100000|kg'],
+      ['وأكثر ما بيع: ذرة (60,000 دينار)، شعير (30,000 دينار)، ونخالة (100 كغم، 20,000 دينار).', 'وبالكمية: تبن (300 كغم) ونخالة (100 كغم).'],
+    ],
+    'F12 صافي الكمية صفرٌ أو سالب: المادّة بمبلغها وحده (لا «-50 كغم» ولا «0 كغم»)، وخارج «بالكمية»',
+  );
 
   // F7 الطرفان معاً: الجمل من أجوبة القرّاء.
   const story = m.buildStory(month, m.eggsPhrase);
@@ -2345,7 +2363,7 @@ const MUTANTS = [
   { id: 'F48', file: 'facts.ts', from: ' || (lines.length === 0 && count > 0)', to: '', why: 'تحويلٌ موجود يُسكت عنه' },
   { id: 'F49', file: 'facts.ts', from: 'rest: count === 0 ? null : { count, total }', to: 'rest: null', why: 'ما بعد الحدّ يُسقط' },
   { id: 'F50', file: 'facts.ts', from: 'const same = amount.filter((row) => row.baseUnit === unit);', to: 'const same = amount;', why: 'كيلو ولتر في ترتيب واحد' },
-  { id: 'F51', file: 'facts.ts', from: '.filter((row) => row.qty !== null && row.baseUnit !== null)', to: '.filter(() => true)', why: 'بلا كمية في الترتيب' },
+  { id: 'F51', file: 'facts.ts', from: '.filter((row) => positive(row) && row.baseUnit !== null)', to: '.filter(() => true)', why: 'بلا كمية في الترتيب' },
   { id: 'F52', file: 'facts.ts', from: '(x.qty as Milli) > (y.qty as Milli) ? -1 : 1', to: '(x.qty as Milli) > (y.qty as Milli) ? 1 : -1', why: 'الأقلّ أوّلاً' },
   { id: 'F53', file: 'facts.ts', from: 'qty.every((row, i) => row === same[i]) ? [] :', to: 'false ? [] :', why: 'الترتيب نفسه مرّتين' },
   { id: 'F54', file: 'facts.ts', from: 'topQty: a.top.ok ? okRead(topByQty(a.top.value)) : NOT_READ,', to: 'topQty: a.top.ok ? okRead([]) : NOT_READ,', why: 'بالكمية لا يُقال' },
@@ -2390,6 +2408,9 @@ const MUTANTS = [
   { id: 'F63', file: 'facts.ts', from: 'row.parts === null || ', to: '', why: 'صفّ ما قبل 0046 يرمي' },
   { id: 'F64', file: 'facts.ts', from: 'return byAmount(report.rows.filter(sold)).slice(0, TOP_ITEMS)', to: 'return byAmount(report.rows).slice(0, TOP_ITEMS)', why: 'أكثرها بيعاً بما رجع كلّه' },
   { id: 'F65', file: 'facts.ts', from: 'const amount = byAmount(report.rows.filter(sold))', to: 'const amount = byAmount(report.rows)', why: 'بالكمية بما رجع كلّه' },
+  // مراجعة 0046 UB2-2: كمية الصافي صفرٌ أو سالبة.
+  { id: 'F66', file: 'facts.ts', from: 'qty: positive(row) ? row.qty : null,', to: 'qty: row.qty,', why: '«ذرة (-50 كغم…)» في أكثر ما بيع' },
+  { id: 'F67', file: 'facts.ts', from: '.filter((row) => positive(row) && row.baseUnit !== null)', to: '.filter((row) => row.qty !== null && row.baseUnit !== null)', why: 'بالكمية بصافٍ صفر أو سالب' },
   { id: 'L32', file: 'load.ts', from: 'returns: storyReturns(answers.sales) }', to: 'returns: null }', why: 'المرتجع لا يصل الصفحة' },
   { id: 'R1', file: 'returns.ts', from: '  if (!sales.ok) return null;\n', to: '', why: 'المبيعات تعذّرت فترمي' },
   { id: 'R2', file: 'returns.ts', from: 'if (returns === null || returns.count === 0 ||', to: 'if (returns.count === 0 ||', why: 'خادمٌ قبل 0046 يرمي' },

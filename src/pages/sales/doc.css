@@ -895,6 +895,20 @@ button.sale-btn-icon {
   line-height: 1.2;
   white-space: normal;
 }
+/* وخمسة (بعد 0046) في حاوية أضيق من 22rem (هاتف 360 بكسل، أو الخطّ 125٪): «المرتجعات» كلمة لا تنكسر فكانت تخرج من زرّها (مراجعة 0046 UB2-5)،
+   فالخيارات صفّان: ثلاثة ثمّ اثنان. وبأربعة كما كانت، والأوسع صفّ واحد كما كان. */
+.sale-view {
+  container-type: inline-size;
+}
+@container (max-width: 22rem) {
+  .sale-view [role='radiogroup']:has(> :nth-child(5)) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sale-view [role='radiogroup']:has(> :nth-child(5)) > button {
+    flex: 1 1 30%;
+  }
+}
 
 /* المدّة والتصفية صفّ شرائح واحد يُمرَّر جانبياً حين يضيق، وبين المجموعتين فاصل. */
 /* المدّة والتصفية تلتفّان ولا تُخفى شريحة (مراجعة Q12): صفّ حين يتّسع، وإلّا كلّ مجموعة سطرها، والمجموعة الأطول من السطر تلتفّ داخلها. */
@@ -1168,7 +1182,10 @@ button.sale-btn-icon {
   padding-inline: 0.5rem;
   font-size: 0.75rem;
 }
-.sale-report-open {
+/* اسم صفّ التقرير رابطٌ (مراجعة 0046 UB2-1) بشكل الزرّ الذي كانه: ارتفاع الإصبع ونصّه في الوسط. داخل جدول الشاشة وحده: نسخته في ورقة PDF نصٌّ عاديّ. */
+.sale-table .sale-report-open {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.75rem;
   color: rgb(var(--sd-link));
   font-weight: 700;

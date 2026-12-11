@@ -229,9 +229,11 @@ export default async function (t) {
       fresh(OK46);
       await mount(`/sales?${PERIOD}&view=returns`);
       const table = tableIn('returns-table');
-      t.eq(first('open-return', bodyRows(table)[0])?.getAttribute('href'), `/sales/returns/${RETURNS[0].id}`, 'L4 اسم الزبون رابط المرتجع (للوحة المفاتيح)');
+      // برجوعه إلى القائمة كما هي (مراجعة 0046 UB2، الشكّ ١؛ sales-reports-review R4).
+      const back = `?${new URLSearchParams({ back: `/sales?${PERIOD}&view=returns` }).toString()}`;
+      t.eq(first('open-return', bodyRows(table)[0])?.getAttribute('href'), `/sales/returns/${RETURNS[0].id}${back}`, 'L4 اسم الزبون رابط المرتجع (للوحة المفاتيح)');
       await click(bodyRows(table)[1].children[1]);
-      t.eq(where(), `/sales/returns/${RETURNS[1].id}`, 'L4 ولمس الصفّ في أيّ خليّة يفتح مرتجعه');
+      t.eq(where(), `/sales/returns/${RETURNS[1].id}${back}`, 'L4 ولمس الصفّ في أيّ خليّة يفتح مرتجعه');
     });
 
     await step('L5 more than a thousand returns says so', async () => {
