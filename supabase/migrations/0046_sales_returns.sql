@@ -356,6 +356,19 @@ language sql stable security definer set search_path = public, pg_temp as $$
   where h.org_id = public.auth_org() and h.id = p_return
 $$;
 
+-- ما طرحته المرتجعات من دين فاتورة (لصفحتها وصفوف قائمة المبيعات وحالتها): صافي توزيعات قيدها مع قيود return للمرتجعات — مرتجعها أو مرتجعات الزبون
+-- الأخرى بالقاعدة 27، والعكسية سالبة فالملغى صفر؛ والردّ النقديّ لا يُطرح منها. فـ«دُفع» = الصافي − الباقي − هذا. 0 للملغاة.
+create or replace function private.sale_return_credit(p_sale uuid)
+returns numeric
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when s.status = 'void' or s.invoice_entry_id is null then 0 else coalesce((select sum(a.amount) from public.party_allocations a
+      join public.party_entries r on r.org_id = a.org_id and r.id = a.credit_entry_id
+      where a.org_id = s.org_id and a.party_id = s.party_id and a.book_id = s.book_id and a.debit_entry_id = s.invoice_entry_id
+        and r.kind = 'return' and r.doc_kind = 'sale_return'), 0) end
+  from public.sales_invoices s
+  where s.org_id = public.auth_org() and s.id = p_sale
+$$;
+
 create or replace function private.sale_return_result(p_return uuid)
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -1121,6 +1134,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object('walk_in', s.walk_in, 'note', s.note, 'posted_at', s.posted_at, 'posted_by_name', private.member_name(s.posted_by),
     'lines_count', k.lines, 'total', s.total::text, 'discount_total', s.discount_total::text, 'invoice_discount', s.invoice_discount::text,
     'paid', g.paid::text, 'debt', case when s.status = 'void' then 0 else s.total - g.paid end::text, 'paid_at_sale', s.paid::text, 'open', v.open::text,
+    'return_credit', v.return_credit::text,
     'can_collect', s.status = 'posted' and not s.walk_in and v.open > 0 and public.can('payment.post') and public.in_scope_book(s.book_id),
     'invoice', jsonb_build_object('cost', jsonb_build_object('money', jsonb_build_object('cost', k.cost::text, 'profit', (s.total - k.cost)::text))),
     'lines', (select coalesce(jsonb_agg(jsonb_build_object('line_id', l.id, 'line_no', l.line_no, 'item_id', l.item_id, 'item_name', i.name, 'item_kind', i.kind,
@@ -1158,7 +1172,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
   cross join lateral (select count(*)::int as lines, coalesce(sum(c.cost), 0) as cost from public.sales_lines l
     left join public.sales_line_costs c on c.org_id = l.org_id and c.line_id = l.id where l.org_id = s.org_id and l.sale_id = s.id) as k
   cross join lateral private.sale_paid(s.id) as g
-  cross join lateral (select case when s.status = 'void' then 0 else coalesce(private.entry_remaining(s.invoice_entry_id), 0) end as open) as v
+  cross join lateral (select case when s.status = 'void' then 0 else coalesce(private.entry_remaining(s.invoice_entry_id), 0) end as open,
+    coalesce(private.sale_return_credit(s.id), 0) as return_credit) as v
   cross join lateral (select private.sale_return_block(s.id) as block) as rb
   where s.org_id = public.auth_org() and s.id = p_sale
 $$;
@@ -1184,7 +1199,8 @@ begin
     select s.id, s.doc_no, s.sold_on, s.status, s.party_id, p.name as party_name, s.warehouse_id, w.name as warehouse_name, s.posted_at,
       s.total, s.discount_total, s.walk_in, f.item_id, f.item_name, f.qty, f.base_unit, f.unit_price, k.lines, k.items, k.cost, g.paid, g.refunded,
       rt.returned, rt.has_returns,
-      case when s.status = 'void' then 0 else coalesce(private.entry_remaining(s.invoice_entry_id), 0) end as open
+      case when s.status = 'void' then 0 else coalesce(private.entry_remaining(s.invoice_entry_id), 0) end as open,
+      coalesce(private.sale_return_credit(s.id), 0) as return_credit
     from public.sales_invoices s
     join public.parties p on p.org_id = s.org_id and p.id = s.party_id
     join public.warehouses w on w.org_id = s.org_id and w.id = s.warehouse_id
@@ -1216,6 +1232,7 @@ begin
         'cost', jsonb_build_object('money', jsonb_build_object('cost', o.cost::text, 'profit', (o.total - o.cost)::text)),
         'lines_count', o.lines, 'items_count', o.items, 'first_item_name', o.item_name, 'walk_in', o.walk_in, 'total', o.total::text, 'paid', o.paid::text,
         'debt', case when o.status = 'void' then 0 else o.total - o.paid end::text, 'discount_total', o.discount_total::text, 'open', o.open::text,
+        'return_credit', o.return_credit::text,
         'can_void', private.sale_void_block(o.id) is null, 'returned', o.returned::text, 'has_returns', o.has_returns)
       order by o.n) filter (where o.n <= 1000), '[]'::jsonb),
     'more', count(*) > 1000,
@@ -3157,6 +3174,15 @@ begin
     'note', h.note, 'posted_at', h.posted_at, 'posted_by_name', private.member_name(h.posted_by),
     'voided_at', h.voided_at, 'voided_by_name', private.member_name(h.voided_by), 'void_reason', h.void_reason,
     'can_void', v_block is null, 'void_block', v_block,
+    -- lot_consumed: أوّل سطر بترتيبه سُحب من دفعته، وعليه ما يسمّيه check_lot_intact: تصحيح سعر حيّ أوّلاً ثمّ آخر حركة خارجة حيّة.
+    'void_doc', case when v_block = 'lot_consumed' then (
+      select jsonb_build_object('kind', d.doc_kind, 'id', d.doc_id, 'label', private.stock_doc_label(d.doc_kind, d.doc_id))
+      from public.sales_return_lines y
+      cross join lateral (select x.doc_kind, x.doc_id from public.stock_moves x
+        where x.org_id = y.org_id and x.lot_id = y.lot_id and x.reverses_move_id is null and (x.qty < 0 or x.doc_kind = 'receipt_revalue')
+          and not exists (select 1 from public.stock_moves r where r.org_id = x.org_id and r.reverses_move_id = x.id)
+        order by (x.doc_kind = 'receipt_revalue') desc, x.seq desc limit 1) as d
+      where y.org_id = h.org_id and y.return_id = h.id order by y.line_no limit 1) end,
     'applied', case when h.return_entry_id is null then '[]'::jsonb else coalesce((
       select jsonb_agg(jsonb_build_object('doc_kind', a.v ->> 'doc_kind', 'doc_id', a.v -> 'doc_id', 'doc_no', a.v ->> 'doc_no', 'kind', a.v ->> 'kind',
           'on_date', a.v -> 'on_date', 'amount', a.v ->> 'amount') order by a.n)
@@ -3351,7 +3377,7 @@ $$;
 -- ─── ز. الصلاحيات ───────────────────────────────────────────────────────────────────────────────────────────────
 revoke all on function private.sale_line_left(uuid), private.sale_return_split(numeric, numeric, numeric, numeric, numeric, numeric, boolean),
   private.sale_unit_qty_text(numeric, text, text, numeric), private.sale_return_result(uuid), private.sale_return_block(uuid),
-  private.sale_return_void_block(uuid), private.sale_return_refunded(uuid) from public, anon, authenticated;
+  private.sale_return_void_block(uuid), private.sale_return_refunded(uuid), private.sale_return_credit(uuid) from public, anon, authenticated;
 revoke all on function public.record_sale_return(uuid, uuid, uuid, date, jsonb, jsonb, text), public.void_sale_return(uuid, text, uuid),
   public.correct_sale(uuid, uuid, text, uuid, uuid, uuid, date, jsonb, numeric, jsonb, text), public.sale_return_detail(uuid) from public, anon;
 grant execute on function public.record_sale_return(uuid, uuid, uuid, date, jsonb, jsonb, text), public.void_sale_return(uuid, text, uuid),

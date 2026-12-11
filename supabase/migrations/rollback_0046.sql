@@ -2014,6 +2014,7 @@ drop function if exists private.sale_return_void_block(uuid);
 drop function if exists private.sale_return_block(uuid);
 drop function if exists private.sale_return_result(uuid);
 drop function if exists private.sale_return_refunded(uuid);
+drop function if exists private.sale_return_credit(uuid);
 drop function if exists private.sale_unit_qty_text(numeric, text, text, numeric);
 drop function if exists private.sale_return_split(numeric, numeric, numeric, numeric, numeric, numeric, boolean);
 drop function if exists private.sale_line_left(uuid);

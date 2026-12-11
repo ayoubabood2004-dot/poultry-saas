@@ -447,6 +447,24 @@ export default async function (t) {
       );
     });
 
+    await step('D8 what returns took off the debt is not paid', async () => {
+      // return_credit (0046) بأجوبة القاعدة الحقيقية: fully_returned (دُفع 10,000 ورُدّ أكثر منه نقداً، وطُرح 93,132 وبقي 5,000)، وpieces (دين طُرح
+      // منه مرتجع 6,000 ولم يُدفع شيء)، وsettled_by_return (فاتورة لزبون له رصيد مرتجع سابق طُرح منها كلّها)، وfresh (دين بلا مرتجع).
+      const seen = {};
+      for (const [name, answer] of [['fully_returned', D.fully_returned], ['pieces', D.pieces], ['settled', D.settled_by_return], ['fresh', D.fresh]]) {
+        fresh(MANAGER, { sale_detail: () => clone(answer) });
+        await mount(`/sales/${answer.id}`);
+        seen[name] = [textOf('sale-status'), textOf('sale-paid-sofar'), textOf('sale-credited'), textOf('sale-open'), textOf('sale-paid-all')];
+        await unmount();
+      }
+      t.same(seen, {
+        fully_returned: ['جزء مدفوع', '10,000', '93,132', '5,000', null],
+        pieces: ['بالدين', '0', '6,000', '12,000', null],
+        settled: ['سُوّيت بمرتجع', '0', '3,000', null, 'لا باقي عليها'],
+        fresh: ['بالدين', '0', null, '41,000', null],
+      }, 'D8 «المدفوع» = الصافي − الباقي − ما طرحته المرتجعات، و«طُرح بالمرتجع» جزء وحده، والحالة منهما (لا «مدفوعة» لما سوّاه المرتجع)');
+    });
+
     // ── R: نافذة المرتجع ────────────────────────────────────────────────────────────────────────────────────────────
     const FR = D.fresh;
     await step('R1 lines: sold, left, qty in the line unit, «الكلّ», live amount', async () => {
@@ -989,21 +1007,32 @@ export default async function (t) {
 
     await step('P6 why a return cannot be voided', async () => {
       const fixed = (block) => ({ ...clone(S), can_void: false, void_block: block });
+      // void_doc (0046): المستند الذي يمنع الإلغاء من جواب الخادم الحقيقيّ (فاتورة سحبت من دفعة الرجوع)، رابطاً إلى صفحته برجوعٍ إلى المرتجع؛ وجوابٌ
+      // قبله (بلا void_doc) بالجملة العامّة؛ وتصحيح سعر على الدفعة (نوع بلا صفحة في الدفتر) باسمه بلا رابط.
+      const sold = RD.lot_consumed.void_doc;
+      const old = clone(RD.lot_consumed);
+      delete old.void_doc;
+      const revalued = { ...clone(RD.lot_consumed), void_doc: { id: sold.id, kind: 'receipt_revalue', label: 'تصحيح سعر RC-2026-0003' } };
       const cases = [
-        ['lot_consumed', RD.lot_consumed, 'لا يُلغى هذا المرتجع الآن: سُحب شيء من بضاعته الراجعة بمستند بعده، أو صُحّح سعرها؛ فيُلغى ذلك المستند أوّلاً.'],
-        ['count_superseded', RD.count_superseded, 'لا يُلغى هذا المرتجع الآن: جُردت مادّته في مخزنه بعده؛ ألغِ الجرد أوّلاً.'],
-        ['period_locked', fixed('period_locked'), 'لا يُلغى هذا المرتجع الآن: الفترة مقفلة، فتُفتح أوّلاً.'],
-        ['out_of_scope', fixed('out_of_scope'), 'لا يُلغى هذا المرتجع من هنا: مخزنه أو دفتره لا يصل إليه حسابك.'],
-        ['forbidden', fixed('forbidden'), null],
+        ['lot_consumed', RD.lot_consumed, `لا يُلغى هذا المرتجع الآن: سُحب من بضاعته الراجعة بالمستند ${sold.label}؛ فيُلغى ذلك المستند أوّلاً.`,
+          `/sales/${sold.id}?back=${encodeURIComponent(`/sales/returns/${RD.lot_consumed.id}`)}`],
+        ['lot_consumed_old', old, 'لا يُلغى هذا المرتجع الآن: سُحب شيء من بضاعته الراجعة بمستند بعده، أو صُحّح سعرها؛ فيُلغى ذلك المستند أوّلاً.', null],
+        ['lot_consumed_revalued', revalued, 'لا يُلغى هذا المرتجع الآن: على بضاعته الراجعة تصحيح سعر RC-2026-0003؛ فيُلغى ذلك أوّلاً.', null],
+        ['count_superseded', RD.count_superseded, 'لا يُلغى هذا المرتجع الآن: جُردت مادّته في مخزنه بعده؛ ألغِ الجرد أوّلاً.', null],
+        ['period_locked', fixed('period_locked'), 'لا يُلغى هذا المرتجع الآن: الفترة مقفلة، فتُفتح أوّلاً.', null],
+        ['out_of_scope', fixed('out_of_scope'), 'لا يُلغى هذا المرتجع من هنا: مخزنه أو دفتره لا يصل إليه حسابك.', null],
+        ['forbidden', fixed('forbidden'), null, null],
       ];
       const seen = [];
       for (const [name, answer] of cases) {
         fresh(MANAGER, { sale_return_detail: () => clone(answer) });
         await mount(`/sales/returns/${answer.id}`);
-        seen.push([name, byAction('return-page').length, byAction('sale-more').length, textOf('return-void-block')]);
+        const link = first('void-doc');
+        seen.push([name, byAction('return-page').length, byAction('sale-more').length, textOf('return-void-block'), link?.getAttribute('href') ?? null]);
         await unmount();
       }
-      t.same(seen, cases.map(([name, , sentence]) => [name, 1, 0, sentence]), 'P6 لا «⋯» وجملة السبب (سحبٌ من البضاعة الراجعة أو تصحيح سعرها، والجرد بعده، والفترة، والنطاق)؛ والدور بلا جملة');
+      t.same(seen, cases.map(([name, , sentence, href]) => [name, 1, 0, sentence, href]),
+        'P6 لا «⋯» وجملة السبب (المستند الذي سحب من البضاعة الراجعة باسمه ورابطه، أو تصحيح سعرها، والجرد بعده، والفترة، والنطاق)؛ والدور بلا جملة');
     });
 
     await step('P7 an unknown void survives closing and reload', async () => {

@@ -397,6 +397,11 @@ export interface SaleInvoice {
   debt: Fils;
   /** المتبقّي الآن من قيد الفاتورة بعد ما سُدّد منه لاحقاً (open). */
   open: Fils;
+  /**
+   * ما طرحته المرتجعات من دين الفاتورة (مرتجعها أو مرتجعات الزبون الأخرى بالقاعدة 27؛ والردّ النقديّ لا يُطرح منها)، فما سُدّد منها نقداً أو بغيره
+   * = الصافي − الباقي − هذا. 0 للملغاة ومن قاعدة قبل 0046.
+   */
+  returnCredit: Fils;
   /** يُستلم من الزبون الآن (الخادم: محفوظة، باسم، متبقٍّ > 0، ودور يقبض في نطاق دفترها). */
   canCollect: boolean;
   cost: { cost: Fils; profit: Fils } | null;
@@ -570,6 +575,7 @@ export function parseSaleInvoice(value: unknown): SaleInvoice {
       paid,
       debt: total - paid,
       open: total - paid,
+      returnCredit: 0n,
       canCollect: false,
       legacy: true,
     };
@@ -596,6 +602,7 @@ export function parseSaleInvoice(value: unknown): SaleInvoice {
     paid: fils(money, 'paid'),
     debt: fils(money, 'debt'),
     open: fils(money, 'open'),
+    returnCredit: optScaled(money, 'return_credit', 2) ?? 0n,
     canCollect: flag(json, 'can_collect'),
     legacy: false,
   };
@@ -688,6 +695,11 @@ export interface SaleReturnExtra {
   canVoid: boolean;
   /** forbidden | out_of_scope | period_locked | already_void | lot_consumed | count_superseded، أو null. */
   voidBlock: string | null;
+  /**
+   * مع lot_consumed: المستند الذي يمنع الإلغاء كما يسمّيه void_sale_return (أوّل سطر بترتيبه سُحب من دفعته: تصحيح سعر حيّ عليها، وإلّا آخر سحب حيّ
+   * منها)، بنوعه (doc_kind) ومعرّفه ورقمه؛ null لغيره ومن جواب قبله.
+   */
+  voidDoc: { kind: string; id: string; label: string } | null;
   applied: readonly SaleReturnApplied[];
   /** ما بقي منه رصيداً للزبون. */
   leftCredit: Fils;
@@ -718,6 +730,13 @@ export interface SaleReturn {
 }
 
 const optDay = (row: Row, field: string): Day | null => optStr(row, field);
+
+/** void_doc: كائن {kind, id, label} أو null (ومن جواب قبله: غائب). */
+function voidDocOf(value: unknown): { kind: string; id: string; label: string } | null {
+  if (value === undefined || value === null) return null;
+  const row = record(value, 'void_doc');
+  return { kind: str(row, 'kind'), id: str(row, 'id'), label: str(row, 'label') };
+}
 
 export function parseSaleReturn(value: unknown): SaleReturn {
   const json = record(value, 'sale_return');
@@ -773,6 +792,7 @@ export function parseSaleReturn(value: unknown): SaleReturn {
       voidReason: optStr(json, 'void_reason'),
       canVoid: flag(json, 'can_void'),
       voidBlock: optStr(json, 'void_block'),
+      voidDoc: voidDocOf(json.void_doc),
       applied: list(json.applied, 'applied').map((row) => ({
         kind: str(row, 'kind'),
         docKind: optStr(row, 'doc_kind'),

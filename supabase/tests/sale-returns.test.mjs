@@ -336,6 +336,7 @@ async function scenario(t, db) {
   t.same([norm(RG.result.lines[0].cost.money.cost), norm((await detail(G2.sale)).lines[0].cost.money.cost), consumed.code, consumed.hint.includes(G2.doc), detailRG.can_void, detailRG.void_block],
     ['20000', '25200', 'lot_consumed', true, false, 'lot_consumed'],
     `40 كغم رجعت بكلفة 20,000 وسحبتها فاتورة اليوم أوّلاً (ترتيبها قبل الشراء): 20,000 + 10×520؛ فإلغاء المرتجع يُرفض باسم الفاتورة (${consumed.hint})`);
+  t.same(detailRG.void_doc, { id: G2.sale, kind: 'sale', label: G2.doc }, 'صفحة المرتجع تسمّي الفاتورة التي سحبت من دفعته (void_doc) كما يسمّيها الرفض');
   const voidG2 = await call(db, U.owner, VS, [G2.sale, 'فاتورة خاطئة', uid()]);
   const voidRG = await unreturn(U.owner, RG.id);
   t.same([voidG2.ok, voidRG.ok, await stockOf(I.finisher, W.feed)], [true, true, '100'], 'بعد إلغاء الفاتورة التي سحبت: المرتجع يُلغى، ورصيد الناهي 100 (الشراء وحده)');
@@ -356,6 +357,7 @@ async function scenario(t, db) {
   samples.countSuperseded = detailRK;
   t.same([superseded.code, detailRK.void_block, detailRK.can_void, await openOf(K.sale)], ['count_superseded', 'count_superseded', false, '2000'],
     'جرد اليوم المعتمد بعد المرتجع: إلغاؤه يُرفض، والصفحة تقول لماذا، والمرتجع طرح 2,000 من فاتورته');
+  t.same(detailRK.void_doc, null, 'count_superseded: لا مستند سحب يُسمّى (void_doc null)');
 
   // ── ٨) مادّة مؤرشفة، ومخزن مؤرشف، وفاتورة ملغاة ────────────────────────────────────────────────────────────────────────────
   const O = await invoice({ party: P.farm, on: day(-2), lines: [line(I.old, 10, '500')] });
@@ -940,7 +942,8 @@ async function scenario(t, db) {
       sale_return_detail: { two_boxes: await retDetail(R3.id), voided: await retDetail(R1.id), spread: detailRD, surplus: detailRS, lot_consumed: samples.lotConsumed,
         count_superseded: samples.countSuperseded, walk_in_voided: await retDetail(RW.id) },
       sale_detail: { fully_returned: await detail(A.sale), partial: await detail(B.sale), fresh: await detail(T.sale), archived_item: await detail(O.sale), archived_store: await detail(Z.sale),
-        voided: await detail(X.sale), corrected_old: await detail(E.sale), corrected_new: await detail(corrE.sale), walk_in: await detail(W1.sale), pieces: await detail(V.sale) },
+        voided: await detail(X.sale), corrected_old: await detail(E.sale), corrected_new: await detail(corrE.sale), walk_in: await detail(W1.sale), pieces: await detail(V.sale),
+        settled_by_return: await detail(corrF.sale) },
       correct_sale: { named: fixedE.value, quantity: fixedQ.value, party_change: fixedF.value, walk_in: fixedW.value },
       sales_overview: { owner: ov },
       sales_report: reports,

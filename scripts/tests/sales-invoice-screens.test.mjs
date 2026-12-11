@@ -320,8 +320,8 @@ export default async function (t) {
       t.same(
         overview.rows.map((r) => [r.docNo, r.lineCount, r.walkIn, r.qty, r.baseUnit, r.payment, r.money]),
         [
-          ['MS-2026-0008', 1, true, 100000n, 'kg', 'cash', { unitPrice: 70000n, lineTotal: 7000000n, paid: 7000000n, debt: 0n, open: 0n, discountTotal: 0n }],
-          ['MS-2026-0007', 2, false, null, null, 'mixed', { unitPrice: null, lineTotal: 13900000n, paid: 8900000n, debt: 5000000n, open: 5000000n, discountTotal: 600000n }],
+          ['MS-2026-0008', 1, true, 100000n, 'kg', 'cash', { unitPrice: 70000n, lineTotal: 7000000n, paid: 7000000n, debt: 0n, open: 0n, discountTotal: 0n, returnCredit: 0n }],
+          ['MS-2026-0007', 2, false, null, null, 'mixed', { unitPrice: null, lineTotal: 13900000n, paid: 8900000n, debt: 5000000n, open: 5000000n, discountTotal: 600000n, returnCredit: 0n }],
         ],
         'P صفّ القائمة بشكل 0033: عدد السطور والنقديّ، والكمية لسطر واحد وحده، والصافي والمدفوع والدين والخصم',
       );

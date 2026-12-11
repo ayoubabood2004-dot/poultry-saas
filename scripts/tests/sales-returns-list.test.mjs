@@ -345,6 +345,21 @@ export default async function (t) {
       );
     });
 
+    await step('L14 the invoice status counts what returns took off the debt', async () => {
+      // return_credit في صفّ القائمة (0046): FD-2026-0016 طرح منها رصيد مرتجع سابق كلّها، وFD-2026-0017 وFD-2026-0015 دين طُرح منه مرتجع ولم يُدفع
+      // منه شيء، وFD-2026-0002 دُفع منها جزء بعد ما طرحه المرتجع، وFD-2026-0003 دُفعت كلّها ومرتجعها طُرح منها بعد ذلك.
+      fresh(OK46);
+      await mount(`/sales?${PERIOD}`);
+      const table = tableIn('sales-table');
+      const status = (doc) => {
+        const tr = bodyRows(table).find((row) => descendants(row).some((n) => n.localName === 'bdi' && n.textContent === doc));
+        return tr ? textOf('sale-status-inline', tr) : null;
+      };
+      t.same(['FD-2026-0016', 'FD-2026-0017', 'FD-2026-0015', 'FD-2026-0002', 'FD-2026-0003'].map(status),
+        ['سُوّيت بمرتجع', 'بالدين', 'بالدين', 'جزء مدفوع', 'مدفوعة'],
+        'L14 الحالة من الباقي وما طرحته المرتجعات: «سُوّيت بمرتجع» لا «مدفوعة»، و«بالدين» لا «جزء مدفوع» لدينٍ لم يُدفع منه شيء');
+    });
+
     await step('L13 a returns link on a server before 0046 shows the invoices', async () => {
       fresh({ sales_overview: overview33 });
       await mount(`/sales?${OLD_PERIOD}&view=returns`);

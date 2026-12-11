@@ -205,8 +205,15 @@ const INVOICE_IMAGE: DocImageSay<SaleInvoice> = {
 /** طرف الفاتورة لنافذة «قبضنا» (تقرأ المعرّف والاسم وحدهما). */
 const partyOf = (sale: SaleInvoice): PartyRow => ({ id: sale.partyId, name: sale.partyName, version: 0, archived: false, phone: null, isCustomer: true, isSupplier: false });
 
-/** المدفوع حتى الآن (عند البيع وبعده) = الصافي − الباقي الآن. */
-const paidSoFar = (sale: SaleInvoice): Fils => (sale.total > sale.open ? sale.total - sale.open : 0n);
+/** المدفوع حتى الآن (عند البيع وبعده) = الصافي − الباقي الآن − ما طرحته المرتجعات (0046: الطرح ليس دفعاً). */
+const paidSoFar = (sale: SaleInvoice): Fils => {
+  const paid = sale.total - sale.open - sale.returnCredit;
+  return paid > 0n ? paid : 0n;
+};
+
+/** حالة الفاتورة التي لا باقي عليها: «مدفوعة كلّها»، و«لا باقي عليها» حين طرح المرتجع منها شيئاً (فليس كلّه دفعاً). */
+const settledText = (sale: SaleInvoice): string =>
+  sale.returnCredit > 0n ? t('saledoc.settled', 'لا باقي عليها') : t('invoice.pay.paid', 'مدفوعة كلّها');
 
 /** نسبة المدفوع من الصافي بالألف لعرض الشريط (لا تُعرض رقماً). */
 const paidShare = (sale: SaleInvoice): number => (sale.total > 0n ? Number((paidSoFar(sale) * 1000n) / sale.total) / 10 : 0);
@@ -326,7 +333,10 @@ function PageLegs({ invoice }: { invoice: SaleInvoice }) {
   );
 }
 
-/** الصافي والمدفوع حتى الآن والباقي الآن، والشريط بينهما؛ و«مدفوعة كلّها» مكان «الباقي 0» («الباقي» للدين القائم وحده، D8). */
+/**
+ * الصافي والمدفوع حتى الآن والباقي الآن، والشريط بينهما؛ و«مدفوعة كلّها» مكان «الباقي 0» («الباقي» للدين القائم وحده، D8). وما طرحته المرتجعات من دينها
+ * جزء ثالث «طُرح بالمرتجع» (0046) لا يُعدّ من المدفوع ولا من الشريط.
+ */
 function PaidBar({ invoice }: { invoice: SaleInvoice }) {
   if (invoice.total === 0n) return null;
   const settled = invoice.open === 0n;
@@ -340,10 +350,16 @@ function PaidBar({ invoice }: { invoice: SaleInvoice }) {
           <dt>{t('saledoc.paid', 'المدفوع')}</dt>
           <dd data-action="sale-paid-sofar">{money0(paidSoFar(invoice))}</dd>
         </div>
+        {invoice.returnCredit > 0n ? (
+          <div data-part="credited">
+            <dt>{t('saledoc.credited', 'طُرح بالمرتجع')}</dt>
+            <dd data-action="sale-credited">{money0(invoice.returnCredit)}</dd>
+          </div>
+        ) : null}
         {settled ? (
           <div data-part="settled">
             <dt>{t('saledoc.state', 'الحالة')}</dt>
-            <dd data-action="sale-paid-all">{t('invoice.pay.paid', 'مدفوعة كلّها')}</dd>
+            <dd data-action="sale-paid-all">{settledText(invoice)}</dd>
           </div>
         ) : (
           <div data-part="open">
@@ -488,7 +504,7 @@ function SaleDocView() {
 
   if (!data) return <DocGate back={backButton} error={state.error} what={t('sale.doc.what', 'فاتورة البيع')} onRetry={state.retry} />;
 
-  const tone = saleTone({ status: isVoid ? 'void' : data.status, total: data.total, open: data.open });
+  const tone = saleTone({ status: isVoid ? 'void' : data.status, total: data.total, open: data.open, returnCredit: data.returnCredit });
   const canVoid = data.canVoid && !isVoid && !stale;
   const blockText = !data.canVoid && !isVoid && mayVoid ? voidBlockText(data.voidBlock, data.returns) : null;
   // جواب قاعدة 0046 (can_return أو return_block فيه): قبلها لا «صحّح» ولا «مرتجع»، فتُعرض الفاتورة كما كانت.
@@ -623,7 +639,7 @@ function SaleDocView() {
             ) : data.open === 0n ? (
               <div data-part="settled">
                 <dt>{t('saledoc.state', 'الحالة')}</dt>
-                <dd data-action="done-paid-all">{t('invoice.pay.paid', 'مدفوعة كلّها')}</dd>
+                <dd data-action="done-paid-all">{settledText(data)}</dd>
               </div>
             ) : (
               <>
@@ -638,6 +654,12 @@ function SaleDocView() {
               </>
             )}
           </dl>
+          {/* فاتورة جديدة لزبون له رصيد مرتجع يُطرح منه فوراً (القاعدة 27): الفرق بين الصافي والمدفوع والباقي يُقال. */}
+          {data.returnCredit > 0n ? (
+            <p className="sale-note" data-action="done-credited">
+              {t('saledoc.done.credited', 'طُرح منها {amount} بمرتجع.', { amount: dinars(data.returnCredit) })}
+            </p>
+          ) : null}
           <div className="sale-done-actions">
             {nextFirst ? nextLink : sendButton}
             <div className="sale-done-row">

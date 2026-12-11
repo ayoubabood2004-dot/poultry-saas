@@ -96,11 +96,13 @@ correct_sale(p_client_ref uuid, p_old_sale uuid, p_reason text, p_sale_id uuid, 
 - `sale_detail` يزيد: لكلّ سطر `returned_unit_qty`، `returned_qty_base`، `returned_amount`، و`left: { unit_qty, qty_base, net, cost: { money: { cost } } }`؛
   و`returns: [{ id, doc_no, returned_on, status, total, refunded }]` (كلّها، الملغى بعلامته)، و`returned_total` (المرحَّل)، و`can_return` و`return_block`
   (`forbidden` | `out_of_scope` | `period_locked` | `already_void` | `nothing_left`، بترتيب فحوص الكاتب)، و`corrects`/`corrected_by` (`{ id, doc_no }` أو null)؛
-  و`void_block` يزيد `has_returns`.
+  و`void_block` يزيد `has_returns`؛ و`return_credit` (ما طرحته المرتجعات الحيّة من دين هذه الفاتورة بتوزيعاتها، `private.sale_return_credit`:
+  صفرٌ للملغاة)، فـ«المدفوع» = `total − open − return_credit` لا `total − open` (مراجعة الشاشات: مرتجعٌ على فاتورة بالدين كان يُعرض دفعاً).
 - `sale_return_detail(p_return uuid)`: جواب الكاتب + `note`، `posted_at`، `posted_by_name`، `voided_at`، `void_reason`، `can_void`، `void_block`
   (`forbidden` | `out_of_scope` | `period_locked` | `already_void` | `lot_consumed`)، و`applied: [{ doc_kind, doc_id, doc_no, amount }]` (أين ذهب ما
-  طُرح: الفاتورة وغيرها)، و`left_credit` (ما بقي رصيداً للزبون منه).
-- `sales_overview`: لكلّ فاتورة `returned` و`has_returns`؛ و`returns: [{ id, doc_no, returned_on, status, sale_id, sale_doc_no, party_id, party_name,
+  طُرح: الفاتورة وغيرها)، و`left_credit` (ما بقي رصيداً للزبون منه)، و`void_doc: { id, kind, label }` حين `void_block = 'lot_consumed'` (المستند
+  الذي يمنع الإلغاء، بقاعدة `check_lot_intact` نفسها: تصحيح سعرٍ حيّ أوّلاً ثمّ آخر سحبٍ حيّ من دفعة أوّل سطرٍ مانع)، وإلّا null.
+- `sales_overview`: لكلّ فاتورة `returned` و`has_returns` و`return_credit`؛ و`returns: [{ id, doc_no, returned_on, status, sale_id, sale_doc_no, party_id, party_name,
   walk_in, warehouse_id, warehouse_name, total, refunded, lines_count, first_item_name, cost: { money: { cost } } }]` بيوم المرتجع في المدّة (حتى 1000،
   و`returns_more`)؛ و`totals.returns: { count, voided, money: { amount, refunded }, cost: { money: { cost } } }` و`totals.net: { money: { revenue },
   cost: { money: { cost, profit } } }` (المبيعات − المرتجع).

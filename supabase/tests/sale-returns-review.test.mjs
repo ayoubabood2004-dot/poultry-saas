@@ -62,6 +62,9 @@ async function scenario(t, db) {
     left: await item('علف الباقي م'),
     paid: await item('علف المدفوع م'),
     day: await item('علف اليوم م'),
+    credit: await item('علف الطرح م'),
+    keep: await item('علف الباقي في الدفعة م'),
+    consume: await item('علف السحب م'),
   };
   await postedOpening(db, U.owner, W.feed, day(-5), [
     { item: I.race, qty: 100, value: '60000.00' },
@@ -72,6 +75,9 @@ async function scenario(t, db) {
     { item: I.left, qty: 100, value: '50000.00' },
     { item: I.paid, qty: 100, value: '50000.00' },
     { item: I.day, qty: 100, value: '50000.00' },
+    { item: I.credit, qty: 100, value: '60000.00' },
+    { item: I.keep, qty: 100, value: '50000.00' },
+    { item: I.consume, qty: 5, value: '3000.00' },
   ]);
   const party = (name) => one(U.owner, 'insert into public.parties (name, is_customer) values ($1, true) returning id', [name]);
   const P = { a: await party('زبون المراجعة أ'), b: await party('زبون المراجعة ب'), c: await party('زبون المراجعة ج'), d: await party('زبون المراجعة د') };
@@ -323,6 +329,67 @@ async function scenario(t, db) {
       'DB-M2: دفتر المادّة: الجديدة وحدها في يومها، والمجاميع بلا القديمة وعكسها');
     t.same(await ledger(true), { rows: [[day(-2), '5', null, '100', true, false], [day(-2), '5', null, '95', false, false], [TODAY, null, '5', '95', false, true]],
       totals: ['100', '5', '95'] }, 'DB-M2: دفتر المادّة بالملغى: القديمة وعكسها سطران بلا أثر على الرصيد ولا المجاميع (والرصيد بالملغى وبدونه سواء)');
+  }
+
+  // ── SA-1) ما طرحته المرتجعات من دين الفاتورة (return_credit، لصفحة الفاتورة): «دُفع» = المجموع − الباقي − هذا، فلا يُعدّ الطرح دفعاً ─────────
+  //    (أ) دين 100,000 ومرتجعه 20,000؛ (ب) دُفع 50,000 ومرتجع 60,000 (50,000 عليها و10,000 رصيد)؛ (ج) مدفوعة ومرتجعها يُردّ نقداً؛ (د) مرتجع فاتورة
+  //    مدفوعة بلا ردّ يُطرح من أقدم فاتورة مفتوحة للزبون (القاعدة 27)، فهي «طرحه مرتجع» لا «دُفع»؛ (هـ) إلغاء المرتجع يعيده صفراً.
+  {
+    const pe = await party('زبون الطرح هـ');
+    const pf = await party('زبون الطرح و');
+    const pg = await party('زبون الطرح ز');
+    const ph = await party('زبون الطرح ح');
+    // صفحة الفاتورة (sale_detail) وصفّها في قائمة المبيعات (sales_overview) بالرقم نفسه.
+    const view = async (sale) => {
+      const d = await detail(sale);
+      const row = (await read(U.owner, OV, [day(-1), TODAY])).rows.find((r) => r.id === sale);
+      return [norm(d.total), norm(d.open), norm(d.return_credit), norm(row.return_credit)];
+    };
+    const A1 = await invoice({ party: pe, lines: [line(I.keep, 10, '10000')] });
+    const RA = { id: uid(), sale: A1.sale, lines: [rl(A1.l[0], 2, 20000)] };
+    await one(U.owner, SR, retArgs(RA));
+    const B1 = await invoice({ party: pf, lines: [line(I.credit, 10, '10000')], payments: [leg(BX.cash, 50000)] });
+    await one(U.owner, SR, retArgs({ sale: B1.sale, lines: [rl(B1.l[0], 6, 60000)] }));
+    const C1 = await invoice({ party: pg, lines: [line(I.credit, 10, '10000')], payments: [leg(BX.cash, 100000)] });
+    await one(U.owner, SR, retArgs({ sale: C1.sale, lines: [rl(C1.l[0], 2, 20000)], refunds: [rf(BX.cash, 20000)] }));
+    const D1 = await invoice({ party: ph, on: day(-1), lines: [line(I.credit, 10, '10000')] });
+    const D2 = await invoice({ party: ph, lines: [line(I.credit, 1, '10000')], payments: [leg(BX.cash, 10000)] });
+    await one(U.owner, SR, retArgs({ sale: D2.sale, lines: [rl(D2.l[0], 1, 10000)] }));
+    t.same({ a: await view(A1.sale), b: await view(B1.sale), c: await view(C1.sale), d1: await view(D1.sale), d2: await view(D2.sale) },
+      { a: ['100000', '80000', '20000', '20000'], b: ['100000', '0', '50000', '50000'], c: ['100000', '0', '0', '0'], d1: ['100000', '90000', '10000', '10000'],
+        d2: ['10000', '0', '0', '0'] },
+      'SA-1: return_credit = ما طرحته المرتجعات من الفاتورة (مرتجعها أو مرتجع غيرها بالقاعدة 27)، والردّ النقديّ لا يُطرح منها');
+    await one(U.owner, VR, [RA.id, 'مرتجع خاطئ', uid()]);
+    t.same(await view(A1.sale), ['100000', '100000', '0', '0'], 'SA-1: إلغاء المرتجع يعيد ما طرحه صفراً والباقي كما كان');
+  }
+
+  // ── SA-2) void_doc (لصفحة المرتجع): المستند الذي يمنع إلغاء المرتجع كما يسمّيه void_sale_return — أوّل سطر بترتيبه سُحب من دفعته، وآخر سحب حيّ منها.
+  //    دفعة الأصل نفدت بالبيع، فدفعة الرجوع وحدها تُسحب منها الفاتورتان بعده (بلا تعادل FIFO). السطر الأوّل لم يُسحب منه، فالجواب من الثاني.
+  {
+    const pz = await party('زبون السحب ط');
+    const S = await invoice({ party: pz, on: day(-1), lines: [line(I.keep, 5, '600'), line(I.consume, 5, '600')] });
+    const R = { id: uid(), sale: S.sale, lines: [rl(S.l[0], 2, 1200), rl(S.l[1], 2, 1200)] };
+    await one(U.owner, SR, retArgs(R));
+    const doc = async () => {
+      const d = await read(U.owner, RD, [R.id]);
+      return [d.can_void, d.void_block, d.void_doc];
+    };
+    const fresh = await doc();
+    const G1 = await invoice({ party: pz, lines: [line(I.consume, 1, '600')] });
+    const G2 = await invoice({ party: pz, lines: [line(I.consume, 1, '600')] });
+    const both = await doc();
+    const refused = await call(db, U.owner, VR, [R.id, 'مرتجع خاطئ', uid()], { commit: false });
+    await one(U.owner, VS, [G2.sale, 'فاتورة خاطئة', uid()]);
+    const one1 = await doc();
+    await one(U.owner, VS, [G1.sale, 'فاتورة خاطئة', uid()]);
+    const none = await doc();
+    t.same({ fresh, both, one1, none, refused: [shown(refused), refused.hint?.includes(G2.doc) ?? false] }, {
+      fresh: [true, null, null],
+      both: [false, 'lot_consumed', { id: G2.sale, kind: 'sale', label: G2.doc }],
+      one1: [false, 'lot_consumed', { id: G1.sale, kind: 'sale', label: G1.doc }],
+      none: [true, null, null],
+      refused: ['lot_consumed', true],
+    }, 'SA-2: void_doc يسمّي آخر فاتورة حيّة سحبت من دفعة الرجوع (كما يرفض void_sale_return)، وبعد إلغائها التي قبلها، ثمّ لا شيء');
   }
 
   // ── الثوابت كلّها صفر بعد كلّ ما سبق ─────────────────────────────────────────────────────────────────────────────────────

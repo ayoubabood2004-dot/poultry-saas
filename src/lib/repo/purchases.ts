@@ -670,6 +670,8 @@ export interface SaleRowMoney {
   /** الباقي على الفاتورة الآن بعد كلّ قبض لاحق (open، مراجعة 0033 A1)؛ = الدين في شكل 0021. */
   open: Fils;
   discountTotal: Fils;
+  /** ما طرحته المرتجعات من دينها (return_credit، 0046؛ 0 قبلها): الحالة تُقرأ منه مع الباقي (docKit.saleTone). */
+  returnCredit: Fils;
 }
 
 export interface SaleRow {
@@ -741,7 +743,7 @@ function saleRow(row: Row): SaleRow {
       canVoid: null,
       qty: qtyOf(row, 'qty'),
       baseUnit: oneOf(row, 'base_unit', BASE_UNITS),
-      money: money && total !== null ? { unitPrice: filsOf(money, 'unit_price'), lineTotal: total, paid, debt: total - paid, open: total - paid, discountTotal: 0n } : null,
+      money: money && total !== null ? { unitPrice: filsOf(money, 'unit_price'), lineTotal: total, paid, debt: total - paid, open: total - paid, discountTotal: 0n, returnCredit: 0n } : null,
     };
   }
   const lineCount = nat(row, 'lines_count');
@@ -756,7 +758,8 @@ function saleRow(row: Row): SaleRow {
     qty: single ? qtyOf(row, 'qty') : null,
     baseUnit: single ? oneOf(row, 'base_unit', BASE_UNITS) : null,
     money: money
-      ? { unitPrice: single ? scaled(all, 'unit_price', 2) : null, lineTotal: filsOf(all, 'total'), paid: filsOf(all, 'paid'), debt: filsOf(all, 'debt'), open: filsOf(all, 'open'), discountTotal: filsOf(all, 'discount_total') }
+      ? { unitPrice: single ? scaled(all, 'unit_price', 2) : null, lineTotal: filsOf(all, 'total'), paid: filsOf(all, 'paid'), debt: filsOf(all, 'debt'), open: filsOf(all, 'open'), discountTotal: filsOf(all, 'discount_total'),
+        returnCredit: all.return_credit === undefined || all.return_credit === null ? 0n : filsOf(all, 'return_credit') }
       : null,
   };
 }

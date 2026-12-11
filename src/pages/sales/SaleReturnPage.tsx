@@ -9,12 +9,14 @@ import type { Fils } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { fmtCounted, fmtDay, fmtMoney } from '../../lib/format';
 import { t, Trans } from '../../lib/i18n';
-import { loadSaleReturn, voidSaleReturn, type SaleRefund, type SaleReturn, type SaleReturnApplied, type SaleReturnLine } from '../../lib/repo/sales';
+import { LEDGER_KINDS, type LedgerKind } from '../../lib/repo/purchases';
+import { loadSaleReturn, voidSaleReturn, type SaleRefund, type SaleReturn, type SaleReturnApplied, type SaleReturnExtra, type SaleReturnLine } from '../../lib/repo/sales';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
 import { backed, DocGate, DocSection, Hint, joinParts, money0, MoreMenu, PaperSlot, ReceiptTop, RetryBanner, useDocImage, useKept, useWide, VoidNotice, type DocImageSay, type MenuItem } from './docKit';
 import { saleBack } from './SaleDocPage';
 import { dinars, INVOICE_LOGO, lineQtyText, lineUnitLabel, PAPER_STYLE } from './saleParts';
+import { docPage } from '../inventory/ItemLedger';
 import { goodsText } from './SaleReturnDialog';
 import { readVoidPending, ReasonVoidDialog, storeVoidPending } from './SaleVoidDialog';
 
@@ -45,10 +47,31 @@ const RETURN_IMAGE: DocImageSay<SaleReturn> = {
 };
 
 
-/** لماذا لا يُلغى (void_block بترتيب فحوص الكاتب)؛ الدور والملغى بلا جملة (الشريحة تقول الملغى). */
-function voidBlockText(block: string | null): string | null {
+/** المستند الذي يمنع الإلغاء (void_doc) رابطاً إلى صفحته إن كانت له صفحة (صفحات دفتر المادّة)، وإلّا رقمه. */
+function voidDocPart(doc: NonNullable<SaleReturnExtra['voidDoc']>, back: string): ReactNode {
+  const to = (LEDGER_KINDS as readonly string[]).includes(doc.kind) ? docPage({ kind: doc.kind as LedgerKind, docId: doc.id }) : null;
+  return to ? (
+    <Link to={backed(to, back)} className="sale-who-link" data-action="void-doc">
+      <bdi>{doc.label}</bdi>
+    </Link>
+  ) : (
+    <bdi data-action="void-doc">{doc.label}</bdi>
+  );
+}
+
+/**
+ * لماذا لا يُلغى (void_block بترتيب فحوص الكاتب)؛ الدور والملغى بلا جملة (الشريحة تقول الملغى). ومع lot_consumed يُسمّى المستند الذي يمنعه كما يسمّيه
+ * الرفض (void_doc، 0046)، والجملة العامّة لجواب قبله.
+ */
+function voidBlockText(block: string | null, doc: SaleReturnExtra['voidDoc'], back: string): ReactNode {
   switch (block) {
     case 'lot_consumed':
+      if (doc?.kind === 'receipt_revalue') {
+        return <Trans k="sales.return.void_block.revalued" text="لا يُلغى هذا المرتجع الآن: على بضاعته الراجعة {doc}؛ فيُلغى ذلك أوّلاً." vars={{ doc: voidDocPart(doc, back) }} />;
+      }
+      if (doc) {
+        return <Trans k="sales.return.void_block.lot_doc" text="لا يُلغى هذا المرتجع الآن: سُحب من بضاعته الراجعة بالمستند {doc}؛ فيُلغى ذلك المستند أوّلاً." vars={{ doc: voidDocPart(doc, back) }} />;
+      }
       return t('sales.return.void_block.lot', 'لا يُلغى هذا المرتجع الآن: سُحب شيء من بضاعته الراجعة بمستند بعده، أو صُحّح سعرها؛ فيُلغى ذلك المستند أوّلاً.');
     case 'count_superseded':
       return t('sales.return.void_block.count', 'لا يُلغى هذا المرتجع الآن: جُردت مادّته في مخزنه بعده؛ ألغِ الجرد أوّلاً.');
@@ -302,7 +325,7 @@ function SaleReturnView() {
 
   const detail = data.detail;
   const canVoid = (detail?.canVoid ?? false) && mayVoid && !isVoid;
-  const blockText = !canVoid && !isVoid && mayVoid ? voidBlockText(detail?.voidBlock ?? null) : null;
+  const blockText = !canVoid && !isVoid && mayVoid ? voidBlockText(detail?.voidBlock ?? null, detail?.voidDoc ?? null, self) : null;
   const applied = detail?.applied ?? [];
   const leftCredit = detail?.leftCredit ?? 0n;
   const showApplied = !isVoid && !data.walkIn && data.credited > 0n && (applied.length > 0 || leftCredit > 0n);

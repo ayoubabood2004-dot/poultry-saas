@@ -21,16 +21,19 @@ import './doc.css';
 // يستوردها هذا الملف وحده، فتدخل CSS حزمة المخزون الكسولة (StockRoutes-*.css: خارج الإقلاع والتثبيت المسبق) ولا صنف Tailwind جديداً (CSS الإقلاع بسقفه).
 //
 // الكلمات (تدقيق 2026-11-18: ستّ كلمات للدين في شاشات البيع): «الباقي» = ما بقي على الفاتورة الآن (open: القبض اللاحق يُنقصه)، و«دين» = ما بقي عند البيع
-// (debt: لا يتغيّر بالقبض)، و«المدفوع» ما دُفع. والحالة من «الباقي» وحده: مدفوعة (لا باقٍ)، بالدين (الباقي = الصافي)، جزء مدفوع (بينهما).
+// (debt: لا يتغيّر بالقبض)، و«المدفوع» ما دُفع. والحالة من «الباقي» وما طرحته المرتجعات (0046): مدفوعة (لا باقٍ ودُفع منها شيء)، سُوّيت بمرتجع (لا باقٍ
+// وكلّها طرحتها المرتجعات)، بالدين (الباقي = الصافي بعد طرح المرتجع)، جزء مدفوع (بينهما).
 
-export type SaleTone = 'paid' | 'partial' | 'credit' | 'void' | 'free';
+export type SaleTone = 'paid' | 'partial' | 'credit' | 'void' | 'free' | 'returned';
 
 /** حالة الفاتورة من الصافي والباقي الآن (والملغاة والتي بلا مقابل أوّلاً). */
-export function saleTone(sale: { status: 'posted' | 'void'; total: Fils; open: Fils }): SaleTone {
+export function saleTone(sale: { status: 'posted' | 'void'; total: Fils; open: Fils; returnCredit?: Fils }): SaleTone {
   if (sale.status === 'void') return 'void';
   if (sale.total === 0n) return 'free';
-  if (sale.open <= 0n) return 'paid';
-  if (sale.open >= sale.total) return 'credit';
+  // ما بقي يُدفع بعد ما طرحته المرتجعات: دين طُرح منه مرتجع ولم يُدفع منه شيء «بالدين» لا «جزء مدفوع»، وما طرحته كلّه «سُوّيت بمرتجع» لا «مدفوعة».
+  const due = sale.total - (sale.returnCredit ?? 0n);
+  if (sale.open <= 0n) return due > 0n ? 'paid' : 'returned';
+  if (sale.open >= due) return 'credit';
   return 'partial';
 }
 
@@ -38,7 +41,7 @@ export function saleTone(sale: { status: 'posted' | 'void'; total: Fils; open: F
 export function rowTone(row: Pick<SaleRow, 'status' | 'free' | 'payment' | 'paymentRefunded' | 'money'>): SaleTone {
   if (row.status === 'void') return 'void';
   if (row.free) return 'free';
-  if (row.money) return saleTone({ status: row.status, total: row.money.lineTotal, open: row.money.open });
+  if (row.money) return saleTone({ status: row.status, total: row.money.lineTotal, open: row.money.open, returnCredit: row.money.returnCredit });
   if (row.payment === 'cash' && !row.paymentRefunded) return 'paid';
   return row.payment === 'credit' || row.paymentRefunded ? 'credit' : 'partial';
 }
@@ -53,6 +56,8 @@ export function toneText(tone: SaleTone): string {
       return t('saledoc.tone.credit', 'بالدين');
     case 'void':
       return t('saledoc.tone.void', 'ملغاة');
+    case 'returned':
+      return t('saledoc.tone.returned', 'سُوّيت بمرتجع');
     default:
       return t('saledoc.tone.free', 'بلا مقابل');
   }
