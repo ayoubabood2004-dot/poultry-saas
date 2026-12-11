@@ -14,6 +14,7 @@ import { searchable, toWesternDigits } from '../../domain/normalize';
 import { can } from '../../domain/permissions';
 import { ITEM_KINDS, type ItemKind } from '../../domain/stores';
 import { parseDayText } from '../../lib/dayText';
+import { RejectedError } from '../../lib/errors';
 import { columnDecimals, countForm, fmtDay, fmtInt, fmtMoney, fmtQtyCell } from '../../lib/format';
 import { t, Trans } from '../../lib/i18n';
 import { SaleIcon } from '../../lib/nav';
@@ -27,7 +28,7 @@ import { useLoad, type LoadState } from '../../lib/useLoad';
 import { ledgerMonthLabel } from '../inventory/ItemLedger';
 import { baseQty } from '../inventory/simple-shared';
 import { birdSalePath, dinarsText, kgDecimals, kgText, newBirdSalePath, paidLabel, ticketPagePath } from './birdParts';
-import { rowTone, StatusChip, useWide } from './docKit';
+import { rowTone, StatusChip, toneText, useWide } from './docKit';
 import { sentText } from './SaleCheckout';
 import { readSaleDraftSummary, type SaleDraftSummary } from './saleDraft';
 import { linesText, moneyText, newSalePath, returnPagePath } from './saleParts';
@@ -178,6 +179,15 @@ function salePath(id: string, listSearch: string): string {
 }
 
 /**
+ * طريق المرتجع من القائمة كطريق الفاتورة (salePath): رجوعه إلى المرتجعات كما هي (المدّة والعرض والزبون في الرابط). بلاه كان «رجوع» صفحة المرتجع إلى
+ * «المرتجعات» بالمدّة الافتراضية، فتُفقد المدّة المختارة (مراجعة 0046 UB2، الشكّ ١).
+ */
+function returnPath(id: string, listSearch: string): string {
+  if (listSearch === '') return returnPagePath(id);
+  return `${returnPagePath(id)}?${new URLSearchParams({ back: `/sales${listSearch}` }).toString()}`;
+}
+
+/**
  * فواتير المدّة: بالهاتف الزبون (وتحته الرقم واليوم صغيرين) | الصافي | الباقي الآن | الحالة، فالمال في الشاشة بلا تمرير جانبي؛ وفي الشاشة العريضة الموادّ
  * والمدفوع أيضاً. الصفّ كلّه يفتح الفاتورة (والاسم رابطها للوحة المفاتيح). والمجاميع من الخادم ما دامت القائمة كاملة (بلا بحث ولا تصفية)، وإلّا عدد ما يظهر.
  */
@@ -212,14 +222,18 @@ function SalesList({
       key: 'party',
       header: t('saleslist.col.customer', 'الزبون'),
       wrap: true,
+      // الصندوقان flex صنفاً أيضاً (لا في doc.css وحده): التصدير يفصل أبناء flex بمسافة (tableRead)، فالخلية في إكسل «الزبون الرقم اليوم» لا ملتصقة
+      // (مراجعة 0046 UB2-6).
       cell: (row) => (
-        <span className="sale-row">
+        <span className="sale-row flex">
           <Link to={salePath(row.id, listSearch)} className="sale-row-name" data-action="open-sale">
             {row.walkIn ? <span data-action="sale-walk-in">{t('invoice.walk_in', 'زبون نقديّ')}</span> : row.partyName}
           </Link>
-          <span className="sale-row-sub">
-            {/* الحالة هنا حين يضيق الجدول فيختفي عمودها (doc.css). */}
-            <StatusChip tone={rowTone(row)} action="sale-status-inline" className="sale-row-chip" />
+          <span className="sale-row-sub flex">
+            {/* الحالة هنا حين يضيق الجدول فيختفي عمودها (doc.css)؛ ولا تُصدَّر ولا تُطبع (data-print): عمود الحالة يقولها في الملفّ والورقة. */}
+            <span className="sale-chip sale-row-chip" data-tone={rowTone(row)} data-action="sale-status-inline" data-print="hide">
+              {toneText(rowTone(row))}
+            </span>
             <bdi dir="ltr">{row.docNo}</bdi>
             <Num>{fmtDay(row.soldOn)}</Num>
           </span>
@@ -273,10 +287,18 @@ function SalesList({
 
 const returnsMoreText = () => t('saleslist.returns.more', 'تُعرض آخر 1,000 مرتجع؛ والمجاميع للمدّة كلّها.');
 
-/** حالة المرتجع شريحةً بنصّ (المرحَّل بلون الرابط، والملغى رماديّ)؛ و«inline» تحت الزبون حين يضيق الجدول فيختفي عمودها (doc.css). */
+/**
+ * حالة المرتجع شريحةً بنصّ (المرحَّل بلون الرابط، والملغى رماديّ)؛ و«inline» تحت الزبون حين يضيق الجدول فيختفي عمودها (doc.css)، ولا تُصدَّر ولا تُطبع
+ * (data-print): عمود الحالة يقولها في الملفّ والورقة (مراجعة 0046 UB2-6).
+ */
 function ReturnChip({ row, inline = false }: { row: SaleReturnRow; inline?: boolean }) {
   return (
-    <span className={inline ? 'sale-chip sale-row-chip' : 'sale-chip'} data-tone={row.status === 'void' ? 'void' : undefined} data-action={inline ? 'return-status-inline' : 'return-status'}>
+    <span
+      className={inline ? 'sale-chip sale-row-chip' : 'sale-chip'}
+      data-tone={row.status === 'void' ? 'void' : undefined}
+      data-action={inline ? 'return-status-inline' : 'return-status'}
+      data-print={inline ? 'hide' : undefined}
+    >
       {row.status === 'void' ? t('saleslist.returns.void', 'ملغى') : t('saleslist.returns.posted', 'مرحَّل')}
     </span>
   );
@@ -285,9 +307,26 @@ function ReturnChip({ row, inline = false }: { row: SaleReturnRow; inline?: bool
 /**
  * مرتجعات المدّة (0046) بيوم رجوعها، الأحدث أوّلاً. في الشاشة العريضة: اليوم | الرقم | الزبون | الفاتورة | المبلغ | ما رُدّ | الحالة؛ وبالهاتف كقائمة
  * الفواتير: المرتجع (الزبون، وتحته الحالة والرقم واليوم وفاتورته) | المبلغ | ما رُدّ | الحالة، فالمال في الشاشة بلا تمرير جانبيّ. الصفّ كلّه يفتح المرتجع
- * (والرقم أو الاسم رابطه للوحة المفاتيح)؛ والملغى خارج المجموع كالفواتير، فمبلغاه «—» وحالته تقول إنّه ملغى، والمجموع للمرحَّل من الخادم.
+ * (والرقم أو الاسم رابطه للوحة المفاتيح)؛ والملغى خارج المجموع كالفواتير، فمبلغاه «—» وحالته تقول إنّه ملغى، والمجموع للمرحَّل من الخادم ما دامت
+ * القائمة كاملة (بلا زبون: rows مرتجعات زبونٍ وحده حين filtered، ومجموع الخادم للمدّة كلّها فلا يُكتب تحتها).
  */
-function ReturnsList({ data, wide, stale }: { data: SalesOverview; wide: boolean; stale: boolean }) {
+function ReturnsList({
+  data,
+  rows,
+  filtered,
+  wide,
+  listSearch,
+  stale,
+  exportScope,
+}: {
+  data: SalesOverview;
+  rows: readonly SaleReturnRow[];
+  filtered: boolean;
+  wide: boolean;
+  listSearch: string;
+  stale: boolean;
+  exportScope?: string;
+}) {
   const navigate = useNavigate();
   const totals = data.totals.returns;
   const money = totals && totals.amount !== null && totals.refunded !== null ? { amount: totals.amount, refunded: totals.refunded } : null;
@@ -303,7 +342,7 @@ function ReturnsList({ data, wide, stale }: { data: SalesOverview; wide: boolean
           key: 'no',
           header: t('sales.col.no', 'الرقم'),
           cell: (row) => (
-            <Link to={returnPagePath(row.id)} className="sale-row-name" data-action="open-return">
+            <Link to={returnPath(row.id, listSearch)} className="sale-row-name" data-action="open-return">
               <bdi dir="ltr">{row.docNo}</bdi>
             </Link>
           ),
@@ -316,12 +355,13 @@ function ReturnsList({ data, wide, stale }: { data: SalesOverview; wide: boolean
           key: 'return',
           header: t('saleslist.col.return', 'المرتجع'),
           wrap: true,
+          // flex صنفاً كقائمة الفواتير: أجزاء الخلية مفصولة في إكسل (مراجعة 0046 UB2-6).
           cell: (row) => (
-            <span className="sale-row">
-              <Link to={returnPagePath(row.id)} className="sale-row-name" data-action="open-return">
+            <span className="sale-row flex">
+              <Link to={returnPath(row.id, listSearch)} className="sale-row-name" data-action="open-return">
                 {party(row)}
               </Link>
-              <span className="sale-row-sub">
+              <span className="sale-row-sub flex">
                 <ReturnChip row={row} inline />
                 <bdi dir="ltr">{row.docNo}</bdi>
                 <Num>{fmtDay(row.returnedOn)}</Num>
@@ -357,12 +397,12 @@ function ReturnsList({ data, wide, stale }: { data: SalesOverview; wide: boolean
       <DataTable
         caption={t('saleslist.returns.caption', 'مرتجعات البيع من {from} إلى {to}، الأحدث أوّلاً', { from: fmtDay(data.from), to: fmtDay(data.to) })}
         columns={columns}
-        rows={data.returns}
+        rows={rows}
         rowKey={(row) => row.id}
         empty={t('saleslist.returns.empty', 'لا مرتجع في هذه المدّة.')}
-        onRowClick={(row) => navigate(returnPagePath(row.id))}
-        {...(money && data.returns.length ? { totalLabel: t('saleslist.returns.total', 'مجموع المرحَّل') } : {})}
-        exportScope={data.returnsMore ? returnsMoreText() : undefined}
+        onRowClick={(row) => navigate(returnPath(row.id, listSearch))}
+        {...(money && !filtered && rows.length ? { totalLabel: t('saleslist.returns.total', 'مجموع المرحَّل') } : {})}
+        exportScope={exportScope}
       />
     </div>
   );
@@ -385,8 +425,18 @@ function partsColumns(rows: readonly SalesReportRow[], parts: SalesParts, revenu
   ];
 }
 
-/** تقرير المبيعات بالتجميع؛ «حسب الزبون» و«حسب اليوم» صفّهما يفتح فواتيره (onOpen). */
-function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; costs: boolean; onOpen: ((row: SalesReportRow) => void) | null; exportScope?: string }) {
+/** فتح صفّ التقرير: رابطه (أو null لصفٍّ لا يُفتح)، وما يُصفَّر في الصفحة قبل الانتقال. */
+interface ReportOpen {
+  href: (row: SalesReportRow) => string | null;
+  before: () => void;
+}
+
+/**
+ * تقرير المبيعات بالتجميع؛ «حسب الزبون» و«حسب اليوم» صفّهما يفتح فواتيره (open). والاسم رابطٌ لا زرّ (مراجعة 0046 UB2-1): التصدير لا ينقل الأزرار ولا
+ * نصّها (tableRead وpaper)، فكان العمود الأوّل في إكسل وPDF فارغاً؛ والرابط يُنقل بنصّه، وهو ما يفعله الصفّ: انتقالٌ إلى صفحة.
+ */
+function ReportTable({ data, costs, open, exportScope }: { data: SalesReport; costs: boolean; open: ReportOpen | null; exportScope?: string }) {
+  const navigate = useNavigate();
   const label = groupLabel(data.group);
   const money = data.totals.revenue !== null;
   const name = (row: SalesReportRow) => groupRowLabel(data.group, row);
@@ -396,14 +446,16 @@ function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; 
       header: label,
       sticky: true,
       wrap: true,
-      cell: (row) =>
-        onOpen ? (
-          <button type="button" className="sale-report-open" onClick={() => onOpen(row)} data-action="report-open">
+      cell: (row) => {
+        const href = open?.href(row) ?? null;
+        return open && href !== null ? (
+          <Link to={href} className="sale-report-open" onClick={open.before} data-action="report-open">
             {name(row)}
-          </button>
+          </Link>
         ) : (
           name(row)
-        ),
+        );
+      },
     },
     { key: 'count', header: t('sales.col.count', 'عدد الفواتير'), kind: 'number', cell: (row) => <Num>{fmtInt(row.count)}</Num>, total: <Num>{fmtInt(data.totals.count)}</Num> },
   ];
@@ -422,7 +474,16 @@ function ReportTable({ data, costs, onOpen, exportScope }: { data: SalesReport; 
         rows={data.rows}
         rowKey={(row) => row.key}
         empty={t('sales.empty', 'لا بيع في هذه المدّة.')}
-        {...(onOpen ? { onRowClick: onOpen } : {})}
+        {...(open
+          ? {
+              onRowClick: (row: SalesReportRow) => {
+                const href = open.href(row);
+                if (href === null) return;
+                open.before();
+                navigate(href);
+              },
+            }
+          : {})}
         {...(data.rows.length ? { totalLabel: t('sales.report.total', 'المجموع') } : {})}
         exportScope={exportScope}
       />
@@ -748,6 +809,17 @@ function Pills<T extends string>({ label, options, value, onChange, action }: { 
   );
 }
 
+/** «فواتير «س»» أو «مرتجعات «س»»: القائمة بزبون الرابط، و«×» يعيد كلّ الزبائن. */
+function PartyOn({ text, onOff }: { text: string; onOff: () => void }) {
+  return (
+    <button type="button" className="sale-party-on" onClick={onOff} data-action="party-off">
+      <span>{text}</span>
+      <X aria-hidden="true" className="size-4" />
+      <span className="sr-only">{t('saleslist.party_off', 'اعرض كلّ الزبائن')}</span>
+    </button>
+  );
+}
+
 /** «فاتورة مفتوحة: 3 موادّ · 218,750»: سلّة بيع محفوظة على هذا الجهاز تعود بلمسة (تصميم المبيعات ٨، كشريحة الرئيسية؛ saleDraft). */
 function OpenSaleChip({ sale }: { sale: SaleDraftSummary }) {
   const items = linesText(sale.lines);
@@ -826,6 +898,9 @@ export default function SalesPage() {
     [ready, view, from, to],
   );
   const report = useLoad(loadReport, `${from}|${to}|${view}`);
+  // خادمٌ قبل 0046 يرفض التجميعات الجديدة (bad_group، مراجعة 0046 UB2-3): رابطها قبل أن يُعرف أنّ القاعدة بعد 0046 يعرض الفواتير كرابط «المرتجعات»
+  // قبله، لا رفضاً يكرّره «أعد المحاولة».
+  if (known46 !== true && NEW_GROUPS.includes(view as SalesGroup) && report.error instanceof RejectedError && report.error.code === 'bad_group') setKnown46(false);
   const shownList = useKept(list);
   const shownReport = useKept(report);
   const answered46 = shownList ? shownList.totals.returns !== null : shownReport && (shownReport.totals.parts !== null || NEW_GROUPS.includes(shownReport.group)) ? true : null;
@@ -853,14 +928,15 @@ export default function SalesPage() {
    * يغيّر مفاتيح الرابط (null يحذف). المدّة والبحث والتصفية حالة القائمة فتستبدل الخطوة الحاليّة؛ والانتقال إلى فواتير زبون أو يوم من التقرير خطوة جديدة
    * يعود منها زرّ الرجوع إلى التقرير (مراجعة A5).
    */
-  const patch = (changes: Record<string, string | null>, push = false) => {
+  const searchWith = (changes: Record<string, string | null>): URLSearchParams => {
     const next = new URLSearchParams(search);
     for (const [key, value] of Object.entries(changes)) {
       if (value === null || value === '') next.delete(key);
       else next.set(key, value);
     }
-    setSearch(next, { replace: !push });
+    return next;
   };
+  const patch = (changes: Record<string, string | null>, push = false) => setSearch(searchWith(changes), { replace: !push });
   const choosePeriod = (next: Period) => {
     if (next === 'range') {
       // «مدّة…» تبدأ بالمدّة المعروضة الآن، فتُعدَّل ولا تُكتب من الصفر.
@@ -880,16 +956,27 @@ export default function SalesPage() {
     const nextTo = side === 'to' ? parseDayText(clean) : typedTo;
     if (nextFrom && nextTo && nextFrom <= nextTo) patch({ from: nextFrom, to: nextTo });
   };
-  const openReportRow = (row: SalesReportRow) => {
-    if (view === 'party') {
-      setQuery('');
-      patch({ view: null, party: row.key, pn: row.label, q: null, f: null }, true);
-    } else if (view === 'day' && isDay(row.key)) {
-      setFromEdit(null);
-      setToEdit(null);
-      patch({ view: null, p: 'range', from: row.key, to: row.key }, true);
-    }
-  };
+  // صفّ «حسب الزبون» يفتح فواتير الزبون في المدّة، وصفّ «حسب اليوم» فواتير يومه: رابطٌ بخطوة جديدة يعود منها زرّ الرجوع إلى التقرير (مراجعة A5). وصفٌّ
+  // بلا فاتورة في المدّة (count صفر: مرتجعٌ وحده، 0046) يفتح مرتجعاته لا قائمة فواتير فارغة (مراجعة 0046 UB2، الشكّ ٢).
+  const reportOpen: ReportOpen | null =
+    view === 'party' || view === 'day'
+      ? {
+          href: (row) => {
+            const shows = row.count === 0 ? 'returns' : null;
+            const changes: Record<string, string | null> | null =
+              view === 'party' ? { view: shows, party: row.key, pn: row.label, q: null, f: null } : isDay(row.key) ? { view: shows, p: 'range', from: row.key, to: row.key } : null;
+            return changes ? `${location.pathname}?${searchWith(changes).toString()}` : null;
+          },
+          before: () => {
+            if (view === 'party') {
+              setQuery('');
+            } else {
+              setFromEdit(null);
+              setToEdit(null);
+            }
+          },
+        }
+      : null;
 
   const needle = searchable(query);
   const walkInName = searchable(t('invoice.walk_in', 'زبون نقديّ'));
@@ -910,7 +997,18 @@ export default function SalesPage() {
         : show === 'void'
           ? t('saleslist.empty.void', 'لا فاتورة ملغاة في هذه المدّة.')
           : t('sales.empty', 'لا بيع في هذه المدّة.');
-  const shownParty = party === null ? null : (partyName ?? shownList?.rows.find((row) => row.partyId === party)?.partyName ?? '');
+  const shownParty =
+    party === null
+      ? null
+      : (partyName ?? shownList?.rows.find((row) => row.partyId === party)?.partyName ?? shownList?.returns.find((row) => row.partyId === party)?.partyName ?? '');
+  // «المرتجعات» بزبون الرابط كالفواتير (من صفّ «حسب الزبون»، أو «المرتجعات» بعد فواتير زبون)، و«×» يعيد كلّ الزبائن.
+  const returnRows = (shownList?.returns ?? []).filter((row) => party === null || row.partyId === party);
+  const returnsScope = [
+    shownParty !== null ? t('saleslist.returns.party_on', 'مرتجعات «{party}»', { party: shownParty }) : '',
+    shownList?.returnsMore ? returnsMoreText() : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   // نطاق التصدير كما في الشاشة: تصفية الفواتير والزبون والبحث، و«آخر 1,000» حين لا تُعرض كلّها (قارئها بلا صفحات)؛ ومدّة التقرير.
   const listScope = [
     show === 'open' ? t('saleslist.show.open', 'عليها باقٍ') : show === 'void' ? t('saleslist.show.void', 'ملغاة') : '',
@@ -1019,7 +1117,20 @@ export default function SalesPage() {
       {!ready ? null : view === 'returns' && shownList ? (
         <>
           <SalesStrip data={shownList} stale={listStale} wide={wide} />
-          <ReturnsList data={shownList} wide={wide} stale={listStale} />
+          {shownParty !== null ? (
+            <div className="sale-find">
+              <PartyOn text={t('saleslist.returns.party_on', 'مرتجعات «{party}»', { party: shownParty })} onOff={() => patch({ party: null, pn: null })} />
+            </div>
+          ) : null}
+          <ReturnsList
+            data={shownList}
+            rows={returnRows}
+            filtered={party !== null}
+            wide={wide}
+            listSearch={location.search}
+            stale={listStale}
+            exportScope={returnsScope || undefined}
+          />
           {shownList.returnsMore ? (
             <p className="text-sm text-ink-muted" data-action="returns-more">
               {returnsMoreText()}
@@ -1061,13 +1172,7 @@ export default function SalesPage() {
                   </button>
                 ) : null}
               </label>
-              {shownParty !== null ? (
-                <button type="button" className="sale-party-on" onClick={() => patch({ party: null, pn: null })} data-action="party-off">
-                  <span>{t('saleslist.party_on', 'فواتير «{party}»', { party: shownParty })}</span>
-                  <X aria-hidden="true" className="size-4" />
-                  <span className="sr-only">{t('saleslist.party_off', 'اعرض كلّ الزبائن')}</span>
-                </button>
-              ) : null}
+              {shownParty !== null ? <PartyOn text={t('saleslist.party_on', 'فواتير «{party}»', { party: shownParty })} onOff={() => patch({ party: null, pn: null })} /> : null}
             </div>
             {filtered ? (
               <p className="sale-hint" role="status" data-action="sales-found">
@@ -1097,7 +1202,7 @@ export default function SalesPage() {
               {t('saleslist.report.parts_hint', 'المبيعات بعد الخصم، والمرتجع في يوم رجوعه، والصافي = المبيعات − المرتجع.')}
             </p>
           ) : null}
-          <ReportTable data={shownReport} costs={costs} onOpen={view === 'party' || view === 'day' ? openReportRow : null} exportScope={reportScope} />
+          <ReportTable data={shownReport} costs={costs} open={reportOpen} exportScope={reportScope} />
           {shownReport.birds ? <BirdGroupsTable data={shownReport.birds} group={view} exportScope={reportScope} /> : null}
         </>
       ) : failure ? null : (
