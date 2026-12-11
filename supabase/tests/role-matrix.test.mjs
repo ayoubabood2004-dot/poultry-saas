@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSrc } from '../../scripts/tests/load-src.mjs';
-import { ROLES } from './db.mjs';
+import { ROLES, sessionOf } from './db.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ALLOWLIST = JSON.parse(readFileSync(path.join(DIR, 'allowlist.json'), 'utf8'));
@@ -547,6 +547,9 @@ export default async function (t, db) {
   const pushArgs = (role) => [pushEndpoint(role), `B${'N'.repeat(86)}`, 'P'.repeat(22), PUSH_KEY];
   await db.admin('select private.set_push_key($1)', [PUSH_KEY]);
   for (const role of ROLES) {
+    // كلّ دور دخل فله جلسة قائمة (0045 يربط الاشتراك بجلسة الرمز، وبلاها push_no_session)، كما في الإنتاج.
+    await db.admin("insert into auth.sessions (id, user_id, created_at, updated_at, aal) values ($1, $2, now(), now(), 'aal1') on conflict (id) do nothing",
+      [sessionOf(USERS[role]), USERS[role]]);
     await db.asUser(USERS[role], (q) => q('select public.push_subscribe($1, $2, $3, $4)', pushArgs(role)), { commit: true });
   }
 

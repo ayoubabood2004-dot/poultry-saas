@@ -68,6 +68,7 @@ export const HALLS_CONSTRAINT_HINTS: Readonly<Record<string, () => string>> = {
   push_sends_text_check: () => t('constraint.push_sends_text_check', 'نصّ الإشعار يكتبه الخادم بحدوده قبل إرساله.'),
   push_sends_attempts_check: () => t('constraint.push_sends_attempts_check', 'محاولات الإرسال من صفر إلى 9.'),
   push_sends_result_check: () => t('constraint.push_sends_result_check', 'نتيجة الإرسال رمز من 0 إلى 999 وسبب لا يزيد على 300 حرف.'),
+  push_sends_done_check: () => t('constraint.push_sends_done_check', 'وقت انتهاء الإشعار يكتبه الخادم حين ينتهي وحده.'),
 };
 
 registerConstraintHints(HALLS_CONSTRAINT_HINTS);

@@ -2,6 +2,7 @@
 // جدول (القائمة من الكتالوج)، الكتابة من الدوالّ بس، المالك بس يدعو الموظفين والدعوة ما تنطي وصولاً قبل القبول، آخر
 // مالك ما ينزل ولا يطلع، السجلّ على قائمة الكلف وما يتعدّل ولا ينمسح حتى بمفتاح الخادم، قفل الفترة وفتحه للمالك، حدّ
 // الرجوع ٧ أيام، والثوابت. كل فحص يدّعي منع معه ضابط إيجابي يثبت إنه يكدر يفشل.
+import { sessionOf } from './db.mjs';
 
 const U = {
   aOwner: 'a0000000-0000-4000-8000-000000000001',
@@ -597,6 +598,9 @@ export default async function (t, db) {
   await db.admin('select private.set_push_key($1)', [pushKey]);
   for (const [n, owner] of [[1, U.aOwner], [2, U.bOwner]]) {
     const endpoint = `https://fcm.googleapis.com/fcm/send/core-isolation-${n}`;
+    // المالك دخل فله جلسة قائمة (0045 يربط الاشتراك بجلسة الرمز، وبلاها push_no_session).
+    await db.admin("insert into auth.sessions (id, user_id, created_at, updated_at, aal) values ($1, $2, now(), now(), 'aal1') on conflict (id) do nothing",
+      [sessionOf(owner), owner]);
     await db.asUser(owner, async (q) => {
       await q('select public.push_subscribe($1, $2, $3, $4)', [endpoint, `B${'D'.repeat(86)}`, 'E'.repeat(22), pushKey]);
       await q('select public.push_test($1)', [endpoint]);
