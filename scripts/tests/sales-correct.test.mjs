@@ -8,11 +8,13 @@
 // C1 السلّة من القديمة (المخزن والزبون والوحدة والكمية والسعر كما بيعت) والمتاح بما أخذته القديمة، والشريط والعنوان، ولا شيء لم يُحفظ ·
 // C2 الحفظ بنداء correct_sale (السبب والسعر الجديد والدين لزبون باسمه وجملة ما دُفع للقديمة)، ثمّ الجديدة مكان الشاشة و«صُحّحت الفاتورة … بهذه»،
 // والفاتورة المفتوحة على الجهاز كما هي (وتعود في البيع العاديّ) · C3 يوم القديمة خارج الأيّام السبعة: اليوم، ويُقال لماذا · C4 ما لا يُصحَّح جملةٌ
-// بسببه ورابطه بلا سلّة (صُحّحت، ملغاة، مرتجع، مرتجعات، لا تُلغى) · C5 الزبون النقديّ: نقداً كلّه من صندوقه الأوّل، وما قُبض يُردّ · C6 مادّة لم
+// بسببه ورابطه بلا سلّة (صُحّحت، ملغاة، مرتجع، مرتجعات، لا تُلغى، سعر شراء صُحّح، جرد معتمد) · C5 الزبون النقديّ: نقداً كلّه من صندوقه الأوّل، وما قُبض يُردّ · C6 مادّة لم
 // تعد تُباع: السطر باقٍ بجملته والحفظ ممنوع · C7 وحدة غابت: السطر بجملته والسعر يُمحى · C8 مخزن القديمة لا يُباع منه · C9 نتيجة مجهولة: مجمَّدة
 // بمفتاح التصحيح وحده، وتعود بعد إعادة التحميل قبل أيّ قراءة، والإعادة بالطلب نفسه · C10 رفض «لم تعد تُصحَّح»: جملة الخادم والقديمة من جديد ·
 // C11 رفض أكيد آخر: السلّة والسبب كما كُتبا · C12 الفاتورة القديمة لا تُعدّ «تعديلاً لم يُحفظ» ما لم تتغيّر · C13 خصم السطر والفاتورة وسطر الأساس
-// والملاحظة كما بيعت. CORRECT_ONLY=C1,C9 يشغّل خطوات بعينها.
+// والملاحظة كما بيعت · C14 قديمة دُفع منها عند البيع (paid_party_change، مراجعة القاعدة DB-M1): «لمن؟» مقفول على زبونها بجملة (باسمه، ونقديّ و«دين
+// كلّه» مقفول)، ولم يُدفع منها شيء حرّ، والرفض إن وصل بجملته · C15 إعادة تصحيحٍ مجمَّد حُفظ ثمّ أُلغيت جديدته أو صُحّحت (id_conflict، DB-C2): جملة الخادم
+// ورابطا ما تسمّيه والقديمة، والطلب ممحوّ بلا سلّة ولا قراءة. CORRECT_ONLY=C1,C9 يشغّل خطوات بعينها.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -362,6 +364,12 @@ export default async function (t) {
         [D.partial, 'has_returns', 'على الفاتورة FD-2026-0002 المرتجع SR-2026-0005؛ ألغِه أوّلاً ثمّ صحّح الفاتورة.', D.partial.id, 'افتح الفاتورة FD-2026-0002'],
         [D.fully_returned, 'has_returns', 'على الفاتورة FD-2026-0001 مرتجعات (SR-2026-0002، SR-2026-0003، SR-2026-0004)؛ ألغِها أوّلاً ثمّ صحّح الفاتورة.', D.fully_returned.id, 'افتح الفاتورة FD-2026-0001'],
         [{ ...correctable(D.fresh), can_void: false }, 'forbidden', 'التصحيح يُلغي الفاتورة FD-2026-0010، وحسابك لا يُلغي الفواتير.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        [{ ...correctable(D.fresh), can_void: false, void_block: 'period_locked' }, 'period_locked', 'الفاتورة FD-2026-0010 في فترة مقفلة، فلا تُصحَّح.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        // «الكلّ مثل المالك» (0034): السبب الحقيقيّ بلا «نطاق» (role-copy).
+        [{ ...correctable(D.fresh), can_void: false, void_block: 'out_of_scope' }, 'out_of_scope', 'لا تُصحَّح الفاتورة FD-2026-0010 من هنا الآن: مخزنها أو دفترها لا يصل إليه حسابك. حدّث الصفحة ثمّ أعد المحاولة.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        // بعد مراجعة القاعدة (DB-C1): void_block يقول lot_consumed وcount_superseded بترتيب void_sale.
+        [{ ...correctable(D.fresh), can_void: false, void_block: 'lot_consumed' }, 'lot_consumed', 'صُحّح بعد البيع سعر شراءٍ سحبت منه الفاتورة FD-2026-0010، فلا تُلغى ولا تُصحَّح قبل إلغاء تصحيح السعر.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
+        [{ ...correctable(D.fresh), can_void: false, void_block: 'count_superseded' }, 'count_superseded', 'جُرد ما بيع بالفاتورة FD-2026-0010 بجرد معتمد بعد البيع، فلا تُلغى ولا تُصحَّح قبل إلغاء الجرد.', D.fresh.id, 'افتح الفاتورة FD-2026-0010'],
       ];
       for (const [sample, block, sentence, target, link] of cases) {
         fresh(server({ invoices: { [sample.id]: sample } }));
@@ -546,6 +554,136 @@ export default async function (t) {
         [{ discount: '999', note: 'تسليم بالسيارة', on: sample.sold_on, lines: [[STARTER, BAG, '3.000', '35000.00', '1000'], [GROWER, null, '7.000', '733.00', '0']] }],
         'C13 خصم السطر والفاتورة والملاحظة كما في القديمة، وسطر الأساس بلا وحدة',
       );
+    });
+
+    // ═══ C14–C15: بعد مراجعة القاعدة (paid_party_change، وid_conflict لإعادة تصحيحٍ أُلغيت جديدته) ═══
+
+    await step('C14 a paid old invoice locks the customer on its own', async () => {
+      // زبون باسمه دُفع منه عند البيع (FD-2026-0011: 10,000 دينار لأبي علي): شريحته وحدها مختارة لا تُلمس، بلا بحث، وجملة تقول لماذا وكيف يتغيّر.
+      fresh(server({ invoices: { [OLD.id]: beforeCorrection } }));
+      await mount(correctUrl(OLD.id));
+      await d.next();
+      const chip = first('party-recent');
+      t.same(
+        [byAction('party-recent').length, chip?.getAttribute('data-party'), chip?.getAttribute('aria-checked'), chip?.hasAttribute('disabled'), byAction('party-walk-in').length, byAction('sale-party-search').length],
+        [1, PARTY, 'true', true, 0, 0],
+        'C14 زبون باسمه دُفع منه: «أبو علي» وحده مختاراً لا يُلمس، بلا «زبون نقديّ» ولا بحث',
+      );
+      t.eq(
+        textOf('party-locked'),
+        'دُفع 10,000 دينار من الفاتورة FD-2026-0011 عند البيع، فتُصحَّح لـ«أبو علي» نفسه. لتغيير الزبون ألغِ الدفعة من كشفه أوّلاً.',
+        'C14 والجملة تقول ما دُفع ولمن وكيف يتغيّر الزبون',
+      );
+      t.same([d.pick('pay-kind', 'data-kind', 'debt')?.hasAttribute('disabled'), d.pick('pay-kind', 'data-kind', 'debt')?.getAttribute('aria-checked')], [false, 'true'], 'C14 والدين له كالبيع');
+      await unmount();
+
+      // زبون نقديّ قُبض منه (MD-2026-0001: 21,500 دينار): «زبون نقديّ» مقفول، و«دين كلّه» لا يُختار ولا يفتح البحث.
+      const walkIn = correctable(D.walk_in);
+      fresh(server({ invoices: { [walkIn.id]: walkIn } }));
+      await mount(correctUrl(walkIn.id));
+      await d.openCart();
+      await d.next();
+      const debtCard = d.pick('pay-kind', 'data-kind', 'debt');
+      t.same(
+        [first('party-walk-in')?.getAttribute('aria-checked'), first('party-walk-in')?.hasAttribute('disabled'), byAction('party-recent').length, byAction('sale-party-search').length, debtCard?.hasAttribute('disabled'), debtCard?.textContent],
+        ['true', true, 0, 0, true, 'دين كلّهلا دين على زبون نقديّ'],
+        'C14 زبون نقديّ قُبض منه: «زبون نقديّ» مختاراً لا يُلمس، بلا بحث ولا أسماء، و«دين كلّه» مقفول بسببه',
+      );
+      t.eq(
+        textOf('party-locked'),
+        'قُبض ثمن الفاتورة MD-2026-0001 (21,500 دينار) من زبون نقديّ، فتُصحَّح لزبون نقديّ. لتكون لزبون باسمه ألغِها وسجّل له فاتورة جديدة بما دفعه فعلاً.',
+        'C14 والجملة تقول لماذا يبقى نقديّاً',
+      );
+      await click(debtCard);
+      t.same(
+        [d.pick('pay-kind', 'data-kind', 'cash')?.getAttribute('aria-checked'), first('party-walk-in')?.getAttribute('aria-checked'), byAction('sale-party-search').length, textOf('sale-debt-live')],
+        ['true', 'true', 0, 'مدفوعة كلّها: 21,500 دينار في «الصندوق».'],
+        'C14 لمسة «دين كلّه» لا تغيّر شيئاً: نقداً كلّه لزبون نقديّ',
+      );
+      await unmount();
+
+      // لم يُدفع منها شيء (FD-2026-0010): الاختيار حرّ كالبيع.
+      const unpaid = correctable(D.fresh);
+      fresh(server({ invoices: { [unpaid.id]: unpaid } }));
+      await mount(correctUrl(unpaid.id));
+      await d.next();
+      t.same(
+        [byAction('party-locked').length, byAction('sale-party-search').length, first('party-walk-in')?.hasAttribute('disabled'), d.pick('pay-kind', 'data-kind', 'debt')?.hasAttribute('disabled')],
+        [0, 1, false, false],
+        'C14 قديمة لم يُدفع منها شيء: «لمن؟» حرّ بالبحث و«زبون نقديّ»',
+      );
+      await unmount();
+
+      // والرفض إن وصل مع ذلك (paid_party_change بنصّ الخادم): جملته كسائر الرفوض، والسلّة كما هي.
+      const hint = 'دُفع 10,000 دينار من الفاتورة FD-2026-0011 عند البيع، وهو مسجَّل لـ«أبو علي». صحّحها لـ«أبو علي» نفسه، أو ألغِ الدفعة من كشف «أبو علي» أوّلاً ثمّ صحّحها لغيره.';
+      fresh(server({
+        invoices: { [OLD.id]: beforeCorrection },
+        correct: () => {
+          throw new current.RejectedError('paid_party_change', hint);
+        },
+      }));
+      await mount(correctUrl(OLD.id));
+      await d.next();
+      await d.save();
+      await settle(40);
+      t.same(
+        [textOf('sale-failure'), byAction('sale-frozen').length, d.cardQty(STARTER), session.api.getItem(correctPending(OLD.id)), named('correct_sale').length],
+        [hint, 0, '2 كيس', null, 1],
+        'C14 رفض paid_party_change: جملة الخادم، والسلّة باقية، ولا طلب معلَّق',
+      );
+    });
+
+    await step('C15 a frozen correction whose new invoice was voided or corrected since: the sentence and links, no cart', async () => {
+      const NEXT = { id: 'a7c1d0de-0000-4000-8000-000000000016', doc_no: 'FD-2026-0016' };
+      const cases = [
+        ['voided', null, `صُحّحت الفاتورة FD-2026-0011 من قبل بالفاتورة ${NEW.doc_no}، ثمّ أُلغيت ${NEW.doc_no}. افتح الفاتورة ${NEW.doc_no} لترى ما سُجّل.`],
+        ['corrected', NEXT, `صُحّحت الفاتورة FD-2026-0011 من قبل بالفاتورة ${NEW.doc_no}، ثمّ صُحّحت ${NEW.doc_no} بالفاتورة ${NEXT.doc_no}. افتح الفاتورة ${NEXT.doc_no}.`],
+      ];
+      for (const [label, next, hint] of cases) {
+        session.map.clear();
+        let sends = 0;
+        const correct = () => {
+          sends += 1;
+          if (sends === 1) throw new Error('connection reset after commit');
+          throw new current.RejectedError('id_conflict', hint);
+        };
+        // الجديدة بالمعرّف الذي أرسلته الشاشة: محفوظة بالإرسال الأوّل ثمّ أُلغيت (أو صُحّحت بـFD-2026-0016).
+        const sentId = () => named('correct_sale')[0]?.p_sale_id;
+        const newer = () => ({ ...clone(NEW), id: sentId(), status: 'void', can_void: false, void_block: 'already_void', corrected_by: next === null ? null : clone(next) });
+        fresh({
+          ...server({ invoices: { [OLD.id]: beforeCorrection }, correct }),
+          sale_detail: (args) => {
+            if (args.p_sale === OLD.id) return beforeCorrection();
+            if (args.p_sale === sentId()) return newer();
+            throw new current.RejectedError('doc_not_found', S.refusals['correct.doc_not_found'].hint);
+          },
+        });
+        await mount([`/sales/${OLD.id}`, correctUrl(OLD.id)], await reload());
+        await d.next();
+        await d.save();
+        await settle(40);
+        t.same([byAction('sale-frozen').length, typeof session.api.getItem(correctPending(OLD.id))], [1, 'string'], `C15 ${label}: نتيجة مجهولة، مجمَّدة بطلبها`);
+        const firstArgs = JSON.stringify(named('correct_sale')[0]);
+        await click(first('sale-retry'));
+        await settle(40);
+        const opened = next ?? { id: sentId(), doc_no: NEW.doc_no };
+        t.same(
+          [textOf('correct-said'), first('correct-replaced-link')?.getAttribute('href'), textOf('correct-replaced-link'), first('correct-old-link')?.getAttribute('href'), textOf('correct-old-link')],
+          [hint, `/sales/${opened.id}`, `افتح الفاتورة ${opened.doc_no}`, `/sales/${OLD.id}`, 'افتح الفاتورة FD-2026-0011'],
+          `C15 ${label}: جملة الخادم، ورابط ما تسمّيه، ورابط القديمة`,
+        );
+        t.same(
+          [byAction('sale-frozen').length, byAction('sale-item-card').length, byAction('correct-banner').length, byAction('correct-blocked').length, session.api.getItem(correctPending(OLD.id))],
+          [0, 0, 0, 0, null],
+          `C15 ${label}: الطلب ممحوّ، ولا سلّة تُرسل على قديمة أُلغيت`,
+        );
+        t.same(
+          [named('correct_sale').length, JSON.stringify(named('correct_sale')[1]) === firstArgs, named('sale_detail').filter((a) => a.p_sale === OLD.id).length, toasts().some((title) => title.startsWith('صُحّحت')), where()],
+          [2, true, 1, false, correctUrl(OLD.id)],
+          `C15 ${label}: الإعادة بالطلب نفسه مرّة، ولا قراءة للقديمة بعدها، ولا «صُحّحت»، والشاشة مكانها`,
+        );
+        await unmount();
+      }
     });
   } catch (error) {
     t.ok(false, `رمى خارج الخطوات: ${error?.stack ?? error}`);

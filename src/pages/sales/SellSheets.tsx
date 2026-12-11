@@ -614,6 +614,11 @@ export interface PaySheetProps {
   onScan: (code: string) => void;
   /** التصحيح (عقد 0046 «ب» §١): ما يصير إليه دفع الفاتورة القديمة حين تُلغى بهذه، جملةً تحت النتيجة؛ وغيابه للبيع. */
   correctNote?: string | null;
+  /**
+   * التصحيح وقد دُفع من الفاتورة القديمة عند البيع (correct_sale يرفض تغيير زبونها، paid_party_change): «لمن؟» مقفول على زبونها بهذه الجملة؛ وغيابه
+   * (البيع، أو قديمة لم يُدفع منها شيء) اختيارٌ حرّ.
+   */
+  partyLock?: string | null;
 }
 
 /** مبالغ سريعة لساق «جزء الآن» باسمها (D13): الباقي كلّه (أو المطلوب كلّه في أوّل صندوق)، ونصفه، ومبلغ مدوّر تحته. */
@@ -647,6 +652,7 @@ function CustomerSection({
   search,
   setSearch,
   busy,
+  lock,
   onSet,
   onTyping,
 }: {
@@ -659,6 +665,8 @@ function CustomerSection({
   searchRef: RefObject<HTMLInputElement>;
   search: string;
   setSearch: (text: string) => void;
+  /** جملة القفل (PaySheetProps.partyLock): الزبون زبون الفاتورة القديمة، بلا اختيار ولا بحث. */
+  lock: string | null;
   onSet: (patch: Partial<Draft>) => void;
   /** الكتابة بلوحة النظام هنا أو اختيار زبون: لوحة التطبيق تُطوى فلا تقوم لوحتان ولا تبقى فوق ما لا تكتبه. */
   onTyping: () => void;
@@ -695,6 +703,31 @@ function CustomerSection({
       .catch(setFailure)
       .finally(() => setCreating(false));
   };
+  // مقفول (التصحيح، paid_party_change): زبون الفاتورة القديمة شريحةً مختارة لا تتغيّر، والجملة تقول لماذا وكيف يتغيّر؛ بلا بحث ولا «زبون جديد».
+  if (lock !== null) {
+    return (
+      <section className="sl-section" data-action="sale-customer" data-field="party">
+        <h3 className="sl-h3" id={`${id}-who`}>
+          {t('sell.who', 'لمن؟')}
+        </h3>
+        <div className="sl-chips sl-wrap" role="radiogroup" aria-labelledby={`${id}-who`}>
+          {walkIn ? (
+            <button type="button" role="radio" aria-checked={true} className="sl-chip" disabled data-action="party-walk-in">
+              {t('invoice.walk_in', 'زبون نقديّ')}
+            </button>
+          ) : party ? (
+            <button type="button" role="radio" aria-checked={true} className="sl-chip" disabled data-action="party-recent" data-party={party.id}>
+              <UserRound aria-hidden="true" className="sl-icon-sm" />
+              {party.name}
+            </button>
+          ) : null}
+        </div>
+        <p className="sl-hint" data-action="party-locked">
+          {lock}
+        </p>
+      </section>
+    );
+  }
   const chips = party && !recent.some((entry) => entry.id === party.id) ? [party, ...recent] : recent;
   const failed = failure ? describeError(failure, 'once') : null;
   return (
@@ -856,7 +889,7 @@ function BoxChoice({ boxes, value, open, onToggle, onPick, action }: { boxes: re
 
 export function PaySheet(props: PaySheetProps) {
   const { level, math, draft, walkIn, payKind, legErrors, boxes, boxesFailed, onBoxesRetry, cashBox, paid, debt, shown, recent, canCreateParty, partyText, onPartyText, padTarget, padFresh, focusRequest } = props;
-  const { busy, online, saveText, blockedText, fixLabel, failure, lines, onClose, onSet, onPay, onAddLeg, onRemoveLeg, onPad, onFix, onSave, isCode, onScan, correctNote } = props;
+  const { busy, online, saveText, blockedText, fixLabel, failure, lines, onClose, onSet, onPay, onAddLeg, onRemoveLeg, onPad, onFix, onSave, isCode, onScan, correctNote, partyLock = null } = props;
   const padRef = useRef<HTMLSpanElement>(null);
   // ما فتح اللوحة (المبلغ أو الخصم أو «استلمتُ» أو «جزء الآن»): إليه يعود التركيز بعد «تم» فلا يسقط إلى الصفحة (V4).
   const padOpener = useRef<HTMLElement | null>(null);
@@ -998,13 +1031,21 @@ export function PaySheet(props: PaySheetProps) {
                 ? t('sell.result.partial', 'المدفوع الآن {paid}، ويبقى ديناً على «{party}»: {debt}.', { paid: dinars(paid), party: partyName, debt: dinars(debt) })
                 : t('sell.result.partial_anon', 'المدفوع الآن {paid}، ويبقى ديناً على الزبون: {debt}.', { paid: dinars(paid), debt: dinars(debt) });
 
-  const kinds: { kind: PayKind; title: string; sub: string; icon: ReactNode }[] = [
+  const kinds: { kind: PayKind; title: string; sub: string; icon: ReactNode; off?: boolean }[] = [
     { kind: 'cash', title: t('sell.pay.cash', 'نقداً كلّه'), sub: t('sell.pay.cash_sub', 'يُقبض الآن'), icon: <Banknote aria-hidden="true" className="sl-icon" /> },
     {
       kind: 'debt',
       title: t('sell.pay.debt', 'دين كلّه'),
-      sub: walkIn ? t('sell.pay.debt_needs', 'يحتاج اسم الزبون') : partyName ? t('sell.pay.debt_on', 'على «{party}»', { party: partyName }) : t('sell.pay.debt_sub', 'على الزبون'),
+      sub: walkIn
+        ? partyLock !== null
+          ? t('sales.correct.pay.debt_off', 'لا دين على زبون نقديّ')
+          : t('sell.pay.debt_needs', 'يحتاج اسم الزبون')
+        : partyName
+          ? t('sell.pay.debt_on', 'على «{party}»', { party: partyName })
+          : t('sell.pay.debt_sub', 'على الزبون'),
       icon: <NotebookPen aria-hidden="true" className="sl-icon" />,
+      // الدين يحتاج اسماً، والزبون النقديّ المقفول (التصحيح) لا يُبدَّل باسم.
+      off: walkIn && partyLock !== null,
     },
     { kind: 'part', title: t('sell.pay.part_now', 'جزء الآن'), sub: t('sell.pay.part_sub', 'والباقي دين'), icon: <Coins aria-hidden="true" className="sl-icon" /> },
   ];
@@ -1163,6 +1204,7 @@ export function PaySheet(props: PaySheetProps) {
         search={partyText}
         setSearch={onPartyText}
         busy={busy}
+        lock={partyLock}
         onSet={onSet}
         onTyping={() => (padTarget ? onPad(null, true) : undefined)}
       />
@@ -1177,6 +1219,7 @@ export function PaySheet(props: PaySheetProps) {
               role="radio"
               aria-checked={payKind === entry.kind}
               className="sl-pay-card"
+              disabled={entry.off === true}
               onClick={(event) => {
                 sound.click();
                 onPay(entry.kind);

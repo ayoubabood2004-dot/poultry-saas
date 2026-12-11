@@ -1746,6 +1746,12 @@
   color: inherit;
 }
 
+/* «دين كلّه» لزبون نقديّ مقفول في التصحيح (paid_party_change): لا يُختار. */
+.sl-pay-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .sl-row-wrap {
   display: flex;
   flex-wrap: wrap;
