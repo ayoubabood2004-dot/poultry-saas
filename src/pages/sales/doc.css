@@ -171,6 +171,8 @@ button.sale-btn-icon {
   background: rgb(var(--surface-1));
   box-shadow: 0 18px 48px -16px rgb(var(--shadow) / 0.28);
 }
+/* بنود «⋯»: «صحّح الفاتورة» (sale-menu-item، رابط أو زرّ) بلون النصّ، و«ألغِ …» بلون الخطر آخر القائمة. */
+.sale-menu-item,
 .sale-menu-danger {
   display: flex;
   align-items: center;
@@ -179,9 +181,15 @@ button.sale-btn-icon {
   min-height: 3rem;
   padding-inline: 0.875rem;
   border-radius: 0.75rem;
-  color: rgb(var(--sd-danger));
+  color: rgb(var(--ink));
   font-weight: 600;
   text-align: start;
+}
+.sale-menu-danger {
+  color: rgb(var(--sd-danger));
+}
+.sale-menu-item:hover {
+  background: rgb(var(--surface-2));
 }
 .sale-menu-danger:hover {
   background: rgb(var(--sd-danger-soft));

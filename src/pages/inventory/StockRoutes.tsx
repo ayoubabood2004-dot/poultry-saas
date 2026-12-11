@@ -1,10 +1,12 @@
-import { Route, Routes, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { Notice } from '../../components/ui/Notice';
 import { t } from '../../lib/i18n';
 import BirdSaleNewPage from '../sales/BirdSaleNew';
 import BirdSalePage from '../sales/BirdSalePage';
 import SaleCheckoutPage from '../sales/SaleCheckout';
 import SaleDocPage from '../sales/SaleDocPage';
+import SaleReturnPage from '../sales/SaleReturnPage';
 import SalesPage from '../sales/SalesPage';
 import { CountDocPage, CountsList } from './CountsPage';
 import FlockIssuePage from './FlockIssuePage';
@@ -37,12 +39,22 @@ function FlockIssueById() {
   return <FlockIssuePage key={flockId} />;
 }
 
+/** /sales/returns: قائمة المرتجعات في صفحة المبيعات (?view=returns). بالانتقال لا بـ<Navigate>: ذاك يُدخل مكوّناً من react-router حزمة الإقلاع (+330 بايتاً مقيسة). */
+function ReturnsList() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/sales?view=returns', { replace: true });
+  }, [navigate]);
+  return null;
+}
+
 /**
  * المبيعات تحت /sales (كلمة المالك 2026-11-08: «ماكو زر يوديني للمبيعات… واكدر اسجل مبيعاتي لمنو وتطلعلي بالتقارير»): في هذه الحزمة نفسها
  * (القشرة تستوردها من هنا)، فتبقى خارج التثبيت المسبق مع المخزون: البيع يسحب من الوجبات ويُحفظ بالخادم فوراً. وفاتورة البيع للقراءة
  * (/sales/:id، عقد 0024 F8) يفتحها كشف الجهة وحركة الأموال. وفاتورة الطيور BR (0028، العقد §10 الوكيل ب): «أصدر الفاتورة» لتذكرة وزن مكتملة
  * (/sales/birds/new?ticket=) والفاتورة للقراءة والطباعة (/sales/birds/:id)؛ وفي birds/ المقطع الثابت new يغلب :id، فلا تُقرأ «new» معرّف فاتورة.
- * والفاتورة الاحترافيّة (عقد 0033): «فاتورة بيع جديدة» (/sales/new) بالمقطع الثابت نفسه قبل :id.
+ * والفاتورة الاحترافيّة (عقد 0033): «فاتورة بيع جديدة» (/sales/new) بالمقطع الثابت نفسه قبل :id. ومرتجع البيع (عقد 0046 «أ»): صفحته
+ * (/sales/returns/:id)، و/sales/returns وحده قائمة المرتجعات في صفحة المبيعات (?view=returns)؛ كلاهما قبل :id فلا يُقرأ «returns» معرّف فاتورة.
  */
 export function SalesRoutes() {
   return (
@@ -51,6 +63,8 @@ export function SalesRoutes() {
       <Route path="new" element={<SaleCheckoutPage />} />
       <Route path="birds/new" element={<BirdSaleNewPage />} />
       <Route path="birds/:id" element={<BirdSalePage />} />
+      <Route path="returns" element={<ReturnsList />} />
+      <Route path="returns/:id" element={<SaleReturnPage />} />
       <Route path=":id" element={<SaleDocPage />} />
       <Route path="*" element={<Notice tone="info" title={t('sales.not_found', 'هذه الصفحة غير موجودة في المبيعات.')} />} />
     </Routes>
