@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { DataTable, Num, type Column } from '../../components/ui/DataTable';
@@ -14,6 +14,7 @@ import { parseDayText } from '../../lib/dayText';
 import { RejectedError } from '../../lib/errors';
 import { countForm, fmtDay, fmtInt, fmtQtyCell } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { quietly } from '../../lib/pwa/recovery';
 import { loadHallsDay, loadHallsHistory, type DayCountDiff, type DayFlock, type DayHall, type DaySite, type DayTotals, type HallsDay, type HallsHistory, type HallsNote } from '../../lib/repo/hallReports';
 import { useSession } from '../../lib/session';
 import { useLoad } from '../../lib/useLoad';
@@ -440,6 +441,30 @@ function returnReads(page: { following: boolean; shown: HallsDay | null; current
   return page.shown === null || !page.current || (page.following ? day !== page.shown.on : day > page.shown.today);
 }
 
+// بطاقة «إشعار المساء» (0045) حزمةٌ كسولة وحدها: أدوات المتصفّح وملفّ المستودع يستوردهما زرّ الخروج كسولاً أيضاً، فلو استوردتها الصفحة مباشرةً صارت
+// حزمتهما المشتركة من توابع حزمة القاعات، واسمها في قائمة تحميلها المسبق داخل حزمة الإقلاع. وفشل تحميلها (قشرة قديمة) لا يبدأ التعافي (quietly):
+// الصفحة بلا البطاقة، وفتحها التالي يحاول من جديد (lazy لكلّ رسم أوّل، كنافذة «عدّل الفوج»).
+function NoPushCard() {
+  return null;
+}
+
+const pushCardLazy = () =>
+  lazy<ComponentType>(() =>
+    quietly(() => import('./EveningPushCard')).then(
+      (card) => ({ default: card.EveningPushCard }),
+      () => ({ default: NoPushCard }),
+    ),
+  );
+
+function EveningPushSlot() {
+  const [Card] = useState(pushCardLazy);
+  return (
+    <Suspense fallback={null}>
+      <Card />
+    </Suspense>
+  );
+}
+
 export default function DailyPage() {
   const [search, setSearch] = useSearchParams();
   const session = useSession();
@@ -697,6 +722,8 @@ export default function DailyPage() {
             }
           />
         ) : null}
+        {/* «إشعار المساء على هذا الهاتف» (0045): داخل منطقة الأفعال، فلا يدخل الصورة ولا الطباعة. */}
+        <EveningPushSlot />
       </div>
 
       {refusal ? (

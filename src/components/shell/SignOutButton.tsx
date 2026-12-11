@@ -11,6 +11,21 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 // الخروج بجهاز مشترك (FOUNDATION ٢٢٨): يسأل أوّلاً ويكول شنو يبقى. الجولات اللي ما انرفعت ما تنمسح: تبقى
 // مختومة باسم صاحبها وترتفع لمّا يدخل. وبلا نت ينبّه إن الدخول من جديد يحتاج اتصالاً.
+// و«إشعار المساء» (0045): هاتفٌ مشترك لا يحمل خلاصة من خرج. قبل الخروج releasePushHere (push_unsubscribe بمهلة 2.5 ثانية ثمّ إلغاء اشتراك
+// المتصفّح)، باستيراد كسول وبسقف RELEASE_CAP_MS فلا يتأخّر الخروج ولا يفشل بسببه؛ والنافذة تقول ذلك حين يكون للجهاز اشتراك.
+
+/** أقصى ما ينتظره الخروج لإطلاق الإشعار (مهلة الخادم 2.5 ثانية، وتحميل الحزمة ونداءات المتصفّح فوقها). */
+const RELEASE_CAP_MS = 3_500;
+
+/** يطلق إشعار هذا الجهاز ثمّ يخرج: الإطلاق محاولةٌ بسقف، وفشله أو بطؤه لا يمنع الخروج. */
+async function releaseThenSignOut(): Promise<void> {
+  const release = import('../../lib/pwa/push').then(
+    (push) => push.releasePushHere(),
+    () => 'none',
+  );
+  await Promise.race([release.catch(() => 'none'), new Promise((resolve) => setTimeout(resolve, RELEASE_CAP_MS))]);
+  await session.signOut();
+}
 
 function PendingRounds({ count }: { count: number }) {
   if (count === 1) return <>{t('signout.pending.one', 'لديك جولة واحدة لم تُرسل بعد؛ تبقى محفوظة باسمك على هذا الجهاز وتُرسل حين تدخل من جديد.')}</>;
@@ -25,6 +40,7 @@ export function SignOutButton({ stamp }: { stamp: Stamp | null }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ key: string; count: number } | null>(null);
+  const [pushHere, setPushHere] = useState(false);
   const online = useStore(onlineStore);
   const userId = stamp?.userId ?? null;
   const orgId = stamp?.orgId ?? null;
@@ -49,6 +65,24 @@ export function SignOutButton({ stamp }: { stamp: Stamp | null }) {
     };
   }, [open, userId, orgId, displayName, key]);
 
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    import('../../lib/pwa/push')
+      .then((push) => push.hasPushHere())
+      .then(
+        (has) => {
+          if (!cancelled) setPushHere(has);
+        },
+        () => {
+          /* swallow-ok: فحص الاشتراك تعذّر؛ التأكيد يبين بلا سطر الإشعار، والخروج يحاول الإطلاق بكلّ حال */
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
   const count = pending?.key === key ? pending.count : 0;
 
   return (
@@ -67,6 +101,7 @@ export function SignOutButton({ stamp }: { stamp: Stamp | null }) {
                 <PendingRounds count={count} />
               </p>
             ) : null}
+            {pushHere ? <p data-action="sign-out-push">{t('signout.push', 'ويتوقّف إشعار المساء على هذا الجهاز.')}</p> : null}
             {!online ? (
               <p className="font-medium text-warn-800 dark:text-warn-200">
                 {t('signout.offline', 'الجهاز غير متّصل الآن: الدخول من جديد يحتاج اتصالاً، فلن يستطيع أحد الدخول على هذا الجهاز حتى يعود الاتصال.')}
@@ -80,7 +115,7 @@ export function SignOutButton({ stamp }: { stamp: Stamp | null }) {
         onCancel={() => setOpen(false)}
         onConfirm={() => {
           setBusy(true);
-          void session.signOut().finally(() => {
+          void releaseThenSignOut().finally(() => {
             setBusy(false);
             setOpen(false);
           });
