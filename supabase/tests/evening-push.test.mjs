@@ -146,8 +146,6 @@ async function scenario(t, db) {
       from public.push_subscriptions where user_id = $1 and endpoint_hash = $2 order by created_at desc, id desc limit 1`, [user, hashOf(endpoint)])).rows[0] ?? null;
   const sendRow = async (sendId) => (await db.admin(`select id, subscription_id, kind, on_date::text as on_date, status, title, body, url, tag, attempts, result_code, error,
       claimed_at, done_at, created_at, created_by from public.push_sends where id = $1`, [sendId])).rows[0] ?? null;
-  const eveningOf = async (subId, on) => (await db.admin(`select id, status, error, attempts, result_code, title, body from public.push_sends
-      where subscription_id = $1 and kind = 'evening' and on_date = $2`, [subId, on])).rows[0] ?? null;
   const liveCount = async (user) => (await db.admin('select count(*)::int as v from public.push_subscriptions where user_id = $1 and retired_at is null', [user])).rows[0].v;
 
   // ── البذرة ───────────────────────────────────────────────────────────────────────────────────────────────────────

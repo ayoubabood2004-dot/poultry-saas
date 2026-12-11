@@ -31,7 +31,7 @@ language sql stable set search_path = pg_catalog, pg_temp as $$
 $$;
 
 -- نقطة الاشتراك: https من خدمات الإشعارات المعروفة وحدها وطولها ≤ 1024 (فلا تصير الوظيفة أداة طلب لأيّ عنوان)، ونمطها هو نمط الوظيفة حرفاً
--- (ENDPOINT_PATTERN في supabase/functions/evening-push/run.ts، وفحصٌ يقارنهما).
+-- (ENDPOINT_PATTERN في supabase/functions/evening-push/webpush.ts، وفحص evening-push-flow يقارنهما).
 create or replace function private.push_endpoint_ok(p_endpoint text) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   select coalesce(length(p_endpoint) <= 1024
